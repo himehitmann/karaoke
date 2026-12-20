@@ -4727,7 +4727,7 @@ function dispatchVoiceModel(inputs,signal,report) {
     };
     const base=/^https?:$/.test(location.protocol)?new URL('.',document.baseURI).href:null;
     // Profile coefficients stay owned by the UI for subsequent renders.
-    const samples=[inputs.left,inputs.right,inputs.source,inputs.reference,...(inputs.channels||[])].filter(Boolean);
+    const samples=[inputs.left,inputs.right,inputs.source,inputs.reference,...(inputs.channels||[]),...(inputs.stems||[])].filter(Boolean);
     try{worker.postMessage({base,...inputs},samples.map(channel=>channel.buffer))}catch(e){fail(e)}
   })
 }
@@ -5007,9 +5007,9 @@ async function renderReference(buffer,settings,start,length,signal,progress=()=>
     }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
   }
   voiceAborted(signal);
-  return mixVocalLayer(buffer,start,length,result.vocal,changed,signal,progress,stems)
+  return mixVocalLayer(buffer,start,length,result.vocal,changed,signal,progress,stems,["clone","neural"].includes(settings.mode) ? settings.erase || "strong" : "off")
 }
-async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,stems=null) {
+async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,stems=null,erase="strong") {
   let originalPower=0,changedPower=0;
   for(let i=0;i<length;i+=8){originalPower+=vocal[i]**2;changedPower+=changed[i]**2}
   if(originalPower>1e-5 && changedPower<1e-7)throw Error("Le rendu vocal est silencieux.");
@@ -5018,8 +5018,17 @@ async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,s
     let energy=0;for(let i=0;i<length;i+=8)energy+=stem[i]**2;
     return Math.sqrt(energy/Math.max(1e-12,originalPower))
   });
+  let band=null;
+  if(stems && erase!=="off"){
+    // Accompaniment without what the separator missed of the first singer.
+    $("voiceStatus").textContent="Effacement de la voix d’origine dans l’accompagnement…";
+    const mix=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c).slice(start,start+length));
+    band=await runVoiceModel({engine:"erase",channels:mix,stems:stems.map(stem=>stem.slice()),amount:erase},signal);
+    voiceAborted(signal)
+  }
   return writeVocalMix(buffer,start,length,signal,progress,(c,i)=>{
     const wet=balance*changed[i];
+    if(band)return band[c][i]+wet*channelGain[c]-buffer.getChannelData(c)[start+i];
     return stems ? wet*channelGain[c]-stems[c][i] : wet-vocal[i]
   })
 }
@@ -5253,14 +5262,14 @@ function voiceSettings() {
     const ref=activeReference();
     const neural=mode==="clone" || mode==="neural";
     return {revision:mode==="quick"?4:neural?5:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
-      pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100}
+      pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100,erase:neural ? $("refErase").value : "off"}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
 }
 
 function sameVoice(a, b) {
   return a && a.revision === b.revision && a.mode===b.mode && a.referenceId===b.referenceId && a.focus === b.focus && a.depth === b.depth && a.warmth === b.warmth
-    && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100)
+    && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100) && (a.erase || "off") === (b.erase || "off")
 }
 
 function voiceAborted(signal) {
@@ -5458,7 +5467,7 @@ function showVoiceSettings() {
   const reference=!!s.mode;
   $("studioVoiceSettings").hidden=reference;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
-  $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refStrengthBox").hidden=s.mode!=="clone";
+  $("refPitchBox").hidden=$("refEraseBox").hidden=!["clone","neural"].includes(s.mode);$("refStrengthBox").hidden=s.mode!=="clone";
   $("hfTokenBox").hidden=s.mode!=="neural";if($("hfToken")!==document.activeElement)$("hfToken").value=seedToken();
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
@@ -5675,12 +5684,13 @@ $("openVoice").onclick = async () => {
   voiceSelection.clear(); voiceHadAudio = false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
-  $("voiceMode").value=previous ? previous.mode || "studio" : "clone";
+  $("voiceMode").value=previous?.mode || "clone";
   refreshReferences(previous?.referenceId);
   $("refStatus").textContent="Un extrait avec une seule voix bien audible donne un timbre plus fidèle.";
   $("refMix").value=previous?.focus==="isolated" ? "isolated" : "mix";$("refAmount").value=previous?.mode==="color" ? previous.warmth : 80;
   $("refPitch").value=["auto","0","12","-12"].includes(String(previous?.pitch)) ? String(previous.pitch) : "auto";
   $("refStrength").value=previous?.mode==="clone" && previous.strength ? previous.strength : 120;
+  $("refErase").value=["normal","strong","max"].includes(previous?.erase) ? previous.erase : "strong";
   $("voiceDepth").value = s.depth;
   $("voiceWarmth").value = s.warmth;
   $("voiceFocus").value = ["full","center"].includes(s.focus) ? s.focus : "vocal";

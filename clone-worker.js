@@ -554,6 +554,10 @@ self.onmessage=async({data})=>{
       const result=data.channels?{stems}:{changed:stems[0]};
       self.postMessage({type:'result',...result},stems.map(ch=>ch.buffer));return
     }
+    if(data.engine==='erase'){
+      const channels=eraseOriginalVoice(data.channels,data.stems,data.amount);
+      self.postMessage({type:'result',stems:channels},channels.map(c=>c.buffer));return
+    }
     if(data.engine==='pitch'){
       self.postMessage({type:'result',profile:Float32Array.of(medianPitch(data.reference,data.rate))});return
     }
@@ -580,3 +584,44 @@ self.onmessage=async({data})=>{
   }catch(error){self.postMessage({type:'error',message:String(error.message||error)})}
 };
 
+
+// The separator never catches all of the first singer: reverb, doubles and part of the lead stay
+// in "mix minus voice". Where the separated voice is strong (and for a short reverb tail after it),
+// the accompaniment is attenuated further, so the new voice is heard alone.
+const eraseSize=2048,eraseHop=512,eraseTransform=complexFFT(eraseSize);
+const eraseWindow=Float32Array.from({length:eraseSize},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/eraseSize)));
+function eraseOriginalVoice(mix,stems,amount='strong'){
+  const [weight,floor]=amount==='max' ? [8,.04] : amount==='normal' ? [1.2,.35] : [3,.12];
+  const bins=eraseSize/2+1,length=mix[0].length,frames=Math.ceil((length+eraseSize)/eraseHop)+1,hold=Math.exp(-eraseHop/44100/.32);
+  const out=[];
+  for(let c=0;c<mix.length;c++){
+    const m=mix[c],v=stems[Math.min(c,stems.length-1)],acc=new Float32Array(length),sum=new Float32Array(length);
+    const ar=new Float32Array(eraseSize),ai=new Float32Array(eraseSize),vr=new Float32Array(eraseSize),vi=new Float32Array(eraseSize);
+    const held=new Float32Array(bins),gains=[new Float32Array(bins),new Float32Array(bins)];
+    for(let f=0;f<frames;f++){
+      const start=f*eraseHop-eraseSize;
+      for(let i=0;i<eraseSize;i++){
+        const j=start+i,inside=j>=0 && j<length,w=eraseWindow[i];
+        const voice=inside ? v[j] : 0;ar[i]=inside ? (m[j]-voice)*w : 0;vr[i]=voice*w;ai[i]=vi[i]=0
+      }
+      eraseTransform(ar,ai);eraseTransform(vr,vi);
+      const gain=gains[f&1],previous=gains[(f+1)&1];
+      for(let k=0;k<bins;k++){
+        const a=ar[k]**2+ai[k]**2,voice=vr[k]**2+vi[k]**2;
+        held[k]=Math.max(voice,held[k]*hold*hold);
+        const g=Math.max(floor,a/(a+weight*held[k]+1e-12));
+        // Smooth over time and neighbouring bins: no "musical noise".
+        gain[k]=f ? .5*g+.5*previous[k] : g
+      }
+      for(let k=0;k<bins;k++){
+        const g=(gain[Math.max(0,k-1)]+2*gain[k]+gain[Math.min(bins-1,k+1)])/4;
+        ar[k]*=g;ai[k]*=g;if(k&&k<eraseSize/2){ar[eraseSize-k]=ar[k];ai[eraseSize-k]=-ai[k]}
+      }
+      eraseTransform(ar,ai,true);
+      for(let i=0;i<eraseSize;i++){const j=start+i;if(j<0||j>=length)continue;const w=eraseWindow[i];acc[j]+=ar[i]*w;sum[j]+=w*w}
+    }
+    for(let i=0;i<length;i++)acc[i]=sum[i]>1e-6 ? acc[i]/sum[i] : m[i]-v[i];
+    out.push(acc)
+  }
+  return out
+}

@@ -346,7 +346,7 @@
 <div id="voiceTrackList"><div class="voice-section-head"><h3>Morceaux</h3><span id="voiceCount"></span></div>
 <label class="voice-all"><input id="voiceAll" type="checkbox">Tout sélectionner</label>
 <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div></div>
-<label class="field voice-mode">Transformation<select id="voiceMode"><option value="clone">Remplacer par la voix importée · IA sur cet appareil (recommandé)</option><option value="neural">Remplacer par la voix importée · Seed-VC en ligne, la plus fidèle (compte gratuit)</option><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Grave et chaleur · sans référence</option></select></label><label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
+<label class="field voice-mode">Transformation<select id="voiceMode"><optgroup label="Remplacer le chanteur par la voix importée"><option value="clone">IA sur cet appareil (recommandé)</option><option value="neural">Seed-VC en ligne · la plus fidèle (compte gratuit)</option></optgroup><optgroup label="Autres effets · le chanteur d’origine reste"><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Grave et chaleur · sans référence</option></optgroup></select></label><label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
 <section id="refBox" class="ref-box" hidden>
 <label class="field">Voix de référence<select id="refChoice"></select></label>
 <div class="toolrow"><button id="refPick" type="button" class="btn small"><i data-i="upload"></i>Importer un extrait de voix</button><button id="refFromTrack" type="button" class="textbtn">Utiliser un son de la playlist</button><button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button><button id="refExample" type="button" class="textbtn">Essayer la voix du narrateur</button><button id="removeRef" type="button" class="textbtn" hidden>Retirer</button></div>
@@ -365,7 +365,7 @@
 <details><summary>Chercher un extrait de personnage</summary><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
 <p id="refStatus" class="hint" role="status">Un extrait avec une seule voix bien audible donne un timbre plus fidèle.</p>
 <label class="field">Audio du morceau<select id="refMix"><option value="mix">Chant avec accompagnement · séparation automatique</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
-<label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
+<label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · recommandé, on n’entend plus le chanteur d’origine</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
 <label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Ressemblance avec la voix importée <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="120"></label>
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
 <p id="refNetwork" class="hint"></p>
@@ -1518,6 +1518,10 @@ self.onmessage=async({data})=>{
       const result=data.channels?{stems}:{changed:stems[0]};
       self.postMessage({type:'result',...result},stems.map(ch=>ch.buffer));return
     }
+    if(data.engine==='erase'){
+      const channels=eraseOriginalVoice(data.channels,data.stems,data.amount);
+      self.postMessage({type:'result',stems:channels},channels.map(c=>c.buffer));return
+    }
     if(data.engine==='pitch'){
       self.postMessage({type:'result',profile:Float32Array.of(medianPitch(data.reference,data.rate))});return
     }
@@ -1544,6 +1548,47 @@ self.onmessage=async({data})=>{
   }catch(error){self.postMessage({type:'error',message:String(error.message||error)})}
 };
 
+
+// The separator never catches all of the first singer: reverb, doubles and part of the lead stay
+// in "mix minus voice". Where the separated voice is strong (and for a short reverb tail after it),
+// the accompaniment is attenuated further, so the new voice is heard alone.
+const eraseSize=2048,eraseHop=512,eraseTransform=complexFFT(eraseSize);
+const eraseWindow=Float32Array.from({length:eraseSize},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/eraseSize)));
+function eraseOriginalVoice(mix,stems,amount='strong'){
+  const [weight,floor]=amount==='max' ? [8,.04] : amount==='normal' ? [1.2,.35] : [3,.12];
+  const bins=eraseSize/2+1,length=mix[0].length,frames=Math.ceil((length+eraseSize)/eraseHop)+1,hold=Math.exp(-eraseHop/44100/.32);
+  const out=[];
+  for(let c=0;c<mix.length;c++){
+    const m=mix[c],v=stems[Math.min(c,stems.length-1)],acc=new Float32Array(length),sum=new Float32Array(length);
+    const ar=new Float32Array(eraseSize),ai=new Float32Array(eraseSize),vr=new Float32Array(eraseSize),vi=new Float32Array(eraseSize);
+    const held=new Float32Array(bins),gains=[new Float32Array(bins),new Float32Array(bins)];
+    for(let f=0;f<frames;f++){
+      const start=f*eraseHop-eraseSize;
+      for(let i=0;i<eraseSize;i++){
+        const j=start+i,inside=j>=0 && j<length,w=eraseWindow[i];
+        const voice=inside ? v[j] : 0;ar[i]=inside ? (m[j]-voice)*w : 0;vr[i]=voice*w;ai[i]=vi[i]=0
+      }
+      eraseTransform(ar,ai);eraseTransform(vr,vi);
+      const gain=gains[f&1],previous=gains[(f+1)&1];
+      for(let k=0;k<bins;k++){
+        const a=ar[k]**2+ai[k]**2,voice=vr[k]**2+vi[k]**2;
+        held[k]=Math.max(voice,held[k]*hold*hold);
+        const g=Math.max(floor,a/(a+weight*held[k]+1e-12));
+        // Smooth over time and neighbouring bins: no "musical noise".
+        gain[k]=f ? .5*g+.5*previous[k] : g
+      }
+      for(let k=0;k<bins;k++){
+        const g=(gain[Math.max(0,k-1)]+2*gain[k]+gain[Math.min(bins-1,k+1)])/4;
+        ar[k]*=g;ai[k]*=g;if(k&&k<eraseSize/2){ar[eraseSize-k]=ar[k];ai[eraseSize-k]=-ai[k]}
+      }
+      eraseTransform(ar,ai,true);
+      for(let i=0;i<eraseSize;i++){const j=start+i;if(j<0||j>=length)continue;const w=eraseWindow[i];acc[j]+=ar[i]*w;sum[j]+=w*w}
+    }
+    for(let i=0;i<length;i++)acc[i]=sum[i]>1e-6 ? acc[i]/sum[i] : m[i]-v[i];
+    out.push(acc)
+  }
+  return out
+}
 </script>
 <script id="vocalWorker" type="text/plain">"use strict";
 const N=2048, hop=512, bins=N/2+1;
@@ -6734,7 +6779,7 @@ function dispatchVoiceModel(inputs,signal,report) {
     };
     const base=/^https?:$/.test(location.protocol)?new URL('.',document.baseURI).href:null;
     // Profile coefficients stay owned by the UI for subsequent renders.
-    const samples=[inputs.left,inputs.right,inputs.source,inputs.reference,...(inputs.channels||[])].filter(Boolean);
+    const samples=[inputs.left,inputs.right,inputs.source,inputs.reference,...(inputs.channels||[]),...(inputs.stems||[])].filter(Boolean);
     try{worker.postMessage({base,...inputs},samples.map(channel=>channel.buffer))}catch(e){fail(e)}
   })
 }
@@ -7014,9 +7059,9 @@ async function renderReference(buffer,settings,start,length,signal,progress=()=>
     }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
   }
   voiceAborted(signal);
-  return mixVocalLayer(buffer,start,length,result.vocal,changed,signal,progress,stems)
+  return mixVocalLayer(buffer,start,length,result.vocal,changed,signal,progress,stems,["clone","neural"].includes(settings.mode) ? settings.erase || "strong" : "off")
 }
-async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,stems=null) {
+async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,stems=null,erase="strong") {
   let originalPower=0,changedPower=0;
   for(let i=0;i<length;i+=8){originalPower+=vocal[i]**2;changedPower+=changed[i]**2}
   if(originalPower>1e-5 && changedPower<1e-7)throw Error("Le rendu vocal est silencieux.");
@@ -7025,8 +7070,17 @@ async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,s
     let energy=0;for(let i=0;i<length;i+=8)energy+=stem[i]**2;
     return Math.sqrt(energy/Math.max(1e-12,originalPower))
   });
+  let band=null;
+  if(stems && erase!=="off"){
+    // Accompaniment without what the separator missed of the first singer.
+    $("voiceStatus").textContent="Effacement de la voix d’origine dans l’accompagnement…";
+    const mix=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c).slice(start,start+length));
+    band=await runVoiceModel({engine:"erase",channels:mix,stems:stems.map(stem=>stem.slice()),amount:erase},signal);
+    voiceAborted(signal)
+  }
   return writeVocalMix(buffer,start,length,signal,progress,(c,i)=>{
     const wet=balance*changed[i];
+    if(band)return band[c][i]+wet*channelGain[c]-buffer.getChannelData(c)[start+i];
     return stems ? wet*channelGain[c]-stems[c][i] : wet-vocal[i]
   })
 }
@@ -7260,14 +7314,14 @@ function voiceSettings() {
     const ref=activeReference();
     const neural=mode==="clone" || mode==="neural";
     return {revision:mode==="quick"?4:neural?5:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
-      pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100}
+      pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100,erase:neural ? $("refErase").value : "off"}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
 }
 
 function sameVoice(a, b) {
   return a && a.revision === b.revision && a.mode===b.mode && a.referenceId===b.referenceId && a.focus === b.focus && a.depth === b.depth && a.warmth === b.warmth
-    && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100)
+    && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100) && (a.erase || "off") === (b.erase || "off")
 }
 
 function voiceAborted(signal) {
@@ -7465,7 +7519,7 @@ function showVoiceSettings() {
   const reference=!!s.mode;
   $("studioVoiceSettings").hidden=reference;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
-  $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refStrengthBox").hidden=s.mode!=="clone";
+  $("refPitchBox").hidden=$("refEraseBox").hidden=!["clone","neural"].includes(s.mode);$("refStrengthBox").hidden=s.mode!=="clone";
   $("hfTokenBox").hidden=s.mode!=="neural";if($("hfToken")!==document.activeElement)$("hfToken").value=seedToken();
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
@@ -7682,12 +7736,13 @@ $("openVoice").onclick = async () => {
   voiceSelection.clear(); voiceHadAudio = false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
-  $("voiceMode").value=previous ? previous.mode || "studio" : "clone";
+  $("voiceMode").value=previous?.mode || "clone";
   refreshReferences(previous?.referenceId);
   $("refStatus").textContent="Un extrait avec une seule voix bien audible donne un timbre plus fidèle.";
   $("refMix").value=previous?.focus==="isolated" ? "isolated" : "mix";$("refAmount").value=previous?.mode==="color" ? previous.warmth : 80;
   $("refPitch").value=["auto","0","12","-12"].includes(String(previous?.pitch)) ? String(previous.pitch) : "auto";
   $("refStrength").value=previous?.mode==="clone" && previous.strength ? previous.strength : 120;
+  $("refErase").value=["normal","strong","max"].includes(previous?.erase) ? previous.erase : "strong";
   $("voiceDepth").value = s.depth;
   $("voiceWarmth").value = s.warmth;
   $("voiceFocus").value = ["full","center"].includes(s.focus) ? s.focus : "vocal";
