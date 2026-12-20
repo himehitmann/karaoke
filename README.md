@@ -9,12 +9,20 @@ sauf si tu choisis la conversion de voix en ligne Seed-VC.
 ## Ce que fait l'outil
 
 - **Paroles calées automatiquement** : le chant est isolé de la musique, puis
-  chaque ligne s'affiche au moment où elle est chantée (mode karaoké possible).
+  ton texte est posé directement sur la voix, ligne après ligne, et chaque
+  ligne démarre sur l'attaque du chant (mode karaoké possible). Environ 40 s
+  pour une chanson de 1 min 30.
 - **Remplacer la voix** : importe un extrait de voix (un personnage par
   exemple), et le chant du morceau est rechanté avec ce timbre, mêmes notes et
-  mêmes paroles.
+  mêmes paroles. Sur l'appareil, plusieurs moteurs travaillent en parallèle.
+  Pour le rendu le plus fidèle, choisis **Seed-VC en ligne** et colle un jeton
+  Hugging Face gratuit (compte gratuit, jeton « Read » sur
+  https://huggingface.co/settings/tokens). Sans jeton, le quota gratuit du
+  service est vite épuisé et l'outil termine alors sur ton appareil.
 - **Modèles vidéo** : Lecteur streaming, Vinyle aérien, Vinyle cristal,
-  Platine, Disque cinéma, Carnet de paroles, Film sous-titré, etc.
+  Platine, Disque cinéma, Carnet de paroles, Film sous-titré, etc. Sur chaque
+  modèle : couleur d'accent, du texte et du fond, style du disque (noir,
+  couleur, cristal, marbré, pailleté, métallique, picture disc) et sa couleur.
 - **Particules** : paillettes scintillantes, bokeh, lucioles, étoiles filantes,
   pétales, cœurs, avec halo réglable et pulsation sur la musique.
 - **Export 4K** (3840 × 2160) en MP4, miniature PNG en 4K.

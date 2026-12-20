@@ -4663,9 +4663,55 @@ function runVoiceModel(inputs,signal,report=()=>{}) {
     cloneQueue=result.then(resolve,reject)
   })
 }
+function cloneWorkerURL() {
+  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js',document.baseURI).href}
+  return cloneURL
+}
+// Extra voice engines: each runs on its own processor core (the runtime itself stays
+// single-threaded on a static host), so a song is converted several passages at a time.
+const clonePool=[];let clonePoolTimer;
+function releaseClonePool() {clearTimeout(clonePoolTimer);for(const worker of clonePool.splice(0))worker?.terminate()}
+function clonePoolSize() {return Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1))}
+function poolDispatch(index,inputs,signal,report) {
+  voiceAborted(signal);clearTimeout(clonePoolTimer);
+  const worker=clonePool[index]||(clonePool[index]=new Worker(cloneWorkerURL()));
+  return new Promise((resolve,reject)=>{
+    const cleanup=()=>{signal.removeEventListener('abort',cancel);worker.onmessage=worker.onerror=null};
+    const fail=e=>{cleanup();releaseClonePool();reject(e)};
+    const cancel=()=>fail(new DOMException('Traitement annulé','AbortError'));
+    signal.addEventListener('abort',cancel,{once:true});
+    worker.onerror=e=>fail(Error(e.message||'Le moteur vocal a été interrompu.'));
+    worker.onmessage=({data})=>{
+      if(data.type==='progress')report(data.text,data.progress);
+      else if(data.type==='result'){cleanup();clonePoolTimer=setTimeout(releaseClonePool,90000);resolve(data.changed)}
+      else fail(Error(data.message||'Conversion vocale interrompue.'))
+    };
+    const base=/^https?:$/.test(location.protocol)?new URL('.',document.baseURI).href:null;
+    try{worker.postMessage({base,...inputs},[inputs.source.buffer])}catch(e){fail(e)}
+  })
+}
+async function parallelRevoice(source,inputs,signal,report) {
+  const parts=clonePoolSize(),progress=new Float32Array(parts);
+  const tell=()=>report(parts>1 ? 'Remplacement de la voix · '+parts+' moteurs en parallèle' : 'Remplacement de la voix',progress.reduce((a,b)=>a+b,0)/parts);
+  if(parts>1){
+    try{
+      const outs=await Promise.all(Array.from({length:parts},(_,part)=>{
+        const job={...inputs,source:source.slice(),part,parts},onReport=(text,p)=>{progress[part]=p;tell()};
+        return part ? poolDispatch(part-1,job,signal,onReport) : runVoiceModel(job,signal,onReport)
+      }));
+      const out=new Float32Array(source.length);
+      for(const part of outs)for(let i=0;i<out.length;i++)out[i]+=part[i];
+      return out
+    }catch(error){
+      if(error.name==='AbortError')throw error;
+      releaseClonePool();progress.fill(0)
+    }
+  }
+  return runVoiceModel({...inputs,source:source.slice()},signal,(text,p)=>report(text,p))
+}
 function dispatchVoiceModel(inputs,signal,report) {
   voiceAborted(signal);clearTimeout(cloneIdleTimer);
-  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js',document.baseURI).href}
+  const cloneURL=cloneWorkerURL();
   if(!cloneWorker)cloneWorker=new Worker(cloneURL);
   const worker=cloneWorker;
   return new Promise((resolve,reject)=>{
@@ -4800,8 +4846,12 @@ function separateLayer(data,signal,progress) {
     worker.postMessage(data,[data.mid.buffer,...(data.side?[data.side.buffer]:[]),...(data.reference?[data.reference.buffer]:[])])
   }).finally(()=>{worker.removeAbort();worker.terminate()})
 }
-async function seedRequest(url,opts) {
-  const r=await fetch(url,opts);
+// Optional Hugging Face token: anonymous calls hit the free GPU quota almost at once.
+// It stays in this browser (localStorage), never in a project, export or link.
+function seedToken() {try{return (localStorage.getItem("hime.hfToken")||"").trim()}catch{return ""}}
+function seedHeaders(headers={}) {const token=seedToken();return /^hf_[A-Za-z0-9]{20,}$/.test(token) ? {...headers,Authorization:"Bearer "+token} : headers}
+async function seedRequest(url,opts={}) {
+  const r=await fetch(url,{...opts,headers:seedHeaders(opts.headers)});
   if(!r.ok){const detail=(await r.text()).slice(0,180);throw Error("Seed-VC · "+r.status+(r.status===429 ? " · quota momentanément atteint" : /quota|GPU/i.test(detail) ? " · capacité de calcul momentanément indisponible" : ""))}
   return r
 }
@@ -4816,7 +4866,7 @@ async function seedOutput(endpoint,id,signal) {
   const reader=r.body.getReader(),decoder=new TextDecoder();let rest="",event="",data=[],fullOutput=null;
   function dispatch(){
     const body=data.join("\n");data=[];
-    if(event==="error")throw Error(/quota|GPU/i.test(body) ? "Quota de calcul Seed-VC atteint." : "Le service de chant a interrompu le calcul.");
+    if(event==="error")throw Error(/quota|GPU/i.test(body) || body==="null" ? (seedToken() ? "Quota Seed-VC du compte atteint pour aujourd’hui, ou jeton refusé : vérifie-le." : "Quota gratuit Seed-VC sans compte atteint. Ajoute ton jeton Hugging Face.") : "Le service de chant a interrompu le calcul.");
     if((event==="complete" || event==="generating") && body){
       const output=JSON.parse(body),file=Array.isArray(output) && output.at(-1);
       if(file && typeof file==="object"){
@@ -4840,7 +4890,7 @@ async function seedOutput(endpoint,id,signal) {
         if(!line){
           const urls=dispatch();
           if(urls){
-            for(const url of urls){const result=await fetch(url,{signal});if(result.ok)return result.blob();if(result.status!==404)break}
+            for(const url of urls){const result=await fetch(url,{signal,headers:seedHeaders()});if(result.ok)return result.blob();if(result.status!==404)break}
             throw Error("La piste chantée en ligne n’a pas pu être téléchargée.")
           }
         }
@@ -4865,7 +4915,7 @@ async function neuralSinging(vocal,ref,rate,signal,report,settings={}) {
     const from=Math.max(0,start-overlap),end=Math.min(vocal.length,start+size+overlap);
     report("Conversion chantée · passage "+(part+1)+" sur "+count,part/count);
     const input=await seedUpload(sampleWav(vocal.subarray(from,end),rate),"chant.wav",signal);
-    const named={source_audio_path:input,source:input,target_audio_path:reference,target:reference,diffusion_steps:35,length_adjust:1,inference_cfg_rate:.7,f0_condition:true,auto_f0_adjust:false,pitch_shift:shift};
+    const named={source_audio_path:input,source:input,target_audio_path:reference,target:reference,diffusion_steps:30,length_adjust:1,inference_cfg_rate:.7,f0_condition:true,auto_f0_adjust:false,pitch_shift:shift};
     const args=method[1].parameters.map(p=>{if(Object.hasOwn(named,p.parameter_name))return named[p.parameter_name];if(p.parameter_has_default)return p.parameter_default;throw Error("Le service a modifié ses paramètres de conversion.")});
     const response=await seedRequest(seedPath+"/call/"+endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:args}),signal});
     const {event_id}=await response.json();if(!event_id)throw Error("Le moteur n’a pas accepté le passage.");
@@ -4906,8 +4956,10 @@ async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
   const shift=await voiceShift(settings,vocal,ref,rate,signal,report);
   if(shift)report(shift>0 ? "Voix importée plus aiguë : le chant monte d’une octave pour rester juste." : "Voix importée plus grave : le chant descend d’une octave pour rester juste.",.05);
   const profile=await singerReferenceProfile(ref,modelRate,"clone",signal,(msg,p)=>report(msg,.12*p));
-  const voice=await resampleVoice(vocal,rate,modelRate);
-  const converted=await runVoiceModel({source:voice===vocal?voice.slice():voice,profile,shift,strength:(Number(settings.strength)||100)/100},signal,(msg,p)=>report(msg,.12+.88*p));
+  const voice=await resampleVoice(vocal,rate,modelRate),strength=(Number(settings.strength)||100)/100;
+  report("Empreinte de la voix d’origine…",.13);
+  const sourcePrint=await runVoiceModel({engine:"clone-source",source:voice.slice()},signal);
+  const converted=await parallelRevoice(voice,{profile,shift,strength,sourcePrint},signal,(msg,p)=>report(msg,.15+.85*p));
   return resampleVoice(converted,modelRate,rate,vocal.length)
 }
 async function renderReference(buffer,settings,start,length,signal,progress=()=>{},engineUsed=()=>{}) {
@@ -4948,7 +5000,7 @@ async function renderReference(buffer,settings,start,length,signal,progress=()=>
     try{changed=await neuralSinging(result.vocal,ref,rate,timeout.signal,report,settings)}
     catch(e){
       voiceAborted(signal);engineUsed("clone");
-      const reason=/quota/i.test(e.message)?"Quota Seed-VC atteint":"Seed-VC indisponible";
+      const reason=/quota/i.test(e.message)?(seedToken()?"Quota Seed-VC du compte atteint":"Quota gratuit Seed-VC atteint (ajoute ton jeton Hugging Face)"):"Seed-VC indisponible";
       const localReport=(message,p)=>report(reason+" · "+message,p);
       localReport("reprise sur ton appareil…",0);
       changed=await cloneVocal(result.vocal,ref,rate,signal,localReport,settings)
@@ -5407,6 +5459,7 @@ function showVoiceSettings() {
   $("studioVoiceSettings").hidden=reference;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
   $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refStrengthBox").hidden=s.mode!=="clone";
+  $("hfTokenBox").hidden=s.mode!=="neural";if($("hfToken")!==document.activeElement)$("hfToken").value=seedToken();
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
@@ -5653,6 +5706,7 @@ for (const button of document.querySelectorAll("[data-voice-preset]")) {
     editVoiceSettings()
   }
 }
+$("hfToken").oninput=()=>{try{const value=$("hfToken").value.trim();value ? localStorage.setItem("hime.hfToken",value) : localStorage.removeItem("hime.hfToken")}catch{}};
 $("voiceMode").onchange=()=>{
   stopVoiceAudition();discardReferenceDraft();$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
 };

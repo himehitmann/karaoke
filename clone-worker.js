@@ -489,15 +489,22 @@ async function embedding(samples) {
   try {return new runtime.Tensor('float32',new Float32Array(result.se.data),[1,256,1])}
   finally{spec.dispose();result.se.dispose()}
 }
+async function sourcePrint(source) {
+  const windows=sourceWindows(source);
+  return windows.length>1 ? await averageEmbedding(windows) : await embedding(sourceReference(source))
+}
 async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
   let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await embedding(reference);
   let src;
   const core=280,overlap=6,context=22,total=Math.ceil(source.length/frameHop),out=new Float32Array(source.length);
   const shift=Number(options.shift)||0,strength=Math.max(.5,Math.min(1.8,Number(options.strength)||1));
+  // Several workers share the passages (k % parts === part); the sum of their outputs is
+  // exactly the single-worker result, since each passage carries its own cross-fades.
+  const parts=Math.max(1,options.parts|0),part=Math.max(0,options.part|0)%parts;
+  const mine=Math.ceil(Math.ceil(total/core)/parts);let done=0;
   try {
-    const windows=sourceWindows(source);
-    src=windows.length>1 ? await averageEmbedding(windows) : await embedding(sourceReference(source));
+    src=options.sourcePrint ? new runtime.Tensor('float32',Float32Array.from(options.sourcePrint),[1,256,1]) : await sourcePrint(source);
     if(strength!==1){
       // Move the target print further away from the original singer for a stronger likeness.
       const a=src.data,b=target.data,pushed=new Float32Array(256);
@@ -508,10 +515,12 @@ async function revoice(source,reference,profile,options={}) {
     let peak=0;for(let i=0;i<source.length;i+=4)peak=Math.max(peak,Math.abs(source[i]));
     const quiet=Math.max(1e-4,peak*.02);
     for(let start=0;start<total;start+=core){
+      if((start/core)%parts!==part)continue;
+      done++;
       const lo=Math.max(0,start-overlap),hi=Math.min(total,start+core+overlap);
       const from=Math.max(0,lo-context),end=Math.min(total,hi+context);
       let loud=0;for(let i=lo*frameHop,stop=Math.min(source.length,hi*frameHop);i<stop;i+=8)if(Math.abs(source[i])>quiet){loud++;if(loud>24)break}
-      if(loud<=24){announce('Remplacement de la voix · passage '+(1+Math.floor(start/core))+' sur '+Math.ceil(total/core),.17+.82*Math.min(total,start+core)/total);continue}
+      if(loud<=24){announce('Remplacement de la voix',.17+.82*done/mine);continue}
       const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop,end*frameHop));
       const {data,frames}=voiceSpectrum(wave),spec=new runtime.Tensor('float32',data,[1,binCount,frames]);
       const noise=new runtime.Tensor('float32',posteriorNoise(frames,from),[1,192,frames]);
@@ -527,7 +536,7 @@ async function revoice(source,reference,profile,options={}) {
           out[i]+=samples[i-from*frameHop]*Math.min(fadeIn,fadeOut)
         }
       }finally{spec.dispose();noise.dispose();result?.wav.dispose()}
-      announce('Remplacement de la voix · passage '+(1+Math.floor(start/core))+' sur '+Math.ceil(total/core),.17+.82*Math.min(total,start+core)/total)
+      announce('Remplacement de la voix',.17+.82*done/mine)
     }
   }finally{src?.dispose();target.dispose()}
   if(!out.every(Number.isFinite))throw Error('Le moteur a produit un signal illisible.');
@@ -561,7 +570,13 @@ self.onmessage=async({data})=>{
       }finally{tensor.dispose()}
       return
     }
-    const changed=await revoice(data.source,data.reference,data.profile,{shift:data.shift,strength:data.strength});
+    if(data.engine==='clone-source'){
+      const tensor=await sourcePrint(data.source);
+      try{const profile=new Float32Array(tensor.data);self.postMessage({type:'result',profile},[profile.buffer])}finally{tensor.dispose()}
+      return
+    }
+    const changed=await revoice(data.source,data.reference,data.profile,{shift:data.shift,strength:data.strength,sourcePrint:data.sourcePrint,part:data.part,parts:data.parts});
     self.postMessage({type:'result',changed},[changed.buffer])
   }catch(error){self.postMessage({type:'error',message:String(error.message||error)})}
 };
+
