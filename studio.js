@@ -113,7 +113,8 @@ const defaults = {
   font: "serif",
   textSize: 100,
   lyricsOn: true,
-  lyricMotion: "scroll",
+  lyricMotion: "scroll", fxAccent: "", fxInk: "", fxSize: 100, fxPlace: "center",
+  barsOn: false, barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
   karaokeOn: false,
   motion: true,
   particleKind: "none",
@@ -122,7 +123,7 @@ const defaults = {
   particleSize: 85,
   particleSpeed: 80,
   particleGlow: 70,
-  particleColor: "auto",
+  particleColor: "auto", particleCustom: "#ffd36e",
   particleBeat: false,
   transition: "sleeve",
   glowOn: false,
@@ -135,7 +136,7 @@ const defaults = {
   signKind: "text",
   signImageId: null,
   signSize: 100,
-  signPos: "br",
+  signPos: "br", signStyle: "plain",
   signX: 85,
   signY: 90,
   signAlpha: 75,
@@ -587,9 +588,10 @@ function normalize(p) {
   // Projects saved before 4K became the default move up once; a later choice is kept.
   if (!s.uhdDefault) { if (Number(s.resolution) === 1080) s.resolution = 2160; s.uhdDefault = true }
   if (![720,1080,2160].includes(Number(s.resolution))) s.resolution = 2160;
-  if (s.particleColor !== "auto" && !particleColors[s.particleColor]) s.particleColor = "auto";
+  if (s.particleColor !== "auto" && s.particleColor !== "custom" && !particleColors[s.particleColor]) s.particleColor = "auto";
+  if (!/^#[0-9a-f]{6}$/i.test(s.particleCustom || "")) s.particleCustom = "#ffd36e";
   s.particleBeat = !!s.particleBeat;
-  for (const [key,min,max] of [["particleOpacity",0,100],["particleDensity",5,100],["particleSize",35,180],["particleSpeed",0,200],["particleGlow",0,100]]) {
+  for (const [key,min,max] of [["particleOpacity",0,100],["particleDensity",5,100],["particleSize",15,400],["particleSpeed",0,200],["particleGlow",0,100]]) {
     s[key] = clamp(finite(s[key],defaults[key]),min,max)
   }
   s.fade = clamp(finite(s.fade, 2), .25, 8);
@@ -599,11 +601,18 @@ function normalize(p) {
   s.signAlpha = clamp(finite(s.signAlpha, 75), 10, 100);
   s.signText = String(s.signText || "").slice(0, 120);
   if (!["text","image","both"].includes(s.signKind)) s.signKind = "text";
-  if (!["tl","tr","bl","br","free"].includes(s.signPos)) s.signPos = "br";
+  if (!["tl","tr","bl","br","free","center","disc"].includes(s.signPos)) s.signPos = "br";
+  if (!["plain","glass"].includes(s.signStyle)) s.signStyle = "plain";
   s.signSize = clamp(finite(s.signSize,100),50,200);
   for (const key of ["signX","signY","glowPower"]) s[key] = clamp(finite(s[key],defaults[key]),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
-  if (!["scroll","fade","still"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
+  if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
+  for (const key of ["fxAccent","fxInk"]) if (!/^#[0-9a-f]{6}$/i.test(s[key] || "")) s[key] = "";
+  if (!/^#[0-9a-f]{6}$/i.test(s.barsColor || "")) s.barsColor = "#000000";
+  if (!["center","low","high"].includes(s.fxPlace)) s.fxPlace = "center";
+  if (!["tb","lr","all"].includes(s.barsSides)) s.barsSides = "tb";
+  s.fxSize = clamp(finite(s.fxSize,100),50,170); s.barsSize = clamp(finite(s.barsSize,8),0,30); s.barsBeat = clamp(finite(s.barsBeat,50),0,100);
+  s.barsOn = !!s.barsOn;
   if (!["sleeve","fade","cut"].includes(s.transition)) s.transition = defaults.transition;
   if (!themes[s.theme]) s.theme = "lavender";
   if (!["wide", "tall", "square", "portrait", "custom"].includes(s.format)) s.format = "wide";
@@ -744,6 +753,12 @@ const particleAuto = {dust:"white",sparkle:"gold",stars:"white",bokeh:"lilac",fi
 const lightLayouts = ["vinyl-airy","vinyl-crystal"];
 
 function particleTint(s, kind, tint, light) {
+  if (s.particleColor === "custom" && /^#[0-9a-f]{6}$/i.test(s.particleCustom || "")) {
+    // One chosen colour, three close shades so the effect keeps some depth.
+    const shade = [s.particleCustom, mixHex(s.particleCustom, "#ffffff", .38), mixHex(s.particleCustom, "#000000", .12)][tint];
+    const final = light ? mixHex(shade, "#000000", .22) : shade;
+    return [1, 3, 5].map(i => parseInt(final.slice(i, i + 2), 16)).join(",")
+  }
   const name = particleColors[s.particleColor] ? s.particleColor : particleAuto[kind] || "white";
   let rgb = particleColors[name][tint];
   if (kind === "fireflies" && name === "gold") rgb = [[255,224,128],[226,255,150],[255,240,168]][tint];
@@ -820,6 +835,7 @@ function particleSprite(kind, rgb) {
     c.bezierCurveTo(-k*1.25,k*.1,-k*1.05,-k*.95,0,-k*.4); c.bezierCurveTo(k*1.05,-k*.95,k*1.25,k*.1,0,k*.95); c.fill()
   }
   if (particleSprites.size >= 48) particleSprites.delete(particleSprites.keys().next().value);
+  if (particleSprites.size > 160) particleSprites.clear();
   particleSprites.set(key,sprite);
   return sprite
 }
@@ -980,7 +996,7 @@ function spectrumAt(track,t) {
   return bins;
 }
 function usesRhythm(s) {
-  return (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
+  return lyricFxOn(s) || (s.barsOn && s.barsBeat > 0) || (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
 }
 async function prepareRhythm(seq,s,signal) {
   if(!usesRhythm(s)) return;
@@ -1154,6 +1170,8 @@ function filmGrain(ctx,w,h,seconds,amount) {
 }
 // One colour filter shared by every layout: it tints each picture (cover, background, disc) the same way.
 let paintTint=null;
+// Where this frame's disc was drawn, in canvas pixels, so a signature can sit on it.
+let discSpot=null;
 function mixHex(a,b,w) {
   const k=clamp(w,0,1);let out="#";
   for(let i=1;i<7;i+=2){const x=parseInt(a.slice(i,i+2),16),y=parseInt(b.slice(i,i+2),16);out+=Math.round(x+(y-x)*k).toString(16).padStart(2,"0")}
@@ -1699,6 +1717,10 @@ var drawMusicTemplate = (() => {
 
   function record(c, d, cx, cy, r, fallback = "black") {
     const style = discStyleOf(d.s, fallback), p = d.palette;
+    if (typeof c.getTransform === "function") {
+      const m = c.getTransform();
+      discSpot = {x: m.a * cx + m.c * cy + m.e, y: m.b * cx + m.d * cy + m.f, r: r * Math.hypot(m.a, m.b), angle: d.angle};
+    }
     if (style === "crystal") return crystalDisc(c, d, cx, cy, r);
     const m = typeof c.getTransform === "function" ? c.getTransform() : null, px = m ? Math.hypot(m.a, m.b) || 1 : 1;
     const tone = discTone(d, style), edge = clampTo(Math.ceil(2 * r * px / 8) * 8, 32, 3072);
@@ -1718,6 +1740,7 @@ var drawMusicTemplate = (() => {
     if (style !== "picture") discLabel(c, d, cx, cy, r, label, tone);
     labelShine(c, cx, cy, label);
     spindle(c, cx, cy, r);
+    if (typeof discSignature === "function") discSignature(c, d.s);
   }
 
   // Lit rim: a thin bright edge on the light side, a dark one opposite. Static, like the light source.
@@ -2820,6 +2843,7 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
     ctx.strokeRect(x + .5, y + .5, size - 1, size - 1);
   }
   const vinyl = s.layout === "vinyl", left = vinyl && wide, tx = left ? w * .568 : w * .5, maxW = left ? w * .36 : w * .83;
+  if (s.fxActive && !vinyl) { ctx.restore(); return }
   ctx.textAlign = left ? "left" : "center";
   ctx.textBaseline = "top";
   const fam = s.font === "sans" ? 'DM Sans, Arial, sans-serif' : s.font === "mono" ? 'IBM Plex Mono, monospace' : 'Instrument Serif, Georgia, "Times New Roman", serif';
@@ -2831,22 +2855,341 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   ctx.shadowBlur = 6;
   ctx.fillStyle = ink;
   ctx.font = (s.font === "serif" ? "italic " : "") + titleSize + "px " + fam;
-  y += multiText(ctx, track.title || "Sans titre", tx, y, maxW, 2, titleSize * 1.06);
-  if (track.artist || placeholder) {
+  y += multiText(ctx, track.title || "", tx, y, maxW, 2, titleSize * 1.06);
+  if (track.artist && !placeholder) {
     ctx.font = "400 23px DM Sans,Arial,sans-serif";
     ctx.fillStyle = ink === "#fff9f6" ? "#e2d9e1" : ink + "d9";
     y += 9;
-    y += multiText(ctx, placeholder ? "Ton titre et ton visuel ici" : track.artist, tx, y, maxW, 1, 29)
+    y += multiText(ctx, track.artist, tx, y, maxW, 1, 29)
   }
   if (withLyrics && !placeholder) drawLyrics(ctx, track, t, s, fam, tx, y+clamp(h*.032,19,29), maxW, h*.955, left);
   ctx.shadowBlur = 0;
   ctx.restore()
 }
+// ---- Edit-style lyric animations: full-frame kinetic type over any layout ----
+// Each mode reads the line's word timings, so words land exactly when they are sung.
+const lyricFxModes = ["kinetic","negative","neon3d","pop","blur","glitch"];
+const fxStopWords = new Set(("a an the and or but of to in on at for with is are was be been am i im you he she it its we they me my your our their his her this that " +
+  "so oh ah ooh yeah na la le les l un une des de du d et ou mais a à au aux en dans sur pour par avec est es suis je j tu il elle on nous vous ils elles " +
+  "me m te t se s ma ta sa mon ton son mes tes ses ce c cet cette qui que qu quoi ne n pas plus y el los las lo una no").split(" "));
+function lyricFxOn(s) { return lyricFxModes.includes(s?.lyricMotion) && s.lyricsOn !== false }
+// The layout keeps its own lyric zone empty while a full-frame animation is on.
+function fxSceneSettings(s) { return {...s, lyricsOn: false, fxActive: true} }
+const fxSongWords = new WeakMap(), fxLines = new WeakMap();
+const fxKey = text => String(text).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]/gu, "");
+function fxFrequency(track) {
+  const cues = track.cues;
+  const entry = fxSongWords.get(track);
+  if (entry?.cues === cues && entry.n === cues.length) return entry.map;
+  const map = new Map();
+  for (const cue of cues) for (const word of new Set(String(cue.text || "").split(/\s+/).map(fxKey).filter(Boolean))) map.set(word, (map.get(word) || 0) + 1);
+  fxSongWords.set(track, {cues, n: cues.length, map});
+  return map
+}
+const fxCjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+function fxWords(track, i, t0, t1) {
+  let lines = fxLines.get(track);
+  if (!lines) { lines = new Map(); fxLines.set(track, lines) }
+  const cue = track.cues[i], timed = track.wordCues?.[i];
+  const id = cue.text + "|" + t0.toFixed(3) + "|" + t1.toFixed(3) + "|" + (Array.isArray(timed) ? timed.length + ":" + timed[0]?.t : "");
+  const hit = lines.get(i);
+  if (hit?.id === id) return hit.words;
+  const times = karaokeTimes(track, i, t0, t1), words = [];
+  let n = 0;
+  for (const raw of String(cue.text || "").split(/\s+/).filter(Boolean)) {
+    const glyphs = Array.from(raw), chunks = [];
+    if (fxCjk.test(raw) && glyphs.length > 5) for (let k = 0; k < glyphs.length; k += 3) chunks.push(glyphs.slice(k, k + 3).join(""));
+    else chunks.push(raw);
+    for (const text of chunks) {
+      const count = (text.match(karaokeWord) || []).length;
+      const first = times[Math.min(n, times.length - 1)], last = times[Math.min(n + Math.max(0, count - 1), times.length - 1)];
+      words.push({text, t: first ? first.t : t0, e: last ? last.e : t1, score: 0, key: false});
+      n += count;
+    }
+  }
+  const freq = fxFrequency(track);
+  for (const w of words) {
+    const k = fxKey(w.text), letters = Array.from(k).length;
+    w.score = !k || fxStopWords.has(k) ? 0 : letters * (fxCjk.test(k) ? 2.2 : 1) + Math.min(6, 2.5 * ((freq.get(k) || 1) - 1));
+  }
+  const ranked = words.map((w, k) => [w.score, k]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
+  const picks = ranked.length ? [ranked[0][1]] : words.length ? [words.length - 1] : [];
+  if (words.length >= 7 && ranked[1] && Math.abs(ranked[1][1] - picks[0]) > 1) picks.push(ranked[1][1]);
+  for (const k of picks) words[k].key = true;
+  lines.set(i, {id, words});
+  return words
+}
+function fxState(track, t) {
+  const win = lyricWindow(track, t);
+  if (!win || !win.current?.text || t >= win.until) return null;
+  const words = fxWords(track, win.i, win.current.t, win.end);
+  if (!words.length) return null;
+  return {win, words, t, i: win.i, alpha: win.exit}
+}
+const fxEase = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3;
+const fxBack = p => { if (p <= 0) return 0; if (p >= 1) return 1; const k = 1.9; return 1 + (k + 1) * (p - 1) ** 3 + k * (p - 1) ** 2 };
+const fxHeavy = px => "900 " + px + "px \"DM Sans\", Arial, sans-serif";
+const fxBold = px => "700 " + px + "px \"DM Sans\", Arial, sans-serif";
+const fxSerif = px => "italic 400 " + px + "px \"Instrument Serif\", Georgia, serif";
+const fxUpper = text => fxCjk.test(text) ? text : text.toLocaleUpperCase();
+function fxFit(c, text, font, maxW, maxPx) {
+  c.font = font(100);
+  const width = c.measureText(text).width || 1;
+  return Math.max(4, Math.min(maxPx, 100 * maxW / width))
+}
+function fxColors(s) {
+  const ok = v => /^#[0-9a-f]{6}$/i.test(v || "");
+  return {ink: ok(s.fxInk) ? s.fxInk : ok(s.templateInk) ? s.templateInk : "#ffffff", key: ok(s.fxAccent) ? s.fxAccent : karaokeColor(s)}
+}
+function fxCentre(h, s) { return h * (s.fxPlace === "low" ? .74 : s.fxPlace === "high" ? .3 : .5) }
+function fxNoise(seed) { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+// Lay words out in centred rows; each item keeps x relative to the row centre.
+function fxRows(c, words, font, maxW, gap, upper) {
+  const rows = [];
+  let row = [], width = 0;
+  c.font = font;
+  for (const word of words) {
+    const text = upper ? fxUpper(word.text) : word.text, ww = c.measureText(text).width;
+    if (row.length && width + gap + ww > maxW) { rows.push({items: row, width}); row = []; width = 0 }
+    width += (row.length ? gap : 0) + ww; row.push({word, text, w: ww});
+  }
+  if (row.length) rows.push({items: row, width});
+  for (const r of rows) { let x = -r.width / 2; for (const it of r.items) { it.x = x; x += it.w + gap } }
+  return rows
+}
+
+function drawLyricFx(c, canvas, track, t, s, beat = 0) {
+  if (!track?.cues?.length) return;
+  const fx = fxState(track, t);
+  if (!fx) return;
+  const w = canvas.width, h = canvas.height;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  c.textBaseline = "middle"; c.textAlign = "left"; c.lineJoin = "round";
+  if ("letterSpacing" in c) c.letterSpacing = "0px";
+  const col = fxColors(s), u = Math.min(w, h) * clamp(finite(s.fxSize, 100), 50, 170) / 100;
+  try {
+    const mode = s.lyricMotion;
+    if (mode === "kinetic") fxKinetic(c, w, h, u, fx, s, col, beat);
+    else if (mode === "negative") fxNegative(c, w, h, u, fx, s, col, beat);
+    else if (mode === "neon3d") fxNeon(c, w, h, u, fx, s, col, beat, track);
+    else if (mode === "pop") fxPop(c, w, h, u, fx, s, col, beat);
+    else if (mode === "blur") fxBlur(c, w, h, u, fx, s, col);
+    else if (mode === "glitch") fxGlitch(c, w, h, u, fx, s, col, beat);
+  } finally { c.restore() }
+}
+
+// Key word huge and heavy, the rest of the phrase in a light italic around it.
+function fxKinetic(c, w, h, u, fx, s, col, beat) {
+  const {words, t} = fx, variant = fx.i % 3, cx = w / 2, cy = fxCentre(h, s), maxW = w * .86;
+  let k = words.findIndex(x => x.key); if (k < 0) k = words.length - 1;
+  const key = words[k], keyText = fxUpper(key.text);
+  const kpx = fxFit(c, keyText, fxHeavy, maxW, u * .36);
+  const spx = Math.max(u * .05, Math.min(u * .095, kpx * .34));
+  const before = words.slice(0, k), after = words.slice(k + 1);
+  c.shadowColor = "#00000059"; c.shadowBlur = u * .025; c.shadowOffsetY = u * .006;
+  c.font = fxHeavy(kpx);
+  if ("letterSpacing" in c) c.letterSpacing = (-kpx * .035) + "px";
+  const kw = c.measureText(keyText).width, p = clamp((t - key.t + .06) / .22, 0, 1);
+  const scale = (.72 + .28 * fxBack(p)) * (1 + beat * .035), tilt = variant === 1 ? -.045 : variant === 2 ? .03 : 0;
+  c.save(); c.translate(cx, cy); c.rotate(tilt); c.scale(scale, scale);
+  if (p < 1 || variant === 2) {
+    c.globalAlpha = fx.alpha * (variant === 2 ? 1 : .55 * (1 - p));
+    c.lineWidth = Math.max(1.5, kpx * .018); c.strokeStyle = variant === 2 ? col.key : col.ink;
+    c.strokeText(keyText, -kw / 2, 0);
+  }
+  if (variant !== 2 && p > 0) { c.globalAlpha = fx.alpha * fxEase(p); c.fillStyle = col.key; c.fillText(keyText, -kw / 2, 0) }
+  c.restore();
+  if ("letterSpacing" in c) c.letterSpacing = "0px";
+  const span = Math.min(kw * scale, maxW), wrap = Math.max(span, maxW * .7);
+  const group = (list, y, align, up) => {
+    if (!list.length) return;
+    const rows = fxRows(c, list, fxSerif(spx), wrap, spx * .26, false);
+    const first = up ? y - (rows.length - 1) * spx * 1.02 : y;
+    rows.forEach((row, r) => {
+      const left = align === "left" ? cx - span / 2 : align === "right" ? cx + span / 2 - row.width : cx - row.width / 2;
+      for (const it of row.items) {
+        const a = clamp((t - it.word.t + .1) / .26, 0, 1);
+        if (a <= 0) continue;
+        c.globalAlpha = fx.alpha * fxEase(a);
+        c.font = fxSerif(spx);
+        c.fillStyle = variant !== 2 && it.word.key ? col.key : col.ink;
+        c.fillText(it.text, left + it.x + row.width / 2, first + r * spx * 1.02 + (1 - fxEase(a)) * spx * .35);
+      }
+    });
+  };
+  group(before, cy - kpx * .5 - spx * .45, variant === 1 ? "right" : variant === 2 ? "center" : "left", true);
+  group(after, cy + kpx * .52 + spx * .55, variant === 1 ? "left" : variant === 2 ? "center" : "right", false);
+}
+
+// The word being sung fills the frame and inverts what is behind it.
+function fxNegative(c, w, h, u, fx, s, col, beat) {
+  const {words, t} = fx;
+  let n = 0;
+  for (let k = 0; k < words.length; k++) if (words[k].t - .04 <= t) n = k;
+  const word = words[n], text = fxUpper(word.text), since = Math.max(0, t - word.t + .04);
+  const px = fxFit(c, text, fxHeavy, w * .9, h * .62), cy = fxCentre(h, s);
+  c.save();
+  c.globalCompositeOperation = "difference";
+  c.globalAlpha = fx.alpha;
+  c.fillStyle = "#ffffff";
+  c.font = fxHeavy(px);
+  if ("letterSpacing" in c) c.letterSpacing = (-px * .04) + "px";
+  const tw = c.measureText(text).width, scale = 1 + .1 * Math.exp(-since * 12) + beat * .02;
+  c.translate(w / 2, cy); c.scale(scale, scale);
+  c.fillText(text, -tw / 2, px * .04);
+  c.restore();
+  const spx = Math.max(u * .034, Math.min(u * .05, w * .03));
+  const rows = fxRows(c, words, fxSerif(spx), w * .8, spx * .28, false);
+  const y0 = (s.fxPlace === "low" ? h * .2 : h * .86) - (rows.length - 1) * spx * .55;
+  c.font = fxSerif(spx);
+  c.shadowColor = "#0000008c"; c.shadowBlur = spx * .4;
+  rows.forEach((row, r) => { for (const it of row.items) {
+    c.globalAlpha = fx.alpha * (it.word.t - .04 <= t ? 1 : .45);
+    c.fillStyle = it.word === word ? col.key : col.ink;
+    c.fillText(it.text, w / 2 + it.x, y0 + r * spx * 1.1);
+  } });
+}
+
+// Neon lines on a plane tilted back in 3D, scrolling as the song goes.
+let fxPlane = null;
+function fxNeon(c, w, h, u, fx, s, col, beat, track) {
+  const {win} = fx, cues = track.cues, px = u * .11, lineH = px * 1.75;
+  const W = Math.ceil(w * 1.05), H = Math.ceil(lineH * 5.2);
+  if (!fxPlane) fxPlane = document.createElement("canvas");
+  if (fxPlane.width !== W || fxPlane.height !== H) { fxPlane.width = W; fxPlane.height = H }
+  const g = fxPlane.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  g.textBaseline = "middle"; g.textAlign = "center";
+  const shift = (1 - win.progress) * lineH, mid = H * .56;
+  for (let d = -2; d <= 2; d++) {
+    const cue = cues[win.i + d];
+    if (!cue?.text) continue;
+    const y = mid + d * lineH + shift, size = fxFit(g, cue.text, fxSerif, W * .86, px);
+    g.font = fxSerif(size);
+    if (d === 0) {
+      const glow = .8 + beat * .5;
+      g.globalAlpha = win.exit;
+      g.shadowColor = col.key; g.shadowBlur = size * .7 * glow; g.fillStyle = col.key; g.fillText(cue.text, W / 2, y);
+      g.shadowBlur = size * .3 * glow; g.fillText(cue.text, W / 2, y);
+      g.shadowBlur = size * .08; g.shadowColor = "#ffffff"; g.fillStyle = mixHex(col.key, "#ffffff", .78); g.fillText(cue.text, W / 2, y);
+    } else {
+      g.shadowBlur = 0; g.globalAlpha = (d < 0 ? .26 : .2) * (1 - Math.abs(d) * .3);
+      g.fillStyle = col.ink; g.fillText(cue.text, W / 2, y);
+    }
+  }
+  const tiltX = .78, sin = Math.sin(tiltX), cos = Math.cos(tiltX), focal = H * 1.3, strips = 110;
+  c.save(); c.translate(w / 2, fxCentre(h, s)); c.rotate(-.17);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  const place = y => { const yc = y - mid, z = -yc * sin, k = focal / (focal + z); return {y: yc * cos * k * 1.55, k} };
+  for (let j = 0; j < strips; j++) {
+    const y0 = H * j / strips, y1 = H * (j + 1) / strips, a = place(y0), b = place(y1), k = (a.k + b.k) / 2, dw = W * k;
+    c.drawImage(fxPlane, 0, y0, W, y1 - y0, -dw / 2, a.y, dw, Math.max(.5, b.y - a.y) + .6);
+  }
+  c.restore();
+}
+
+// Word-by-word caption: each word bounces in when sung, the current one in the accent colour.
+function fxPop(c, w, h, u, fx, s, col, beat) {
+  const {words, t} = fx, maxW = w * .84;
+  let px = u * .105, rows = fxRows(c, words, fxHeavy(px), maxW, px * .28, true);
+  while (rows.length > 3 && px > u * .05) { px *= .86; rows = fxRows(c, words, fxHeavy(px), maxW, px * .28, true) }
+  const lead = px * 1.08, y0 = fxCentre(h, s) - (rows.length - 1) * lead / 2;
+  c.font = fxHeavy(px); c.lineWidth = px * .16; c.strokeStyle = "#000000b3";
+  rows.forEach((row, r) => { for (const it of row.items) {
+    const a = clamp((t - it.word.t + .05) / .16, 0, 1);
+    if (a <= 0) continue;
+    const now = t >= it.word.t - .05 && t < it.word.e + .02;
+    const scale = (.4 + .6 * fxBack(a)) * (now ? 1.07 + beat * .04 : 1);
+    c.save(); c.translate(w / 2 + it.x + it.w / 2, y0 + r * lead); c.scale(scale, scale);
+    c.globalAlpha = fx.alpha;
+    c.strokeText(it.text, -it.w / 2, 0);
+    c.fillStyle = now ? col.key : col.ink; c.fillText(it.text, -it.w / 2, 0);
+    c.restore();
+  } });
+}
+
+// Words come into focus from a blur and rise softly; unsung words wait, dimmed.
+function fxBlur(c, w, h, u, fx, s, col) {
+  const {words, t} = fx, px = u * .078, font = fxBold(px), maxW = w * .8;
+  const rows = fxRows(c, words, font, maxW, px * .3, false), lead = px * 1.2;
+  const y0 = fxCentre(h, s) - (rows.length - 1) * lead / 2, filter = "filter" in c;
+  c.font = font;
+  rows.forEach((row, r) => { for (const it of row.items) {
+    const a = fxEase(clamp((t - it.word.t + .3) / .45, 0, 1)), blur = (1 - a) * px * .3;
+    if (filter) c.filter = blur > .4 ? "blur(" + blur.toFixed(1) + "px)" : "none";
+    c.globalAlpha = fx.alpha * (.18 + .82 * a);
+    c.fillStyle = it.word.key && a >= 1 ? col.key : col.ink;
+    c.fillText(it.text, w / 2 + it.x, y0 + r * lead + (1 - a) * px * .28);
+  } });
+  if (filter) c.filter = "none";
+}
+
+// RGB split and sliced displacement on the beat and on every new word.
+function fxGlitch(c, w, h, u, fx, s, col, beat) {
+  const {words, t} = fx, maxW = w * .86;
+  let px = u * .12, rows = fxRows(c, words, fxHeavy(px), maxW, px * .25, true);
+  while (rows.length > 3 && px > u * .045) { px *= .88; rows = fxRows(c, words, fxHeavy(px), maxW, px * .25, true) }
+  let onset = 0;
+  for (const word of words) { const d = t - word.t; if (d >= 0 && d < .12) onset = Math.max(onset, 1 - d / .12) }
+  const hit = Math.max(beat > .5 ? (beat - .5) * 2 : 0, onset), frame = Math.floor(t * 24);
+  const lead = px * 1.05, y0 = fxCentre(h, s) - (rows.length - 1) * lead / 2, off = u * .012 * hit;
+  const draw = (color, dx, dy, alpha) => {
+    c.globalAlpha = fx.alpha * alpha; c.fillStyle = color;
+    rows.forEach((row, r) => { for (const it of row.items) {
+      if (t < it.word.t - .05) continue;
+      c.fillText(it.text, w / 2 + it.x + dx, y0 + r * lead + dy);
+    } });
+  };
+  c.font = fxHeavy(px);
+  if (off > .5) {
+    c.save(); c.globalCompositeOperation = "lighter";
+    draw("#ff0040", -off, 0, .8); draw("#00e5ff", off, off * .3, .8); c.restore();
+  }
+  draw(col.ink, 0, 0, 1);
+  if (hit > .3) {
+    const top = y0 - lead, span = rows.length * lead + lead;
+    for (let k = 0; k < 4; k++) {
+      const y = Math.round(top + fxNoise(frame * 7 + k) * span), sh = Math.max(2, Math.round(px * (.08 + fxNoise(frame * 3 + k) * .25)));
+      const dx = (fxNoise(frame * 11 + k) - .5) * u * .06 * hit;
+      if (y < 0 || y + sh > h) continue;
+      c.globalAlpha = 1;
+      c.drawImage(c.canvas, 0, y, w, sh, dx, y, w, sh);
+    }
+  }
+  c.globalAlpha = fx.alpha;
+  rows.forEach((row, r) => { for (const it of row.items) {
+    if (t < it.word.t - .05 || t > it.word.e + .05) continue;
+    c.fillStyle = col.key; c.fillRect(w / 2 + it.x, y0 + r * lead + px * .5, it.w, Math.max(2, px * .06));
+  } });
+}
+
+// ---- Cinema bars that breathe with the beat ----
+// A smooth envelope: fast attack, slow release, read from the analysed bass curve (deterministic for export).
+function beatEnvelope(track, t) {
+  let env = 0;
+  for (let k = 0; k < 10; k++) env = Math.max(env, bassAt(track, t - k * .035) * Math.exp(-k * .035 / .2));
+  return env
+}
+function drawBeatBars(c, canvas, track, t, s) {
+  if (!s.barsOn) return;
+  const w = canvas.width, h = canvas.height, base = clamp(finite(s.barsSize, 8), 0, 30) / 100;
+  const amp = clamp(finite(s.barsBeat, 50), 0, 100) / 100, env = track ? beatEnvelope(track, t) : 0;
+  const color = /^#[0-9a-f]{6}$/i.test(s.barsColor || "") ? s.barsColor : "#000000";
+  const k = base + amp * .09 * smoothStep(env);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = color;
+  const sides = s.barsSides || "tb";
+  if (sides === "tb" || sides === "all") { const b = Math.round(h * k * .5); c.fillRect(0, 0, w, b); c.fillRect(0, h - b, w, b) }
+  if (sides === "lr" || sides === "all") { const b = Math.round(w * k * .5 * (sides === "all" ? h / w : 1)); c.fillRect(0, 0, b, h); c.fillRect(w - b, 0, b, h) }
+  c.restore();
+}
+
 const blendCanvas = document.createElement("canvas");
 
 function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   const c = canvas.getContext("2d", {alpha: false});
-  const a = atTime(t, seq);
+  discSpot = null;
+  const a = atTime(t, seq), fx = lyricFxOn(s), view = s;
+  if (fx) s = fxSceneSettings(view);
   if (!a) {
     drawScene(c, canvas, emptyTrack, 0, s, true)
   } else if (!a.prev) {
@@ -2867,39 +3210,138 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
       c.save(); c.globalAlpha = mix; c.drawImage(blendCanvas,0,0); c.restore()
     }
   }
-  const beat = s.particleBeat && a && s.particleKind !== "none" ? bassAt(a.now.track, t-a.now.start) : 0;
+  s = view;
+  const local = a ? t - a.now.start : 0;
+  if (fx && a) drawLyricFx(c, canvas, a.now.track, local, s, beatEnvelope(a.now.track, local));
+  const beat = s.particleBeat && a && s.particleKind !== "none" ? bassAt(a.now.track, local) : 0;
   drawParticles(c, canvas, t, s, beat);
-  if (s.signOn) drawSignature(c, canvas, s)
+  if (s.barsOn) drawBeatBars(c, canvas, a?.now.track, local, s);
+  if (s.signOn && !(s.signPos === "disc" && discSpot?.signed)) drawSignature(c, canvas, s)
 }
 
+// The signature is drawn into a white mask first; the plain style paints it,
+// the glass style turns it into a clear 3D lens over whatever is behind it.
+const signMaskCanvas = document.createElement("canvas"), signLens = document.createElement("canvas"), signRim = document.createElement("canvas");
+let signMaskKey = "";
+function signatureMask(s, image, text, font, iw, ih, tw, height, gap, glass) {
+  const pad = Math.ceil(font * .5), W = Math.max(2, Math.ceil(iw + gap + tw + pad * 2)), H = Math.max(2, Math.ceil(height + pad * 2));
+  const key = [W, H, text, font.toFixed(2), s.signImageId, iw.toFixed(1), glass].join("|");
+  if (key === signMaskKey) return {mask: signMaskCanvas, pad};
+  signMaskCanvas.width = W; signMaskCanvas.height = H;
+  const g = signMaskCanvas.getContext("2d");
+  g.clearRect(0, 0, W, H);
+  if (image) g.drawImage(image, pad, pad + (height - ih) / 2, iw, ih);
+  if (text) {
+    g.font = "italic " + font + "px Instrument Serif, Georgia, serif";
+    g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.fillStyle = g.strokeStyle = "#ffffff";
+    // Glass needs body: thicken the strokes so the bevel has room to catch the light.
+    if (glass) { g.lineWidth = font * .075; g.strokeText(text, pad + iw + gap, pad + height / 2, tw) }
+    g.fillText(text, pad + iw + gap, pad + height / 2, tw);
+  }
+  signMaskKey = key;
+  return {mask: signMaskCanvas, pad}
+}
+function signRims(mask, W, H, d, light) {
+  // Light rim on one side of each stroke, shade on the other: the shape seems to stand out.
+  if (signRim.width !== W || signRim.height !== H) { signRim.width = W; signRim.height = H }
+  const g = signRim.getContext("2d");
+  g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, W, H);
+  g.filter = "none"; g.drawImage(mask, 0, 0);
+  g.globalCompositeOperation = "source-in"; g.fillStyle = light ? "#ffffff" : "#000000"; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "destination-out";
+  g.drawImage(mask, light ? d : -d, light ? d : -d);
+  g.globalCompositeOperation = "source-over";
+  return signRim
+}
+// "On the disc": drawn while the disc itself is painted, so the sleeve covers it like the record.
+function discSignature(c, s) {
+  if (!s?.signOn || s.signPos !== "disc" || !discSpot) return;
+  drawSignature(c, c.canvas, s);
+  discSpot.signed = true;
+}
 function drawSignature(c, canvas, s) {
-  const w = canvas.width, h = canvas.height, unit = Math.min(w,h)*s.signSize/100;
+  const w = canvas.width, h = canvas.height, spot = s.signPos === "disc" ? discSpot : null;
+  const place = s.signPos === "disc" && !spot ? "center" : s.signPos;
+  const big = place === "center" ? 5.6 : place === "disc" ? 2.2 : 1;
+  const unit = Math.min(w,h)*s.signSize/100*big;
   const text = s.signKind === "image" ? "" : s.signText.trim();
   const image = s.signKind !== "text" && files.has(s.signImageId) ? getImage(s.signImageId) : null;
   const logo = canDraw(image);
   if (!text && !logo) return;
   c.save(); c.setTransform(1,0,0,1,0,0);
-  const font = unit*.044, mx = w*.045, my = h*.048, gap = text && logo ? unit*.014 : 0;
+  let font = unit*.044;
+  const mx = w*.045, my = h*.048, room = place === "disc" ? spot.r * 1.25 : place === "center" ? w * .8 : w - 2*mx;
   c.font = "italic "+font+"px Instrument Serif, Georgia, serif";
   let iw = 0, ih = 0;
   if (logo) {
-    const k = Math.min(w*.28/image.naturalWidth,unit*.24/image.naturalWidth,unit*.095/image.naturalHeight);
+    const k = Math.min(w*.28*big/image.naturalWidth,unit*.24/image.naturalWidth,unit*.095/image.naturalHeight);
     iw = image.naturalWidth*k; ih = image.naturalHeight*k
   }
-  const tw = text ? Math.min(c.measureText(text).width+font*.12,w-2*mx-iw-gap) : 0;
-  const width = iw+gap+tw, height = Math.max(ih,text ? font*1.25 : 0);
-  const px = s.signPos === "free" ? s.signX/100 : Number(s.signPos.endsWith("r"));
-  const py = s.signPos === "free" ? s.signY/100 : Number(s.signPos.startsWith("b"));
-  const x = mx+(w-2*mx-width)*px, y = my+(h-2*my-height)*py;
-  c.globalAlpha = s.signAlpha/100;
-  c.shadowColor = "#16121ce0"; c.shadowBlur = font*.13;
-  if (logo) c.drawImage(image,x,y+(height-ih)/2,iw,ih);
-  if (text) {
-    c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
-    c.lineWidth = Math.max(1,font*.058); c.strokeStyle = "#16121cbc";
-    c.strokeText(text,x+iw+gap,y+height/2,tw);
-    c.fillStyle = "#fff"; c.fillText(text,x+iw+gap,y+height/2,tw)
+  let gap = text && logo ? unit*.014 : 0;
+  let tw = text ? c.measureText(text).width+font*.12 : 0;
+  if (iw + gap + tw > room) {
+    const k = room / (iw + gap + tw);
+    font *= k; iw *= k; ih *= k; gap *= k; tw *= k;
   }
+  const width = iw+gap+tw, height = Math.max(ih,text ? font*1.25 : 0);
+  let x, y;
+  if (place === "disc") { x = spot.x - width / 2; y = spot.y - height / 2 }
+  else if (place === "center") { x = (w - width) / 2; y = (h - height) / 2 }
+  else {
+    const px = place === "free" ? s.signX/100 : Number(place.endsWith("r"));
+    const py = place === "free" ? s.signY/100 : Number(place.startsWith("b"));
+    x = mx+(w-2*mx-width)*px; y = my+(h-2*my-height)*py;
+  }
+  const glass = s.signStyle === "glass";
+  const {mask, pad} = signatureMask(s, logo ? image : null, text, font, iw, ih, tw, height, gap, glass);
+  const W = mask.width, H = mask.height, ox = Math.round(x - pad), oy = Math.round(y - pad);
+  if (place === "disc") { c.translate(spot.x, spot.y); c.rotate(spot.angle || 0); c.translate(-spot.x, -spot.y) }
+  c.globalAlpha = s.signAlpha/100;
+  if (!glass) {
+    c.shadowColor = "#16121ce0"; c.shadowBlur = font*.13;
+    if (logo) c.drawImage(image,x,y+(height-ih)/2,iw,ih);
+    if (text) {
+      c.font = "italic "+font+"px Instrument Serif, Georgia, serif";
+      c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
+      c.lineWidth = Math.max(1,font*.058); c.strokeStyle = "#16121cbc";
+      c.strokeText(text,x+iw+gap,y+height/2,tw);
+      c.fillStyle = "#fff"; c.fillText(text,x+iw+gap,y+height/2,tw)
+    }
+    c.restore(); return
+  }
+  // 1. Soft cast shadow below the glass.
+  c.save(); c.globalAlpha *= .5; c.shadowColor = "#000000a6"; c.shadowBlur = font * .2;
+  c.shadowOffsetX = 10000; c.shadowOffsetY = font * .07;
+  c.drawImage(mask, ox - 10000, oy); c.restore();
+  // 2. Lens: what is behind, magnified and slightly shifted, seen only through the shape.
+  if (signLens.width !== W || signLens.height !== H) { signLens.width = W; signLens.height = H }
+  const g = signLens.getContext("2d");
+  g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, W, H);
+  // Magnify around the shape's centre; on a disc, undo its turn so the lens stays true to the scene.
+  const zoom = 1.22, shift = font * .06, cx = ox + W / 2, cy = oy + H / 2;
+  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.filter = "saturate(1.25) brightness(1.08)";
+  g.translate(W / 2, H / 2); g.scale(zoom, zoom);
+  if (place === "disc") g.rotate(-(spot.angle || 0));
+  g.translate(-cx + shift, -cy + shift);
+  g.drawImage(canvas, 0, 0);
+  g.restore(); g.filter = "none";
+  const body = g.createLinearGradient(0, 0, 0, H);
+  body.addColorStop(0, "#ffffff2e"); body.addColorStop(.45, "#ffffff00"); body.addColorStop(1, "#ffffff14");
+  g.fillStyle = body; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "destination-in"; g.drawImage(mask, 0, 0);
+  g.globalCompositeOperation = "source-over";
+  c.drawImage(signLens, ox, oy);
+  // 3. Bevel: bright rim up-left, shaded rim down-right, then a thin specular line.
+  const d = Math.max(1, font * .024);
+  c.save(); c.filter = "blur(" + Math.max(.4, font * .007).toFixed(1) + "px)";
+  c.globalCompositeOperation = "multiply"; c.globalAlpha = s.signAlpha / 100 * .5;
+  c.drawImage(signRims(mask, W, H, d, false), ox, oy);
+  c.globalCompositeOperation = "screen"; c.globalAlpha = s.signAlpha / 100 * .75;
+  c.drawImage(signRims(mask, W, H, d, true), ox, oy);
+  c.filter = "none"; c.globalAlpha = s.signAlpha / 100;
+  c.drawImage(signRims(mask, W, H, Math.max(.6, d * .3), true), ox, oy);
+  c.restore();
   c.restore()
 }
 
@@ -7014,7 +7456,7 @@ $("applySize").onclick = () => {
   notify("Dimensions appliquées.")
 };
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleBeat",...particleRanges,"lyricsOn","lyricMotion","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signX","signY","signAlpha"];
+const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","fxAccent","fxInk","fxSize","fxPlace","barsOn","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signX","signY","signAlpha"];
 for (const id of montageInputs) {
   const node = $(id);
   node.addEventListener(["range","text","color"].includes(node.type) ? "input" : "change", () => {
@@ -7134,6 +7576,13 @@ function updateSettings() {
   $("alphaValue").value = s.signAlpha + " %";
   $("signSizeValue").value = s.signSize + " %";
   $("particleControls").hidden = s.particleKind === "none";
+  $("particleCustomField").hidden = s.particleColor !== "custom";
+  $("fxControls").hidden = !lyricFxModes.includes(s.lyricMotion);
+  $("fxAccent").value = s.fxAccent || karaokeColor(s);
+  $("fxInk").value = s.fxInk || s.templateInk || "#ffffff";
+  $("fxSizeValue").value = s.fxSize + " %";
+  $("barsControls").hidden = !s.barsOn;
+  $("barsSizeValue").value = s.barsSize + " %"; $("barsBeatValue").value = s.barsBeat + " %";
   for (const id of particleRanges) $(id+"Value").value = s[id]+" %";
   $("glowValue").value = s.glowPower + " %";
   $("discControls").hidden = s.layout !== "vinyl";
