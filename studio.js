@@ -107,7 +107,7 @@ const defaults = {
   customH: 1080,
   layout: "sleeve-player",
   backBlur:0,backGrain:0,backVeil:30,shakeOn:false,shakeAmount:22,shakeSpeed:1.1,shakeAngle:0,shakeBass:false,
-  templateAccent:"",templateInk:"",templateBack:"",discStyle:"auto",discColor:"",discLabel:"cover",templateArtist:"",templateTagline:"",showTemplateMeter:true,showTemplateProgress:true,
+  templateAccent:"",templateInk:"",templateBack:"",tintColor:"",tintAmount:0,discStyle:"auto",discSpeed:25,discColor:"",discLabel:"cover",templateArtist:"",templateTagline:"",showTemplateMeter:true,showTemplateProgress:true,
   thumbSource:"background",thumbTitle:"",thumbSub:"",thumbStyle:"editorial",thumbAlign:"left",thumbInk:"#ffffff",thumbX:6,thumbY:65,thumbSize:100,thumbResolution:"3840",thumbTime:0,thumbImageId:null,
   theme: "lavender",
   font: "serif",
@@ -1152,6 +1152,26 @@ function filmGrain(ctx,w,h,seconds,amount) {
   ctx.save();ctx.globalAlpha*=amount*.0045;ctx.fillStyle=ctx.createPattern(grainTile,"repeat");
   ctx.translate(-ox,-oy);ctx.fillRect(ox,oy,w,h);ctx.restore();
 }
+// One colour filter shared by every layout: it tints each picture (cover, background, disc) the same way.
+let paintTint=null;
+function mixHex(a,b,w) {
+  const k=clamp(w,0,1);let out="#";
+  for(let i=1;i<7;i+=2){const x=parseInt(a.slice(i,i+2),16),y=parseInt(b.slice(i,i+2),16);out+=Math.round(x+(y-x)*k).toString(16).padStart(2,"0")}
+  return out;
+}
+function tintFrom(s) {
+  const color=/^#[0-9a-f]{6}$/i.test(s?.tintColor||"")?s.tintColor:"",k=clamp(finite(s?.tintAmount,0)/100,0,1);
+  return color&&k>0?{color,k}:null;
+}
+function colorFilter(ctx,x,y,w,h,tint=paintTint,scale=1) {
+  if(!tint||!(w>0&&h>0)) return;
+  const k=tint.k*scale;
+  ctx.save();
+  ctx.fillStyle=tint.color;
+  ctx.globalCompositeOperation="color";ctx.globalAlpha*=Math.min(1,k*.92);ctx.fillRect(x,y,w,h);
+  ctx.globalCompositeOperation="soft-light";ctx.globalAlpha=Math.min(1,k*.45);ctx.fillRect(x,y,w,h);
+  ctx.restore();
+}
 function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   const drift=s.motion && frame.fit!=="contain";
   const clock=Math.max(0,t),zoom=drift ? 1.045+.032*Math.sin(clock/15) : 1;
@@ -1220,8 +1240,11 @@ var drawMusicTemplate = (() => {
 
   function palette(s) {
     const theme = typeof themes !== "undefined" ? themes[s.theme] : null;
-    const accent = hex(s.templateAccent) || hex(s.accent) || hex(theme?.swatch) || swatches[s.theme] || swatches.lavender;
-    const night = mix("#111419", hex(theme?.tint) || accent, .22);
+    const tint = typeof tintFrom === "function" ? tintFrom(s) : null;
+    const base = hex(s.accent) || hex(theme?.swatch) || swatches[s.theme] || swatches.lavender;
+    const accent = hex(s.templateAccent) || (tint ? mix(base, tint.color, Math.min(1, tint.k * 1.3)) : base);
+    const ground = hex(theme?.tint) || accent;
+    const night = mix("#111419", tint ? mix(ground, tint.color, tint.k) : ground, tint ? .22 + tint.k * .16 : .22);
     const paper = mix("#f6eedc", accent, .12);
     const ink = hex(s.templateInk) || (s.layout === "lyric-notebook" ? mix(night, "#342f28", .42) : "#fff8eb");
     const lightInk = luminance(ink) > .18;
@@ -1429,7 +1452,7 @@ var drawMusicTemplate = (() => {
     const index = !placeholder && Array.isArray(list) ? list.findIndex(item =>
       item === track || (track?.id != null && item?.id === track.id)) : -1;
     const tracks = index >= 0 ? list : track && !placeholder ? [track] : [];
-    const title = clean(track?.title) || (placeholder ? "Ton titre" : "Sans titre");
+    const title = clean(track?.title) || (placeholder ? "Moonlight" : "");
     const type = Object.hasOwn(fonts, s.templateType) ? s.templateType : Object.hasOwn(fonts, s.font) ? s.font :
       s.layout === "sleeve-player" ? "sans" : "serif";
     const duration = placeholder ? NaN : number(track?.duration, NaN);
@@ -1437,14 +1460,14 @@ var drawMusicTemplate = (() => {
     return {
       w, h, u: Math.min(w, h), wide: w >= h * 1.25, tall: h >= w * 1.38,
       track, s, t, title, type, family: fonts[type], duration, placeholder, tracks, index: Math.max(0, index),
-      artist: clean(track?.artist) || clean(s.templateArtist), projectTitle: clean(data?.title) || clean(host?.title),
+      artist: clean(track?.artist) || clean(s.templateArtist), projectTitle: "",
       tagline: clean(s.templateTagline), palette: palette(s), seed: trackSeed(track),
-      position: index >= 0 ? String(index + 1).padStart(2, "0") + " / " + String(list.length).padStart(2, "0") : "",
+      position: "",
       cover: userCover(track), frame: typeof frameFor === "function" ? frameFor(track, "cover") : track?.coverFrame || {},
       back: userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
-      angle: s.motion === false ? 0 : (Math.max(0, t) * .19) % tau,
+      angle: s.motion === false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
       reveal: clampTo(number(reveal, 1), 0, 1)
     };
   }
@@ -1541,7 +1564,11 @@ var drawMusicTemplate = (() => {
   }
 
   function discTone(d, style) {
-    return hex(d.s.discColor) || (style === "gold" ? "#d9b15c" : style === "black" ? d.palette.night : d.palette.accent);
+    const own = hex(d.s.discColor);
+    if (own) return own;
+    const base = style === "gold" ? "#d9b15c" : style === "black" ? d.palette.night : d.palette.accent;
+    const tint = typeof tintFrom === "function" ? tintFrom(d.s) : null;
+    return tint && style === "gold" ? mix(base, tint.color, tint.k * .85) : base;
   }
 
   function seeded(seed) {
@@ -1594,6 +1621,14 @@ var drawMusicTemplate = (() => {
       }
     }
     const lightBed = style !== "black" && style !== "picture" && luminance(tone) > .25;
+    // Micro-grooves: hundreds of hairlines with a little random density, like a real pressing.
+    const grain = seeded(.83 + luminance(tone));
+    for (let radius = .372; radius < .982; radius += .0021) {
+      c.beginPath(); c.arc(0, 0, radius, 0, tau);
+      const v = grain();
+      c.strokeStyle = lightBed ? (v > .5 ? "#00000012" : "#ffffff14") : (v > .5 ? "#00000038" : "#ffffff0d");
+      c.lineWidth = .0011; c.stroke();
+    }
     for (let i = 0; i < 61; i++) {
       const radius = .375 + i * .0101;
       c.beginPath(); c.arc(0, 0, radius, 0, tau);
@@ -1674,14 +1709,52 @@ var drawMusicTemplate = (() => {
       c.save(); c.beginPath(); c.arc(0, 0, r, 0, tau); c.clip();
       artwork(c, d, box(-r, -r, r * 2, r * 2)); c.restore();
     }
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
     if (surface) c.drawImage(surface, -r, -r, r * 2, r * 2); else pressing(c, 0, 0, r, p, style, tone);
     c.restore();
     sheen(c, cx, cy, r, p, style === "gold" ? .7 : 1);
+    bevel(c, cx, cy, r);
     const label = r * .323;
     if (style !== "picture") discLabel(c, d, cx, cy, r, label, tone);
-    circle(c, cx, cy, r * .022, "#c8bfaa");
-    circle(c, cx, cy, r * .015, "#151719");
-    circle(c, cx - r * .004, cy - r * .005, r * .004, "#faf5df");
+    labelShine(c, cx, cy, label);
+    spindle(c, cx, cy, r);
+  }
+
+  // Lit rim: a thin bright edge on the light side, a dark one opposite. Static, like the light source.
+  function bevel(c, cx, cy, r) {
+    c.save();
+    const rim = c.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    rim.addColorStop(0, "#ffffff6e"); rim.addColorStop(.45, "#ffffff10"); rim.addColorStop(.55, "#00000020"); rim.addColorStop(1, "#00000080");
+    c.beginPath(); c.arc(cx, cy, r * .994, 0, tau);
+    c.strokeStyle = rim; c.lineWidth = Math.max(.6, r * .012); c.stroke();
+    c.beginPath(); c.arc(cx, cy, r * .372, 0, tau);
+    c.strokeStyle = "#ffffff1c"; c.lineWidth = Math.max(.5, r * .004); c.stroke();
+    c.restore();
+  }
+
+  // Soft dome light over the centre label, so a flat cover reads as printed paper on the disc.
+  function labelShine(c, cx, cy, radius) {
+    c.save();
+    c.beginPath(); c.arc(cx, cy, radius, 0, tau); c.clip();
+    const dome = c.createRadialGradient(cx - radius * .45, cy - radius * .5, radius * .05, cx, cy, radius * 1.05);
+    dome.addColorStop(0, "#ffffff3a"); dome.addColorStop(.5, "#ffffff08"); dome.addColorStop(1, "#00000030");
+    c.fillStyle = dome; c.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    c.restore();
+    c.beginPath(); c.arc(cx, cy, radius, 0, tau);
+    c.strokeStyle = "#0000004d"; c.lineWidth = Math.max(.6, radius * .012); c.stroke();
+  }
+
+  // Chrome centre spindle.
+  function spindle(c, cx, cy, r) {
+    const k = r * .024;
+    c.save();
+    c.shadowColor = "#00000066"; c.shadowBlur = k * .8; c.shadowOffsetY = k * .25;
+    const metal = c.createRadialGradient(cx - k * .35, cy - k * .4, k * .05, cx, cy, k);
+    metal.addColorStop(0, "#ffffff"); metal.addColorStop(.35, "#d9dbe0"); metal.addColorStop(.75, "#8b8f98"); metal.addColorStop(1, "#4b4e55");
+    circle(c, cx, cy, k, metal);
+    c.restore();
+    circle(c, cx, cy, k * .42, "#1a1b1f");
+    circle(c, cx - k * .14, cy - k * .16, k * .13, "#ffffffb0");
   }
 
   function jacket(c, d, area) {
@@ -1815,9 +1888,7 @@ var drawMusicTemplate = (() => {
   }
 
   function trackHeading(d) {
-    if (d.tagline) return d.tagline;
-    if (d.placeholder) return "Aperçu du style";
-    return d.position ? "PISTE  " + d.position : "";
+    return d.tagline || "";
   }
 
   function hasCueArea(d) {
@@ -1862,7 +1933,7 @@ var drawMusicTemplate = (() => {
         {size: u * .020, family: fonts.mono, color: p.ink, align: "right", centerY: true});
       line(c, x, headY + hh * 1.20, x + headW, headY + hh * 1.20, p.ink + "78", u * .0016);
     }
-    titleStack(c, d, box(x, top, width, bodyEnd - top - lyricH), "film", d.tagline || (d.placeholder ? "Aperçu du style" : ""));
+    titleStack(c, d, box(x, top, width, bodyEnd - top - lyricH), "film", d.tagline || "");
     activeText(c, d, box(x, bodyEnd - lyricH, width, lyricH), "film");
     transport(c, d, box(x, bottom - controls, width, controls));
   }
@@ -1949,7 +2020,7 @@ var drawMusicTemplate = (() => {
       }
       write(c, String(index + 1).padStart(2, "0"), box(area.x + pad, y, serialW - pad, step),
         {size: small, family: fonts.mono, color: p.ink, centerY: true});
-      write(c, clean(item?.title) || "Sans titre", box(area.x + serialW, y, area.w - serialW - clockW - pad, step),
+      write(c, clean(item?.title) || "", box(area.x + serialW, y, area.w - serialW - clockW - pad, step),
         {size: Math.min(u * .032, step * .62), family: d.family, style: current ? "600" : "400", color: p.ink, centerY: true});
       if (clockW) write(c, formatTime(number(item?.duration, NaN)), box(area.x + area.w - clockW, y, clockW - pad, step),
         {size: small, family: fonts.mono, color: p.ink, align: "right", centerY: true});
@@ -1970,10 +2041,7 @@ var drawMusicTemplate = (() => {
     const body = box(x, sectionY + captionH, width, end - sectionY - captionH - u * .012);
     paperPage(c, d, a, x, sectionY, end, Math.min(u * .059, a.h * .088));
     titleStack(c, d, box(x, top, width, sectionY - top - u * .013), "book", trackHeading(d));
-    if (d.lyric || d.tracks.length) {
-      write(c, d.lyric ? "PAROLES" : "PISTES", box(x, sectionY, width, captionH),
-        {size: u * .019, family: fonts.mono, style: "600", color: d.palette.mark, centerY: true});
-    }
+    line(c, x, sectionY + captionH * .5, x + width * .18, sectionY + captionH * .5, alpha(d.palette.mark, .55), u * .0022);
     if (d.lyric) activeText(c, d, body, "book"); else trackList(c, d, body);
     transport(c, d, box(x, end, width, footerH));
   }
@@ -2126,10 +2194,8 @@ var drawMusicTemplate = (() => {
     icons.chevron(c, x + s * .35, y, s * .62, d.ui.ink);
     icons.dots(c, right - s * .35, y, s * .9, d.ui.ink);
     const width = (right - x) - s * 3;
-    label(c, d.tagline || "LECTURE DEPUIS LA PLAYLIST", (x + right) / 2, y - s * .34,
-      {size: s * .36, style: "600", spacing: s * .03, color: alpha(d.ui.ink, .8), max: width, family});
-    label(c, d.projectTitle || (d.placeholder ? "Ma playlist" : "Ma playlist"), (x + right) / 2, y + s * .2,
-      {size: s * .44, style: "700", color: d.ui.ink, max: width, family});
+    if (d.tagline) label(c, d.tagline, (x + right) / 2, y - s * .06,
+      {size: s * .4, style: "600", spacing: s * .03, color: alpha(d.ui.ink, .8), max: width, family});
   }
 
   function streamCover(c, d, x, y, size) {
@@ -2180,7 +2246,8 @@ var drawMusicTemplate = (() => {
   }
 
   function streamPlayer(c, d) {
-    const {w, h, wide} = d, chosen = hex(d.s.templateBack), tint = chosen || coverTint(d);
+    const filter = typeof tintFrom === "function" ? tintFrom(d.s) : null;
+    const {w, h, wide} = d, chosen = hex(d.s.templateBack), tint = chosen || (filter ? mix(coverTint(d), filter.color, filter.k) : coverTint(d));
     const top = chosen || shade(tint, .25, .40), bottom = chosen ? mix(chosen, luminance(chosen) > .45 ? "#d8d4dc" : "#0e0e10", .7) : mix(shade(tint, .08, .14), "#121212", .55);
     const ink = hex(d.s.templateInk) || (luminance(top) > .45 ? "#151417" : "#ffffff");
     d.ui = {ink, top, accent: hex(d.s.templateAccent) || ink, dark: luminance(ink) < .3};
@@ -2216,7 +2283,7 @@ var drawMusicTemplate = (() => {
     const titleY = coverY + size + S * .055, plusR = S * .036;
     write(c, d.title, box(x0 + m, titleY, inner - plusR * 3, S * .075),
       {size: S * .062, min: S * .042, family, style: "700", color: d.ui.ink, centerY: true});
-    write(c, d.artist || (d.placeholder ? "Artiste" : ""), box(x0 + m, titleY + S * .075, inner - plusR * 3, S * .05),
+    write(c, d.artist || "", box(x0 + m, titleY + S * .075, inner - plusR * 3, S * .05),
       {size: S * .04, family, style: "500", color: alpha(d.ui.ink, .7), centerY: true});
     icons.plus(c, x0 + S - m - plusR, titleY + S * .062, plusR, alpha(d.ui.ink, .85));
     const barY = titleY + S * .19;
@@ -2228,13 +2295,12 @@ var drawMusicTemplate = (() => {
     if (cardH < S * .12) return;
     const card = shade(tint, .3, .46, .35, .8);
     roundRect(c, x0 + m * .7, cardY, S - m * 1.4, cardH, S * .035); c.fillStyle = card; c.fill();
-    label(c, "Paroles", x0 + m * 1.25, cardY + S * .055, {size: S * .036, style: "700", align: "left", color: d.ui.ink, family});
-    streamLyrics(c, d, box(x0 + m * 1.25, cardY + S * .1, S - m * 2.5, cardH - S * .13), card, family, S * .056);
+    streamLyrics(c, d, box(x0 + m * 1.25, cardY + S * .05, S - m * 2.5, cardH - S * .08), card, family, S * .056);
   }
 
   // Airy layouts: white haze over the owner's artwork, vinyl on the left edge.
   function airyBackdrop(c, d, w, h, crystal) {
-    const p = d.palette, chosen = hex(d.s.templateBack), base = chosen || mix("#fbfafc", p.accent, .045);
+    const p = d.palette, chosen = hex(d.s.templateBack), base = chosen || mix("#fbfafc", p.accent, .045 + (typeof tintFrom === "function" ? tintFrom(d.s)?.k || 0 : 0) * .14);
     c.fillStyle = base; c.fillRect(0, 0, w, h);
     const image = d.back || d.cover;
     c.save();
@@ -2273,7 +2339,7 @@ var drawMusicTemplate = (() => {
     circle(c, cx, cy, r, "#ffffff26"); c.restore();
     c.save(); c.beginPath(); c.arc(cx, cy, r, 0, tau); c.clip();
     const body = c.createRadialGradient(cx - r * .25, cy - r * .3, r * .1, cx, cy, r);
-    const glass = hex(d.s.discColor);
+    const glass = hex(d.s.discColor) || (typeof tintFrom === "function" ? tintFrom(d.s)?.color : "") || "";
     body.addColorStop(0, "#ffffff66"); body.addColorStop(.6, glass ? alpha(mix(glass, "#ffffff", .55), .35) : "#f2f4fa3d");
     body.addColorStop(1, glass ? alpha(mix(glass, "#ffffff", .25), .45) : "#e4e8f266");
     c.fillStyle = body; c.fillRect(cx - r, cy - r, r * 2, r * 2);
@@ -2430,45 +2496,6 @@ var drawMusicTemplate = (() => {
   }
 })();
 
-const recordArt = document.createElement("canvas");
-recordArt.width = recordArt.height = 2048;
-(function paintRecord() {
-  const c = recordArt.getContext("2d");
-  c.scale(2048 / 900, 2048 / 900);
-  c.translate(450, 450);
-  c.beginPath();
-  c.arc(0, 0, 448, 0, Math.PI * 2);
-  c.clip();
-  const g = c.createRadialGradient(-55, -86, 5, 0, 0, 470);
-  g.addColorStop(0, "#514858");
-  g.addColorStop(.38, "#16131c");
-  g.addColorStop(.72, "#34303a");
-  g.addColorStop(1, "#141218");
-  c.fillStyle = g;
-  c.fillRect(-450, -450, 900, 900);
-  for (let r = 151;r < 449;r += 2.8) {
-    c.strokeStyle = r % 7 < 3 ? "rgba(233,219,251,.23)" : "rgba(0,0,0,.62)";
-    c.lineWidth = .9;
-    c.beginPath();
-    c.arc(0, 0, r, 0, Math.PI * 2);
-    c.stroke()
-  }
-  if (c.createConicGradient) {
-    const s = c.createConicGradient(-.36, 0, 0);
-    for (const [v, col] of [[0, "#14111a00"], [.11, "#aaa4b92b"], [.2, "#15101c00"], [.44, "#00000055"], [.58, "#e1d2de36"], [.7, "#100e1900"], [1, "#100e1900"]]) s.addColorStop(v, col);
-    c.fillStyle = s;
-    c.fillRect(-450, -450, 900, 900)
-  }
-  c.fillStyle = "#a58da8";
-  c.beginPath();
-  c.arc(0, 0, 145, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#1d1921";
-  c.beginPath();
-  c.arc(0, 0, 12, 0, Math.PI * 2);
-  c.fill()
-})();
-
 function canDraw(img) {
   return img && ((img.naturalWidth && img.complete) || img instanceof HTMLCanvasElement)
 }
@@ -2491,7 +2518,10 @@ function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom
   const p = imagePlacement(img.naturalWidth || img.width, img.naturalHeight || img.height, w, h, frame, zoom);
   c.save();
   c.beginPath(); c.rect(x,y,w,h); c.clip();
-  c.drawImage(img, x+(w-p.width)*pan+p.travelX*frame.x/100, y+(h-p.height)*tilt+p.travelY*frame.y/100, p.width,p.height);
+  const dx=x+(w-p.width)*pan+p.travelX*frame.x/100, dy=y+(h-p.height)*tilt+p.travelY*frame.y/100;
+  c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";
+  c.drawImage(img, dx, dy, p.width,p.height);
+  if(paintTint) colorFilter(c,Math.max(x,dx),Math.max(y,dy),Math.min(x+w,dx+p.width)-Math.max(x,dx),Math.min(y+h,dy+p.height)-Math.max(y,dy));
   c.restore()
 }
 
@@ -2592,7 +2622,7 @@ function multiText(c, text, x, y, maxW, lines, leading) {
   rows.forEach((s, i) => c.fillText(s, x, y + i * leading));
   return rows.length * leading
 }
-const emptyTrack = {title: "Crépuscule", artist: "", duration: 1, cues: [], coverId: null, backId: null};
+const emptyTrack = {title: "Moonlight", artist: "", duration: 1, cues: [], coverId: null, backId: null};
 
 // A line finishes entering exactly when its first word is sung, and stays a moment after
 // its last word so the eye can follow. Word highlights use the true singing time.
@@ -2633,8 +2663,9 @@ function karaokeReach(c, row, words, cursor, t) {
   return reach
 }
 function karaokeColor(s) {
-  const accent = /^#[0-9a-f]{6}$/i.test(s.templateAccent) ? s.templateAccent : (themes[s.theme] || themes.lavender).swatch;
-  return accent
+  if (/^#[0-9a-f]{6}$/i.test(s.templateAccent)) return s.templateAccent;
+  const base = (themes[s.theme] || themes.lavender).swatch, tint = tintFrom(s);
+  return tint ? mixHex(base, tint.color, Math.min(1, tint.k*1.3)) : base
 }
 
 function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
@@ -2715,11 +2746,15 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
 
 const templateLayouts=["sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
+  const before=paintTint;paintTint=tintFrom(s);
+  try { drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) } finally { paintTint=before }
+}
+function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   const scale = Math.min(canvas.width, canvas.height) / 720, w = canvas.width / scale, h = canvas.height / scale, wide = w / h > 1.3, vertical = h > w * 1.1;
   ctx.save();
   ctx.scale(scale, scale);
   const cover = getImage(track.coverId), bg = getImage(track.backId || track.coverId), theme = themes[s.theme] || themes.lavender;
-  const ground = /^#[0-9a-f]{6}$/i.test(s.templateBack) ? s.templateBack : theme.tint;
+  const ground = /^#[0-9a-f]{6}$/i.test(s.templateBack) ? s.templateBack : paintTint ? mixHex(theme.tint, paintTint.color, paintTint.k*.8) : theme.tint;
   ctx.fillStyle = ground;
   ctx.fillRect(0, 0, w, h);
   const movement = s.motion ? Math.max(0, t) : 0;
@@ -2770,24 +2805,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
     ctx.fillStyle = s.discStyle === "crystal" ? "#ffffff30" : "#17141d";
     ctx.fill();
     ctx.restore();
-    if (s.discStyle && s.discStyle !== "auto") drawMusicTemplate.disc(ctx, w, h, track, t, s, cx, cy, r);
-    else {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(s.motion ? movement * .22 : 0);
-      ctx.drawImage(recordArt, -r, -r, r * 2, r * 2);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, r * .31, 0, Math.PI * 2);
-      ctx.clip();
-      coverDraw(ctx, cover, -r * .31, -r * .31, r * .62, r * .62, coverFrame);
-      ctx.restore();
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(1.7, r * .018), 0, Math.PI * 2);
-      ctx.fillStyle = "#16131a";
-      ctx.fill();
-      ctx.restore()
-    }
+    drawMusicTemplate.disc(ctx, w, h, track, t, s, cx, cy, r);
     if (s.discTitleOn) drawDiscTitle(ctx,track.title,cx,cy,r);
     ctx.save();
     ctx.shadowBlur = size * .075;
@@ -2808,11 +2826,6 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   const titleSize = left ? 63 : vinyl ? (vertical ? 65 : 55) : 74;
   const withLyrics = s.lyricsOn && track.cues.length > 0;
   let y = left ? h * (withLyrics ? .32 : .382) : vinyl ? h*(vertical ? .59 : withLyrics ? .56 : .65) : h*(withLyrics ? .32 : .43);
-  if (placeholder) {
-    ctx.fillStyle = "#e0d2df";
-    ctx.font = "500 15px DM Sans,Arial,sans-serif";
-    ctx.fillText("APERÇU DU STYLE", tx, y - 36)
-  }
   const ink = /^#[0-9a-f]{6}$/i.test(s.templateInk) ? s.templateInk : "#fff9f6";
   ctx.shadowColor = "#17101d8a";
   ctx.shadowBlur = 6;
@@ -3024,7 +3037,7 @@ const studioLayouts=[
   ["caption-film","Film sous-titré"],["vinyl","Vinyle classique"],["full","Plein écran"],["type","Texte centré"]
 ];
 const visualRanges={
-  backBlur:[0,28," px"],backGrain:[0,100," %"],backVeil:[0,100," %"],
+  backBlur:[0,28," px"],backGrain:[0,100," %"],backVeil:[0,100," %"],tintAmount:[0,100," %"],discSpeed:[0,100," %"],
   shakeAmount:[0,100," %"],shakeSpeed:[.3,12," Hz"],shakeAngle:[-180,180,"°"],
   thumbX:[0,100," %"],thumbY:[0,100," %"],thumbSize:[45,155," %"]
 };
@@ -3032,7 +3045,7 @@ const visualKeys=["discStyle","discLabel","showTemplateMeter","showTemplateProgr
 function cleanVisualSettings(s) {
   if(!studioLayouts.some(([id])=>id===s.layout)) s.layout="vinyl";
   for(const [key,[min,max]] of Object.entries(visualRanges)) s[key]=clamp(finite(s[key],defaults[key]),min,max);
-  for(const key of ["templateAccent","templateInk","templateBack","discColor"]) if(!/^#[a-f\d]{6}$/i.test(s[key])) s[key]="";
+  for(const key of ["templateAccent","templateInk","templateBack","discColor","tintColor"]) if(!/^#[a-f\d]{6}$/i.test(s[key])) s[key]="";
   if(!["auto","black","color","crystal","marble","picture","gold","glitter"].includes(s.discStyle)) s.discStyle="auto";
   if(!["cover","color"].includes(s.discLabel)) s.discLabel="cover";
   if(!/^#[a-f\d]{6}$/i.test(s.thumbInk)) s.thumbInk="#ffffff";
@@ -3098,13 +3111,13 @@ function refreshGallery(s) {
       gallery.append(b);
     }
   }
-  const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.discStyle,s.discColor,s.discLabel,s.font].join("|");
+  const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font].join("|");
   for(const b of gallery.children) {
     b.setAttribute("aria-pressed",b.dataset.layout===s.layout);
     if(key===galleryKey || $("panel-style").hidden) continue;
     const c=b.firstChild;
     const sample={...emptyTrack,title:"Luna",artist:"Hime Studio",duration:180,cues:[{t:0,text:"Un soir de lune"},{t:80,text:"Une lumière au loin"}]};
-    drawScene(c.getContext("2d"),c,sample,62,{...defaults,theme:s.theme,templateInk:s.templateInk,templateAccent:s.templateAccent,templateBack:s.templateBack,discStyle:s.discStyle,discColor:s.discColor,discLabel:s.discLabel,font:s.font,layout:b.dataset.layout},false);
+    drawScene(c.getContext("2d"),c,sample,62,{...defaults,theme:s.theme,templateInk:s.templateInk,templateAccent:s.templateAccent,templateBack:s.templateBack,tintColor:s.tintColor,tintAmount:s.tintAmount,discStyle:s.discStyle,discColor:s.discColor,discLabel:s.discLabel,font:s.font,layout:b.dataset.layout},false);
   }
   if(!$("panel-style").hidden) galleryKey=key;
 }
@@ -3120,6 +3133,7 @@ function refreshVisualEditor() {
   $("templateInk").value=s.templateInk||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#2d2932":"#fff9f1");
   $("templateBack").value=s.templateBack||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#fbfafc":themes[s.theme].tint);
   $("discColor").value=s.discColor||themes[s.theme].swatch;
+  $("tintColor").value=s.tintColor||themes[s.theme].swatch;
   $("discBox").hidden=!["vinyl","sleeve-player","cinema-disc","vinyl-airy","vinyl-crystal"].includes(s.layout);
   $("discColorField").hidden=s.discStyle==="picture";
   $("shakeControls").hidden=!s.shakeOn;
@@ -3147,8 +3161,14 @@ function bindVisualEditor() {
     if(["auto","black","picture"].includes(s.discStyle))s.discStyle="color";
     dirty();refreshVisualEditor();previewFrame()
   };
-  $("templateColorsReset").onclick=()=>{Object.assign(project.settings,{templateAccent:"",templateInk:"",templateBack:""});dirty();refreshVisualEditor();previewFrame()};
-  $("discReset").onclick=()=>{Object.assign(project.settings,{discStyle:"auto",discColor:"",discLabel:"cover"});dirty();refreshVisualEditor();previewFrame()};
+  $("tintColor").oninput=e=>{
+    const s=project.settings;s.tintColor=e.target.value;
+    if(!(s.tintAmount>0))s.tintAmount=55;
+    dirty();refreshVisualEditor();previewFrame()
+  };
+  $("tintAmount").addEventListener("input",()=>{const s=project.settings;if(!s.tintColor&&s.tintAmount>0){s.tintColor=$("tintColor").value;dirty();previewFrame()}});
+  $("templateColorsReset").onclick=()=>{Object.assign(project.settings,{templateAccent:"",templateInk:"",templateBack:"",tintColor:"",tintAmount:0});dirty();refreshVisualEditor();previewFrame()};
+  $("discReset").onclick=()=>{Object.assign(project.settings,{discStyle:"auto",discColor:"",discLabel:"cover",discSpeed:25});dirty();refreshVisualEditor();previewFrame()};
   for(const b of document.querySelectorAll("[data-shake]")) b.onclick=()=>{
     const gentle=b.dataset.shake==="gentle";
     Object.assign(project.settings,{shakeOn:true,shakeAmount:gentle?22:76,shakeSpeed:gentle?1.1:5.8});
