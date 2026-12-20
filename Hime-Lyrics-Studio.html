@@ -263,7 +263,7 @@
 <h3 class="media-heading"><i data-i="music"></i>Sons <span id="audioCount" class="counter">0</span></h3>
 <div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Audio et paroles du même nom</small></button></div>
 <button class="folderlink" id="pickAudioFolder"><i data-i="folderOpen"></i>Choisir un dossier de sons</button>
-<button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Changer la voix</button>
+<button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
 <div class="listhead"><h3>Ordre de lecture</h3><span id="trackCountDetail"></span></div>
 <div id="tracks" class="media-list"></div>
 <div id="emptyTracks" class="empty"><i data-i="queue"></i><strong>La playlist est vide</strong><span>Ajoute un son pour commencer.</span><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button></div>
@@ -301,19 +301,22 @@
 <div class="toolrow"><button id="pickLyrics" class="btn small"><i data-i="upload"></i>Importer des paroles</button><select id="language" aria-label="Langue des paroles"><option value="auto">Langue automatique</option><option value="fr">Français</option><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="es">Espagnol</option><option value="other">Autre langue</option></select></div><p id="syncStatus" role="status" class="hint"></p>
 <details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details></div>
 </div>
-<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Modèles vidéo</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement léger</label></div><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div><div hidden><label class="field" >Composition<select id="layout"><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold" ><summary>Couleurs et typographie</summary><div class="fold-body"><div class="two-fields"><label class="field" >Typographie<select id="font"><option value="serif">Éditoriale · Serif</option><option value="sans">Minimaliste · Sans serif</option><option value="mono">Studio · Monospace</option></select></label><label class="field" >Taille des paroles<span class="inline-range"><input id="textSize" type="range" min="65" max="150" step="5"><output id="textSizeValue" for="textSize"></output></span></label></div><div class="two-fields"><div class="field">Palette<div id="swatches" class="swatches"></div></div></div><div id="templateDetails"><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div><div class="two-fields"><label class="field" >Artiste par défaut<input id="templateArtist" type="text" maxlength="120" placeholder="Si le morceau n’en indique pas"></label><label class="field" >Texte secondaire<input id="templateTagline" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="toolrow"><label class="switch-label" id="meterField"><input id="showTemplateMeter" type="checkbox"><span class="switch"></span>Spectre audio</label><label class="switch-label" ><input id="showTemplateProgress" type="checkbox"><span class="switch"></span>Barre de lecture</label></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div>
+<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Modèles vidéo</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement léger</label></div><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div><div hidden><label class="field" >Composition<select id="layout"><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold" ><summary>Couleurs et typographie</summary><div class="fold-body"><div class="two-fields"><label class="field" >Typographie<select id="font"><option value="serif">Éditoriale · Serif</option><option value="sans">Minimaliste · Sans serif</option><option value="mono">Studio · Monospace</option></select></label><label class="field" >Taille des paroles<span class="inline-range"><input id="textSize" type="range" min="65" max="150" step="5"><output id="textSizeValue" for="textSize"></output></span></label></div><div class="two-fields"><div class="field">Palette<div id="swatches" class="swatches"></div></div></div><div id="templateDetails"><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div><div class="two-fields"><label class="field" >Artiste par défaut<input id="templateArtist" type="text" maxlength="120" placeholder="Si le morceau n’en indique pas"></label><label class="field" >Texte secondaire<input id="templateTagline" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="toolrow"><label class="switch-label" id="meterField"><input id="showTemplateMeter" type="checkbox"><span class="switch"></span>Spectre audio</label><label class="switch-label" ><input id="showTemplateProgress" type="checkbox"><span class="switch"></span>Barre de lecture</label></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div>
 </div></details><details class="fold" ><summary>Image et texture</summary><div class="fold-body"><div class="toolrow"><button id="coverCurrent" class="btn small"><i data-i="imagePlus"></i>Pochette du morceau</button><button id="backCurrent" class="btn small"><i data-i="image"></i>Fond du morceau</button><button id="clearArt" class="textbtn">Retirer ses images</button></div>
 <div class="two-fields"><label class="field" >Flou du fond<span class="inline-range"><input id="backBlur" type="range" min="0" max="28" step="1"><output id="backBlurValue" for="backBlur"></output></span></label><label class="field" >Grain argentique<span class="inline-range"><input id="backGrain" type="range" min="0" max="100" step="1"><output id="backGrainValue" for="backGrain"></output></span></label><label class="field" >Voile de couleur<span class="inline-range"><input id="backVeil" type="range" min="0" max="100" step="1"><output id="backVeilValue" for="backVeil"></output></span></label></div></div></details><details class="fold" ><summary>Secousse et basses</summary><div class="fold-body"><label class="switch-label" ><input id="shakeOn" type="checkbox"><span class="switch"></span>Animer l’arrière-plan</label><div id="shakeControls"><div class="toolrow"><button class="btn small" type="button" data-shake="gentle">Doux</button><button class="btn small" type="button" data-shake="hard">Énergique</button><label class="switch-label" ><input id="shakeBass" type="checkbox"><span class="switch"></span>Suivre les basses</label></div><div class="two-fields"><label class="field" >Amplitude<span class="inline-range"><input id="shakeAmount" type="range" min="0" max="100" step="1"><output id="shakeAmountValue" for="shakeAmount"></output></span></label><label class="field" >Vitesse<span class="inline-range"><input id="shakeSpeed" type="range" min="0.3" max="12" step="0.1"><output id="shakeSpeedValue" for="shakeSpeed"></output></span></label><label class="field" >Direction · 0° horizontal, 90° vertical<span class="inline-range"><input id="shakeAngle" type="range" min="-180" max="180" step="1"><output id="shakeAngleValue" for="shakeAngle"></output></span></label></div></div></div></details><details class="fold" id="pointDetails" ><summary>Animer des points de l’image</summary><div class="fold-body"><p class="hint" id="pinStatus" role="status"></p><canvas id="pinCanvas" width="800" height="420" tabindex="0" aria-label="Image à animer. Clique pour placer le départ puis l’arrivée. Au clavier, Entrée place le point au centre, puis règle ses coordonnées."></canvas><div class="toolrow"><button type="button" class="btn small" id="pinAdd">Ajouter un point</button><button type="button" class="btn small" id="pinCancel">Annuler le point</button><button type="button" class="btn small" id="pinPlay">Voir la boucle</button></div><div class="two-fields"><label class="field" >Point sélectionné<select id="pinChoice"></select></label><div class="toolrow"><button type="button" class="btn small" id="pinDelete">Retirer ce point</button></div></div><div id="pinValues"><div class="two-fields"><label class="field" >Rayon de la zone<span class="inline-range"><input id="pinRadius" type="range" min="1" max="32" step="0.5"><output id="pinRadiusValue" for="pinRadius"></output></span></label><label class="field" >Intensité<span class="inline-range"><input id="pinStrength" type="range" min="0" max="150" step="1"><output id="pinStrengthValue" for="pinStrength"></output></span></label><label class="field" >Durée de l’aller-retour<span class="inline-range"><input id="pinDuration" type="range" min="0.3" max="12" step="0.1"><output id="pinDurationValue" for="pinDuration"></output></span></label><label class="field" >Pause entre deux mouvements<span class="inline-range"><input id="pinRest" type="range" min="0" max="20" step="0.1"><output id="pinRestValue" for="pinRest"></output></span></label></div><details class="fold" ><summary>Coordonnées précises</summary><div class="fold-body"><div class="two-fields"><label class="field" >Départ horizontal<span class="inline-range"><input id="pinX" type="range" min="0" max="100" step="0.1"><output id="pinXValue" for="pinX"></output></span></label><label class="field" >Départ vertical<span class="inline-range"><input id="pinY" type="range" min="0" max="100" step="0.1"><output id="pinYValue" for="pinY"></output></span></label><label class="field" >Arrivée horizontale<span class="inline-range"><input id="pinToX" type="range" min="0" max="100" step="0.1"><output id="pinToXValue" for="pinToX"></output></span></label><label class="field" >Arrivée verticale<span class="inline-range"><input id="pinToY" type="range" min="0" max="100" step="0.1"><output id="pinToYValue" for="pinToY"></output></span></label></div></div></details></div></div></details><details class="fold" ><summary>Particules</summary><div class="fold-body"><div class="particle-settings">
-<label class="field">Effet de particules<select id="particleKind"><option value="none">Aucun effet</option><option value="dust">Poussière lumineuse</option><option value="stars">Pluie d’étoiles</option><option value="snow">Flocons minuscules</option></select></label>
+<label class="field">Effet de particules<select id="particleKind"><option value="none">Aucun effet</option><option value="sparkle">Paillettes scintillantes</option><option value="dust">Poussière lumineuse</option><option value="stars">Pluie d’étoiles filantes</option><option value="bokeh">Bokeh doux</option><option value="fireflies">Lucioles</option><option value="snow">Flocons</option><option value="petals">Pétales de sakura</option><option value="hearts">Cœurs brillants</option></select></label>
 <div class="two-fields" id="particleControls" hidden>
 <label class="field">Opacité<span class="inline-range"><input id="particleOpacity" type="range" min="0" max="100"><output id="particleOpacityValue" for="particleOpacity"></output></span></label>
 <label class="field">Densité<span class="inline-range"><input id="particleDensity" type="range" min="5" max="100"><output id="particleDensityValue" for="particleDensity"></output></span></label>
 <label class="field">Taille<span class="inline-range"><input id="particleSize" type="range" min="35" max="180" step="5"><output id="particleSizeValue" for="particleSize"></output></span></label>
-<label class="field">Vitesse de chute<span class="inline-range"><input id="particleSpeed" type="range" min="0" max="200" step="5"><output id="particleSpeedValue" for="particleSpeed"></output></span></label>
+<label class="field">Vitesse<span class="inline-range"><input id="particleSpeed" type="range" min="0" max="200" step="5"><output id="particleSpeedValue" for="particleSpeed"></output></span></label>
+<label class="field">Éclat et halo<span class="inline-range"><input id="particleGlow" type="range" min="0" max="100" step="5"><output id="particleGlowValue" for="particleGlow"></output></span></label>
+<label class="field">Couleur<select id="particleColor"><option value="auto">Selon l’effet</option><option value="gold">Or</option><option value="white">Blanc pur</option><option value="rose">Rose</option><option value="lilac">Lilas</option><option value="ice">Bleu glacier</option><option value="rainbow">Arc-en-ciel</option></select></label>
+<label class="switch-label"><input id="particleBeat" type="checkbox"><span class="switch"></span>Pulser avec la musique</label>
 </div></div>
 </div></details><details class="fold" ><summary>Transitions</summary><div class="fold-body"><div class="two-fields"><label class="field">Entre les morceaux<select id="transition"><option value="sleeve">Vinyle dans la pochette</option><option value="fade">Fondu audio et vidéo</option><option value="cut">Coupe directe</option></select></label><label class="field">Durée de la transition <span class="inline-range"><input id="fade" type="range" min="0.25" max="8" step="0.25"><output id="fadeValue"></output></span></label></div>
 </div></details></div>
-<div id="panel-thumbnail" class="edit-body" hidden><div class="heading-setting"><h2>Miniature de la playlist</h2></div><canvas id="thumbPreview" width="960" height="540" aria-label="Miniature de la playlist, fais glisser pour placer le texte"></canvas><div class="two-fields"><label class="field" >Image de fond<select id="thumbSource"><option value="background">Fond du morceau sélectionné</option><option value="cover">Pochette du morceau sélectionné</option><option value="frame">Image de la vidéo</option><option value="file">Importer une autre image</option></select></label><label class="field" >Composition du texte<select id="thumbStyle"><option value="editorial">Éditoriale</option><option value="simple">Texte seul</option><option value="band">Bandeau</option></select></label></div><div id="thumbnailFileField"><div class="toolrow"><button type="button" class="btn small" id="pickThumb">Choisir une image</button><span id="thumbFileName" class="hint"></span></div><input type="file" id="thumbnailFile" accept="image/*" hidden></div><div id="thumbnailFrameField"><div class="toolrow"><button type="button" class="btn small" id="captureThumbTime">Prendre l’instant de l’aperçu</button><span id="thumbTimeLabel" class="time"></span></div></div><div class="two-fields"><label class="field" >Titre<input id="thumbTitle" type="text" maxlength="120" placeholder="Nom de la playlist"></label><label class="field" >Sous-titre<input id="thumbSub" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="two-fields"><label class="field" >Alignement<select id="thumbAlign"><option value="left">Gauche</option><option value="center">Centré</option><option value="right">Droite</option></select></label><label class="field" >Couleur du texte<input type="color" id="thumbInk"></label></div><details class="fold" ><summary>Position et taille du texte</summary><div class="fold-body"><div class="two-fields"><label class="field" >Position horizontale<span class="inline-range"><input id="thumbX" type="range" min="0" max="100" step="1"><output id="thumbXValue" for="thumbX"></output></span></label><label class="field" >Position verticale<span class="inline-range"><input id="thumbY" type="range" min="0" max="100" step="1"><output id="thumbYValue" for="thumbY"></output></span></label><label class="field" >Taille du texte<span class="inline-range"><input id="thumbSize" type="range" min="45" max="155" step="1"><output id="thumbSizeValue" for="thumbSize"></output></span></label></div></div></details><div class="two-fields"><label class="field" >Définition du PNG<select id="thumbResolution"><option value="1280">1280 × 720</option><option value="1920">1920 × 1080</option></select></label><div class="toolrow"><button type="button" class="btn accent" id="downloadThumb"><i data-i="download"></i>Enregistrer le PNG</button></div></div></div>
+<div id="panel-thumbnail" class="edit-body" hidden><div class="heading-setting"><h2>Miniature de la playlist</h2></div><canvas id="thumbPreview" width="960" height="540" aria-label="Miniature de la playlist, fais glisser pour placer le texte"></canvas><div class="two-fields"><label class="field" >Image de fond<select id="thumbSource"><option value="background">Fond du morceau sélectionné</option><option value="cover">Pochette du morceau sélectionné</option><option value="frame">Image de la vidéo</option><option value="file">Importer une autre image</option></select></label><label class="field" >Composition du texte<select id="thumbStyle"><option value="editorial">Éditoriale</option><option value="simple">Texte seul</option><option value="band">Bandeau</option></select></label></div><div id="thumbnailFileField"><div class="toolrow"><button type="button" class="btn small" id="pickThumb">Choisir une image</button><span id="thumbFileName" class="hint"></span></div><input type="file" id="thumbnailFile" accept="image/*" hidden></div><div id="thumbnailFrameField"><div class="toolrow"><button type="button" class="btn small" id="captureThumbTime">Prendre l’instant de l’aperçu</button><span id="thumbTimeLabel" class="time"></span></div></div><div class="two-fields"><label class="field" >Titre<input id="thumbTitle" type="text" maxlength="120" placeholder="Nom de la playlist"></label><label class="field" >Sous-titre<input id="thumbSub" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="two-fields"><label class="field" >Alignement<select id="thumbAlign"><option value="left">Gauche</option><option value="center">Centré</option><option value="right">Droite</option></select></label><label class="field" >Couleur du texte<input type="color" id="thumbInk"></label></div><details class="fold" ><summary>Position et taille du texte</summary><div class="fold-body"><div class="two-fields"><label class="field" >Position horizontale<span class="inline-range"><input id="thumbX" type="range" min="0" max="100" step="1"><output id="thumbXValue" for="thumbX"></output></span></label><label class="field" >Position verticale<span class="inline-range"><input id="thumbY" type="range" min="0" max="100" step="1"><output id="thumbYValue" for="thumbY"></output></span></label><label class="field" >Taille du texte<span class="inline-range"><input id="thumbSize" type="range" min="45" max="155" step="1"><output id="thumbSizeValue" for="thumbSize"></output></span></label></div></div></details><div class="two-fields"><label class="field" >Définition du PNG<select id="thumbResolution"><option value="1280">1280 × 720</option><option value="1920">1920 × 1080</option><option value="3840">3840 × 2160 · 4K</option></select></label><div class="toolrow"><button type="button" class="btn accent" id="downloadThumb"><i data-i="download"></i>Enregistrer le PNG</button></div></div></div>
 <div id="panel-framing" class="edit-body" hidden><div class="heading-setting"><h2>Cadrage du morceau</h2><p class="hint" id="framingTrack"></p></div>
 <fieldset id="frameControls" class="voice-controls"><div class="two-fields"><label class="field">Image à cadrer<select id="frameTarget"><option value="cover">Pochette</option><option value="back">Arrière-plan</option></select></label><label class="field">Ajustement<select id="frameFit"><option value="cover">Remplir le cadre</option><option value="contain">Voir l’image entière</option></select></label></div>
 <label class="field">Zoom<span class="inline-range"><input id="frameZoom" type="range" min="25" max="300" step="1"><output id="frameZoomValue" for="frameZoom"></output></span></label>
@@ -334,14 +337,14 @@
 <input id="voiceImportFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.webm" multiple hidden>
 <dialog id="voiceDialog" aria-labelledby="voiceTitle">
 <div class="dialog-body">
-<div class="dialog-head voice-head"><div class="panel-title"><span class="dialogicon"><i data-i="wave"></i></span><h2 id="voiceTitle">Changer la voix</h2></div><button id="closeVoice" class="iconbtn" aria-label="Fermer le changeur de voix" autofocus><i data-i="close"></i></button></div>
+<div class="dialog-head voice-head"><div class="panel-title"><span class="dialogicon"><i data-i="wave"></i></span><h2 id="voiceTitle">Remplacer la voix du morceau</h2></div><button id="closeVoice" class="iconbtn" aria-label="Fermer le changeur de voix" autofocus><i data-i="close"></i></button></div>
 <div id="voiceEmpty" class="voice-empty" hidden><p>Ajoute le morceau à transformer. Tu peux aussi préparer ta voix de référence ci-dessous.</p><button id="voiceImport" class="btn tint"><i data-i="musicPlus"></i>Importer des sons</button></div>
 <div id="voiceEditor">
 <fieldset id="voiceControls" class="voice-controls">
 <div id="voiceTrackList"><div class="voice-section-head"><h3>Morceaux</h3><span id="voiceCount"></span></div>
 <label class="voice-all"><input id="voiceAll" type="checkbox">Tout sélectionner</label>
 <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div></div>
-<label class="field voice-mode">Transformation<select id="voiceMode"><option value="quick">Timbre chanté · rapide et local</option><option value="clone">Réinterprétation du chant · OpenVoice local</option><option value="neural">Conversion chantée en ligne · Seed-VC</option><option value="studio">Grave et chaleur · sur cet appareil</option><option value="color">Timbre d’un extrait · sur cet appareil</option></select></label>
+<label class="field voice-mode">Transformation<select id="voiceMode"><option value="clone">Remplacer par la voix importée · IA sur cet appareil (recommandé)</option><option value="neural">Remplacer par la voix importée · Seed-VC en ligne</option><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Grave et chaleur · sans référence</option></select></label>
 <section id="refBox" class="ref-box" hidden>
 <label class="field">Voix de référence<select id="refChoice"></select></label>
 <div class="toolrow"><button id="refPick" type="button" class="btn small"><i data-i="upload"></i>Importer un extrait de voix</button><button id="refFromTrack" type="button" class="textbtn">Utiliser un son de la playlist</button><button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button><button id="refExample" type="button" class="textbtn">Essayer la voix du narrateur</button><button id="removeRef" type="button" class="textbtn" hidden>Retirer</button></div>
@@ -360,6 +363,8 @@
 <details><summary>Chercher un extrait de personnage</summary><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
 <p id="refStatus" class="hint" role="status">Un extrait avec une seule voix bien audible donne un timbre plus fidèle.</p>
 <label class="field">Audio du morceau<select id="refMix"><option value="mix">Chant avec accompagnement · séparation automatique</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
+<label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
+<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Ressemblance avec la voix importée <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="120"></label>
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
 <p id="refNetwork" class="hint"></p>
 <p class="hint">La ressemblance dépend de la référence et du chant source. Aucun modèle ne garantit une copie exacte de la voix.</p>
@@ -386,7 +391,7 @@
 <details class="voice-reference"><summary>Utiliser la voix Deep de Cartesia</summary><p class="hint">Les timbres de l’atelier sont des effets locaux. Pour travailler avec la voix James de Cartesia, importe dans la médiathèque un fichier déjà converti avec leur outil.</p><div class="toolrow"><a href="https://www.cartesia.ai/voice-changer/deep" target="_blank" rel="noopener noreferrer">Ouvrir Deep chez Cartesia</a><button type="button" class="btn small" id="importCartesia"><i data-i="upload"></i>Importer mes rendus Cartesia</button></div></details>
 </div></div></dialog>
 <dialog id="exportDialog"><div class="dialog-body"><div class="dialog-head"><span class="dialogicon"><i data-i="export"></i></span><button id="closeExport" class="iconbtn" aria-label="Fermer l’export"><i data-i="close"></i></button></div><h2>Exporter la vidéo</h2><p class="hint" id="exportSummary"></p>
-<div id="exportOptions"><div class="two-fields"><label class="field">Format de l’image<select id="exportFormat"></select></label><label class="field">Définition<select id="resolution"><option value="720">HD · 720p</option><option value="1080" selected>Full HD · 1080p</option><option value="2160">Ultra HD · 2160p</option></select></label></div>
+<div id="exportOptions"><div class="two-fields"><label class="field">Format de l’image<select id="exportFormat"></select></label><label class="field">Définition<select id="resolution"><option value="720">HD · 720p</option><option value="1080">Full HD · 1080p</option><option value="2160" selected>4K Ultra HD · 2160p (recommandé)</option></select></label></div>
 <div class="two-fields" id="exportCustom" hidden><label class="field">Largeur en pixels<input id="exportW" type="number" min="64" max="4096" step="2"></label><label class="field">Hauteur en pixels<input id="exportH" type="number" min="64" max="4096" step="2"></label></div>
 <div class="two-fields"><label class="field">Images par seconde<select id="fps"><option value="24">24 i/s</option><option value="30" selected>30 i/s</option><option value="60">60 i/s</option></select></label><label class="field">Qualité<select id="quality"><option value="high">Haute qualité</option><option value="max">Qualité maximale</option></select></label></div>
 <label class="field">Fichier vidéo<select id="container"><option value="mp4">MP4</option><option value="webm">WebM</option></select></label><label id="destinationField" class="field">Enregistrer dans<select id="destination"><option value="download">Téléchargements</option><option value="disk">Un fichier sur le disque</option></select></label></div>
@@ -1015,8 +1020,11 @@ function vocalPitchTrack(samples,rate,hop) {
   }
   return values
 }
-function keepVocalMelody(dry,wet,rate) {
-  const hop=Math.round(rate*.009),source=vocalPitchTrack(dry,rate,hop),voice=vocalPitchTrack(wet,rate,hop);
+function keepVocalMelody(dry,wet,rate,shift=0) {
+  const hop=Math.round(rate*.009),voice=vocalPitchTrack(wet,rate,hop),source=vocalPitchTrack(dry,rate,hop);
+  // A transposition (whole octaves by default) rescales the melody the grains follow.
+  const scale=2**(-shift/12);
+  if(scale!==1)for(let i=0;i<source.length;i++)source[i]*=scale;
   const out=wet.slice(),sum=new Float32Array(wet.length),weights=new Float32Array(wet.length);
   // Pitch tracks store periods in samples. Local interpolation follows vibrato inside each frame.
   const period=(track,pos)=>{
@@ -1027,7 +1035,7 @@ function keepVocalMelody(dry,wet,rate) {
     if(!source[f]||!voice[f]){f++;continue}
     const first=f;let deviation=0;
     while(f<source.length && source[f]&&voice[f]){deviation+=Math.abs(Math.log2(source[f]/voice[f]));f++}
-    if(f-first<4 || deviation/(f-first)<.028)continue;
+    if(f-first<4 || (scale===1 && deviation/(f-first)<.028))continue;
     const begin=first*hop,end=Math.min(wet.length,f*hop),marks=[];
     let initial=begin;
     for(let i=begin+1;i<Math.min(end,begin+voice[first]);i++)if(wet[i]>wet[initial])initial=i;
@@ -1372,7 +1380,7 @@ async function loadVoiceRuntime(base) {
   if(!base) throw Error('Ouvre le lanceur du dossier hors connexion pour charger les modèles locaux.');
   const engine=new URL('recognition/',base).href;
   runtime=await import(engine+'ort.bundle.min.mjs');
-  runtime.env.wasm.numThreads=1;runtime.env.wasm.wasmPaths={mjs:engine+'ort-wasm-simd-threaded.jsep.mjs',wasm:engine+'ort-wasm-simd-threaded.jsep.wasm'}
+  runtime.env.wasm.numThreads=self.crossOriginIsolated ? Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)) : 1;runtime.env.wasm.wasmPaths={mjs:engine+'ort-wasm-simd-threaded.jsep.mjs',wasm:engine+'ort-wasm-simd-threaded.jsep.wasm'}
 }
 async function voiceModelFile(base,name,length) {
   if(!base)throw Error('Les modèles sont dans le dossier hors connexion.');
@@ -1406,29 +1414,73 @@ function sourceReference(samples) {
   }
   return samples.subarray(start,start+windowSize)
 }
+// Average the timbre over several sung windows: one window may hold a whisper, a shout
+// or a backing vocal, and a biased source print leaves some of the original singer.
+function sourceWindows(samples) {
+  const size=Math.min(samples.length,modelRate*6),step=Math.round(modelRate/4),cells=Math.ceil(size/step),scores=[];
+  for(let i=0;i+step<=samples.length;i+=step){
+    let e=0,n=0;for(let j=i;j<i+step;j+=8){e+=samples[j]**2;n++}
+    scores.push(Math.min(1,Math.sqrt(e/Math.max(1,n))/.055))
+  }
+  const windows=[];
+  for(let start=0;start+cells<=Math.max(cells,scores.length);start+=cells){
+    let sum=0;for(let k=start;k<Math.min(scores.length,start+cells);k++)sum+=scores[k];
+    windows.push({start:Math.min(samples.length-size,start*step),score:sum/cells})
+  }
+  windows.sort((a,b)=>b.score-a.score);
+  const kept=windows.filter((w,i)=>i===0 || w.score>.35).slice(0,4);
+  return kept.map(w=>samples.subarray(w.start,w.start+size))
+}
+async function averageEmbedding(parts) {
+  const sum=new Float32Array(256);
+  for(const part of parts){
+    const tensor=await embedding(part);
+    try{const data=tensor.data;for(let i=0;i<256;i++)sum[i]+=data[i]/parts.length}finally{tensor.dispose()}
+  }
+  return new runtime.Tensor('float32',sum,[1,256,1])
+}
+function medianPitch(samples,rate) {
+  const hop=Math.round(rate*.01),track=vocalPitchTrack(samples,rate,hop),values=[];
+  for(const period of track)if(period>0)values.push(rate/period);
+  if(values.length<12)return 0;
+  values.sort((a,b)=>a-b);return values[values.length>>1]
+}
 async function embedding(samples) {
   const {data,frames}=voiceSpectrum(samples,true),spec=new runtime.Tensor('float32',data,[1,frames,binCount]);
   const result=await encoder.run({spec});
   try {return new runtime.Tensor('float32',new Float32Array(result.se.data),[1,256,1])}
   finally{spec.dispose();result.se.dispose()}
 }
-async function revoice(source,reference,profile) {
+async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
-  const target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await embedding(reference);
+  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await embedding(reference);
   let src;
   const core=280,overlap=6,context=22,total=Math.ceil(source.length/frameHop),out=new Float32Array(source.length);
+  const shift=Number(options.shift)||0,strength=Math.max(.5,Math.min(1.8,Number(options.strength)||1));
   try {
-    src=await embedding(sourceReference(source));
+    const windows=sourceWindows(source);
+    src=windows.length>1 ? await averageEmbedding(windows) : await embedding(sourceReference(source));
+    if(strength!==1){
+      // Move the target print further away from the original singer for a stronger likeness.
+      const a=src.data,b=target.data,pushed=new Float32Array(256);
+      for(let i=0;i<256;i++)pushed[i]=a[i]+strength*(b[i]-a[i]);
+      target.dispose();target=new runtime.Tensor('float32',pushed,[1,256,1])
+    }
+    // Instrumental passages carry no voice: skip them (faster) and leave silence there.
+    let peak=0;for(let i=0;i<source.length;i+=4)peak=Math.max(peak,Math.abs(source[i]));
+    const quiet=Math.max(1e-4,peak*.02);
     for(let start=0;start<total;start+=core){
       const lo=Math.max(0,start-overlap),hi=Math.min(total,start+core+overlap);
       const from=Math.max(0,lo-context),end=Math.min(total,hi+context);
+      let loud=0;for(let i=lo*frameHop,stop=Math.min(source.length,hi*frameHop);i<stop;i+=8)if(Math.abs(source[i])>quiet){loud++;if(loud>24)break}
+      if(loud<=24){announce('Remplacement de la voix · passage '+(1+Math.floor(start/core))+' sur '+Math.ceil(total/core),.17+.82*Math.min(total,start+core)/total);continue}
       const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop,end*frameHop));
       const {data,frames}=voiceSpectrum(wave),spec=new runtime.Tensor('float32',data,[1,binCount,frames]);
       const noise=new runtime.Tensor('float32',posteriorNoise(frames,from),[1,192,frames]);
       let result;
       try {
         result=await converter.run({spec,noise,src_se:src,tgt_se:target});
-        const samples=keepVocalMelody(wave,result.wav.data,modelRate);
+        const samples=keepVocalMelody(wave,result.wav.data,modelRate,shift);
         if(samples.length!==wave.length)throw Error('Durée de sortie du modèle inattendue.');
         const first=lo*frameHop,last=Math.min(source.length,hi*frameHop),cross=2*overlap*frameHop;
         for(let i=first;i<last;i++){
@@ -1455,6 +1507,9 @@ self.onmessage=async({data})=>{
       const result=data.channels?{stems}:{changed:stems[0]};
       self.postMessage({type:'result',...result},stems.map(ch=>ch.buffer));return
     }
+    if(data.engine==='pitch'){
+      self.postMessage({type:'result',profile:Float32Array.of(medianPitch(data.reference,data.rate))});return
+    }
     if(data.left){
       const stems=await separateSingerChannels(data.left,data.right,data.base);
       self.postMessage({type:'result',stems},stems.map(s=>s.buffer));return
@@ -1468,7 +1523,7 @@ self.onmessage=async({data})=>{
       }finally{tensor.dispose()}
       return
     }
-    const changed=await revoice(data.source,data.reference,data.profile);
+    const changed=await revoice(data.source,data.reference,data.profile,{shift:data.shift,strength:data.strength});
     self.postMessage({type:'result',changed},[changed.buffer])
   }catch(error){self.postMessage({type:'error',message:String(error.message||error)})}
 };
@@ -1729,8 +1784,17 @@ async function timeSuppliedLyrics(samples,language,alignment,report) {
           let firstWord=1;while(firstWord<n && !/^\s/u.test(recognizer.tokenizer.decode([ids[firstWord]])))firstWord++;
           const t=start+times[pos],firstEnd=start+times[pos+firstWord],e=start+times[pos+n];
           const supported=n<3 ? probability/n>.22 : evidence>=Math.ceil(n*.35) && probability/n>.065;
-          if(supported && Number.isFinite(t) && e-t>.12 && Math.abs(t-guide[i].t)<10)
-            matches.push({i,t,firstEnd,e,score:probability/n})
+          if(supported && Number.isFinite(t) && e-t>.12 && Math.abs(t-guide[i].t)<10){
+            // Word timing for the karaoke highlight: a token that starts with a space opens a new word.
+            const words=[];
+            for(let k=0;k<n;k++){
+              const piece=recognizer.tokenizer.decode([ids[k]]),at=start+times[pos+k];
+              if(!words.length || /^\s/u.test(piece))words.push({text:piece.trim(),t:at});
+              else words.at(-1).text+=piece
+            }
+            for(let k=0;k<words.length;k++)words[k].e=k+1<words.length ? words[k+1].t : e;
+            matches.push({i,t,firstEnd,e,score:probability/n,words:words.filter(w=>Number.isFinite(w.t) && w.text)})
+          }
         }
         pos+=n
       }
@@ -1853,7 +1917,7 @@ const defaults = {
   layout: "sleeve-player",
   backBlur:0,backGrain:0,backVeil:30,shakeOn:false,shakeAmount:22,shakeSpeed:1.1,shakeAngle:0,shakeBass:false,
   templateAccent:"",templateInk:"",templateArtist:"",templateTagline:"",showTemplateMeter:true,showTemplateProgress:true,
-  thumbSource:"background",thumbTitle:"",thumbSub:"",thumbStyle:"editorial",thumbAlign:"left",thumbInk:"#ffffff",thumbX:6,thumbY:65,thumbSize:100,thumbResolution:"1280",thumbTime:0,thumbImageId:null,
+  thumbSource:"background",thumbTitle:"",thumbSub:"",thumbStyle:"editorial",thumbAlign:"left",thumbInk:"#ffffff",thumbX:6,thumbY:65,thumbSize:100,thumbResolution:"3840",thumbTime:0,thumbImageId:null,
   theme: "lavender",
   font: "serif",
   textSize: 100,
@@ -1866,6 +1930,9 @@ const defaults = {
   particleDensity: 40,
   particleSize: 85,
   particleSpeed: 80,
+  particleGlow: 70,
+  particleColor: "auto",
+  particleBeat: false,
   transition: "sleeve",
   glowOn: false,
   discTitleOn: true,
@@ -1881,7 +1948,7 @@ const defaults = {
   signX: 85,
   signY: 90,
   signAlpha: 75,
-  resolution: 1080,
+  resolution: 2160,
   fps: 30,
   quality: "high",
   container: "mp4"
@@ -2325,8 +2392,13 @@ async function loadStored() {
 function normalize(p) {
   const s = {...defaults, ...p.settings};
   s.voiceRefs=Array.isArray(s.voiceRefs) ? s.voiceRefs.filter(r=>r && typeof r.id==="string").map(r=>({id:r.id,sourceId:typeof r.sourceId==="string" ? r.sourceId : null,sourceName:String(r.sourceName||"").slice(0,200),start:Math.max(0,finite(r.start)),end:Math.max(0,finite(r.end)),example:!!r.example,name:String(r.name||"Référence").slice(0,100),source:optionalWebURL(r.source),credit:String(r.credit||"").slice(0,280)})) : [];
-  if (!["none","dust","stars","snow"].includes(s.particleKind)) s.particleKind = "none";
-  for (const [key,min,max] of [["particleOpacity",0,100],["particleDensity",5,100],["particleSize",35,180],["particleSpeed",0,200]]) {
+  if (!particleKinds.includes(s.particleKind)) s.particleKind = "none";
+  // Projects saved before 4K became the default move up once; a later choice is kept.
+  if (!s.uhdDefault) { if (Number(s.resolution) === 1080) s.resolution = 2160; s.uhdDefault = true }
+  if (![720,1080,2160].includes(Number(s.resolution))) s.resolution = 2160;
+  if (s.particleColor !== "auto" && !particleColors[s.particleColor]) s.particleColor = "auto";
+  s.particleBeat = !!s.particleBeat;
+  for (const [key,min,max] of [["particleOpacity",0,100],["particleDensity",5,100],["particleSize",35,180],["particleSpeed",0,200],["particleGlow",0,100]]) {
     s[key] = clamp(finite(s[key],defaults[key]),min,max)
   }
   s.fade = clamp(finite(s.fade, 2), .25, 8);
@@ -2459,60 +2531,166 @@ const particleSeeds = (() => {
   const random = () => ((state = (Math.imul(state,1664525) + 1013904223) >>> 0) / 4294967296);
   return Array.from({length:640}, () => ({x:random(), y:random(), depth:random(), phase:random()*2*Math.PI, flutter:random(), tilt:random()-.5, tint:Math.floor(random()*3)}))
 })();
+const particleKinds = ["none","dust","sparkle","stars","bokeh","fireflies","snow","petals","hearts"];
+const particleColors = {
+  gold:[[255,216,130],[255,238,180],[255,196,92]],
+  rose:[[255,172,206],[255,208,226],[255,138,184]],
+  lilac:[[208,184,255],[232,218,255],[178,156,255]],
+  ice:[[192,226,255],[228,244,255],[158,204,255]],
+  white:[[255,255,255],[255,249,236],[242,247,255]],
+  rainbow:[[255,168,204],[164,218,255],[255,228,140]]
+};
+// On light templates additive light vanishes: use deeper, saturated tints instead.
+const particleLight = {
+  gold:[[226,166,44],[240,192,84],[214,142,30]],
+  rose:[[232,104,156],[240,138,180],[214,82,136]],
+  lilac:[[146,108,236],[170,140,244],[120,86,220]],
+  ice:[[84,156,240],[118,182,246],[60,134,226]],
+  white:[[196,170,112],[214,190,140],[178,152,96]],
+  rainbow:[[232,104,156],[84,156,240],[226,166,44]]
+};
+const particleAuto = {dust:"white",sparkle:"gold",stars:"white",bokeh:"lilac",fireflies:"gold",snow:"ice",petals:"rose",hearts:"rose"};
+const lightLayouts = ["vinyl-airy","vinyl-crystal"];
 
-function particleSprite(kind, tint) {
-  const key = kind+tint;
+function particleTint(s, kind, tint, light) {
+  const name = particleColors[s.particleColor] ? s.particleColor : particleAuto[kind] || "white";
+  let rgb = particleColors[name][tint];
+  if (kind === "fireflies" && name === "gold") rgb = [[255,224,128],[226,255,150],[255,240,168]][tint];
+  if (light) rgb = (particleLight[name] || particleLight.gold)[tint];
+  return rgb.join(",")
+}
+
+// 256 px sprites stay sharp up to 4K. Halo and flare are separate so glow can be dosed.
+function particleSprite(kind, rgb) {
+  const key = kind+"|"+rgb;
   if (particleSprites.has(key)) return particleSprites.get(key);
-  const sprite = document.createElement('canvas');
-  sprite.width = sprite.height = 64;
-  const c = sprite.getContext('2d');
-  c.translate(32,32);
-  const rgb = [[255,246,225],[242,237,255],[226,241,255]][tint].join(',');
-  const halo = c.createRadialGradient(0,0,1,0,0,31);
-  halo.addColorStop(0,`rgba(${rgb},${kind==='dust' ? .92 : .49})`);
-  halo.addColorStop(.36,`rgba(${rgb},.22)`);
-  halo.addColorStop(1,`rgba(${rgb},0)`);
-  c.fillStyle = halo; c.fillRect(-32,-32,64,64);
-  c.fillStyle = c.strokeStyle = `rgb(${rgb})`;
-  c.beginPath();
-  if (kind === 'dust') {
-    c.arc(0,0,6,0,Math.PI*2); c.fill()
-  } else if (kind === 'stars') {
-    c.moveTo(0,-29); c.quadraticCurveTo(3,-4,22,0); c.quadraticCurveTo(3,3,0,29);
-    c.quadraticCurveTo(-3,4,-22,0); c.quadraticCurveTo(-3,-4,0,-29); c.fill()
-  } else {
-    c.lineWidth=3.1; c.lineCap='round';
+  const n = kind === "halo" ? 128 : 256, r = n/2;
+  const sprite = document.createElement("canvas");
+  sprite.width = sprite.height = n;
+  const c = sprite.getContext("2d");
+  c.translate(r,r);
+  const col = a => `rgba(${rgb},${a})`;
+  const radial = (stops, radius=r) => {
+    const g = c.createRadialGradient(0,0,0,0,0,radius);
+    for (const [at,a] of stops) g.addColorStop(at, typeof a === "string" ? a : col(a));
+    c.fillStyle = g; c.beginPath(); c.arc(0,0,radius,0,Math.PI*2); c.fill()
+  };
+  const spike = (length, width, angle, strength) => {
+    c.save(); c.rotate(angle);
+    const g = c.createLinearGradient(0,-length,0,length);
+    g.addColorStop(0,col(0)); g.addColorStop(.5,"rgba(255,255,255,"+strength+")"); g.addColorStop(1,col(0));
+    c.fillStyle = g; c.beginPath(); c.moveTo(-width,0); c.lineTo(0,-length); c.lineTo(width,0); c.lineTo(0,length); c.closePath(); c.fill();
+    c.restore()
+  };
+  if (kind === "halo") {
+    radial([[0,.55],[.18,.32],[.45,.1],[1,0]])
+  } else if (kind === "flare") {
+    radial([[0,"rgba(255,255,255,1)"],[.05,col(.9)],[.14,col(.25)],[.4,col(.04)],[1,col(0)]]);
+    spike(r*.98,r*.05,0,1); spike(r*.98,r*.05,Math.PI/2,1);
+    spike(r*.5,r*.03,Math.PI/4,.6); spike(r*.5,r*.03,-Math.PI/4,.6)
+  } else if (kind === "dust" || kind === "fireflies") {
+    radial([[0,"rgba(255,255,255,1)"],[.1,"rgba(255,255,255,.95)"],[.16,col(1)],[.3,col(.55)],[.55,col(.16)],[1,col(0)]])
+  } else if (kind === "sparkle") {
+    radial([[0,"rgba(255,255,255,1)"],[.08,"rgba(255,255,255,.95)"],[.14,col(1)],[.26,col(.45)],[.5,col(.1)],[1,col(0)]]);
+    spike(r*.96,r*.07,0,1); spike(r*.96,r*.07,Math.PI/2,1);
+    spike(r*.5,r*.045,Math.PI/4,.7); spike(r*.5,r*.045,-Math.PI/4,.7)
+  } else if (kind === "stars") {
+    radial([[0,col(.45)],[.3,col(.12)],[1,col(0)]]);
+    c.fillStyle = "rgba(255,255,255,.96)";
+    const k = r/32;
+    c.beginPath(); c.moveTo(0,-26*k); c.quadraticCurveTo(3*k,-4*k,20*k,0); c.quadraticCurveTo(3*k,3*k,0,26*k);
+    c.quadraticCurveTo(-3*k,4*k,-20*k,0); c.quadraticCurveTo(-3*k,-4*k,0,-26*k); c.fill();
+    c.globalCompositeOperation = "source-atop"; radial([[0,"rgba(255,255,255,1)"],[.25,col(1)],[1,col(.9)]],r*.8)
+  } else if (kind === "bokeh") {
+    radial([[0,col(.32)],[.62,col(.38)],[.8,col(.62)],[.9,col(.3)],[1,col(0)]])
+  } else if (kind === "snow") {
+    radial([[0,col(.5)],[.25,col(.16)],[1,col(0)]]);
+    c.strokeStyle = col(1); c.lineWidth = r*.05; c.lineCap = "round";
+    const k = r/32;
     for (let arm=0;arm<6;arm++) {
-      c.moveTo(0,0); c.lineTo(0,-25);
-      c.moveTo(-6,-19); c.lineTo(0,-14); c.lineTo(6,-19);
+      c.beginPath(); c.moveTo(0,0); c.lineTo(0,-24*k);
+      c.moveTo(-6*k,-18*k); c.lineTo(0,-13*k); c.lineTo(6*k,-18*k); c.stroke();
       c.rotate(Math.PI/3)
     }
-    c.stroke()
+  } else if (kind === "petals") {
+    const g = c.createLinearGradient(0,-r*.8,0,r*.8);
+    g.addColorStop(0,"rgba(255,246,250,.98)"); g.addColorStop(.55,col(.96)); g.addColorStop(1,col(.9));
+    c.fillStyle = g; c.beginPath();
+    c.moveTo(0,r*.82); c.bezierCurveTo(r*.72,r*.3,r*.62,-r*.62,r*.14,-r*.8);
+    c.lineTo(0,-r*.6); c.lineTo(-r*.14,-r*.8);
+    c.bezierCurveTo(-r*.62,-r*.62,-r*.72,r*.3,0,r*.82); c.fill();
+    c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = r*.02;
+    c.beginPath(); c.moveTo(0,r*.7); c.quadraticCurveTo(r*.05,0,0,-r*.5); c.stroke()
+  } else if (kind === "hearts") {
+    radial([[0,col(.35)],[.4,col(.12)],[1,col(0)]]);
+    const k = r*.5, g = c.createLinearGradient(0,-k,0,k);
+    g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.35,col(1)); g.addColorStop(1,col(.95));
+    c.fillStyle = g; c.beginPath(); c.moveTo(0,k*.95);
+    c.bezierCurveTo(-k*1.25,k*.1,-k*1.05,-k*.95,0,-k*.4); c.bezierCurveTo(k*1.05,-k*.95,k*1.25,k*.1,0,k*.95); c.fill()
   }
+  if (particleSprites.size >= 48) particleSprites.delete(particleSprites.keys().next().value);
   particleSprites.set(key,sprite);
   return sprite
 }
 
-function drawParticles(c,canvas,time,s) {
-  if (!s.particleKind || s.particleKind==='none' || s.particleOpacity<=0) return;
+function drawParticles(c,canvas,time,s,beat=0) {
+  const kind = s.particleKind;
+  if (!kind || kind==='none' || s.particleOpacity<=0 || !particleKinds.includes(kind)) return;
   const w=canvas.width, h=canvas.height, unit=Math.min(w,h)/720;
   const area=(w/unit)*(h/unit)/(1280*720);
-  const count=Math.min(particleSeeds.length,Math.round((14+s.particleDensity*1.65)*area));
-  const t=Math.max(0,time)*s.particleSpeed/100, snow=s.particleKind==='snow';
-  c.save(); c.imageSmoothingEnabled=true;
-  const offset=snow ? 181 : s.particleKind==='stars' ? 67 : 0;
+  const light=lightLayouts.includes(s.layout), glow=clamp(finite(s.particleGlow,70),0,100)/100;
+  const share={bokeh:.32,fireflies:.55,hearts:.45,petals:.7,sparkle:.85}[kind]||1;
+  const count=Math.min(particleSeeds.length,Math.round((14+s.particleDensity*1.65)*area*share));
+  const pulse=1+clamp(beat,0,1)*.55;
+  const t=Math.max(0,time)*s.particleSpeed/100;
+  const offset={snow:181,stars:67,sparkle:311,bokeh:401,fireflies:23,petals:251,hearts:131}[kind]||0;
+  const extent={dust:13,sparkle:26,stars:15,bokeh:52,fireflies:13,snow:9,petals:16,hearts:15}[kind];
+  const additive=!light && kind!=="petals";
+  const fall={dust:22,sparkle:7,stars:54,bokeh:-9,fireflies:0,snow:32,petals:38,hearts:-20}[kind];
+  c.save(); c.imageSmoothingEnabled=true; c.imageSmoothingQuality="high";
   for (let i=0;i<count;i++) {
     const p=particleSeeds[(i+offset)%particleSeeds.length], z=.35+.65*p.depth;
-    const extent=snow ? 7.2 : s.particleKind==='stars' ? 10.4 : 8.6;
-    const size=unit*extent*z*s.particleSize/100;
-    const sprite=particleSprite(s.particleKind,p.tint);
-    const y=(p.y*(h+2*size)+t*(snow ? 32 : 22)*z*unit)%(h+2*size)-size;
-    const wind=(Math.sin(t*(.32+p.flutter*.2)+p.phase)*(snow ? 13 : 7)+t*(snow ? 6 : 3))*z*unit;
-    const span=w+2*size, x=((p.x*span+wind)%span+span)%span-size;
-    const shimmer=Math.sin(p.phase+t*(.8+p.flutter));
-    c.globalAlpha = s.particleOpacity/100*(.48+.5*p.depth)*(snow ? 1 : .79+.21*shimmer);
-    c.save(); c.translate(x,y); c.rotate(p.phase+t*p.tilt*(snow ? .8 : .23));
-    c.drawImage(sprite,-size/2,-size/2,size,size); c.restore()
+    const rgb=particleTint(s,kind,p.tint,light);
+    let size=unit*extent*z*s.particleSize/100*(kind==="bokeh"?.55+.9*p.flutter:1);
+    const sway=kind==="fireflies"?18:kind==="petals"?24:kind==="snow"?13:7;
+    const drift=t*fall*z*unit*(kind==="stars"?1+.8*p.flutter:1);
+    const span=h+2*size;
+    let y=((p.y*span+drift)%span+span)%span-size;
+    let wind=(Math.sin(t*(.32+p.flutter*.2)+p.phase)*sway+t*(kind==="snow"?6:kind==="petals"?14:kind==="stars"?-18:3))*z*unit;
+    if (kind==="fireflies") {
+      wind+=Math.sin(t*.21*(1+p.flutter)+p.phase*2)*40*unit;
+      y+=Math.cos(t*.27*(1+p.tilt)+p.phase)*26*unit
+    }
+    const xspan=w+2*size, x=((p.x*xspan+wind)%xspan+xspan)%xspan-size;
+    const wave=.5+.5*Math.sin(p.phase+t*(1.6+2.6*p.flutter));
+    const twinkle=kind==="sparkle"||kind==="stars" ? .12+.88*wave**2 : kind==="fireflies" ? .3+.7*wave**2 : .7+.3*wave;
+    let a=clamp(s.particleOpacity/100*(.45+.55*p.depth)*(kind==="bokeh"?.55:1)*(light?1.15:1),0,1);
+    if (kind==="sparkle") a*=.45+.55*twinkle; else if (kind!=="petals"&&kind!=="bokeh") a*=.55+.45*twinkle;
+    a=Math.min(1,a*(1+(pulse-1)*.8)); size*=pulse;
+    if (a<=.004) continue;
+    c.save(); c.translate(x,y);
+    c.globalCompositeOperation=additive?"lighter":"source-over";
+    if (glow>0 && kind!=="petals" && kind!=="bokeh") {
+      const halo=particleSprite("halo",rgb), hs=size*(2.2+2.4*glow)*(kind==="fireflies"?1.6:1);
+      c.globalAlpha=a*glow*(light?.4:.8); c.drawImage(halo,-hs/2,-hs/2,hs,hs)
+    }
+    if (kind==="stars" && p.flutter>.62) {
+      const length=size*(3+4*p.flutter), dx=-.32, g=c.createLinearGradient(0,0,dx*length,-length);
+      g.addColorStop(0,`rgba(${rgb},${a*.85})`); g.addColorStop(1,`rgba(${rgb},0)`);
+      c.globalAlpha=1; c.strokeStyle=g; c.lineWidth=Math.max(1,size*.09); c.lineCap="round";
+      c.beginPath(); c.moveTo(0,0); c.lineTo(dx*length,-length); c.stroke()
+    }
+    c.globalAlpha=a;
+    c.rotate(kind==="sparkle"||kind==="fireflies"||kind==="bokeh" ? 0 : kind==="hearts" ? Math.sin(t*.8+p.phase)*.35 : p.phase+t*p.tilt*(kind==="snow"?.8:kind==="petals"?1.4:.23));
+    if (kind==="petals") c.scale(.55+.45*Math.abs(Math.cos(t*(.7+p.flutter)+p.phase)),1);
+    const sprite=particleSprite(kind,rgb);
+    c.drawImage(sprite,-size/2,-size/2,size,size);
+    if (glow>0 && (kind==="sparkle"||kind==="stars"||kind==="dust"||kind==="fireflies") && twinkle>.25) {
+      const flare=particleSprite("flare",rgb), fs=size*(kind==="sparkle"?1.25:1.7)*(.6+1.7*glow)*twinkle;
+      c.globalAlpha=a*glow*Math.min(1,twinkle*1.2)*(kind==="dust"||kind==="fireflies"?.6:1);
+      c.rotate(kind==="sparkle"?p.tilt*.6:0); c.drawImage(flare,-fs/2,-fs/2,fs,fs)
+    }
+    c.restore()
   }
   c.restore()
 }
@@ -2611,7 +2789,7 @@ function spectrumAt(track,t) {
   return bins;
 }
 function usesRhythm(s) {
-  return (s.shakeOn && s.shakeBass) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook"].includes(s.layout));
+  return (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
 }
 async function prepareRhythm(seq,s,signal) {
   if(!usesRhythm(s)) return;
@@ -2957,9 +3135,25 @@ var drawMusicTemplate = (() => {
       align === "center" ? area.x + area.w / 2 : area.x + run.size * .07;
     const y = area.y + (opt.centerY ? (area.h - run.height) / 2 : 0) + (opt.offsetY || 0);
     c.save();
-    c.beginPath(); c.rect(area.x, area.y, area.w, area.h); c.clip();
+    // Glows and karaoke halos may bleed past the box; clip with a margin so they fade instead of being cut.
+    const bleed = opt.glow || opt.karaoke ? run.size * .9 : 0;
+    c.beginPath(); c.rect(area.x - bleed, area.y - bleed, area.w + 2 * bleed, area.h + 2 * bleed); c.clip();
     c.font = run.font; c.textAlign = align; c.textBaseline = "middle"; c.fillStyle = opt.color;
+    if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = run.size * .32; }
     for (let i = 0; i < run.rows.length; i++) c.fillText(run.rows[i], x, y + (i + .5) * run.step);
+    const k = opt.karaoke;
+    if (k && typeof karaokeReach === "function") {
+      const cursor = {n: 0};
+      for (let i = 0; i < run.rows.length; i++) {
+        const row = run.rows[i], reach = karaokeReach(c, row, k.words, cursor, k.t);
+        if (reach <= 0) continue;
+        const width = c.measureText(row).width, x0 = align === "right" ? x - width : align === "center" ? x - width / 2 : x;
+        const cy = y + (i + .5) * run.step;
+        c.save(); c.beginPath(); c.rect(x0 - run.size, cy - run.step * .62, reach + run.size, run.step * 1.24); c.clip();
+        c.fillStyle = k.color; c.shadowColor = k.color; c.shadowBlur = run.size * .5;
+        c.fillText(row, x, cy); c.shadowBlur = 0; c.fillText(row, x, cy); c.restore();
+      }
+    }
     c.restore();
     return run.height;
   }
@@ -2995,6 +3189,13 @@ var drawMusicTemplate = (() => {
       }
       i = low - 1;
     }
+    if (typeof lyricWindow === "function") {
+      const win = lyricWindow(track, t), text = clean(win?.current?.text);
+      if (!text || t >= win.until || win.view < win.current.t) return null;
+      const still = s.lyricMotion === "still";
+      return {text, index: win.i, start: win.current.t, end: win.end,
+        alpha: still ? 1 : win.progress * win.exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - win.progress : 0};
+    }
     const cue = cues[i], text = clean(cue?.text);
     if (!text) return null;
     const start = number(cue.t, Infinity);
@@ -3004,13 +3205,17 @@ var drawMusicTemplate = (() => {
     const enter = ease((t - start) / Math.min(.25, (end - start) * .4));
     const exit = ease((end - t) / Math.min(.18, (end - start) * .3));
     const still = s.lyricMotion === "still";
-    return {text, alpha: still ? 1 : enter * exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - enter : 0};
+    return {text, index: i, start, end, alpha: still ? 1 : enter * exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - enter : 0};
   }
 
   function userCover(track) {
-    if (!track?.coverId || typeof getImage !== "function") return null;
-    if (typeof files !== "undefined" && !files.has(track.coverId)) return null;
-    const img = getImage(track.coverId);
+    return userImage(track?.coverId);
+  }
+
+  function userImage(id) {
+    if (!id || typeof getImage !== "function") return null;
+    if (typeof files !== "undefined" && !files.has(id)) return null;
+    const img = getImage(id);
     if (!img || (typeof defaultArt !== "undefined" && img === defaultArt)) return null;
     if ("naturalWidth" in img) return img.complete !== false && img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null;
     return img.width > 0 && img.height > 0 ? img : null;
@@ -3045,6 +3250,7 @@ var drawMusicTemplate = (() => {
       tagline: clean(s.templateTagline), palette: palette(s), seed: trackSeed(track),
       position: index >= 0 ? String(index + 1).padStart(2, "0") + " / " + String(list.length).padStart(2, "0") : "",
       cover: userCover(track), frame: typeof frameFor === "function" ? frameFor(track, "cover") : track?.coverFrame || {},
+      back: userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
       angle: s.motion === false ? 0 : (Math.max(0, t) * .19) % tau,
@@ -3171,7 +3377,7 @@ var drawMusicTemplate = (() => {
   const pressings = new Map();
   let pressingPixels = 0;
   function record(c, d, cx, cy, r) {
-    const p = d.palette, edge = clampTo(Math.ceil(2 * r / 8) * 8, 32, 2048);
+    const p = d.palette, edge = clampTo(Math.ceil(2 * r / 8) * 8, 32, 3072);
     const key = [edge, p.night, p.accent].join("/");
     let surface = pressings.get(key);
     if (!surface) {
@@ -3182,7 +3388,7 @@ var drawMusicTemplate = (() => {
       }
       if (surface) {
         pressing(surface.getContext("2d"), edge / 2, edge / 2, edge / 2, p);
-        while (pressingPixels + edge * edge > 6000000 && pressings.size) {
+        while (pressingPixels + edge * edge > 12000000 && pressings.size) {
           const oldest = pressings.keys().next().value;
           pressingPixels -= pressings.get(oldest).width ** 2; pressings.delete(oldest);
         }
@@ -3311,8 +3517,14 @@ var drawMusicTemplate = (() => {
     line(c, area.x + u * .003, mid - barH / 2, area.x + u * .003, mid + barH / 2, p.mark, u * .004);
     write(c, cue.text, box(area.x + indent, area.y, area.w - indent * 1.2, area.h),
       {size, min: size * .63, lines: book || d.tall ? 4 : 3, leading: 1.18, family: d.family,
-        style: d.type === "serif" ? "italic 400" : "400", color: p.ink, centerY: true, offsetY: cue.shift * size * .32});
+        style: d.type === "serif" ? "italic 400" : "400", color: p.ink, centerY: true, offsetY: cue.shift * size * .32,
+        karaoke: lyricKaraoke(d, cue, p.lightInk ? p.accent : p.mark)});
     c.restore();
+  }
+
+  function lyricKaraoke(d, cue, color) {
+    if (!d.s.karaokeOn || !cue || typeof karaokeTimes !== "function" || !Number.isInteger(cue.index)) return null;
+    return {words: karaokeTimes(d.track, cue.index, cue.start, cue.end), t: d.t, color};
   }
 
   // A feather immediately under the type keeps the owner's photograph visible.
@@ -3490,9 +3702,423 @@ var drawMusicTemplate = (() => {
     transport(c, d, box(x, end, width, footerH));
   }
 
+  // ---- Streaming player and airy vinyl layouts (original drawings, no brand marks) ----
+  function roundRect(c, x, y, w, h, r) {
+    const k = Math.max(0, Math.min(r, w / 2, h / 2));
+    c.beginPath(); c.moveTo(x + k, y); c.arcTo(x + w, y, x + w, y + h, k); c.arcTo(x + w, y + h, x, y + h, k);
+    c.arcTo(x, y + h, x, y, k); c.arcTo(x, y, x + w, y, k); c.closePath();
+  }
+
+  function rgbOf(color) {
+    return [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+  }
+
+  function alpha(color, a) {
+    return color + Math.round(clampTo(a, 0, 1) * 255).toString(16).padStart(2, "0");
+  }
+
+  function toHex(r, g, b) {
+    return "#" + [r, g, b].map(v => Math.round(clampTo(v, 0, 255)).toString(16).padStart(2, "0")).join("");
+  }
+
+  // Hue of the cover, kept dark and saturated enough for white type.
+  function shade(color, lightLow, lightHigh, satLow = .25, satHigh = .78) {
+    let [r, g, b] = rgbOf(color).map(v => v / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, delta = max - min;
+    let h = 0, s = 0;
+    if (delta) {
+      s = delta / (1 - Math.abs(2 * l - 1));
+      h = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+      h *= 60;
+    }
+    const L = clampTo(l, lightLow, lightHigh), S = delta ? clampTo(s, satLow, satHigh) : 0;
+    const C = (1 - Math.abs(2 * L - 1)) * S, X = C * (1 - Math.abs(((h / 60) % 2) - 1)), m = L - C / 2;
+    const [a, b2, c2] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+    return toHex((a + m) * 255, (b2 + m) * 255, (c2 + m) * 255);
+  }
+
+  const coverTints = new WeakMap();
+  function coverTint(d) {
+    const fallback = mix(d.palette.accent, "#56406a", .35), img = d.cover;
+    if (!img) return fallback;
+    if (coverTints.has(img)) return coverTints.get(img);
+    let tint = fallback;
+    try {
+      const n = 24, surface = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(n, n) :
+        Object.assign(document.createElement("canvas"), {width: n, height: n});
+      const g = surface.getContext("2d", {willReadFrequently: true});
+      g.drawImage(img, 0, 0, n, n);
+      const px = g.getImageData(0, 0, n, n).data;
+      let r = 0, gr = 0, b = 0, total = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        const max = Math.max(px[i], px[i + 1], px[i + 2]), min = Math.min(px[i], px[i + 1], px[i + 2]);
+        const sat = max ? (max - min) / max : 0, light = max / 255;
+        const weight = .05 + sat * sat * 3 * (light > .14 ? 1 : .25) * (light < .97 ? 1 : .3);
+        r += px[i] * weight; gr += px[i + 1] * weight; b += px[i + 2] * weight; total += weight;
+      }
+      if (total > 0) tint = toHex(r / total, gr / total, b / total);
+    } catch {}
+    coverTints.set(img, tint);
+    return tint;
+  }
+
+  function spaced(c, amount) {
+    if ("letterSpacing" in c) c.letterSpacing = amount + "px";
+  }
+
+  function label(c, text, x, y, opt) {
+    const value = clean(text);
+    if (!value) return;
+    c.save();
+    c.font = (opt.style || "500") + " " + opt.size + "px " + (opt.family || fonts.sans);
+    spaced(c, opt.spacing || 0);
+    c.textAlign = opt.align || "center"; c.textBaseline = "middle"; c.fillStyle = opt.color;
+    if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = opt.size * .6; }
+    let shown = value;
+    if (opt.max && c.measureText(shown).width > opt.max) {
+      const chars = glyphs(value);
+      const n = prefixLength(c, chars, 0, opt.max, "…");
+      shown = chars.slice(0, n).join("").trimEnd() + "…";
+    }
+    c.fillText(shown, x, y);
+    c.restore();
+  }
+
+  function upcomingText(d) {
+    const cues = d.track?.cues;
+    if (!hasCueArea(d) || !Array.isArray(cues)) return "";
+    if (d.lyric) return clean(cues[d.lyric.index + 1]?.text);
+    const next = cues.find(cue => number(cue.t, -1) > d.t && clean(cue.text));
+    return next && next.t - d.t < 8 ? clean(next.text) : "";
+  }
+
+  // Generic media glyphs drawn from simple shapes.
+  const icons = {
+    chevron(c, x, y, s, color) {
+      c.beginPath(); c.moveTo(x - s * .5, y - s * .22); c.lineTo(x, y + s * .26); c.lineTo(x + s * .5, y - s * .22);
+      c.strokeStyle = color; c.lineWidth = s * .13; c.lineCap = "round"; c.lineJoin = "round"; c.stroke();
+    },
+    dots(c, x, y, s, color) {
+      for (const dx of [-1, 0, 1]) circle(c, x + dx * s * .36, y, s * .09, color);
+    },
+    plus(c, x, y, s, color) {
+      c.beginPath(); c.arc(x, y, s, 0, tau); c.strokeStyle = color; c.lineWidth = s * .09; c.stroke();
+      c.beginPath(); c.moveTo(x - s * .45, y); c.lineTo(x + s * .45, y); c.moveTo(x, y - s * .45); c.lineTo(x, y + s * .45);
+      c.lineCap = "round"; c.lineWidth = s * .1; c.stroke();
+    },
+    shuffle(c, x, y, s, color) {
+      c.save(); c.translate(x, y); c.strokeStyle = c.fillStyle = color; c.lineWidth = s * .12; c.lineCap = "round";
+      for (const k of [1, -1]) {
+        c.beginPath(); c.moveTo(-s, -.5 * s * k); c.lineTo(-.45 * s, -.5 * s * k);
+        c.bezierCurveTo(-.05 * s, -.5 * s * k, .05 * s, .5 * s * k, .45 * s, .5 * s * k); c.lineTo(.72 * s, .5 * s * k); c.stroke();
+        c.beginPath(); c.moveTo(s, .5 * s * k); c.lineTo(.66 * s, .24 * s * k); c.lineTo(.66 * s, .76 * s * k); c.closePath(); c.fill();
+      }
+      c.restore();
+    },
+    repeat(c, x, y, s, color) {
+      c.save(); c.translate(x, y); c.strokeStyle = c.fillStyle = color; c.lineWidth = s * .12;
+      roundRect(c, -.85 * s, -.48 * s, 1.7 * s, .96 * s, .36 * s); c.stroke();
+      for (const k of [1, -1]) {
+        c.beginPath(); c.moveTo(.3 * s * k, -.48 * s * k); c.lineTo(-.02 * s * k, -.74 * s * k); c.lineTo(-.02 * s * k, -.22 * s * k); c.closePath(); c.fill();
+      }
+      c.restore();
+    },
+    skip(c, x, y, s, color, forward) {
+      const k = forward ? 1 : -1;
+      c.save(); c.translate(x, y); c.scale(k, 1); c.fillStyle = color;
+      c.beginPath(); c.moveTo(-.62 * s, -.62 * s); c.lineTo(.42 * s, 0); c.lineTo(-.62 * s, .62 * s); c.closePath();
+      c.lineJoin = "round"; c.strokeStyle = color; c.lineWidth = s * .1; c.stroke(); c.fill();
+      roundRect(c, .5 * s, -.62 * s, .16 * s, 1.24 * s, .06 * s); c.fill();
+      c.restore();
+    },
+    pause(c, x, y, s, color) {
+      c.fillStyle = color;
+      for (const dx of [-.36, .14]) { roundRect(c, x + dx * s, y - .55 * s, .22 * s, 1.1 * s, .06 * s); c.fill(); }
+    }
+  };
+
+  function timeLine(d) {
+    const valid = Number.isFinite(d.duration) && d.duration > 0;
+    const elapsed = d.placeholder ? 0 : clampTo(d.t, 0, valid ? d.duration : Infinity);
+    return {valid, elapsed, ratio: valid ? elapsed / d.duration : 0,
+      left: d.placeholder ? "0:00" : formatTime(elapsed),
+      right: valid ? "-" + formatTime(Math.max(0, d.duration - elapsed)) : "–:––",
+      total: valid ? formatTime(d.duration) : "–:––"};
+  }
+
+  function streamTop(c, d, x, right, y, s, family) {
+    icons.chevron(c, x + s * .35, y, s * .62, "#ffffff");
+    icons.dots(c, right - s * .35, y, s * .9, "#ffffff");
+    const width = (right - x) - s * 3;
+    label(c, d.tagline || "LECTURE DEPUIS LA PLAYLIST", (x + right) / 2, y - s * .34,
+      {size: s * .36, style: "600", spacing: s * .03, color: "#ffffffcc", max: width, family});
+    label(c, d.projectTitle || (d.placeholder ? "Ma playlist" : "Ma playlist"), (x + right) / 2, y + s * .2,
+      {size: s * .44, style: "700", color: "#ffffff", max: width, family});
+  }
+
+  function streamCover(c, d, x, y, size) {
+    c.save(); c.shadowColor = "#00000080"; c.shadowBlur = size * .06; c.shadowOffsetY = size * .025;
+    roundRect(c, x, y, size, size, size * .018); c.fillStyle = d.palette.night; c.fill(); c.restore();
+    c.save(); roundRect(c, x, y, size, size, size * .018); c.clip();
+    artwork(c, d, box(x, y, size, size)); c.restore();
+  }
+
+  function streamProgress(c, d, x, width, y, s, family) {
+    const time = timeLine(d), bar = s * .1;
+    roundRect(c, x, y - bar / 2, width, bar, bar / 2); c.fillStyle = "#ffffff4d"; c.fill();
+    if (time.ratio > 0) { roundRect(c, x, y - bar / 2, Math.max(bar, width * time.ratio), bar, bar / 2); c.fillStyle = "#ffffff"; c.fill(); }
+    circle(c, x + width * time.ratio, y, s * .2, "#ffffff");
+    label(c, time.left, x, y + s * .55, {size: s * .3, align: "left", color: "#ffffffb3", family});
+    label(c, time.right, x + width, y + s * .55, {size: s * .3, align: "right", color: "#ffffffb3", family});
+  }
+
+  function streamControls(c, x, width, y, s) {
+    icons.shuffle(c, x + s * .5, y, s * .42, "#ffffff");
+    icons.skip(c, x + width * .3, y, s * .48, "#ffffff", false);
+    circle(c, x + width / 2, y, s * .95, "#ffffff");
+    icons.pause(c, x + width / 2 + s * .05, y, s * .62, "#121212");
+    icons.skip(c, x + width * .7, y, s * .48, "#ffffff", true);
+    icons.repeat(c, x + width - s * .5, y, s * .42, "#ffffff");
+  }
+
+  function streamLyrics(c, d, area, tint, family, big) {
+    const cue = d.lyric, next = upcomingText(d), u = d.u;
+    const size = big * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
+    const dim = mix(tint, "#000000", .55);
+    let used = 0;
+    if (cue && cue.alpha > 0) {
+      c.save(); c.globalAlpha *= cue.alpha;
+      const karaoke = lyricKaraoke(d, cue, "#ffffff");
+      used = write(c, cue.text, box(area.x, area.y + cue.shift * size * .3, area.w, area.h * (next ? .68 : 1)),
+        {size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", color: karaoke ? dim : "#ffffff",
+          glow: karaoke ? null : "#ffffff40", karaoke});
+      c.restore();
+    }
+    if (next) {
+      const gap = used ? size * .3 : 0;
+      write(c, next, box(area.x, area.y + used + gap, area.w, area.h - used - gap),
+        {size: size * (used ? .82 : 1), min: size * .5, lines: used ? 2 : 3, leading: 1.14, family, style: "700", color: alpha(dim, .9)});
+    }
+    return u;
+  }
+
+  function streamPlayer(c, d) {
+    const {w, h, wide} = d, tint = coverTint(d);
+    const top = shade(tint, .25, .40), bottom = mix(shade(tint, .08, .14), "#121212", .55);
+    const family = d.type === "mono" ? fonts.mono : fonts.sans;
+    const sky = c.createLinearGradient(0, 0, wide ? w * .35 : 0, h);
+    sky.addColorStop(0, top); sky.addColorStop(.55, mix(top, bottom, .7)); sky.addColorStop(1, bottom);
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    const lyrics = hasCueArea(d);
+    if (wide) {
+      const s = h * .055, mx = Math.max(w * .05, h * .08);
+      streamTop(c, d, mx, w - mx, h * .075, s, family);
+      const size = Math.min(h * .64, w * .42), cy = h * .17;
+      streamCover(c, d, mx, cy, size);
+      const x = mx + size + h * .08, right = w - mx, width = right - x;
+      if (width < h * .3) return;
+      const plusR = h * .028;
+      write(c, d.title, box(x, cy, width - plusR * 3.2, h * .085),
+        {size: h * .07, min: h * .045, family, style: "700", color: "#ffffff", centerY: true});
+      if (d.artist) write(c, d.artist, box(x, cy + h * .085, width - plusR * 3.2, h * .05),
+        {size: h * .04, family, style: "500", color: "#ffffffb3", centerY: true});
+      icons.plus(c, right - plusR, cy + h * .06, plusR, "#ffffffd9");
+      const barY = cy + size - h * .17;
+      if (lyrics) streamLyrics(c, d, box(x, cy + h * .17, width, barY - cy - h * .22), tint, family, h * .062);
+      if (d.showProgress) streamProgress(c, d, x, width, barY, h * .062, family);
+      streamControls(c, x, width, cy + size - h * .035, h * .052);
+      return;
+    }
+    const need = lyrics ? 1.78 : 1.5, S = Math.min(w, h / need), x0 = (w - S) / 2;
+    const y0 = Math.max(0, (h - need * S) / 2), m = S * .075, inner = S - 2 * m, s = S * .072;
+    streamTop(c, d, x0 + m, x0 + S - m, y0 + S * .07, s, family);
+    const size = lyrics ? S * .72 : inner, coverY = y0 + S * .155;
+    streamCover(c, d, x0 + (S - size) / 2, coverY, size);
+    const titleY = coverY + size + S * .055, plusR = S * .036;
+    write(c, d.title, box(x0 + m, titleY, inner - plusR * 3, S * .075),
+      {size: S * .062, min: S * .042, family, style: "700", color: "#ffffff", centerY: true});
+    write(c, d.artist || (d.placeholder ? "Artiste" : ""), box(x0 + m, titleY + S * .075, inner - plusR * 3, S * .05),
+      {size: S * .04, family, style: "500", color: "#ffffffb3", centerY: true});
+    icons.plus(c, x0 + S - m - plusR, titleY + S * .062, plusR, "#ffffffd9");
+    const barY = titleY + S * .19;
+    if (d.showProgress) streamProgress(c, d, x0 + m, inner, barY, s * .95, family);
+    const controlsY = barY + S * .15;
+    streamControls(c, x0 + m, inner, controlsY, S * .075);
+    if (!lyrics) return;
+    const cardY = controlsY + S * .13, cardH = Math.min(y0 + need * S - S * .03, h - S * .03) - cardY;
+    if (cardH < S * .12) return;
+    const card = shade(tint, .3, .46, .35, .8);
+    roundRect(c, x0 + m * .7, cardY, S - m * 1.4, cardH, S * .035); c.fillStyle = card; c.fill();
+    label(c, "Paroles", x0 + m * 1.25, cardY + S * .055, {size: S * .036, style: "700", align: "left", color: "#ffffff", family});
+    streamLyrics(c, d, box(x0 + m * 1.25, cardY + S * .1, S - m * 2.5, cardH - S * .13), card, family, S * .056);
+  }
+
+  // Airy layouts: white haze over the owner's artwork, vinyl on the left edge.
+  function airyBackdrop(c, d, w, h, crystal) {
+    const p = d.palette, base = mix("#fbfafc", p.accent, .045);
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    const image = d.back || d.cover;
+    c.save();
+    c.globalAlpha = crystal ? .6 : .78;
+    if (image && typeof coverDraw === "function") coverDraw(c, image, 0, 0, w, h, d.backFrame, .5, .5, 1);
+    else { c.globalAlpha = .34; artwork(c, d, box(w * .2, 0, w * .8, h)); }
+    c.restore();
+    const [r, g, b] = rgbOf(base), wash = a => `rgba(${r},${g},${b},${a})`;
+    const across = c.createLinearGradient(0, 0, w, 0);
+    if (crystal) { across.addColorStop(0, wash(.9)); across.addColorStop(.42, wash(.62)); across.addColorStop(1, wash(.42)); }
+    else { across.addColorStop(0, wash(.94)); across.addColorStop(.38, wash(.66)); across.addColorStop(.7, wash(.22)); across.addColorStop(1, wash(.1)); }
+    c.fillStyle = across; c.fillRect(0, 0, w, h);
+    const down = c.createLinearGradient(0, 0, 0, h);
+    down.addColorStop(0, wash(.6)); down.addColorStop(.2, wash(0)); down.addColorStop(.66, wash(0)); down.addColorStop(1, wash(.78));
+    c.fillStyle = down; c.fillRect(0, 0, w, h);
+    if (crystal) {
+      const pastel = c.createLinearGradient(0, 0, w, h);
+      pastel.addColorStop(0, "#ffd6ec24"); pastel.addColorStop(.5, alpha(mix(p.accent, "#ffffff", .5), .14)); pastel.addColorStop(1, "#cfe6ff2e");
+      c.fillStyle = pastel; c.fillRect(0, 0, w, h);
+    }
+    const bloom = c.createRadialGradient(w * .28, h * .45, 0, w * .28, h * .45, Math.max(w, h) * .55);
+    bloom.addColorStop(0, "#ffffff59"); bloom.addColorStop(1, "#ffffff00");
+    c.fillStyle = bloom; c.fillRect(0, 0, w, h);
+  }
+
+  function blackDisc(c, d, cx, cy, r) {
+    c.save(); c.shadowColor = "#1a142a55"; c.shadowBlur = r * .12; c.shadowOffsetX = r * .03; c.shadowOffsetY = r * .04;
+    circle(c, cx, cy, r * .995, "#121216"); c.restore();
+    record(c, {...d, palette: {...d.palette, night: "#141418"}}, cx, cy, r);
+  }
+
+  function crystalDisc(c, d, cx, cy, r) {
+    c.save(); c.shadowColor = "#5c5a7a33"; c.shadowBlur = r * .14; c.shadowOffsetY = r * .045;
+    circle(c, cx, cy, r, "#ffffff26"); c.restore();
+    c.save(); c.beginPath(); c.arc(cx, cy, r, 0, tau); c.clip();
+    const body = c.createRadialGradient(cx - r * .25, cy - r * .3, r * .1, cx, cy, r);
+    body.addColorStop(0, "#ffffff66"); body.addColorStop(.6, "#f2f4fa3d"); body.addColorStop(1, "#e4e8f266");
+    c.fillStyle = body; c.fillRect(cx - r, cy - r, r * 2, r * 2);
+    for (let i = 0; i < 44; i++) {
+      const radius = r * (.37 + i * .0136);
+      c.beginPath(); c.arc(cx, cy, radius, 0, tau);
+      c.strokeStyle = i % 9 === 0 ? "#8b90a838" : i % 2 ? "#ffffff70" : "#9aa0b51c";
+      c.lineWidth = r * (i % 9 === 0 ? .006 : .0028); c.stroke();
+    }
+    if (typeof c.createConicGradient === "function") {
+      const rainbow = c.createConicGradient(d.angle * .15 - .6, cx, cy);
+      for (const [stop, color] of [[0, "#ffb8de00"], [.1, "#ffb8de38"], [.2, "#b8d8ff30"], [.3, "#c8ffe500"],
+        [.5, "#fff0b800"], [.6, "#ffc9f230"], [.7, "#b9c8ff38"], [.8, "#b9fff000"], [1, "#ffb8de00"]]) rainbow.addColorStop(stop, color);
+      c.fillStyle = rainbow; c.fillRect(cx - r, cy - r, r * 2, r * 2);
+      const sheen = c.createConicGradient(-.9, cx, cy);
+      for (const [stop, color] of [[0, "#ffffff00"], [.06, "#ffffffb0"], [.12, "#ffffff00"], [.5, "#ffffff00"], [.56, "#ffffff8a"], [.62, "#ffffff00"], [1, "#ffffff00"]]) sheen.addColorStop(stop, color);
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = .32;
+      c.fillStyle = sheen; c.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    c.restore();
+    c.beginPath(); c.arc(cx, cy, r * .992, 0, tau); c.strokeStyle = "#ffffffe6"; c.lineWidth = r * .014; c.stroke();
+    c.beginPath(); c.arc(cx, cy, r, 0, tau); c.strokeStyle = "#8a8fa859"; c.lineWidth = r * .004; c.stroke();
+    const labelR = r * .3;
+    circle(c, cx, cy, labelR + r * .012, "#ffffffcc");
+    c.save(); c.translate(cx, cy); c.rotate(d.angle);
+    c.beginPath(); c.arc(0, 0, labelR, 0, tau); c.clip();
+    c.globalAlpha = .92; artwork(c, d, box(-labelR, -labelR, labelR * 2, labelR * 2));
+    c.restore();
+    circle(c, cx, cy, r * .03, "#f4f4f8");
+    circle(c, cx, cy, r * .018, "#c9cad6");
+  }
+
+  function airyLyrics(c, d, area, ink, sung) {
+    const cue = d.lyric, next = upcomingText(d), u = d.u;
+    const size = u * .056 * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
+    const style = d.type === "serif" ? "italic 400" : d.type === "sans" ? "500" : "400";
+    let used = 0;
+    if (cue && cue.alpha > 0) {
+      const run = typeset(c, cue.text, box(0, 0, area.w, area.h * .7), {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style});
+      const y = area.y + (area.h * .62 - run.height) / 2;
+      c.save(); c.globalAlpha *= cue.alpha;
+      used = write(c, cue.text, box(area.x, y + cue.shift * size * .3, area.w, area.h * .7),
+        {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, align: "center", color: ink, glow: "#ffffffe6",
+          karaoke: lyricKaraoke(d, cue, sung)});
+      c.restore();
+      if (next) write(c, next, box(area.x, y + used + size * .35, area.w, size * 1.2),
+        {size: size * .62, min: size * .4, lines: 1, family: d.family, style, align: "center", color: alpha(ink, .42), glow: "#ffffffcc"});
+    } else if (next) {
+      write(c, next, box(area.x, area.y + area.h * .25, area.w, size * 1.3),
+        {size: size * .7, min: size * .45, lines: 1, family: d.family, style, align: "center", color: alpha(ink, .4), glow: "#ffffffcc"});
+    }
+  }
+
+  function airyColors(d) {
+    const ink = hex(d.s.templateInk) && luminance(hex(d.s.templateInk)) < .35 ? hex(d.s.templateInk) : "#2d2932";
+    const sung = mix(hex(d.s.templateAccent) || d.palette.accent, "#2a2130", .28);
+    return {ink, sung};
+  }
+
+  function crystalSpectrum(c, d, area, ink, sung) {
+    const bars = Math.max(12, Math.min(72, Math.floor(area.w / (d.u * .0125))));
+    const pitch = area.w / bars, bins = d.bins, n = bins?.length || 0, mid = (bars - 1) / 2;
+    const grad = c.createLinearGradient(0, area.y, 0, area.y + area.h);
+    grad.addColorStop(0, alpha(sung, .9)); grad.addColorStop(1, alpha(ink, .28));
+    c.fillStyle = grad;
+    for (let i = 0; i < bars; i++) {
+      const f = Math.abs(i - mid) / Math.max(1, mid);
+      let v;
+      if (n) {
+        const pos = f * (n - 1) * .82, a = Math.floor(pos), k = pos - a;
+        v = number(bins[a], 0) * (1 - k) + number(bins[Math.min(n - 1, a + 1)], 0) * k;
+        v = v * (.86 + .14 * Math.sin(i * 2.3 + d.seed * 9));
+      } else v = .18 + .16 * Math.sin(i * .9 + d.seed * 7) ** 2 * (1 - f * .6);
+      const height = Math.max(area.h * .06, area.h * clampTo(v, 0, 1) ** 1.25), width = Math.max(1, pitch * .42);
+      roundRect(c, area.x + i * pitch + (pitch - width) / 2, area.y + area.h - height, width, height, width / 2); c.fill();
+    }
+  }
+
+  function airyVinyl(c, d, crystal) {
+    const {w, h, u, wide, tall} = d, colors = airyColors(d), {ink, sung} = colors;
+    airyBackdrop(c, d, w, h, crystal);
+    const square = !wide && !tall;
+    const r = tall ? w * (crystal ? .5 : .56) : h * (square ? (crystal ? .3 : .34) : crystal ? .4 : .47);
+    const visible = crystal ? .62 : .44;
+    const cx = (tall ? w * (crystal ? .04 : -.04) : r * (visible * 2 - 1) + h * .02) - r * .9 * (1 - d.reveal);
+    const cy = tall ? h * .35 : square ? h * .43 : h * .5;
+    if (crystal) crystalDisc(c, d, cx, cy, r); else blackDisc(c, d, cx, cy, r);
+    const textLeft = tall ? w * .08 : Math.max(cx + r + u * .05, w * .3), textRight = w - (tall ? w * .08 : u * .07);
+    const head = tall ? h * .07 : h * .085;
+    if (crystal) {
+      const name = d.artist || d.title;
+      label(c, name.toLocaleUpperCase(), w / 2, head, {size: u * .03, style: "600", spacing: u * .009, color: alpha(ink, .82), glow: "#ffffffcc", max: w * .7});
+      if (d.artist) label(c, d.title, w / 2, head + u * .042, {size: u * .023, style: "400", color: alpha(ink, .55), max: w * .6});
+    } else {
+      label(c, d.title, w / 2, head, {size: u * .032, style: "500", color: alpha(ink, .85), glow: "#ffffffcc", max: w * .7});
+      if (d.artist) label(c, d.artist.toLocaleUpperCase(), w / 2, head + u * .04, {size: u * .018, style: "500", spacing: u * .005, color: alpha(ink, .5), max: w * .6});
+    }
+    const lyricTop = tall ? cy + r + h * .035 : square ? h * .2 : h * .3, lyricH = tall ? h * .19 : square ? h * .5 : h * .4;
+    if (hasCueArea(d)) airyLyrics(c, d, box(textLeft, lyricTop, textRight - textLeft, lyricH), ink, sung);
+    const time = timeLine(d), span = tall || square ? w * .66 : Math.min(w * .4, u * .9), x = (w - span) / 2;
+    if (!crystal) {
+      if (!d.showProgress) return;
+      const y = h * (tall ? .93 : .91), weight = Math.max(1, u * .0026);
+      roundRect(c, x, y - weight / 2, span, weight, weight / 2); c.fillStyle = alpha(ink, .16); c.fill();
+      if (time.ratio > 0) { roundRect(c, x, y - weight / 2, span * time.ratio, weight, weight / 2); c.fillStyle = alpha(ink, .72); c.fill(); }
+      circle(c, x + span * time.ratio, y, weight * 2.1, alpha(ink, .85));
+      return;
+    }
+    const controlsY = h * (tall ? .945 : .925), barY = controlsY - u * .075;
+    if (d.showMeter) crystalSpectrum(c, d, box(x, barY - u * .02 - u * .08, span, u * .08), ink, sung);
+    if (d.showProgress) {
+      const weight = Math.max(1, u * .003);
+      roundRect(c, x, barY - weight / 2, span, weight, weight / 2); c.fillStyle = alpha(ink, .18); c.fill();
+      if (time.ratio > 0) { roundRect(c, x, barY - weight / 2, span * time.ratio, weight, weight / 2); c.fillStyle = alpha(sung, .9); c.fill(); }
+      circle(c, x + span * time.ratio, barY, weight * 2.2, sung);
+      label(c, time.left, x - u * .018, barY, {size: u * .02, align: "right", family: fonts.mono, color: alpha(ink, .6)});
+      label(c, time.total, x + span + u * .018, barY, {size: u * .02, align: "left", family: fonts.mono, color: alpha(ink, .6)});
+    }
+    const s = u * .022, color = alpha(ink, .78);
+    icons.skip(c, w / 2 - u * .09, controlsY, s, color, false);
+    icons.pause(c, w / 2 + s * .1, controlsY, s * 1.35, color);
+    icons.skip(c, w / 2 + u * .09, controlsY, s, color, true);
+  }
+
+  const layouts = ["sleeve-player", "cinema-disc", "lyric-notebook", "stream-player", "vinyl-airy", "vinyl-crystal"];
   return function drawMusicTemplate(ctx, w, h, track, t, s, placeholder = false, reveal = 1) {
     const layout = s?.layout;
-    if (layout !== "sleeve-player" && layout !== "cinema-disc" && layout !== "lyric-notebook") return false;
+    if (!layouts.includes(layout)) return false;
     if (!(Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0)) return true;
     // Keep custom ultrawide/tall compositions legible within their central safe area.
     const u = Math.min(w, h), width = Math.min(w, u * 2.40), height = Math.min(h, u * 2.05);
@@ -3506,6 +4132,9 @@ var drawMusicTemplate = (() => {
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       if (layout === "sleeve-player") sleevePlayer(ctx, d);
       else if (layout === "cinema-disc") cinemaDisc(ctx, d);
+      else if (layout === "stream-player") streamPlayer(ctx, d);
+      else if (layout === "vinyl-airy") airyVinyl(ctx, d, false);
+      else if (layout === "vinyl-crystal") airyVinyl(ctx, d, true);
       else lyricNotebook(ctx, d);
     } finally { ctx.restore(); }
     return true;
@@ -3513,9 +4142,10 @@ var drawMusicTemplate = (() => {
 })();
 
 const recordArt = document.createElement("canvas");
-recordArt.width = recordArt.height = 900;
+recordArt.width = recordArt.height = 2048;
 (function paintRecord() {
   const c = recordArt.getContext("2d");
+  c.scale(2048 / 900, 2048 / 900);
   c.translate(450, 450);
   c.beginPath();
   c.arc(0, 0, 448, 0, Math.PI * 2);
@@ -3675,19 +4305,61 @@ function multiText(c, text, x, y, maxW, lines, leading) {
 }
 const emptyTrack = {title: "Crépuscule", artist: "", duration: 1, cues: [], coverId: null, backId: null};
 
+// A line finishes entering exactly when its first word is sung, and stays a moment after
+// its last word so the eye can follow. Word highlights use the true singing time.
+const lyricLead = .25, lyricTail = .35;
+function lyricWindow(track, t) {
+  const cues = track?.cues;
+  if (!Array.isArray(cues) || !cues.length) return null;
+  const view = t + lyricLead, i = cueIndex(cues, view), current = cues[i];
+  if (!current) return null;
+  const before = cues[i-1], after = cues[i+1], duration = finite(track.duration, Infinity);
+  const end = Math.min(current.e ?? duration, after?.t ?? duration);
+  const until = Math.min(duration, Math.max(end, Math.min(end + lyricTail, (after?.t ?? Infinity) - lyricLead)));
+  const seconds = Math.max(.001, until - current.t + lyricLead);
+  const enter = Math.max(.06, Math.min(lyricLead, seconds * .44));
+  const previousVisible = !!before?.text && (before.e == null || before.e + lyricTail >= current.t - lyricLead - .06);
+  const nextVisible = !!after?.text && until >= after.t - lyricLead - .06;
+  return {i, current, before, after, end, until, view, seconds, enter, previousVisible, nextVisible,
+    progress: smoothStep((view - current.t) / enter), exit: smoothStep((until - t) / Math.min(.22, seconds * .3))}
+}
+
+// Karaoke wipe: how far the sung colour has travelled through one wrapped row, in pixels.
+const karaokeWord = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+function karaokeTimes(track, index, t0, t1) {
+  const cue = track.cues[index], timed = track.wordCues?.[index];
+  if (Array.isArray(timed) && timed.length) return timed;
+  const tokens = sungTokens(cue?.text || ""), span = Math.max(.12, t1 - t0);
+  return tokens.map((text, k) => ({text, t: t0 + span * k / tokens.length, e: t0 + span * (k + 1) / tokens.length}))
+}
+function karaokeReach(c, row, words, cursor, t) {
+  let reach = 0, n = cursor.n;
+  for (const match of row.matchAll(karaokeWord)) {
+    const word = words[n++];
+    if (!word) continue;
+    const f = clamp((t - word.t) / Math.max(.06, word.e - word.t), 0, 1);
+    if (f > 0) reach = c.measureText(row.slice(0, match.index)).width + c.measureText(match[0]).width * f;
+  }
+  cursor.n = n;
+  return reach
+}
+function karaokeColor(s) {
+  const accent = /^#[0-9a-f]{6}$/i.test(s.templateAccent) ? s.templateAccent : (themes[s.theme] || themes.lavender).swatch;
+  return accent
+}
+
 function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
-  const cues = track.cues, i = cueIndex(cues,t), current = cues[i];
-  if (!current?.text || bottom-top < 12) return;
-  const before = cues[i-1], after = cues[i+1];
-  const end = Math.min(current.e ?? track.duration, after?.t ?? track.duration);
-  if (t >= end) return;
-  const seconds = Math.max(.001,end-current.t), size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/1.2);
-  const motion = s.lyricMotion, duration = Math.min(.30,seconds*.44);
-  const previousVisible = !!before?.text && (before.e == null || before.e >= current.t-.06);
-  const nextVisible = !!after?.text && end >= after.t-.06;
-  const progress = smoothStep((t-current.t)/duration);
+  const cues = track.cues, win = lyricWindow(track, t);
+  if (!win || !win.current.text || bottom-top < 12) return;
+  const {i, current, before, after, end, until} = win;
+  if (t >= until) return;
+  const seconds = win.seconds, size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/1.2);
+  const motion = s.lyricMotion;
+  const previousVisible = win.previousVisible;
+  const nextVisible = win.nextVisible;
+  const progress = win.progress;
   const intro = previousVisible && motion === "scroll" ? 1 : progress;
-  const outro = nextVisible && motion === "scroll" ? 1 : smoothStep((end-t)/Math.min(.20,seconds*.3));
+  const outro = nextVisible && motion === "scroll" ? 1 : win.exit;
   const maxLines = Math.max(1,Math.min(4,Math.floor((bottom-top)/(size*1.17))));
   const font = (s.font === "serif" ? "italic " : "") + size + "px " + family;
   c.save();
@@ -3699,24 +4371,17 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
     if (!lines.length || opacity <= 0) return;
     c.save(); c.globalAlpha *= opacity; c.translate(x,y); c.scale(scale,scale);
     const karaoke=!!s.karaokeOn&&cueNumber===i;
-    const timed=track.wordCues?.[i]||[];
-    const duration=Math.max(.12,end-current.t),fallback=karaoke&&!timed.length?sungTokens(current.text).map((text,index,all)=>({text,t:current.t+duration*index/all.length,e:current.t+duration*(index+1)/all.length})):timed;
-    let wordIndex=0;
+    const words=karaoke ? karaokeTimes(track,i,current.t,end) : null, cursor={n:0}, sung=karaoke ? karaokeColor(s) : "";
     for (let j=0;j<lines.length;j++) {
       const line=lines[j],baseline=j*size*1.17;
       if(!karaoke){c.fillText(line,0,baseline);continue}
-      const matches=[...line.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)];
-      if(!matches.length){c.fillText(line,0,baseline);continue}
-      const width=c.measureText(line).width,leftAligned=!!left;
-      let pen=leftAligned?0:-width/2,cursor=0;
-      const draw=(text,color)=>{if(!text)return;c.fillStyle=color;c.textAlign='left';c.fillText(text,pen,baseline);pen+=c.measureText(text).width};
-      for(const match of matches){
-        draw(line.slice(cursor,match.index),'#fff8fc');
-        const token=match[0],word=fallback[wordIndex++];
-        draw(token,word?(t<word.t?'#a9a0b2':t<=word.e?'#d7baff':'#f7f0ff'):'#fff8fc');
-        cursor=match.index+token.length
-      }
-      draw(line.slice(cursor),'#fff8fc');c.textAlign=leftAligned?'left':'center'
+      const reach=karaokeReach(c,line,words,cursor,t);
+      c.fillStyle="#fff8fc";c.fillText(line,0,baseline);
+      if(reach<=0)continue;
+      const width=c.measureText(line).width,x0=left ? 0 : -width/2;
+      c.save();c.beginPath();c.rect(x0-size,baseline-size*.35,reach+size,size*1.75);c.clip();
+      c.shadowColor=sung;c.shadowBlur=size*.45;c.fillStyle=sung;c.fillText(line,0,baseline);
+      c.shadowBlur=0;c.fillText(line,0,baseline);c.restore();c.fillStyle="#fff8fc"
     }
     c.restore()
   };
@@ -3758,6 +4423,7 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
   c.restore()
 }
 
+const templateLayouts=["sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   const scale = Math.min(canvas.width, canvas.height) / 720, w = canvas.width / scale, h = canvas.height / scale, wide = w / h > 1.3, vertical = h > w * 1.1;
   ctx.save();
@@ -3785,7 +4451,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   ctx.fillStyle = floor;
   ctx.fillRect(0, 0, w, h);
   filmGrain(ctx,w,h,t,s.backGrain);
-  if (s.layout === "caption-film" || ["sleeve-player","cinema-disc","lyric-notebook"].includes(s.layout)) {
+  if (s.layout === "caption-film" || templateLayouts.includes(s.layout)) {
     if (s.layout === "caption-film") drawFilmForeground(ctx,w,h,track,t,s,placeholder);
     else {
       ctx.restore();ctx.save();
@@ -3878,7 +4544,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   } else if (!a.prev) {
     drawScene(c,canvas,a.now.track,t-a.now.start,s)
   } else {
-    const sleeve = s.transition === "sleeve" && ["vinyl","sleeve-player"].includes(s.layout);
+    const sleeve = s.transition === "sleeve" && ["vinyl","sleeve-player","vinyl-airy","vinyl-crystal"].includes(s.layout);
     const mix = sleeve ? smoothStep((a.blend-.43)/.14) : a.blend;
     const outgoing = sleeve ? 1-smoothStep(a.blend/.43) : 1;
     const incoming = sleeve ? smoothStep((a.blend-.57)/.43) : 1;
@@ -3893,7 +4559,8 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
       c.save(); c.globalAlpha = mix; c.drawImage(blendCanvas,0,0); c.restore()
     }
   }
-  drawParticles(c, canvas, t, s);
+  const beat = s.particleBeat && a && s.particleKind !== "none" ? bassAt(a.now.track, t-a.now.start) : 0;
+  drawParticles(c, canvas, t, s, beat);
   if (s.signOn) drawSignature(c, canvas, s)
 }
 
@@ -3928,15 +4595,31 @@ function drawSignature(c, canvas, s) {
   c.restore()
 }
 
-function previewFrame() {
-  const c = $("previewCanvas"), [w, h] = dimensions(project.settings, 1080), k = Math.min(1, 1280 / Math.max(w, h));
-  let W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k));
+// The preview is drawn at the real pixel density of the screen (up to 4K, e.g. in full
+// screen on a 4K display), never above the video size. During playback a slow device
+// lowers the density step by step and gets it back as soon as it can; a paused frame is
+// always drawn at full definition.
+let previewScale = 1, previewCost = 0;
+function previewFrame(t=position) {
+  const c = $("previewCanvas"), [w, h] = dimensions(project.settings, 2160), long = Math.max(w, h);
+  const box = $("screen").getBoundingClientRect(), dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+  const fit = box.width > 8 && box.height > 8 ? Math.min(box.width / w, box.height / h) * dpr : 1280 / long;
+  let k = Math.min(1, 3840 / long, fit) * (playing ? previewScale : 1);
+  k = clamp(Math.ceil(k * 48) / 48, 160 / long, 1);
+  const W = Math.max(2, Math.round(w * k / 2) * 2), H = Math.max(2, Math.round(h * k / 2) * 2);
   if (c.width !== W || c.height !== H) {
     c.width = W;
     c.height = H
   }
-  renderFrame(c, position)
+  const started = performance.now();
+  renderFrame(c, t);
+  if (playing) {
+    previewCost = previewCost * .88 + (performance.now() - started) * .12;
+    if (previewCost > 24 && previewScale > .4) { previewScale = Math.max(.4, previewScale * .86); previewCost = 16 }
+    else if (previewCost < 10 && previewScale < 1) previewScale = Math.min(1, previewScale * 1.04)
+  }
 }
+if (window.ResizeObserver) new ResizeObserver(() => { if (!playing && !exporting && typeof project !== "undefined") previewFrame() }).observe($("screen"));
 
 let focusPinId=null,pinDraft=null,pinPreviewClock=0,pinAnim=0,pinOwner="",pinListKey="";
 function pinTrack() {return selected()}
@@ -4041,6 +4724,7 @@ function bindPinEditor() {
 }
 
 const studioLayouts=[
+  ["stream-player","Lecteur streaming"],["vinyl-airy","Vinyle aérien"],["vinyl-crystal","Vinyle cristal"],
   ["sleeve-player","Platine"],["cinema-disc","Disque cinéma"],["lyric-notebook","Carnet de paroles"],
   ["caption-film","Film sous-titré"],["vinyl","Vinyle classique"],["full","Plein écran"],["type","Texte centré"]
 ];
@@ -4059,7 +4743,7 @@ function cleanVisualSettings(s) {
   if(!["background","cover","file","frame"].includes(s.thumbSource)) s.thumbSource="background";
   if(!["left","center","right"].includes(s.thumbAlign)) s.thumbAlign="left";
   if(!["editorial","simple","band"].includes(s.thumbStyle)) s.thumbStyle="editorial";
-  s.thumbResolution=String(s.thumbResolution)==="1920"?"1920":"1280";
+  s.thumbResolution=["1280","1920","3840"].includes(String(s.thumbResolution))?String(s.thumbResolution):"1920";
   s.thumbTime=Math.max(0,finite(s.thumbTime));
   s.shakeOn=!!s.shakeOn;s.shakeBass=!!s.shakeBass;
   s.showTemplateMeter=s.showTemplateMeter!==false;s.showTemplateProgress=s.showTemplateProgress!==false;
@@ -4079,14 +4763,23 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   const credit=[artist,s.templateTagline].filter(Boolean).join("  ·  ");
   if(credit) c.fillText(credit,w*.5,top+size*(titleRows.length+.02),w*.82);
   if(s.lyricsOn && tr.cues?.length && !placeholder) {
-    const cue=tr.cues[cueIndex(tr.cues,t)],next=tr.cues[cueIndex(tr.cues,t)+1];
-    if(cue?.text && t<(cue.e??next?.t??tr.duration)) {
+    const win=lyricWindow(tr,t),cue=win?.current;
+    if(cue?.text && t<win.until) {
       const px=unit*.047*s.textSize/100;
       c.font="600 "+px+"px "+family;
       const lines=wrapped(c,cue.text,w*.82,3), base=h*.89-(lines.length-1)*px*1.15;
       c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
-      if(s.lyricMotion!=="still") c.globalAlpha*=Math.min(1,Math.max(0,(t-cue.t)/.12));
+      if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
       lines.forEach((v,i)=>{c.strokeText(v,w*.5,base+i*px*1.15);c.fillText(v,w*.5,base+i*px*1.15);});
+      if(s.karaokeOn){
+        const words=karaokeTimes(tr,win.i,cue.t,win.end),cursor={n:0},sung=karaokeColor(s);
+        lines.forEach((v,i)=>{
+          const reach=karaokeReach(c,v,words,cursor,t);if(reach<=0)return;
+          const width=c.measureText(v).width,y=base+i*px*1.15;
+          c.save();c.beginPath();c.rect(w*.5-width/2-px,y-px,reach+px,px*2);c.clip();
+          c.shadowColor=sung;c.shadowBlur=px*.5;c.fillStyle=sung;c.fillText(v,w*.5,y);c.restore()
+        })
+      }
     }
   }
   if(s.showTemplateProgress && tr.duration>1) {
@@ -4129,9 +4822,9 @@ function refreshVisualEditor() {
   $("templateAccent").value=s.templateAccent||themes[s.theme].swatch;
   $("templateInk").value=s.templateInk||"#fff9f1";
   $("shakeControls").hidden=!s.shakeOn;
-  const modern=["sleeve-player","cinema-disc","lyric-notebook","caption-film"].includes(s.layout);
+  const modern=[...templateLayouts,"caption-film"].includes(s.layout);
   $("templateDetails").hidden=!modern;
-  $("meterField").hidden=s.layout==="caption-film";
+  $("meterField").hidden=!["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout);
   $("thumbnailFileField").hidden=s.thumbSource!=="file";
   $("thumbnailFrameField").hidden=s.thumbSource!=="frame";
   $("thumbTimeLabel").textContent=timeLabel(s.thumbTime||0);
@@ -4707,6 +5400,12 @@ class AudioTransport {
       if (next) this.load(standby, next)
     }
   }
+  // Position of the track inside its own file, as the media element is actually playing it.
+  mediaTime(trackId) {
+    const s = this.slots.find(s => s.id === trackId && s.wanted);
+    const a = s?.audio;
+    return a && !a.paused && !a.seeking && a.readyState >= 3 ? a.currentTime : null
+  }
   pause() {
     for (const s of this.slots) {
       s.request++;
@@ -4786,12 +5485,29 @@ function stopPlay() {
   cancelAnimationFrame(raf);
   previewAudio?.pause();
   updatePosition()
+  if (wasPlaying) previewFrame();
   if (wasPlaying && Math.abs(position-finite(project.playhead))>.05) { project.playhead=position; dirty() }
+}
+
+// What is on screen must match what is heard: the audio graph and the output device
+// (Bluetooth headphones especially) delay the sound after the clock reads it.
+function outputDelay() {
+  if (!previewCtx) return 0;
+  return clamp(finite(previewCtx.outputLatency) + finite(previewCtx.baseLatency), 0, .5)
 }
 
 function playLoop() {
   if (!playing) return;
   position = Math.max(0, previewCtx.currentTime - anchorTime);
+  // Follow the media element softly so the picture never drifts away from the song.
+  const live = atTime(position);
+  if (live && !live.prev) {
+    const media = previewAudio.mediaTime(live.now.track.id);
+    if (media != null) {
+      const drift = live.now.start + media - position;
+      if (Math.abs(drift) < .28 && Math.abs(drift) > .004) { anchorTime -= drift * .12; position += drift * .12 }
+    }
+  }
   if (position >= lineup.duration) {
     position = lineup.duration;
     stopPlay();
@@ -4812,7 +5528,7 @@ function playLoop() {
   }
   $("seek").value = String(position);
   $("playtime").textContent = timeLabel(position);
-  previewFrame();
+  previewFrame(Math.max(0, position - outputDelay()));
   raf = requestAnimationFrame(playLoop)
 }
 
@@ -4969,11 +5685,25 @@ function matchSpokenLines(lines, words, fallback, duration) {
   }
   const anchors=[];
   matched.forEach((pairs,line)=>{
-    if (pairs.length<Math.max(1,Math.ceil(lineWords[line]*.42))) return;
-    const first=pairs.at(-1),last=pairs[0];
+    // A recognised word far away from its neighbours in the same line is usually a
+    // hallucination smeared over an earlier phrase: keep the largest coherent run only.
+    const sorted=pairs.slice().sort((a,b)=>a.index-b.index);
+    let best=[],run=[];
+    for(const p of sorted){
+      const prev=run.at(-1);
+      if(prev && (p.start-prev.end>1.1+.55*(p.index-prev.index-1) || p.start<prev.start-.05)){if(run.length>best.length)best=run;run=[]}
+      run.push(p)
+    }
+    if(run.length>best.length)best=run;
+    matched[line]=best;
+    if (best.length<Math.max(1,Math.ceil(lineWords[line]*.42))) return;
+    const first=best[0],last=best.at(-1);
     if (first.index>Math.max(1,lineWords[line]*.35)) return;
-    const wordTime=clamp((last.end-first.start)/Math.max(1,last.index-first.index+1),.09,.5);
-    anchors.push({line,t:Math.max(0,first.start-first.index*wordTime),end:Math.min(duration,last.end+(lineWords[line]-1-last.index)*wordTime)})
+    const lengths=best.map(p=>p.end-p.start).sort((a,b)=>a-b);
+    const wordTime=clamp(lengths[lengths.length>>1],.12,.45);
+    // Only a line whose first word was heard has a measured onset. The others get a
+    // provisional start and are timed again by the lyric-conditioned pass.
+    anchors.push({line,t:Math.max(0,first.start-first.index*wordTime),end:Math.min(duration,last.end+(lineWords[line]-1-last.index)*wordTime),exact:first.index===0})
   });
   if (count/n<.29 || anchors.length<Math.min(lines.length,2) || (n<4 && count!==n)) return null;
   const timeline=lines.map((_,k)=>finite(fallback[k]?.t,k*duration/lines.length));
@@ -5007,7 +5737,7 @@ function matchSpokenLines(lines, words, fallback, duration) {
     }
     return out.map((word,index)=>word||{text:tokens[index],t:start+(end-start)*index/tokens.length,e:start+(end-start)*(index+1)/tokens.length})
   });
-  return {cues,wordCues,matched:anchors.length,total:lines.length,coverage:count/n,known:anchors.map(a=>a.line)}
+  return {cues,wordCues,matched:anchors.length,total:lines.length,coverage:count/n,known:anchors.filter(a=>a.exact).map(a=>a.line)}
 }
 
 // Group timestamped words into short, singable phrases; ignore silence and common
@@ -5054,9 +5784,14 @@ function combineVocalCues(guide,known,matches,speech,duration) {
     for(let k=i+1;k<cues.length;k++)if(fixed.has(k)){hi=cues[k].t;break}
     const t=refineWordOnsets([[cues[i].text,match.t,match.firstEnd]],speech)[0][1];
     if(!Number.isFinite(t)||t<lo-.08||t>hi-.08||match.e-t<.11)continue;
-    usable.push({i,t:clamp(t,lo,hi),e:clamp(match.e,t,duration)})
+    usable.push({i,t:clamp(t,lo,hi),e:clamp(match.e,t,duration),words:match.words})
   }
-  for(const cue of usable){cues[cue.i]={text:cues[cue.i].text,t:cue.t,e:cue.e};fixed.add(cue.i)}
+  const wordCues=[];
+  for(const cue of usable){
+    cues[cue.i]={text:cues[cue.i].text,t:cue.t,e:cue.e};fixed.add(cue.i);
+    const timed=forcedWordCues(cues[cue.i].text,cue.words,cue.t,cue.e);
+    if(timed)wordCues[cue.i]=timed
+  }
   const anchors=[-1,...[...fixed].sort((a,b)=>a-b),cues.length];
   for(let a=1;a<anchors.length;a++){
     const lo=anchors[a-1],hi=anchors[a],start=cues[lo]?.t ?? 0,end=cues[hi]?.t ?? duration;
@@ -5071,7 +5806,29 @@ function combineVocalCues(guide,known,matches,speech,duration) {
     cues[i].t=clamp(cues[i].t,i ? cues[i-1].t : 0,duration);
     if(cues[i].e!=null)cues[i].e=clamp(cues[i].e,cues[i].t,cues[i+1]?.t ?? duration)
   }
-  return {cues,count:usable.length}
+  return {cues,count:usable.length,wordCues}
+}
+
+// Spread the decoder's word timings over the tokens the karaoke highlight uses.
+function forcedWordCues(text,words,start,end) {
+  const tokens=sungTokens(text);
+  if(!tokens.length || !Array.isArray(words) || !words.length)return null;
+  const out=[];
+  for(const word of words){
+    const parts=sungTokens(word.text);if(!parts.length)continue;
+    const t0=clamp(finite(word.t,start),start,end),t1=clamp(finite(word.e,t0),t0,end);
+    parts.forEach((part,k)=>out.push({text:part,t:t0+(t1-t0)*k/parts.length,e:t0+(t1-t0)*(k+1)/parts.length}))
+  }
+  if(!out.length)return null;
+  // The first sung word starts at the refined line onset.
+  const shift=start-out[0].t;
+  if(Math.abs(shift)<.6)for(const w of out){w.t=clamp(w.t+(w===out[0]?shift:0),start,end);w.e=Math.max(w.t+.02,w.e)}
+  if(out.length!==tokens.length){
+    // Different tokenisation: keep the measured span, distribute evenly inside it.
+    const a=out[0].t,b=out.at(-1).e;
+    return tokens.map((token,k)=>({text:token,t:a+(b-a)*k/tokens.length,e:a+(b-a)*(k+1)/tokens.length}))
+  }
+  return out.map((w,k)=>({...w,text:tokens[k],e:Math.min(w.e,out[k+1]?.t ?? end)}))
 }
 
 let speechWorker, speechIdle, speechWorkerURL, speechCooldown=0;
@@ -5233,8 +5990,10 @@ async function pcmFor(tr) {
   const blob = files.get(tr.fileId);
   if (pcmCache?.blob === blob) return pcmCache;
   const b = await decodeBlob(blob,16000), speech = new Float32Array(b.getChannelData(0));
-  let side;
+  let side = null;
   if (b.numberOfChannels > 1) {
+    // Stereo files are the norm for music: keep the centre (voice) and the sides separately.
+    side = new Float32Array(speech.length);
     const right = b.getChannelData(1);
     for (let i=0;i<speech.length;i++) { side[i] = (speech[i]-right[i])*.5; speech[i] = (speech[i]+right[i])*.5 }
     let midPower = 0, sidePower = 0;
@@ -5243,6 +6002,62 @@ async function pcmFor(tr) {
   }
   const half = samples=>Float32Array.from({length:Math.floor(samples.length/2)},(_,i)=>(samples[i*2]+samples[i*2+1])*.5);
   return pcmCache = {blob, pcm:half(speech), side:side && half(side), speech,speechSide:side}
+}
+
+// Speech models stretch the first word of a phrase back over the preceding rest. On the
+// isolated voice that rest is true silence, so the first sung attack is easy to find.
+function snapLineOnsets(tr, vocal) {
+  const cues = tr.cues, duration = tr.duration;
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i], first = tr.wordCues?.[i]?.[0];
+    const floor = i ? Math.max(cues[i-1].t + .05, finite(cues[i-1].e, cues[i-1].t)) : 0;
+    const from = Math.max(floor, c.t - .12), limit = Math.min(cues[i+1]?.t ?? duration, Math.max(first?.e ?? c.t + .5, c.t + .25));
+    if (limit - from < .14) continue;
+    const t = refineWordOnsets([[c.text, from, limit]], vocal)[0][1];
+    if (!(t > from + .005) || t >= limit - .03 || Math.abs(t - c.t) < .015) continue;
+    const delta = t - c.t;
+    c.t = t;
+    if (c.e != null) c.e = Math.max(c.e, t + .2);
+    const words = tr.wordCues?.[i];
+    if (words?.length) {
+      words[0].t = t;
+      if (words[0].e <= t) words[0].e = Math.min(limit, t + .12);
+      for (let k = 1; k < words.length && words[k].t < words[k-1].t; k++) words[k].t = words[k-1].t
+    }
+    if (delta < 0 && i) { const prev = cues[i-1]; if (prev.e > t) prev.e = t }
+  }
+}
+
+// Isolated lead vocal at 16 kHz for the second listen. The neural separator (the same one
+// used by the voice changer) is far cleaner than the spectral estimate; the latter remains
+// the fallback when the model cannot load (portable file:// build, old browser).
+const isolatedVocals = new WeakMap();
+async function isolateVocal16k(tr, speech, speechSide, signal, report) {
+  const blob = files.get(tr.fileId);
+  if (isolatedVocals.has(blob)) return isolatedVocals.get(blob);
+  let vocal = null;
+  try {
+    const b = await decodeBlob(blob, 44100);
+    const left = b.getChannelData(0).slice(), right = b.numberOfChannels > 1 ? b.getChannelData(1).slice() : null;
+    const stems = await runVoiceModel({left, right}, signal, (text, p) => report("Isolation du chant · " + Math.round(clamp(p, 0, 1) * 100) + " %"));
+    const mono = new Float32Array(stems[0].length), other = stems[1] || stems[0];
+    for (let i = 0; i < mono.length; i++) mono[i] = (stems[0][i] + other[i]) * .5;
+    vocal = await resampleVoice(mono, 44100, 16000, speech.length);
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    const isolated = await separateLayer({mid: speech.slice(), side: speechSide?.slice(), rate: 16000, isolated: false}, signal,
+      p => report("Isolation du chant · " + Math.round(p * 100) + " %"));
+    vocal = isolated.vocal
+  }
+  let peak = 0;
+  for (let i = 0; i < vocal.length; i++) peak = Math.max(peak, Math.abs(vocal[i]));
+  if (peak <= .0005) vocal = null;
+  else {
+    const gain = Math.min(9, .88 / peak);
+    if (gain > 1) for (let i = 0; i < vocal.length; i++) vocal[i] *= gain;
+  }
+  isolatedVocals.set(blob, vocal);
+  return vocal
 }
 
 async function alignTrack(tr=selected()) {
@@ -5308,20 +6123,19 @@ async function alignTrack(tr=selected()) {
       const assess=words=>lines.length ? matchSpokenLines(lines,words,local,tr.duration) : transcribedLines(words,tr.duration,speech);
       let result=assess(cache.words);
       const weak=lines.length ? !result || result.coverage<.65 : !result.length;
+      let vocal=isolatedVocals.get(files.get(tr.fileId)) || null;
       if(weak && tr.duration>=2){
-        if(!cache.vocalWords){
+        if(!cache.vocalWords || !vocal){
           syncMessage(job,"Deuxième écoute sur le chant isolé…");
-          const isolated=await separateLayer({mid:speech.slice(),side:speechSide?.slice(),rate:16000,isolated:false},job.controller.signal,
-            p=>syncMessage(job,"Isolation du chant · "+Math.round(p*100)+" %"));
+          vocal=await isolateVocal16k(tr,speech,speechSide,job.controller.signal,text=>syncMessage(job,text));
           if(activeSync!==job)return;
-          let peak=0;for(let i=0;i<isolated.vocal.length;i++)peak=Math.max(peak,Math.abs(isolated.vocal[i]));
-          if(peak>.0005){
-            const gain=Math.min(9,.88/peak);
-            if(gain>1)for(let i=0;i<isolated.vocal.length;i++)isolated.vocal[i]*=gain;
+        }
+        if(!cache.vocalWords){
+          if(vocal){
             try {
-              const words=await recognizeWords(isolated.vocal,language,message=>syncMessage(job,message),job.controller.signal);
+              const words=await recognizeWords(vocal,language,message=>syncMessage(job,message),job.controller.signal);
               if(activeSync!==job)return;
-              cache.vocalWords=refineWordOnsets(words,isolated.vocal)
+              cache.vocalWords=refineWordOnsets(words,vocal)
             }catch(error){if(activeSync!==job || error.name==="AbortError")return}
           }else cache.vocalWords=[]
         }
@@ -5335,12 +6149,25 @@ async function alignTrack(tr=selected()) {
         const known=result?.known || [],guide=result?.cues || local;
         if(known.length<lines.length){
           try{
-            const matches=await recognizeWords(speech,language,msg=>syncMessage(job,msg),job.controller.signal,{lines,guide,known});
+            // The isolated voice gives the decoder clean consonant attacks, and the onset
+            // search a true silence before each phrase (the band never stops in the mix).
+            if(!vocal && tr.duration>=2){
+              try{vocal=await isolateVocal16k(tr,speech,speechSide,job.controller.signal,text=>syncMessage(job,text))}
+              catch(error){if(activeSync!==job || error.name==="AbortError")return}
+              if(activeSync!==job)return
+            }
+            const source=vocal || speech;
+            const matches=await recognizeWords(source,language,msg=>syncMessage(job,msg),job.controller.signal,{lines,guide,known});
             if(activeSync!==job || tr.lyrics!==raw || !project.tracks.includes(tr))return;
-            const aligned=combineVocalCues(guide,known,matches,speech,tr.duration);
-            if(aligned.count){tr.cues=aligned.cues;tr.cueKind="aligned";tr.recognitionCount=known.length;tr.forceCount=aligned.count;tr.cueMode="auto"}
+            const aligned=combineVocalCues(guide,known,matches,source,tr.duration);
+            if(aligned.count){
+              const words=(result?.wordCues || lines.map(()=>undefined)).slice();
+              aligned.wordCues.forEach((timed,i)=>{if(timed)words[i]=timed});
+              tr.cues=aligned.cues;tr.wordCues=words;tr.cueKind="aligned";tr.recognitionCount=known.length;tr.forceCount=aligned.count;tr.cueMode="auto"
+            }
           }catch(error){if(activeSync!==job || error.name==="AbortError")return}
         }
+        if(vocal && tr.cueMode==="auto")snapLineOnsets(tr,vocal)
       }else{
         tr.cues=result;tr.lyrics=result.map(c=>c.text).join("\n");tr.cueKind=result.length ? "transcribed" : "noWords"
       }
@@ -5682,7 +6509,8 @@ async function seedOutput(endpoint,id,signal) {
     throw Error("La connexion au moteur s’est interrompue.")
   }finally{reader.cancel().catch(()=>{})}
 }
-async function neuralSinging(vocal,ref,rate,signal,report) {
+async function neuralSinging(vocal,ref,rate,signal,report,settings={}) {
+  const shift=await voiceShift(settings,vocal,ref,rate,signal,report);
   const config=await (await seedRequest(seedPath+"/info",{signal})).json();
   const method=Object.entries(config.named_endpoints || {}).find(([,e])=>e.parameters?.some(p=>p.parameter_name==="f0_condition"));
   const endpoint=method?.[0]?.replace(/^\//,"");
@@ -5694,7 +6522,7 @@ async function neuralSinging(vocal,ref,rate,signal,report) {
     const from=Math.max(0,start-overlap),end=Math.min(vocal.length,start+size+overlap);
     report("Conversion chantée · passage "+(part+1)+" sur "+count,part/count);
     const input=await seedUpload(sampleWav(vocal.subarray(from,end),rate),"chant.wav",signal);
-    const named={source_audio_path:input,source:input,target_audio_path:reference,target:reference,diffusion_steps:35,length_adjust:1,inference_cfg_rate:.7,f0_condition:true,auto_f0_adjust:false,pitch_shift:0};
+    const named={source_audio_path:input,source:input,target_audio_path:reference,target:reference,diffusion_steps:35,length_adjust:1,inference_cfg_rate:.7,f0_condition:true,auto_f0_adjust:false,pitch_shift:shift};
     const args=method[1].parameters.map(p=>{if(Object.hasOwn(named,p.parameter_name))return named[p.parameter_name];if(p.parameter_has_default)return p.parameter_default;throw Error("Le service a modifié ses paramètres de conversion.")});
     const response=await seedRequest(seedPath+"/call/"+endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:args}),signal});
     const {event_id}=await response.json();if(!event_id)throw Error("Le moteur n’a pas accepté le passage.");
@@ -5708,11 +6536,35 @@ async function neuralSinging(vocal,ref,rate,signal,report) {
   }
   return output
 }
-async function cloneVocal(vocal,ref,rate,signal,report) {
+// Register of a voice (median sung or spoken pitch), measured by the voice worker.
+const voicePitches = new WeakMap();
+async function medianVoicePitch(samples,rate,signal,key=null) {
+  if(key && voicePitches.has(key))return voicePitches.get(key);
+  const [hz]=await runVoiceModel({engine:"pitch",reference:samples.slice(),rate},signal);
+  if(key)voicePitches.set(key,hz);
+  return hz
+}
+// Transpose only by whole octaves: the new voice then stays in tune with the band.
+async function voiceShift(settings,vocal,ref,rate,signal,report) {
+  const chosen=String(settings.pitch ?? "auto");
+  if(chosen!=="auto")return clamp(Math.round(Number(chosen)||0),-24,24);
+  try{
+    report("Comparaison de la hauteur des deux voix…",.02);
+    const reference=monoSamples(await decodeBlob(ref,22050));
+    const [a,b]=[await medianVoicePitch(reference,22050,signal,ref),await medianVoicePitch(await resampleVoice(vocal,rate,22050),22050,signal)];
+    if(!(a>0 && b>0))return 0;
+    const octaves=Math.log2(a/b);
+    // A spoken extract sits lower than the same person's singing: only clear gaps count.
+    return octaves>.8 ? 12 : octaves<-.85 ? -12 : 0
+  }catch(error){if(error.name==="AbortError")throw error;return 0}
+}
+async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
   const modelRate=22050;
+  const shift=await voiceShift(settings,vocal,ref,rate,signal,report);
+  if(shift)report(shift>0 ? "Voix importée plus aiguë : le chant monte d’une octave pour rester juste." : "Voix importée plus grave : le chant descend d’une octave pour rester juste.",.05);
   const profile=await singerReferenceProfile(ref,modelRate,"clone",signal,(msg,p)=>report(msg,.12*p));
   const voice=await resampleVoice(vocal,rate,modelRate);
-  const converted=await runVoiceModel({source:voice===vocal?voice.slice():voice,profile},signal,(msg,p)=>report(msg,.12+.88*p));
+  const converted=await runVoiceModel({source:voice===vocal?voice.slice():voice,profile,shift,strength:(Number(settings.strength)||100)/100},signal,(msg,p)=>report(msg,.12+.88*p));
   return resampleVoice(converted,modelRate,rate,vocal.length)
 }
 async function renderReference(buffer,settings,start,length,signal,progress=()=>{},engineUsed=()=>{}) {
@@ -5745,18 +6597,18 @@ async function renderReference(buffer,settings,start,length,signal,progress=()=>
   voiceAborted(signal);
   let changed=result.changed;
   if(settings.mode==="clone") {
-    changed=await cloneVocal(result.vocal,ref,rate,signal,report)
+    changed=await cloneVocal(result.vocal,ref,rate,signal,report,settings)
   }else if(settings.mode==="neural") {
     const timeout=new AbortController();
     const timer=setTimeout(()=>timeout.abort(),Math.max(180000,Math.ceil(length/rate/35)*150000));
     const abort=()=>timeout.abort();signal.addEventListener("abort",abort,{once:true});
-    try{changed=await neuralSinging(result.vocal,ref,rate,timeout.signal,report)}
+    try{changed=await neuralSinging(result.vocal,ref,rate,timeout.signal,report,settings)}
     catch(e){
       voiceAborted(signal);engineUsed("clone");
       const reason=/quota/i.test(e.message)?"Quota Seed-VC atteint":"Seed-VC indisponible";
       const localReport=(message,p)=>report(reason+" · "+message,p);
       localReport("reprise sur ton appareil…",0);
-      changed=await cloneVocal(result.vocal,ref,rate,signal,localReport)
+      changed=await cloneVocal(result.vocal,ref,rate,signal,localReport,settings)
     }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
   }
   voiceAborted(signal);
@@ -6004,13 +6856,16 @@ function voiceSettings() {
   const mode=$("voiceMode").value;
   if(["quick","clone","neural","color"].includes(mode)) {
     const ref=activeReference();
-    return {revision:mode==="quick"?4:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0}
+    const neural=mode==="clone" || mode==="neural";
+    return {revision:mode==="quick"?4:neural?5:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+      pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
 }
 
 function sameVoice(a, b) {
   return a && a.revision === b.revision && a.mode===b.mode && a.referenceId===b.referenceId && a.focus === b.focus && a.depth === b.depth && a.warmth === b.warmth
+    && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100)
 }
 
 function voiceAborted(signal) {
@@ -6130,7 +6985,8 @@ function syncVoiceButtons() {
   const suffix = n === 1 ? "un morceau" : n + " morceaux";
   $("voiceControls").disabled = !!voiceJob;
   const settings=voiceSettings(),referenceOK=!settings.mode || (!!settings.referenceId && !referenceBusy);
-  $("voiceApply").textContent = settings.mode==="neural" && n ? "Envoyer et convertir "+suffix : n ? "Appliquer à " + suffix : "Appliquer";
+  const replacing=settings.mode==="clone" || settings.mode==="neural";
+  $("voiceApply").textContent = replacing ? (n>1 ? "Remplacer la voix de "+suffix : "Remplacer la voix de la musique") : n ? "Appliquer à " + suffix : "Appliquer";
   $("voiceApply").disabled = !n || !referenceOK;
   $("voiceApply").hidden = $("voiceReset").hidden = !!voiceJob;
   $("voiceReset").textContent = n > 1 ? "Rétablir les originaux" : "Rétablir l’original";
@@ -6207,9 +7063,12 @@ function showVoiceSettings() {
   const reference=!!s.mode;
   $("studioVoiceSettings").hidden=reference;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
+  $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refStrengthBox").hidden=s.mode!=="clone";
+  const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
+  $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
     ? "Le chant garde ses notes, son vibrato et son articulation. Le timbre se rapproche de ton extrait. "+(s.focus==="isolated"?"La piste isolée est traitée sans modèle à charger.":"Le premier mix charge le modèle local de séparation du chant.")+" L’audio reste sur cet appareil."
-    : s.mode==="clone" ? "OpenVoice resynthétise le chant avec ta référence. Le modèle se charge au premier essai. L’audio reste sur cet appareil."
+    : s.mode==="clone" ? "Le chant du morceau est isolé, puis rechanté avec la voix de ton extrait : mêmes notes, mêmes paroles, timbre du personnage. L’accompagnement est remixé ensuite. Le modèle se charge au premier essai et l’audio reste sur cet appareil."
     : s.mode==="neural" ? "Écouter l’effet ou appliquer envoie le chant et la référence à Seed-VC sur Hugging Face. Si le service échoue, OpenVoice termine la conversion sur cet appareil." : "Le studio rapproche la couleur du chant de celle de l’extrait sur ton appareil. La mélodie et les paroles sont conservées.";
   const depth = (s.depth ? "−" : "") + s.depth.toLocaleString("fr-FR") + (s.depth > 1 ? " demi-tons" : " demi-ton");
   $("voiceDepthValue").value = depth;
@@ -6410,9 +7269,7 @@ function queueVoiceUpgrade() {
 // The portable and hosted builds share this control. Also accept templates
 // that already declare the option, without adding it twice.
 const voiceModeMenu=$("voiceMode");
-if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Chant rapide · sur cet appareil","quick"),0);
-const openVoiceOption=voiceModeMenu.querySelector('option[value="clone"]');
-if(openVoiceOption)openVoiceOption.textContent="Voix neuronale locale · OpenVoice";
+if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Rapprocher le timbre · rapide","quick"));
 $("openVoice").onclick = async () => {
   await studioReady;
   await importChain;
@@ -6422,10 +7279,12 @@ $("openVoice").onclick = async () => {
   voiceSelection.clear(); voiceHadAudio = false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
-  $("voiceMode").value=previous ? previous.mode || "studio" : "quick";
+  $("voiceMode").value=previous ? previous.mode || "studio" : "clone";
   refreshReferences(previous?.referenceId);
   $("refStatus").textContent="Un extrait avec une seule voix bien audible donne un timbre plus fidèle.";
   $("refMix").value=previous?.focus==="isolated" ? "isolated" : "mix";$("refAmount").value=previous?.mode==="color" ? previous.warmth : 80;
+  $("refPitch").value=["auto","0","12","-12"].includes(String(previous?.pitch)) ? String(previous.pitch) : "auto";
+  $("refStrength").value=previous?.mode==="clone" && previous.strength ? previous.strength : 120;
   $("voiceDepth").value = s.depth;
   $("voiceWarmth").value = s.warmth;
   $("voiceFocus").value = ["full","center"].includes(s.focus) ? s.focus : "vocal";
@@ -6454,7 +7313,7 @@ for (const button of document.querySelectorAll("[data-voice-preset]")) {
 $("voiceMode").onchange=()=>{
   stopVoiceAudition();discardReferenceDraft();$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
 };
-$("refMix").onchange=$("refAmount").oninput=editVoiceSettings;
+$("refMix").onchange=$("refAmount").oninput=$("refPitch").onchange=$("refStrength").oninput=editVoiceSettings;
 $("voiceDepth").oninput = $("voiceWarmth").oninput = $("voiceFocus").onchange = editVoiceSettings;
 $("voiceListenTrack").onchange = () => { stopVoiceAudition(); $("voiceStatus").textContent = "" };
 $("voiceListenDry").onclick = () => listenToVoice("dry");
@@ -6514,7 +7373,7 @@ $("removeSignImage").onclick = () => {
 
 function refreshFraming() {
   const tr = selected(), target = $("frameTarget");
-  target.options[0].disabled = !["vinyl","sleeve-player","cinema-disc","lyric-notebook"].includes(project.settings.layout);
+  target.options[0].disabled = !["vinyl",...templateLayouts].includes(project.settings.layout);
   if (target.options[0].disabled) target.value = "back";
   const frame = frameFor(tr,target.value);
   $("openFraming").disabled = $("frameControls").disabled = !tr;
@@ -6911,7 +7770,7 @@ async function chooseEncoder(s, seq) {
     for (const candidate of candidates) {
       const vp9 = candidate.codec.startsWith("vp09");
       if (vp9 && recordingType("mp4")?.includes("avc1")) break;
-      const video = {...candidate, width, height, bitrate, framerate: fps, latencyMode: "realtime"};
+      const video = {...candidate, width, height, bitrate, framerate: fps, latencyMode: "quality", bitrateMode: "variable"};
       try {
         if (!(await VideoEncoder.isConfigSupported(video)).supported) continue
       } catch {
@@ -7477,7 +8336,7 @@ function configureOffline() {
     const available=!local && navigator.onLine && !cached;
     if(onlineMode)onlineMode.disabled=!available;
     const search=$("refFind").closest("details");if(search)search.hidden=!available;
-    if(!available && $("voiceMode").value==="neural"){$("voiceMode").value="quick";showVoiceSettings();}
+    if(!available && $("voiceMode").value==="neural"){$("voiceMode").value="clone";showVoiceSettings();}
   }
   navigator.serviceWorker?.addEventListener("controllerchange",connection);
   connection();window.addEventListener("online",connection);window.addEventListener("offline",connection);
@@ -7727,8 +8586,8 @@ $("applySize").onclick = () => {
   previewFrame();
   notify("Dimensions appliquées.")
 };
-const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed"];
-const montageInputs = ["particleKind",...particleRanges,"lyricsOn","lyricMotion","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signX","signY","signAlpha"];
+const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
+const montageInputs = ["particleKind","particleColor","particleBeat",...particleRanges,"lyricsOn","lyricMotion","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signX","signY","signAlpha"];
 for (const id of montageInputs) {
   const node = $(id);
   node.addEventListener(["range","text","color"].includes(node.type) ? "input" : "change", () => {

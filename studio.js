@@ -1326,7 +1326,9 @@ var drawMusicTemplate = (() => {
       align === "center" ? area.x + area.w / 2 : area.x + run.size * .07;
     const y = area.y + (opt.centerY ? (area.h - run.height) / 2 : 0) + (opt.offsetY || 0);
     c.save();
-    c.beginPath(); c.rect(area.x, area.y, area.w, area.h); c.clip();
+    // Glows and karaoke halos may bleed past the box; clip with a margin so they fade instead of being cut.
+    const bleed = opt.glow || opt.karaoke ? run.size * .9 : 0;
+    c.beginPath(); c.rect(area.x - bleed, area.y - bleed, area.w + 2 * bleed, area.h + 2 * bleed); c.clip();
     c.font = run.font; c.textAlign = align; c.textBaseline = "middle"; c.fillStyle = opt.color;
     if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = run.size * .32; }
     for (let i = 0; i < run.rows.length; i++) c.fillText(run.rows[i], x, y + (i + .5) * run.step);
