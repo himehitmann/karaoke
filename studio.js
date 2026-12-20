@@ -108,7 +108,7 @@ const defaults = {
   layout: "sleeve-player",
   backBlur:0,backGrain:0,backVeil:30,shakeOn:false,shakeAmount:22,shakeSpeed:1.1,shakeAngle:0,shakeBass:false,
   templateAccent:"",templateInk:"",templateArtist:"",templateTagline:"",showTemplateMeter:true,showTemplateProgress:true,
-  thumbSource:"background",thumbTitle:"",thumbSub:"",thumbStyle:"editorial",thumbAlign:"left",thumbInk:"#ffffff",thumbX:6,thumbY:65,thumbSize:100,thumbResolution:"1280",thumbTime:0,thumbImageId:null,
+  thumbSource:"background",thumbTitle:"",thumbSub:"",thumbStyle:"editorial",thumbAlign:"left",thumbInk:"#ffffff",thumbX:6,thumbY:65,thumbSize:100,thumbResolution:"3840",thumbTime:0,thumbImageId:null,
   theme: "lavender",
   font: "serif",
   textSize: 100,
@@ -121,6 +121,9 @@ const defaults = {
   particleDensity: 40,
   particleSize: 85,
   particleSpeed: 80,
+  particleGlow: 70,
+  particleColor: "auto",
+  particleBeat: false,
   transition: "sleeve",
   glowOn: false,
   discTitleOn: true,
@@ -136,7 +139,7 @@ const defaults = {
   signX: 85,
   signY: 90,
   signAlpha: 75,
-  resolution: 1080,
+  resolution: 2160,
   fps: 30,
   quality: "high",
   container: "mp4"
@@ -580,8 +583,13 @@ async function loadStored() {
 function normalize(p) {
   const s = {...defaults, ...p.settings};
   s.voiceRefs=Array.isArray(s.voiceRefs) ? s.voiceRefs.filter(r=>r && typeof r.id==="string").map(r=>({id:r.id,sourceId:typeof r.sourceId==="string" ? r.sourceId : null,sourceName:String(r.sourceName||"").slice(0,200),start:Math.max(0,finite(r.start)),end:Math.max(0,finite(r.end)),example:!!r.example,name:String(r.name||"Référence").slice(0,100),source:optionalWebURL(r.source),credit:String(r.credit||"").slice(0,280)})) : [];
-  if (!["none","dust","stars","snow"].includes(s.particleKind)) s.particleKind = "none";
-  for (const [key,min,max] of [["particleOpacity",0,100],["particleDensity",5,100],["particleSize",35,180],["particleSpeed",0,200]]) {
+  if (!particleKinds.includes(s.particleKind)) s.particleKind = "none";
+  // Projects saved before 4K became the default move up once; a later choice is kept.
+  if (!s.uhdDefault) { if (Number(s.resolution) === 1080) s.resolution = 2160; s.uhdDefault = true }
+  if (![720,1080,2160].includes(Number(s.resolution))) s.resolution = 2160;
+  if (s.particleColor !== "auto" && !particleColors[s.particleColor]) s.particleColor = "auto";
+  s.particleBeat = !!s.particleBeat;
+  for (const [key,min,max] of [["particleOpacity",0,100],["particleDensity",5,100],["particleSize",35,180],["particleSpeed",0,200],["particleGlow",0,100]]) {
     s[key] = clamp(finite(s[key],defaults[key]),min,max)
   }
   s.fade = clamp(finite(s.fade, 2), .25, 8);
@@ -714,60 +722,166 @@ const particleSeeds = (() => {
   const random = () => ((state = (Math.imul(state,1664525) + 1013904223) >>> 0) / 4294967296);
   return Array.from({length:640}, () => ({x:random(), y:random(), depth:random(), phase:random()*2*Math.PI, flutter:random(), tilt:random()-.5, tint:Math.floor(random()*3)}))
 })();
+const particleKinds = ["none","dust","sparkle","stars","bokeh","fireflies","snow","petals","hearts"];
+const particleColors = {
+  gold:[[255,216,130],[255,238,180],[255,196,92]],
+  rose:[[255,172,206],[255,208,226],[255,138,184]],
+  lilac:[[208,184,255],[232,218,255],[178,156,255]],
+  ice:[[192,226,255],[228,244,255],[158,204,255]],
+  white:[[255,255,255],[255,249,236],[242,247,255]],
+  rainbow:[[255,168,204],[164,218,255],[255,228,140]]
+};
+// On light templates additive light vanishes: use deeper, saturated tints instead.
+const particleLight = {
+  gold:[[226,166,44],[240,192,84],[214,142,30]],
+  rose:[[232,104,156],[240,138,180],[214,82,136]],
+  lilac:[[146,108,236],[170,140,244],[120,86,220]],
+  ice:[[84,156,240],[118,182,246],[60,134,226]],
+  white:[[196,170,112],[214,190,140],[178,152,96]],
+  rainbow:[[232,104,156],[84,156,240],[226,166,44]]
+};
+const particleAuto = {dust:"white",sparkle:"gold",stars:"white",bokeh:"lilac",fireflies:"gold",snow:"ice",petals:"rose",hearts:"rose"};
+const lightLayouts = ["vinyl-airy","vinyl-crystal"];
 
-function particleSprite(kind, tint) {
-  const key = kind+tint;
+function particleTint(s, kind, tint, light) {
+  const name = particleColors[s.particleColor] ? s.particleColor : particleAuto[kind] || "white";
+  let rgb = particleColors[name][tint];
+  if (kind === "fireflies" && name === "gold") rgb = [[255,224,128],[226,255,150],[255,240,168]][tint];
+  if (light) rgb = (particleLight[name] || particleLight.gold)[tint];
+  return rgb.join(",")
+}
+
+// 256 px sprites stay sharp up to 4K. Halo and flare are separate so glow can be dosed.
+function particleSprite(kind, rgb) {
+  const key = kind+"|"+rgb;
   if (particleSprites.has(key)) return particleSprites.get(key);
-  const sprite = document.createElement('canvas');
-  sprite.width = sprite.height = 64;
-  const c = sprite.getContext('2d');
-  c.translate(32,32);
-  const rgb = [[255,246,225],[242,237,255],[226,241,255]][tint].join(',');
-  const halo = c.createRadialGradient(0,0,1,0,0,31);
-  halo.addColorStop(0,`rgba(${rgb},${kind==='dust' ? .92 : .49})`);
-  halo.addColorStop(.36,`rgba(${rgb},.22)`);
-  halo.addColorStop(1,`rgba(${rgb},0)`);
-  c.fillStyle = halo; c.fillRect(-32,-32,64,64);
-  c.fillStyle = c.strokeStyle = `rgb(${rgb})`;
-  c.beginPath();
-  if (kind === 'dust') {
-    c.arc(0,0,6,0,Math.PI*2); c.fill()
-  } else if (kind === 'stars') {
-    c.moveTo(0,-29); c.quadraticCurveTo(3,-4,22,0); c.quadraticCurveTo(3,3,0,29);
-    c.quadraticCurveTo(-3,4,-22,0); c.quadraticCurveTo(-3,-4,0,-29); c.fill()
-  } else {
-    c.lineWidth=3.1; c.lineCap='round';
+  const n = kind === "halo" ? 128 : 256, r = n/2;
+  const sprite = document.createElement("canvas");
+  sprite.width = sprite.height = n;
+  const c = sprite.getContext("2d");
+  c.translate(r,r);
+  const col = a => `rgba(${rgb},${a})`;
+  const radial = (stops, radius=r) => {
+    const g = c.createRadialGradient(0,0,0,0,0,radius);
+    for (const [at,a] of stops) g.addColorStop(at, typeof a === "string" ? a : col(a));
+    c.fillStyle = g; c.beginPath(); c.arc(0,0,radius,0,Math.PI*2); c.fill()
+  };
+  const spike = (length, width, angle, strength) => {
+    c.save(); c.rotate(angle);
+    const g = c.createLinearGradient(0,-length,0,length);
+    g.addColorStop(0,col(0)); g.addColorStop(.5,"rgba(255,255,255,"+strength+")"); g.addColorStop(1,col(0));
+    c.fillStyle = g; c.beginPath(); c.moveTo(-width,0); c.lineTo(0,-length); c.lineTo(width,0); c.lineTo(0,length); c.closePath(); c.fill();
+    c.restore()
+  };
+  if (kind === "halo") {
+    radial([[0,.55],[.18,.32],[.45,.1],[1,0]])
+  } else if (kind === "flare") {
+    radial([[0,"rgba(255,255,255,1)"],[.05,col(.9)],[.14,col(.25)],[.4,col(.04)],[1,col(0)]]);
+    spike(r*.98,r*.05,0,1); spike(r*.98,r*.05,Math.PI/2,1);
+    spike(r*.5,r*.03,Math.PI/4,.6); spike(r*.5,r*.03,-Math.PI/4,.6)
+  } else if (kind === "dust" || kind === "fireflies") {
+    radial([[0,"rgba(255,255,255,1)"],[.1,"rgba(255,255,255,.95)"],[.16,col(1)],[.3,col(.55)],[.55,col(.16)],[1,col(0)]])
+  } else if (kind === "sparkle") {
+    radial([[0,"rgba(255,255,255,1)"],[.08,"rgba(255,255,255,.95)"],[.14,col(1)],[.26,col(.45)],[.5,col(.1)],[1,col(0)]]);
+    spike(r*.96,r*.07,0,1); spike(r*.96,r*.07,Math.PI/2,1);
+    spike(r*.5,r*.045,Math.PI/4,.7); spike(r*.5,r*.045,-Math.PI/4,.7)
+  } else if (kind === "stars") {
+    radial([[0,col(.45)],[.3,col(.12)],[1,col(0)]]);
+    c.fillStyle = "rgba(255,255,255,.96)";
+    const k = r/32;
+    c.beginPath(); c.moveTo(0,-26*k); c.quadraticCurveTo(3*k,-4*k,20*k,0); c.quadraticCurveTo(3*k,3*k,0,26*k);
+    c.quadraticCurveTo(-3*k,4*k,-20*k,0); c.quadraticCurveTo(-3*k,-4*k,0,-26*k); c.fill();
+    c.globalCompositeOperation = "source-atop"; radial([[0,"rgba(255,255,255,1)"],[.25,col(1)],[1,col(.9)]],r*.8)
+  } else if (kind === "bokeh") {
+    radial([[0,col(.32)],[.62,col(.38)],[.8,col(.62)],[.9,col(.3)],[1,col(0)]])
+  } else if (kind === "snow") {
+    radial([[0,col(.5)],[.25,col(.16)],[1,col(0)]]);
+    c.strokeStyle = col(1); c.lineWidth = r*.05; c.lineCap = "round";
+    const k = r/32;
     for (let arm=0;arm<6;arm++) {
-      c.moveTo(0,0); c.lineTo(0,-25);
-      c.moveTo(-6,-19); c.lineTo(0,-14); c.lineTo(6,-19);
+      c.beginPath(); c.moveTo(0,0); c.lineTo(0,-24*k);
+      c.moveTo(-6*k,-18*k); c.lineTo(0,-13*k); c.lineTo(6*k,-18*k); c.stroke();
       c.rotate(Math.PI/3)
     }
-    c.stroke()
+  } else if (kind === "petals") {
+    const g = c.createLinearGradient(0,-r*.8,0,r*.8);
+    g.addColorStop(0,"rgba(255,246,250,.98)"); g.addColorStop(.55,col(.96)); g.addColorStop(1,col(.9));
+    c.fillStyle = g; c.beginPath();
+    c.moveTo(0,r*.82); c.bezierCurveTo(r*.72,r*.3,r*.62,-r*.62,r*.14,-r*.8);
+    c.lineTo(0,-r*.6); c.lineTo(-r*.14,-r*.8);
+    c.bezierCurveTo(-r*.62,-r*.62,-r*.72,r*.3,0,r*.82); c.fill();
+    c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = r*.02;
+    c.beginPath(); c.moveTo(0,r*.7); c.quadraticCurveTo(r*.05,0,0,-r*.5); c.stroke()
+  } else if (kind === "hearts") {
+    radial([[0,col(.35)],[.4,col(.12)],[1,col(0)]]);
+    const k = r*.5, g = c.createLinearGradient(0,-k,0,k);
+    g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.35,col(1)); g.addColorStop(1,col(.95));
+    c.fillStyle = g; c.beginPath(); c.moveTo(0,k*.95);
+    c.bezierCurveTo(-k*1.25,k*.1,-k*1.05,-k*.95,0,-k*.4); c.bezierCurveTo(k*1.05,-k*.95,k*1.25,k*.1,0,k*.95); c.fill()
   }
+  if (particleSprites.size >= 48) particleSprites.delete(particleSprites.keys().next().value);
   particleSprites.set(key,sprite);
   return sprite
 }
 
-function drawParticles(c,canvas,time,s) {
-  if (!s.particleKind || s.particleKind==='none' || s.particleOpacity<=0) return;
+function drawParticles(c,canvas,time,s,beat=0) {
+  const kind = s.particleKind;
+  if (!kind || kind==='none' || s.particleOpacity<=0 || !particleKinds.includes(kind)) return;
   const w=canvas.width, h=canvas.height, unit=Math.min(w,h)/720;
   const area=(w/unit)*(h/unit)/(1280*720);
-  const count=Math.min(particleSeeds.length,Math.round((14+s.particleDensity*1.65)*area));
-  const t=Math.max(0,time)*s.particleSpeed/100, snow=s.particleKind==='snow';
-  c.save(); c.imageSmoothingEnabled=true;
-  const offset=snow ? 181 : s.particleKind==='stars' ? 67 : 0;
+  const light=lightLayouts.includes(s.layout), glow=clamp(finite(s.particleGlow,70),0,100)/100;
+  const share={bokeh:.32,fireflies:.55,hearts:.45,petals:.7,sparkle:.85}[kind]||1;
+  const count=Math.min(particleSeeds.length,Math.round((14+s.particleDensity*1.65)*area*share));
+  const pulse=1+clamp(beat,0,1)*.55;
+  const t=Math.max(0,time)*s.particleSpeed/100;
+  const offset={snow:181,stars:67,sparkle:311,bokeh:401,fireflies:23,petals:251,hearts:131}[kind]||0;
+  const extent={dust:13,sparkle:26,stars:15,bokeh:52,fireflies:13,snow:9,petals:16,hearts:15}[kind];
+  const additive=!light && kind!=="petals";
+  const fall={dust:22,sparkle:7,stars:54,bokeh:-9,fireflies:0,snow:32,petals:38,hearts:-20}[kind];
+  c.save(); c.imageSmoothingEnabled=true; c.imageSmoothingQuality="high";
   for (let i=0;i<count;i++) {
     const p=particleSeeds[(i+offset)%particleSeeds.length], z=.35+.65*p.depth;
-    const extent=snow ? 7.2 : s.particleKind==='stars' ? 10.4 : 8.6;
-    const size=unit*extent*z*s.particleSize/100;
-    const sprite=particleSprite(s.particleKind,p.tint);
-    const y=(p.y*(h+2*size)+t*(snow ? 32 : 22)*z*unit)%(h+2*size)-size;
-    const wind=(Math.sin(t*(.32+p.flutter*.2)+p.phase)*(snow ? 13 : 7)+t*(snow ? 6 : 3))*z*unit;
-    const span=w+2*size, x=((p.x*span+wind)%span+span)%span-size;
-    const shimmer=Math.sin(p.phase+t*(.8+p.flutter));
-    c.globalAlpha = s.particleOpacity/100*(.48+.5*p.depth)*(snow ? 1 : .79+.21*shimmer);
-    c.save(); c.translate(x,y); c.rotate(p.phase+t*p.tilt*(snow ? .8 : .23));
-    c.drawImage(sprite,-size/2,-size/2,size,size); c.restore()
+    const rgb=particleTint(s,kind,p.tint,light);
+    let size=unit*extent*z*s.particleSize/100*(kind==="bokeh"?.55+.9*p.flutter:1);
+    const sway=kind==="fireflies"?18:kind==="petals"?24:kind==="snow"?13:7;
+    const drift=t*fall*z*unit*(kind==="stars"?1+.8*p.flutter:1);
+    const span=h+2*size;
+    let y=((p.y*span+drift)%span+span)%span-size;
+    let wind=(Math.sin(t*(.32+p.flutter*.2)+p.phase)*sway+t*(kind==="snow"?6:kind==="petals"?14:kind==="stars"?-18:3))*z*unit;
+    if (kind==="fireflies") {
+      wind+=Math.sin(t*.21*(1+p.flutter)+p.phase*2)*40*unit;
+      y+=Math.cos(t*.27*(1+p.tilt)+p.phase)*26*unit
+    }
+    const xspan=w+2*size, x=((p.x*xspan+wind)%xspan+xspan)%xspan-size;
+    const wave=.5+.5*Math.sin(p.phase+t*(1.6+2.6*p.flutter));
+    const twinkle=kind==="sparkle"||kind==="stars" ? .12+.88*wave**2 : kind==="fireflies" ? .3+.7*wave**2 : .7+.3*wave;
+    let a=clamp(s.particleOpacity/100*(.45+.55*p.depth)*(kind==="bokeh"?.55:1)*(light?1.15:1),0,1);
+    if (kind==="sparkle") a*=.45+.55*twinkle; else if (kind!=="petals"&&kind!=="bokeh") a*=.55+.45*twinkle;
+    a=Math.min(1,a*(1+(pulse-1)*.8)); size*=pulse;
+    if (a<=.004) continue;
+    c.save(); c.translate(x,y);
+    c.globalCompositeOperation=additive?"lighter":"source-over";
+    if (glow>0 && kind!=="petals" && kind!=="bokeh") {
+      const halo=particleSprite("halo",rgb), hs=size*(2.2+2.4*glow)*(kind==="fireflies"?1.6:1);
+      c.globalAlpha=a*glow*(light?.4:.8); c.drawImage(halo,-hs/2,-hs/2,hs,hs)
+    }
+    if (kind==="stars" && p.flutter>.62) {
+      const length=size*(3+4*p.flutter), dx=-.32, g=c.createLinearGradient(0,0,dx*length,-length);
+      g.addColorStop(0,`rgba(${rgb},${a*.85})`); g.addColorStop(1,`rgba(${rgb},0)`);
+      c.globalAlpha=1; c.strokeStyle=g; c.lineWidth=Math.max(1,size*.09); c.lineCap="round";
+      c.beginPath(); c.moveTo(0,0); c.lineTo(dx*length,-length); c.stroke()
+    }
+    c.globalAlpha=a;
+    c.rotate(kind==="sparkle"||kind==="fireflies"||kind==="bokeh" ? 0 : kind==="hearts" ? Math.sin(t*.8+p.phase)*.35 : p.phase+t*p.tilt*(kind==="snow"?.8:kind==="petals"?1.4:.23));
+    if (kind==="petals") c.scale(.55+.45*Math.abs(Math.cos(t*(.7+p.flutter)+p.phase)),1);
+    const sprite=particleSprite(kind,rgb);
+    c.drawImage(sprite,-size/2,-size/2,size,size);
+    if (glow>0 && (kind==="sparkle"||kind==="stars"||kind==="dust"||kind==="fireflies") && twinkle>.25) {
+      const flare=particleSprite("flare",rgb), fs=size*(kind==="sparkle"?1.25:1.7)*(.6+1.7*glow)*twinkle;
+      c.globalAlpha=a*glow*Math.min(1,twinkle*1.2)*(kind==="dust"||kind==="fireflies"?.6:1);
+      c.rotate(kind==="sparkle"?p.tilt*.6:0); c.drawImage(flare,-fs/2,-fs/2,fs,fs)
+    }
+    c.restore()
   }
   c.restore()
 }
@@ -866,7 +980,7 @@ function spectrumAt(track,t) {
   return bins;
 }
 function usesRhythm(s) {
-  return (s.shakeOn && s.shakeBass) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook"].includes(s.layout));
+  return (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
 }
 async function prepareRhythm(seq,s,signal) {
   if(!usesRhythm(s)) return;
@@ -1284,9 +1398,13 @@ var drawMusicTemplate = (() => {
   }
 
   function userCover(track) {
-    if (!track?.coverId || typeof getImage !== "function") return null;
-    if (typeof files !== "undefined" && !files.has(track.coverId)) return null;
-    const img = getImage(track.coverId);
+    return userImage(track?.coverId);
+  }
+
+  function userImage(id) {
+    if (!id || typeof getImage !== "function") return null;
+    if (typeof files !== "undefined" && !files.has(id)) return null;
+    const img = getImage(id);
     if (!img || (typeof defaultArt !== "undefined" && img === defaultArt)) return null;
     if ("naturalWidth" in img) return img.complete !== false && img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null;
     return img.width > 0 && img.height > 0 ? img : null;
@@ -1321,6 +1439,7 @@ var drawMusicTemplate = (() => {
       tagline: clean(s.templateTagline), palette: palette(s), seed: trackSeed(track),
       position: index >= 0 ? String(index + 1).padStart(2, "0") + " / " + String(list.length).padStart(2, "0") : "",
       cover: userCover(track), frame: typeof frameFor === "function" ? frameFor(track, "cover") : track?.coverFrame || {},
+      back: userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
       angle: s.motion === false ? 0 : (Math.max(0, t) * .19) % tau,
@@ -1447,7 +1566,7 @@ var drawMusicTemplate = (() => {
   const pressings = new Map();
   let pressingPixels = 0;
   function record(c, d, cx, cy, r) {
-    const p = d.palette, edge = clampTo(Math.ceil(2 * r / 8) * 8, 32, 2048);
+    const p = d.palette, edge = clampTo(Math.ceil(2 * r / 8) * 8, 32, 3072);
     const key = [edge, p.night, p.accent].join("/");
     let surface = pressings.get(key);
     if (!surface) {
@@ -1458,7 +1577,7 @@ var drawMusicTemplate = (() => {
       }
       if (surface) {
         pressing(surface.getContext("2d"), edge / 2, edge / 2, edge / 2, p);
-        while (pressingPixels + edge * edge > 6000000 && pressings.size) {
+        while (pressingPixels + edge * edge > 12000000 && pressings.size) {
           const oldest = pressings.keys().next().value;
           pressingPixels -= pressings.get(oldest).width ** 2; pressings.delete(oldest);
         }
@@ -1772,9 +1891,423 @@ var drawMusicTemplate = (() => {
     transport(c, d, box(x, end, width, footerH));
   }
 
+  // ---- Streaming player and airy vinyl layouts (original drawings, no brand marks) ----
+  function roundRect(c, x, y, w, h, r) {
+    const k = Math.max(0, Math.min(r, w / 2, h / 2));
+    c.beginPath(); c.moveTo(x + k, y); c.arcTo(x + w, y, x + w, y + h, k); c.arcTo(x + w, y + h, x, y + h, k);
+    c.arcTo(x, y + h, x, y, k); c.arcTo(x, y, x + w, y, k); c.closePath();
+  }
+
+  function rgbOf(color) {
+    return [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+  }
+
+  function alpha(color, a) {
+    return color + Math.round(clampTo(a, 0, 1) * 255).toString(16).padStart(2, "0");
+  }
+
+  function toHex(r, g, b) {
+    return "#" + [r, g, b].map(v => Math.round(clampTo(v, 0, 255)).toString(16).padStart(2, "0")).join("");
+  }
+
+  // Hue of the cover, kept dark and saturated enough for white type.
+  function shade(color, lightLow, lightHigh, satLow = .25, satHigh = .78) {
+    let [r, g, b] = rgbOf(color).map(v => v / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, delta = max - min;
+    let h = 0, s = 0;
+    if (delta) {
+      s = delta / (1 - Math.abs(2 * l - 1));
+      h = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+      h *= 60;
+    }
+    const L = clampTo(l, lightLow, lightHigh), S = delta ? clampTo(s, satLow, satHigh) : 0;
+    const C = (1 - Math.abs(2 * L - 1)) * S, X = C * (1 - Math.abs(((h / 60) % 2) - 1)), m = L - C / 2;
+    const [a, b2, c2] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+    return toHex((a + m) * 255, (b2 + m) * 255, (c2 + m) * 255);
+  }
+
+  const coverTints = new WeakMap();
+  function coverTint(d) {
+    const fallback = mix(d.palette.accent, "#56406a", .35), img = d.cover;
+    if (!img) return fallback;
+    if (coverTints.has(img)) return coverTints.get(img);
+    let tint = fallback;
+    try {
+      const n = 24, surface = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(n, n) :
+        Object.assign(document.createElement("canvas"), {width: n, height: n});
+      const g = surface.getContext("2d", {willReadFrequently: true});
+      g.drawImage(img, 0, 0, n, n);
+      const px = g.getImageData(0, 0, n, n).data;
+      let r = 0, gr = 0, b = 0, total = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        const max = Math.max(px[i], px[i + 1], px[i + 2]), min = Math.min(px[i], px[i + 1], px[i + 2]);
+        const sat = max ? (max - min) / max : 0, light = max / 255;
+        const weight = .05 + sat * sat * 3 * (light > .14 ? 1 : .25) * (light < .97 ? 1 : .3);
+        r += px[i] * weight; gr += px[i + 1] * weight; b += px[i + 2] * weight; total += weight;
+      }
+      if (total > 0) tint = toHex(r / total, gr / total, b / total);
+    } catch {}
+    coverTints.set(img, tint);
+    return tint;
+  }
+
+  function spaced(c, amount) {
+    if ("letterSpacing" in c) c.letterSpacing = amount + "px";
+  }
+
+  function label(c, text, x, y, opt) {
+    const value = clean(text);
+    if (!value) return;
+    c.save();
+    c.font = (opt.style || "500") + " " + opt.size + "px " + (opt.family || fonts.sans);
+    spaced(c, opt.spacing || 0);
+    c.textAlign = opt.align || "center"; c.textBaseline = "middle"; c.fillStyle = opt.color;
+    if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = opt.size * .6; }
+    let shown = value;
+    if (opt.max && c.measureText(shown).width > opt.max) {
+      const chars = glyphs(value);
+      const n = prefixLength(c, chars, 0, opt.max, "…");
+      shown = chars.slice(0, n).join("").trimEnd() + "…";
+    }
+    c.fillText(shown, x, y);
+    c.restore();
+  }
+
+  function upcomingText(d) {
+    const cues = d.track?.cues;
+    if (!hasCueArea(d) || !Array.isArray(cues)) return "";
+    if (d.lyric) return clean(cues[d.lyric.index + 1]?.text);
+    const next = cues.find(cue => number(cue.t, -1) > d.t && clean(cue.text));
+    return next && next.t - d.t < 8 ? clean(next.text) : "";
+  }
+
+  // Generic media glyphs drawn from simple shapes.
+  const icons = {
+    chevron(c, x, y, s, color) {
+      c.beginPath(); c.moveTo(x - s * .5, y - s * .22); c.lineTo(x, y + s * .26); c.lineTo(x + s * .5, y - s * .22);
+      c.strokeStyle = color; c.lineWidth = s * .13; c.lineCap = "round"; c.lineJoin = "round"; c.stroke();
+    },
+    dots(c, x, y, s, color) {
+      for (const dx of [-1, 0, 1]) circle(c, x + dx * s * .36, y, s * .09, color);
+    },
+    plus(c, x, y, s, color) {
+      c.beginPath(); c.arc(x, y, s, 0, tau); c.strokeStyle = color; c.lineWidth = s * .09; c.stroke();
+      c.beginPath(); c.moveTo(x - s * .45, y); c.lineTo(x + s * .45, y); c.moveTo(x, y - s * .45); c.lineTo(x, y + s * .45);
+      c.lineCap = "round"; c.lineWidth = s * .1; c.stroke();
+    },
+    shuffle(c, x, y, s, color) {
+      c.save(); c.translate(x, y); c.strokeStyle = c.fillStyle = color; c.lineWidth = s * .12; c.lineCap = "round";
+      for (const k of [1, -1]) {
+        c.beginPath(); c.moveTo(-s, -.5 * s * k); c.lineTo(-.45 * s, -.5 * s * k);
+        c.bezierCurveTo(-.05 * s, -.5 * s * k, .05 * s, .5 * s * k, .45 * s, .5 * s * k); c.lineTo(.72 * s, .5 * s * k); c.stroke();
+        c.beginPath(); c.moveTo(s, .5 * s * k); c.lineTo(.66 * s, .24 * s * k); c.lineTo(.66 * s, .76 * s * k); c.closePath(); c.fill();
+      }
+      c.restore();
+    },
+    repeat(c, x, y, s, color) {
+      c.save(); c.translate(x, y); c.strokeStyle = c.fillStyle = color; c.lineWidth = s * .12;
+      roundRect(c, -.85 * s, -.48 * s, 1.7 * s, .96 * s, .36 * s); c.stroke();
+      for (const k of [1, -1]) {
+        c.beginPath(); c.moveTo(.3 * s * k, -.48 * s * k); c.lineTo(-.02 * s * k, -.74 * s * k); c.lineTo(-.02 * s * k, -.22 * s * k); c.closePath(); c.fill();
+      }
+      c.restore();
+    },
+    skip(c, x, y, s, color, forward) {
+      const k = forward ? 1 : -1;
+      c.save(); c.translate(x, y); c.scale(k, 1); c.fillStyle = color;
+      c.beginPath(); c.moveTo(-.62 * s, -.62 * s); c.lineTo(.42 * s, 0); c.lineTo(-.62 * s, .62 * s); c.closePath();
+      c.lineJoin = "round"; c.strokeStyle = color; c.lineWidth = s * .1; c.stroke(); c.fill();
+      roundRect(c, .5 * s, -.62 * s, .16 * s, 1.24 * s, .06 * s); c.fill();
+      c.restore();
+    },
+    pause(c, x, y, s, color) {
+      c.fillStyle = color;
+      for (const dx of [-.36, .14]) { roundRect(c, x + dx * s, y - .55 * s, .22 * s, 1.1 * s, .06 * s); c.fill(); }
+    }
+  };
+
+  function timeLine(d) {
+    const valid = Number.isFinite(d.duration) && d.duration > 0;
+    const elapsed = d.placeholder ? 0 : clampTo(d.t, 0, valid ? d.duration : Infinity);
+    return {valid, elapsed, ratio: valid ? elapsed / d.duration : 0,
+      left: d.placeholder ? "0:00" : formatTime(elapsed),
+      right: valid ? "-" + formatTime(Math.max(0, d.duration - elapsed)) : "–:––",
+      total: valid ? formatTime(d.duration) : "–:––"};
+  }
+
+  function streamTop(c, d, x, right, y, s, family) {
+    icons.chevron(c, x + s * .35, y, s * .62, "#ffffff");
+    icons.dots(c, right - s * .35, y, s * .9, "#ffffff");
+    const width = (right - x) - s * 3;
+    label(c, d.tagline || "LECTURE DEPUIS LA PLAYLIST", (x + right) / 2, y - s * .34,
+      {size: s * .36, style: "600", spacing: s * .03, color: "#ffffffcc", max: width, family});
+    label(c, d.projectTitle || (d.placeholder ? "Ma playlist" : "Ma playlist"), (x + right) / 2, y + s * .2,
+      {size: s * .44, style: "700", color: "#ffffff", max: width, family});
+  }
+
+  function streamCover(c, d, x, y, size) {
+    c.save(); c.shadowColor = "#00000080"; c.shadowBlur = size * .06; c.shadowOffsetY = size * .025;
+    roundRect(c, x, y, size, size, size * .018); c.fillStyle = d.palette.night; c.fill(); c.restore();
+    c.save(); roundRect(c, x, y, size, size, size * .018); c.clip();
+    artwork(c, d, box(x, y, size, size)); c.restore();
+  }
+
+  function streamProgress(c, d, x, width, y, s, family) {
+    const time = timeLine(d), bar = s * .1;
+    roundRect(c, x, y - bar / 2, width, bar, bar / 2); c.fillStyle = "#ffffff4d"; c.fill();
+    if (time.ratio > 0) { roundRect(c, x, y - bar / 2, Math.max(bar, width * time.ratio), bar, bar / 2); c.fillStyle = "#ffffff"; c.fill(); }
+    circle(c, x + width * time.ratio, y, s * .2, "#ffffff");
+    label(c, time.left, x, y + s * .55, {size: s * .3, align: "left", color: "#ffffffb3", family});
+    label(c, time.right, x + width, y + s * .55, {size: s * .3, align: "right", color: "#ffffffb3", family});
+  }
+
+  function streamControls(c, x, width, y, s) {
+    icons.shuffle(c, x + s * .5, y, s * .42, "#ffffff");
+    icons.skip(c, x + width * .3, y, s * .48, "#ffffff", false);
+    circle(c, x + width / 2, y, s * .95, "#ffffff");
+    icons.pause(c, x + width / 2 + s * .05, y, s * .62, "#121212");
+    icons.skip(c, x + width * .7, y, s * .48, "#ffffff", true);
+    icons.repeat(c, x + width - s * .5, y, s * .42, "#ffffff");
+  }
+
+  function streamLyrics(c, d, area, tint, family, big) {
+    const cue = d.lyric, next = upcomingText(d), u = d.u;
+    const size = big * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
+    const dim = mix(tint, "#000000", .55);
+    let used = 0;
+    if (cue && cue.alpha > 0) {
+      c.save(); c.globalAlpha *= cue.alpha;
+      const karaoke = lyricKaraoke(d, cue, "#ffffff");
+      used = write(c, cue.text, box(area.x, area.y + cue.shift * size * .3, area.w, area.h * (next ? .68 : 1)),
+        {size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", color: karaoke ? dim : "#ffffff",
+          glow: karaoke ? null : "#ffffff40", karaoke});
+      c.restore();
+    }
+    if (next) {
+      const gap = used ? size * .3 : 0;
+      write(c, next, box(area.x, area.y + used + gap, area.w, area.h - used - gap),
+        {size: size * (used ? .82 : 1), min: size * .5, lines: used ? 2 : 3, leading: 1.14, family, style: "700", color: alpha(dim, .9)});
+    }
+    return u;
+  }
+
+  function streamPlayer(c, d) {
+    const {w, h, wide} = d, tint = coverTint(d);
+    const top = shade(tint, .25, .40), bottom = mix(shade(tint, .08, .14), "#121212", .55);
+    const family = d.type === "mono" ? fonts.mono : fonts.sans;
+    const sky = c.createLinearGradient(0, 0, wide ? w * .35 : 0, h);
+    sky.addColorStop(0, top); sky.addColorStop(.55, mix(top, bottom, .7)); sky.addColorStop(1, bottom);
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    const lyrics = hasCueArea(d);
+    if (wide) {
+      const s = h * .055, mx = Math.max(w * .05, h * .08);
+      streamTop(c, d, mx, w - mx, h * .075, s, family);
+      const size = Math.min(h * .64, w * .42), cy = h * .17;
+      streamCover(c, d, mx, cy, size);
+      const x = mx + size + h * .08, right = w - mx, width = right - x;
+      if (width < h * .3) return;
+      const plusR = h * .028;
+      write(c, d.title, box(x, cy, width - plusR * 3.2, h * .085),
+        {size: h * .07, min: h * .045, family, style: "700", color: "#ffffff", centerY: true});
+      if (d.artist) write(c, d.artist, box(x, cy + h * .085, width - plusR * 3.2, h * .05),
+        {size: h * .04, family, style: "500", color: "#ffffffb3", centerY: true});
+      icons.plus(c, right - plusR, cy + h * .06, plusR, "#ffffffd9");
+      const barY = cy + size - h * .17;
+      if (lyrics) streamLyrics(c, d, box(x, cy + h * .17, width, barY - cy - h * .22), tint, family, h * .062);
+      if (d.showProgress) streamProgress(c, d, x, width, barY, h * .062, family);
+      streamControls(c, x, width, cy + size - h * .035, h * .052);
+      return;
+    }
+    const need = lyrics ? 1.78 : 1.5, S = Math.min(w, h / need), x0 = (w - S) / 2;
+    const y0 = Math.max(0, (h - need * S) / 2), m = S * .075, inner = S - 2 * m, s = S * .072;
+    streamTop(c, d, x0 + m, x0 + S - m, y0 + S * .07, s, family);
+    const size = lyrics ? S * .72 : inner, coverY = y0 + S * .155;
+    streamCover(c, d, x0 + (S - size) / 2, coverY, size);
+    const titleY = coverY + size + S * .055, plusR = S * .036;
+    write(c, d.title, box(x0 + m, titleY, inner - plusR * 3, S * .075),
+      {size: S * .062, min: S * .042, family, style: "700", color: "#ffffff", centerY: true});
+    write(c, d.artist || (d.placeholder ? "Artiste" : ""), box(x0 + m, titleY + S * .075, inner - plusR * 3, S * .05),
+      {size: S * .04, family, style: "500", color: "#ffffffb3", centerY: true});
+    icons.plus(c, x0 + S - m - plusR, titleY + S * .062, plusR, "#ffffffd9");
+    const barY = titleY + S * .19;
+    if (d.showProgress) streamProgress(c, d, x0 + m, inner, barY, s * .95, family);
+    const controlsY = barY + S * .15;
+    streamControls(c, x0 + m, inner, controlsY, S * .075);
+    if (!lyrics) return;
+    const cardY = controlsY + S * .13, cardH = Math.min(y0 + need * S - S * .03, h - S * .03) - cardY;
+    if (cardH < S * .12) return;
+    const card = shade(tint, .3, .46, .35, .8);
+    roundRect(c, x0 + m * .7, cardY, S - m * 1.4, cardH, S * .035); c.fillStyle = card; c.fill();
+    label(c, "Paroles", x0 + m * 1.25, cardY + S * .055, {size: S * .036, style: "700", align: "left", color: "#ffffff", family});
+    streamLyrics(c, d, box(x0 + m * 1.25, cardY + S * .1, S - m * 2.5, cardH - S * .13), card, family, S * .056);
+  }
+
+  // Airy layouts: white haze over the owner's artwork, vinyl on the left edge.
+  function airyBackdrop(c, d, w, h, crystal) {
+    const p = d.palette, base = mix("#fbfafc", p.accent, .045);
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    const image = d.back || d.cover;
+    c.save();
+    c.globalAlpha = crystal ? .6 : .78;
+    if (image && typeof coverDraw === "function") coverDraw(c, image, 0, 0, w, h, d.backFrame, .5, .5, 1);
+    else { c.globalAlpha = .34; artwork(c, d, box(w * .2, 0, w * .8, h)); }
+    c.restore();
+    const [r, g, b] = rgbOf(base), wash = a => `rgba(${r},${g},${b},${a})`;
+    const across = c.createLinearGradient(0, 0, w, 0);
+    if (crystal) { across.addColorStop(0, wash(.9)); across.addColorStop(.42, wash(.62)); across.addColorStop(1, wash(.42)); }
+    else { across.addColorStop(0, wash(.94)); across.addColorStop(.38, wash(.66)); across.addColorStop(.7, wash(.22)); across.addColorStop(1, wash(.1)); }
+    c.fillStyle = across; c.fillRect(0, 0, w, h);
+    const down = c.createLinearGradient(0, 0, 0, h);
+    down.addColorStop(0, wash(.6)); down.addColorStop(.2, wash(0)); down.addColorStop(.66, wash(0)); down.addColorStop(1, wash(.78));
+    c.fillStyle = down; c.fillRect(0, 0, w, h);
+    if (crystal) {
+      const pastel = c.createLinearGradient(0, 0, w, h);
+      pastel.addColorStop(0, "#ffd6ec24"); pastel.addColorStop(.5, alpha(mix(p.accent, "#ffffff", .5), .14)); pastel.addColorStop(1, "#cfe6ff2e");
+      c.fillStyle = pastel; c.fillRect(0, 0, w, h);
+    }
+    const bloom = c.createRadialGradient(w * .28, h * .45, 0, w * .28, h * .45, Math.max(w, h) * .55);
+    bloom.addColorStop(0, "#ffffff59"); bloom.addColorStop(1, "#ffffff00");
+    c.fillStyle = bloom; c.fillRect(0, 0, w, h);
+  }
+
+  function blackDisc(c, d, cx, cy, r) {
+    c.save(); c.shadowColor = "#1a142a55"; c.shadowBlur = r * .12; c.shadowOffsetX = r * .03; c.shadowOffsetY = r * .04;
+    circle(c, cx, cy, r * .995, "#121216"); c.restore();
+    record(c, {...d, palette: {...d.palette, night: "#141418"}}, cx, cy, r);
+  }
+
+  function crystalDisc(c, d, cx, cy, r) {
+    c.save(); c.shadowColor = "#5c5a7a33"; c.shadowBlur = r * .14; c.shadowOffsetY = r * .045;
+    circle(c, cx, cy, r, "#ffffff26"); c.restore();
+    c.save(); c.beginPath(); c.arc(cx, cy, r, 0, tau); c.clip();
+    const body = c.createRadialGradient(cx - r * .25, cy - r * .3, r * .1, cx, cy, r);
+    body.addColorStop(0, "#ffffff66"); body.addColorStop(.6, "#f2f4fa3d"); body.addColorStop(1, "#e4e8f266");
+    c.fillStyle = body; c.fillRect(cx - r, cy - r, r * 2, r * 2);
+    for (let i = 0; i < 44; i++) {
+      const radius = r * (.37 + i * .0136);
+      c.beginPath(); c.arc(cx, cy, radius, 0, tau);
+      c.strokeStyle = i % 9 === 0 ? "#8b90a838" : i % 2 ? "#ffffff70" : "#9aa0b51c";
+      c.lineWidth = r * (i % 9 === 0 ? .006 : .0028); c.stroke();
+    }
+    if (typeof c.createConicGradient === "function") {
+      const rainbow = c.createConicGradient(d.angle * .15 - .6, cx, cy);
+      for (const [stop, color] of [[0, "#ffb8de00"], [.1, "#ffb8de38"], [.2, "#b8d8ff30"], [.3, "#c8ffe500"],
+        [.5, "#fff0b800"], [.6, "#ffc9f230"], [.7, "#b9c8ff38"], [.8, "#b9fff000"], [1, "#ffb8de00"]]) rainbow.addColorStop(stop, color);
+      c.fillStyle = rainbow; c.fillRect(cx - r, cy - r, r * 2, r * 2);
+      const sheen = c.createConicGradient(-.9, cx, cy);
+      for (const [stop, color] of [[0, "#ffffff00"], [.06, "#ffffffb0"], [.12, "#ffffff00"], [.5, "#ffffff00"], [.56, "#ffffff8a"], [.62, "#ffffff00"], [1, "#ffffff00"]]) sheen.addColorStop(stop, color);
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = .32;
+      c.fillStyle = sheen; c.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    c.restore();
+    c.beginPath(); c.arc(cx, cy, r * .992, 0, tau); c.strokeStyle = "#ffffffe6"; c.lineWidth = r * .014; c.stroke();
+    c.beginPath(); c.arc(cx, cy, r, 0, tau); c.strokeStyle = "#8a8fa859"; c.lineWidth = r * .004; c.stroke();
+    const labelR = r * .3;
+    circle(c, cx, cy, labelR + r * .012, "#ffffffcc");
+    c.save(); c.translate(cx, cy); c.rotate(d.angle);
+    c.beginPath(); c.arc(0, 0, labelR, 0, tau); c.clip();
+    c.globalAlpha = .92; artwork(c, d, box(-labelR, -labelR, labelR * 2, labelR * 2));
+    c.restore();
+    circle(c, cx, cy, r * .03, "#f4f4f8");
+    circle(c, cx, cy, r * .018, "#c9cad6");
+  }
+
+  function airyLyrics(c, d, area, ink, sung) {
+    const cue = d.lyric, next = upcomingText(d), u = d.u;
+    const size = u * .056 * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
+    const style = d.type === "serif" ? "italic 400" : d.type === "sans" ? "500" : "400";
+    let used = 0;
+    if (cue && cue.alpha > 0) {
+      const run = typeset(c, cue.text, box(0, 0, area.w, area.h * .7), {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style});
+      const y = area.y + (area.h * .62 - run.height) / 2;
+      c.save(); c.globalAlpha *= cue.alpha;
+      used = write(c, cue.text, box(area.x, y + cue.shift * size * .3, area.w, area.h * .7),
+        {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, align: "center", color: ink, glow: "#ffffffe6",
+          karaoke: lyricKaraoke(d, cue, sung)});
+      c.restore();
+      if (next) write(c, next, box(area.x, y + used + size * .35, area.w, size * 1.2),
+        {size: size * .62, min: size * .4, lines: 1, family: d.family, style, align: "center", color: alpha(ink, .42), glow: "#ffffffcc"});
+    } else if (next) {
+      write(c, next, box(area.x, area.y + area.h * .25, area.w, size * 1.3),
+        {size: size * .7, min: size * .45, lines: 1, family: d.family, style, align: "center", color: alpha(ink, .4), glow: "#ffffffcc"});
+    }
+  }
+
+  function airyColors(d) {
+    const ink = hex(d.s.templateInk) && luminance(hex(d.s.templateInk)) < .35 ? hex(d.s.templateInk) : "#2d2932";
+    const sung = mix(hex(d.s.templateAccent) || d.palette.accent, "#2a2130", .28);
+    return {ink, sung};
+  }
+
+  function crystalSpectrum(c, d, area, ink, sung) {
+    const bars = Math.max(12, Math.min(72, Math.floor(area.w / (d.u * .0125))));
+    const pitch = area.w / bars, bins = d.bins, n = bins?.length || 0, mid = (bars - 1) / 2;
+    const grad = c.createLinearGradient(0, area.y, 0, area.y + area.h);
+    grad.addColorStop(0, alpha(sung, .9)); grad.addColorStop(1, alpha(ink, .28));
+    c.fillStyle = grad;
+    for (let i = 0; i < bars; i++) {
+      const f = Math.abs(i - mid) / Math.max(1, mid);
+      let v;
+      if (n) {
+        const pos = f * (n - 1) * .82, a = Math.floor(pos), k = pos - a;
+        v = number(bins[a], 0) * (1 - k) + number(bins[Math.min(n - 1, a + 1)], 0) * k;
+        v = v * (.86 + .14 * Math.sin(i * 2.3 + d.seed * 9));
+      } else v = .18 + .16 * Math.sin(i * .9 + d.seed * 7) ** 2 * (1 - f * .6);
+      const height = Math.max(area.h * .06, area.h * clampTo(v, 0, 1) ** 1.25), width = Math.max(1, pitch * .42);
+      roundRect(c, area.x + i * pitch + (pitch - width) / 2, area.y + area.h - height, width, height, width / 2); c.fill();
+    }
+  }
+
+  function airyVinyl(c, d, crystal) {
+    const {w, h, u, wide, tall} = d, colors = airyColors(d), {ink, sung} = colors;
+    airyBackdrop(c, d, w, h, crystal);
+    const square = !wide && !tall;
+    const r = tall ? w * (crystal ? .5 : .56) : h * (square ? (crystal ? .3 : .34) : crystal ? .4 : .47);
+    const visible = crystal ? .62 : .44;
+    const cx = (tall ? w * (crystal ? .04 : -.04) : r * (visible * 2 - 1) + h * .02) - r * .9 * (1 - d.reveal);
+    const cy = tall ? h * .35 : square ? h * .43 : h * .5;
+    if (crystal) crystalDisc(c, d, cx, cy, r); else blackDisc(c, d, cx, cy, r);
+    const textLeft = tall ? w * .08 : Math.max(cx + r + u * .05, w * .3), textRight = w - (tall ? w * .08 : u * .07);
+    const head = tall ? h * .07 : h * .085;
+    if (crystal) {
+      const name = d.artist || d.title;
+      label(c, name.toLocaleUpperCase(), w / 2, head, {size: u * .03, style: "600", spacing: u * .009, color: alpha(ink, .82), glow: "#ffffffcc", max: w * .7});
+      if (d.artist) label(c, d.title, w / 2, head + u * .042, {size: u * .023, style: "400", color: alpha(ink, .55), max: w * .6});
+    } else {
+      label(c, d.title, w / 2, head, {size: u * .032, style: "500", color: alpha(ink, .85), glow: "#ffffffcc", max: w * .7});
+      if (d.artist) label(c, d.artist.toLocaleUpperCase(), w / 2, head + u * .04, {size: u * .018, style: "500", spacing: u * .005, color: alpha(ink, .5), max: w * .6});
+    }
+    const lyricTop = tall ? cy + r + h * .035 : square ? h * .2 : h * .3, lyricH = tall ? h * .19 : square ? h * .5 : h * .4;
+    if (hasCueArea(d)) airyLyrics(c, d, box(textLeft, lyricTop, textRight - textLeft, lyricH), ink, sung);
+    const time = timeLine(d), span = tall || square ? w * .66 : Math.min(w * .4, u * .9), x = (w - span) / 2;
+    if (!crystal) {
+      if (!d.showProgress) return;
+      const y = h * (tall ? .93 : .91), weight = Math.max(1, u * .0026);
+      roundRect(c, x, y - weight / 2, span, weight, weight / 2); c.fillStyle = alpha(ink, .16); c.fill();
+      if (time.ratio > 0) { roundRect(c, x, y - weight / 2, span * time.ratio, weight, weight / 2); c.fillStyle = alpha(ink, .72); c.fill(); }
+      circle(c, x + span * time.ratio, y, weight * 2.1, alpha(ink, .85));
+      return;
+    }
+    const controlsY = h * (tall ? .945 : .925), barY = controlsY - u * .075;
+    if (d.showMeter) crystalSpectrum(c, d, box(x, barY - u * .02 - u * .08, span, u * .08), ink, sung);
+    if (d.showProgress) {
+      const weight = Math.max(1, u * .003);
+      roundRect(c, x, barY - weight / 2, span, weight, weight / 2); c.fillStyle = alpha(ink, .18); c.fill();
+      if (time.ratio > 0) { roundRect(c, x, barY - weight / 2, span * time.ratio, weight, weight / 2); c.fillStyle = alpha(sung, .9); c.fill(); }
+      circle(c, x + span * time.ratio, barY, weight * 2.2, sung);
+      label(c, time.left, x - u * .018, barY, {size: u * .02, align: "right", family: fonts.mono, color: alpha(ink, .6)});
+      label(c, time.total, x + span + u * .018, barY, {size: u * .02, align: "left", family: fonts.mono, color: alpha(ink, .6)});
+    }
+    const s = u * .022, color = alpha(ink, .78);
+    icons.skip(c, w / 2 - u * .09, controlsY, s, color, false);
+    icons.pause(c, w / 2 + s * .1, controlsY, s * 1.35, color);
+    icons.skip(c, w / 2 + u * .09, controlsY, s, color, true);
+  }
+
+  const layouts = ["sleeve-player", "cinema-disc", "lyric-notebook", "stream-player", "vinyl-airy", "vinyl-crystal"];
   return function drawMusicTemplate(ctx, w, h, track, t, s, placeholder = false, reveal = 1) {
     const layout = s?.layout;
-    if (layout !== "sleeve-player" && layout !== "cinema-disc" && layout !== "lyric-notebook") return false;
+    if (!layouts.includes(layout)) return false;
     if (!(Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0)) return true;
     // Keep custom ultrawide/tall compositions legible within their central safe area.
     const u = Math.min(w, h), width = Math.min(w, u * 2.40), height = Math.min(h, u * 2.05);
@@ -1788,6 +2321,9 @@ var drawMusicTemplate = (() => {
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       if (layout === "sleeve-player") sleevePlayer(ctx, d);
       else if (layout === "cinema-disc") cinemaDisc(ctx, d);
+      else if (layout === "stream-player") streamPlayer(ctx, d);
+      else if (layout === "vinyl-airy") airyVinyl(ctx, d, false);
+      else if (layout === "vinyl-crystal") airyVinyl(ctx, d, true);
       else lyricNotebook(ctx, d);
     } finally { ctx.restore(); }
     return true;
@@ -1795,9 +2331,10 @@ var drawMusicTemplate = (() => {
 })();
 
 const recordArt = document.createElement("canvas");
-recordArt.width = recordArt.height = 900;
+recordArt.width = recordArt.height = 2048;
 (function paintRecord() {
   const c = recordArt.getContext("2d");
+  c.scale(2048 / 900, 2048 / 900);
   c.translate(450, 450);
   c.beginPath();
   c.arc(0, 0, 448, 0, Math.PI * 2);
@@ -2075,6 +2612,7 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
   c.restore()
 }
 
+const templateLayouts=["sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   const scale = Math.min(canvas.width, canvas.height) / 720, w = canvas.width / scale, h = canvas.height / scale, wide = w / h > 1.3, vertical = h > w * 1.1;
   ctx.save();
@@ -2102,7 +2640,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   ctx.fillStyle = floor;
   ctx.fillRect(0, 0, w, h);
   filmGrain(ctx,w,h,t,s.backGrain);
-  if (s.layout === "caption-film" || ["sleeve-player","cinema-disc","lyric-notebook"].includes(s.layout)) {
+  if (s.layout === "caption-film" || templateLayouts.includes(s.layout)) {
     if (s.layout === "caption-film") drawFilmForeground(ctx,w,h,track,t,s,placeholder);
     else {
       ctx.restore();ctx.save();
@@ -2195,7 +2733,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   } else if (!a.prev) {
     drawScene(c,canvas,a.now.track,t-a.now.start,s)
   } else {
-    const sleeve = s.transition === "sleeve" && ["vinyl","sleeve-player"].includes(s.layout);
+    const sleeve = s.transition === "sleeve" && ["vinyl","sleeve-player","vinyl-airy","vinyl-crystal"].includes(s.layout);
     const mix = sleeve ? smoothStep((a.blend-.43)/.14) : a.blend;
     const outgoing = sleeve ? 1-smoothStep(a.blend/.43) : 1;
     const incoming = sleeve ? smoothStep((a.blend-.57)/.43) : 1;
@@ -2210,7 +2748,8 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
       c.save(); c.globalAlpha = mix; c.drawImage(blendCanvas,0,0); c.restore()
     }
   }
-  drawParticles(c, canvas, t, s);
+  const beat = s.particleBeat && a && s.particleKind !== "none" ? bassAt(a.now.track, t-a.now.start) : 0;
+  drawParticles(c, canvas, t, s, beat);
   if (s.signOn) drawSignature(c, canvas, s)
 }
 
@@ -2374,6 +2913,7 @@ function bindPinEditor() {
 }
 
 const studioLayouts=[
+  ["stream-player","Lecteur streaming"],["vinyl-airy","Vinyle aérien"],["vinyl-crystal","Vinyle cristal"],
   ["sleeve-player","Platine"],["cinema-disc","Disque cinéma"],["lyric-notebook","Carnet de paroles"],
   ["caption-film","Film sous-titré"],["vinyl","Vinyle classique"],["full","Plein écran"],["type","Texte centré"]
 ];
@@ -2392,7 +2932,7 @@ function cleanVisualSettings(s) {
   if(!["background","cover","file","frame"].includes(s.thumbSource)) s.thumbSource="background";
   if(!["left","center","right"].includes(s.thumbAlign)) s.thumbAlign="left";
   if(!["editorial","simple","band"].includes(s.thumbStyle)) s.thumbStyle="editorial";
-  s.thumbResolution=String(s.thumbResolution)==="1920"?"1920":"1280";
+  s.thumbResolution=["1280","1920","3840"].includes(String(s.thumbResolution))?String(s.thumbResolution):"1920";
   s.thumbTime=Math.max(0,finite(s.thumbTime));
   s.shakeOn=!!s.shakeOn;s.shakeBass=!!s.shakeBass;
   s.showTemplateMeter=s.showTemplateMeter!==false;s.showTemplateProgress=s.showTemplateProgress!==false;
@@ -2471,9 +3011,9 @@ function refreshVisualEditor() {
   $("templateAccent").value=s.templateAccent||themes[s.theme].swatch;
   $("templateInk").value=s.templateInk||"#fff9f1";
   $("shakeControls").hidden=!s.shakeOn;
-  const modern=["sleeve-player","cinema-disc","lyric-notebook","caption-film"].includes(s.layout);
+  const modern=[...templateLayouts,"caption-film"].includes(s.layout);
   $("templateDetails").hidden=!modern;
-  $("meterField").hidden=s.layout==="caption-film";
+  $("meterField").hidden=!["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout);
   $("thumbnailFileField").hidden=s.thumbSource!=="file";
   $("thumbnailFrameField").hidden=s.thumbSource!=="frame";
   $("thumbTimeLabel").textContent=timeLabel(s.thumbTime||0);
@@ -5022,7 +5562,7 @@ $("removeSignImage").onclick = () => {
 
 function refreshFraming() {
   const tr = selected(), target = $("frameTarget");
-  target.options[0].disabled = !["vinyl","sleeve-player","cinema-disc","lyric-notebook"].includes(project.settings.layout);
+  target.options[0].disabled = !["vinyl",...templateLayouts].includes(project.settings.layout);
   if (target.options[0].disabled) target.value = "back";
   const frame = frameFor(tr,target.value);
   $("openFraming").disabled = $("frameControls").disabled = !tr;
@@ -5419,7 +5959,7 @@ async function chooseEncoder(s, seq) {
     for (const candidate of candidates) {
       const vp9 = candidate.codec.startsWith("vp09");
       if (vp9 && recordingType("mp4")?.includes("avc1")) break;
-      const video = {...candidate, width, height, bitrate, framerate: fps, latencyMode: "realtime"};
+      const video = {...candidate, width, height, bitrate, framerate: fps, latencyMode: "quality", bitrateMode: "variable"};
       try {
         if (!(await VideoEncoder.isConfigSupported(video)).supported) continue
       } catch {
@@ -6235,8 +6775,8 @@ $("applySize").onclick = () => {
   previewFrame();
   notify("Dimensions appliquées.")
 };
-const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed"];
-const montageInputs = ["particleKind",...particleRanges,"lyricsOn","lyricMotion","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signX","signY","signAlpha"];
+const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
+const montageInputs = ["particleKind","particleColor","particleBeat",...particleRanges,"lyricsOn","lyricMotion","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signX","signY","signAlpha"];
 for (const id of montageInputs) {
   const node = $(id);
   node.addEventListener(["range","text","color"].includes(node.type) ? "input" : "change", () => {
