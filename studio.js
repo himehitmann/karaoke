@@ -2424,6 +2424,15 @@ var drawMusicTemplate = (() => {
     return u;
   }
 
+  // The track's own background (image or animated frame), softened by the "Flou du fond" setting.
+  function softBack(d) {
+    const img = d.back, blur = number(d.s.backBlur, 0);
+    if (!img || !blur) return img;
+    const live = (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement) || (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap);
+    if (live) return typeof liveBlur === "function" ? liveBlur(img, blur) : img;
+    return typeof blurredPhoto === "function" ? blurredPhoto(img, blur) : img;
+  }
+
   function streamPlayer(c, d) {
     const filter = typeof tintFrom === "function" ? tintFrom(d.s) : null;
     const {w, h, wide} = d, chosen = hex(d.s.templateBack), tint = chosen || (filter ? mix(coverTint(d), filter.color, filter.k) : coverTint(d));
@@ -2433,7 +2442,14 @@ var drawMusicTemplate = (() => {
     const family = d.type === "mono" ? fonts.mono : fonts.sans;
     const sky = c.createLinearGradient(0, 0, wide ? w * .35 : 0, h);
     sky.addColorStop(0, top); sky.addColorStop(.55, mix(top, bottom, .7)); sky.addColorStop(1, bottom);
-    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    const backdrop = softBack(d);
+    if (backdrop && typeof coverDraw === "function") {
+      // A chosen background shows through the player's colour, as much as the veil allows.
+      c.fillStyle = bottom; c.fillRect(0, 0, w, h);
+      coverDraw(c, backdrop, 0, 0, w, h, d.backFrame, .5, .5, 1);
+      c.save(); c.globalAlpha = clampTo(.35 + number(d.s.backVeil, 30) / 100 * .6, .3, .96);
+      c.fillStyle = sky; c.fillRect(0, 0, w, h); c.restore();
+    } else { c.fillStyle = sky; c.fillRect(0, 0, w, h) }
     const lyrics = hasCueArea(d);
     if (wide) {
       const s = h * .055, mx = Math.max(w * .05, h * .08);
@@ -2481,7 +2497,7 @@ var drawMusicTemplate = (() => {
   function airyBackdrop(c, d, w, h, crystal) {
     const p = d.palette, chosen = hex(d.s.templateBack), base = chosen || mix("#fbfafc", p.accent, .045 + (typeof tintFrom === "function" ? tintFrom(d.s)?.k || 0 : 0) * .14);
     c.fillStyle = base; c.fillRect(0, 0, w, h);
-    const image = d.back || d.cover;
+    const image = softBack(d) || d.cover;
     c.save();
     c.globalAlpha = chosen ? .42 : crystal ? .6 : .78;
     if (image && typeof coverDraw === "function") coverDraw(c, image, 0, 0, w, h, d.backFrame, .5, .5, 1);
@@ -2928,7 +2944,16 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
 const templateLayouts=["sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   const before=paintTint;paintTint=tintFrom(s);
-  try { drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) } finally { paintTint=before }
+  try {
+    drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal);
+    // Film grain goes over the whole picture, templates included.
+    if (s.backGrain > 0) {
+      const k = Math.min(canvas.width, canvas.height) / 720;
+      ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
+      filmGrain(ctx, canvas.width / k, canvas.height / k, t, s.backGrain);
+      ctx.restore();
+    }
+  } finally { paintTint=before }
 }
 function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   const scale = Math.min(canvas.width, canvas.height) / 720, w = canvas.width / scale, h = canvas.height / scale, wide = w / h > 1.3, vertical = h > w * 1.1;
@@ -2957,7 +2982,6 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   floor.addColorStop(1, "#17132182");
   ctx.fillStyle = floor;
   ctx.fillRect(0, 0, w, h);
-  filmGrain(ctx,w,h,t,s.backGrain);
   if (s.layout === "caption-film" || templateLayouts.includes(s.layout)) {
     if (s.layout === "caption-film") drawFilmForeground(ctx,w,h,track,t,s,placeholder);
     else {
@@ -3553,8 +3577,14 @@ function drawSignature(c, canvas, s) {
 // screen on a 4K display), never above the video size. During playback a slow device
 // lowers the density step by step and gets it back as soon as it can; a paused frame is
 // always drawn at full definition.
-let previewScale = 1, previewCost = 0;
+let previewScale = 1, previewCost = 0, previewQueued = 0;
+// While paused, many settings change at once (a slider drag fires dozens of events):
+// draw the still preview once per screen refresh, not once per event.
 function previewFrame(t=position) {
+  if (playing || exporting) return drawPreview(t);
+  if (!previewQueued) previewQueued = requestAnimationFrame(() => { previewQueued = 0; drawPreview(position) });
+}
+function drawPreview(t=position) {
   const c = $("previewCanvas"), [w, h] = dimensions(project.settings, 2160), long = Math.max(w, h);
   const box = $("screen").getBoundingClientRect(), dpr = clamp(window.devicePixelRatio || 1, 1, 3);
   const fit = box.width > 8 && box.height > 8 ? Math.min(box.width / w, box.height / h) * dpr : 1280 / long;
@@ -3746,7 +3776,7 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   c.restore();
 }
 
-let galleryKey="";
+let galleryKey="", galleryTimer=0;
 function refreshGallery(s) {
   const gallery=$("layoutGallery");
   if(!gallery.children.length) {
@@ -3758,8 +3788,16 @@ function refreshGallery(s) {
     }
   }
   const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font].join("|");
+  for(const b of gallery.children) b.setAttribute("aria-pressed",b.dataset.layout===s.layout);
+  if(key===galleryKey || $("panel-style").hidden) return;
+  // Thumbnails follow colour changes a moment after the last change, so dragging stays fluid.
+  clearTimeout(galleryTimer);
+  galleryTimer=setTimeout(()=>paintGallery(project.settings),galleryKey ? 160 : 0);
+}
+function paintGallery(s) {
+  const gallery=$("layoutGallery");
+  const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font].join("|");
   for(const b of gallery.children) {
-    b.setAttribute("aria-pressed",b.dataset.layout===s.layout);
     if(key===galleryKey || $("panel-style").hidden) continue;
     const c=b.firstChild;
     const sample={...emptyTrack,title:"Luna",artist:"Hime Studio",duration:180,cues:[{t:0,text:"Un soir de lune"},{t:80,text:"Une lumière au loin"}]};
@@ -3794,6 +3832,13 @@ function refreshVisualEditor() {
   if(!$("panel-thumbnail").hidden) drawThumbnailPreview();
 }
 function bindVisualEditor() {
+  // Une seule section ouverte par onglet : le panneau reste court et on retrouve vite chaque réglage.
+  for (const panel of document.querySelectorAll(".edit-body")) panel.addEventListener("toggle", e => {
+    const d = e.target;
+    if (!d.open || !d.classList?.contains("fold") || d.parentElement !== panel) return;
+    for (const other of panel.querySelectorAll(":scope > details.fold[open]")) if (other !== d) other.open = false;
+    if (d.getBoundingClientRect().top < 0) d.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, true);
   for(const id of visualKeys) {
     const node=$(id);
     node.addEventListener(["range","text","color"].includes(node.type)?"input":"change",()=>{
@@ -4412,9 +4457,14 @@ function rebuildTimeline(keep=true) {
   updatePosition()
 }
 
+function paintSeek() {
+  const seek = $("seek"), end = lineup.duration || 1;
+  seek.value = String(position);
+  seek.style.setProperty("--p", clamp(position / end * 100, 0, 100).toFixed(2) + "%");
+}
 function updatePosition() {
   const end = lineup.duration;
-  $("seek").value = String(position);
+  paintSeek();
   $("playtime").textContent = timeLabel(position);
   $("endtime").textContent = timeLabel(end);
   $("play").replaceChildren(icon(playing ? "pause" : "play"));
@@ -4500,7 +4550,7 @@ function playLoop() {
     refreshVisualEditor();
     highlightSequence()
   }
-  $("seek").value = String(position);
+  paintSeek();
   $("playtime").textContent = timeLabel(position);
   previewFrame(Math.max(0, position - outputDelay()));
   raf = requestAnimationFrame(playLoop)
