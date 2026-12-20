@@ -170,6 +170,7 @@ function assetURL(id) {
 }
 
 function disposeURLs() {
+  if (typeof motionMedia !== "undefined") for (const id of [...motionMedia.keys()]) dropMotion(id);
   for (const url of urls.values()) URL.revokeObjectURL(url);
   urls.clear();
   imageCache.clear()
@@ -448,7 +449,7 @@ let saveTimer, saveQueue = Promise.resolve(), saveVersion = 0, queuedVersion = -
 let clearMediaOnSave = false;
 
 function neededIds(p=project) {
-  return [...new Set([...p.tracks.flatMap(t => [t.fileId, t.voice?.fileId, t.coverId, t.backId]), ...p.images.map(i => i.id), ...(p.settings?.voiceRefs || []).flatMap(r=>[r.id,r.sourceId]), p.settings?.signImageId,p.settings?.thumbImageId].filter(Boolean))]
+  return [...new Set([...p.tracks.flatMap(t => [t.fileId, t.voice?.fileId, t.coverId, t.backId, t.motionBg?.id]), ...p.images.map(i => i.id), ...(p.settings?.voiceRefs || []).flatMap(r=>[r.id,r.sourceId]), p.settings?.signImageId,p.settings?.thumbImageId].filter(Boolean))]
 }
 
 function releaseUnusedMedia() {
@@ -619,6 +620,7 @@ function normalize(p) {
   cleanVisualSettings(s);
   const tracks = p.tracks.map(t => ({
     ...t,
+    motionBg: cleanMotion(t.motionBg),
     motionPoints:validMotionPoints(t.motionPoints),
     id: String(t.id || uid()),
     title: String(t.title || "Sans titre"),
@@ -1190,6 +1192,156 @@ function colorFilter(ctx,x,y,w,h,tint=paintTint,scale=1) {
   ctx.globalCompositeOperation="soft-light";ctx.globalAlpha=Math.min(1,k*.45);ctx.fillRect(x,y,w,h);
   ctx.restore();
 }
+// ---- Animated backgrounds: one video or GIF per track, trimmed and looped (or stretched) to the song ----
+// Preview plays the video in step with the music; the offline export seeks it frame by frame,
+// so every exported frame shows exactly the right picture.
+const motionMedia = new Map();
+let motionExact = false;
+function motionOf(track) {
+  const m = track?.motionBg;
+  return m && typeof m.id === "string" && files.has(m.id) ? m : null
+}
+function cleanMotion(m) {
+  if (!m || typeof m.id !== "string" || !["video","gif"].includes(m.kind)) return null;
+  const start = Math.max(0, finite(m.start)), end = Number.isFinite(Number(m.end)) && Number(m.end) > start ? Number(m.end) : null;
+  return {id: m.id, kind: m.kind, name: String(m.name || "").slice(0, 200), start, end, mode: m.mode === "stretch" ? "stretch" : "loop"}
+}
+async function decodeAnimation(file) {
+  if (typeof ImageDecoder !== "function") throw new Error("decoder");
+  const decoder = new ImageDecoder({data: await file.arrayBuffer(), type: file.type || "image/gif"});
+  try {
+    await decoder.tracks.ready;
+    const count = Math.min(decoder.tracks.selectedTrack?.frameCount || 1, 1200), frames = [];
+    let t = 0, scale = 1;
+    for (let i = 0; i < count; i++) {
+      const {image} = await decoder.decode({frameIndex: i});
+      if (!i) scale = Math.min(1, Math.sqrt(4e8 / Math.max(1, image.displayWidth * image.displayHeight * 4 * count)));
+      const bitmap = await createImageBitmap(image, scale < 1 ? {resizeWidth: Math.max(2, Math.round(image.displayWidth * scale)), resizeQuality: "high"} : {});
+      const step = Math.max(.02, (image.duration || 1e5) / 1e6);
+      image.close();
+      frames.push({t, bitmap}); t += step;
+    }
+    return {frames, duration: Math.max(.04, t)}
+  } finally { decoder.close() }
+}
+function motionEntry(m) {
+  let e = motionMedia.get(m.id);
+  if (e) return e;
+  e = {id: m.id, kind: m.kind, ready: false, failed: false, duration: 0, waiters: []};
+  const done = ok => { e.ready = ok; e.failed = !ok; for (const f of e.waiters.splice(0)) f(); if (!playing && !exporting) previewFrame() };
+  if (m.kind === "video") {
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.loop = false;
+    v.addEventListener("loadeddata", () => { e.duration = finite(v.duration, 0); done(e.duration > 0) }, {once: true});
+    v.addEventListener("error", () => done(false), {once: true});
+    v.addEventListener("seeked", () => { if (!playing && !exporting) previewFrame() });
+    v.src = assetURL(m.id);
+    e.video = v;
+  } else {
+    decodeAnimation(files.get(m.id)).then(r => { e.frames = r.frames; e.duration = r.duration; done(true) }, () => {
+      const img = new Image();
+      img.onload = () => { e.frames = [{t: 0, bitmap: img}]; e.duration = 1; done(true) };
+      img.onerror = () => done(false);
+      img.src = assetURL(m.id);
+    });
+  }
+  motionMedia.set(m.id, e);
+  if (motionMedia.size > 6) {
+    for (const [id, old] of motionMedia) {
+      if (old === e || project.tracks.some(t => t.motionBg?.id === id)) continue;
+      dropMotion(id); break;
+    }
+  }
+  return e
+}
+function dropMotion(id) {
+  const e = motionMedia.get(id);
+  if (!e) return;
+  if (e.video) { e.video.pause(); e.video.removeAttribute("src"); e.video.load() }
+  for (const f of e.frames || []) f.bitmap?.close?.();
+  motionMedia.delete(id)
+}
+function motionWindow(m, e) {
+  const total = e.duration || 0, a = clamp(m.start || 0, 0, Math.max(0, total - .05));
+  const b = clamp(m.end ?? total, a + .05, total || a + .05);
+  return {a, b, len: Math.max(.05, b - a)}
+}
+function motionClock(m, e, local, songDuration) {
+  const {a, len} = motionWindow(m, e);
+  if (m.mode === "stretch" && songDuration > 0) return a + clamp(local / songDuration, 0, 1) * len * .9995;
+  return a + ((local % len) + len) % len
+}
+// The picture to draw for this track at this local time, or null while it loads.
+function motionFrame(track, local) {
+  const m = motionOf(track);
+  if (!m) return null;
+  const e = motionEntry(m);
+  if (!e.ready) return null;
+  const want = motionClock(m, e, Math.max(0, local), finite(track.duration, 0));
+  if (e.frames) {
+    const list = e.frames;
+    let lo = 0, hi = list.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (list[mid].t <= want) lo = mid; else hi = mid - 1 }
+    return list[lo].bitmap
+  }
+  const v = e.video;
+  if (!(exporting && motionExact)) {
+    const {a, b, len} = motionWindow(m, e);
+    if (playing || exporting) {
+      const rate = m.mode === "stretch" && track.duration > 0 ? clamp(len / track.duration, .0625, 16) : 1;
+      if (Math.abs(v.playbackRate - rate) > .001) v.playbackRate = rate;
+      if (v.paused) v.play().catch(() => {});
+      if (!v.seeking && (v.currentTime < a - .05 || v.currentTime >= b || Math.abs(v.currentTime - want) > .35)) v.currentTime = want;
+    } else {
+      if (!v.paused) v.pause();
+      if (!v.seeking && Math.abs(v.currentTime - want) > .02) v.currentTime = want;
+    }
+  }
+  return v.readyState >= 2 ? v : null
+}
+function pauseMotion() { for (const e of motionMedia.values()) if (e.video && !e.video.paused) e.video.pause() }
+function motionReady(e, ms = 15000) {
+  if (e.ready || e.failed) return Promise.resolve();
+  return new Promise(res => { e.waiters.push(res); setTimeout(res, ms) })
+}
+// Offline export: put every visible video exactly on the frame's time before drawing it.
+async function syncMotion(t, seq) {
+  const a = atTime(t, seq);
+  if (!a) return;
+  const jobs = [];
+  for (const part of [a.now, a.prev]) {
+    const m = part && motionOf(part.track);
+    if (!m) continue;
+    const e = motionEntry(m);
+    if (!e.ready) await motionReady(e);
+    if (!e.ready || !e.video) continue;
+    const v = e.video, want = motionClock(m, e, t - part.start, finite(part.track.duration, 0));
+    if (!v.paused) v.pause();
+    if (Math.abs(v.currentTime - want) < .004 && !v.seeking) continue;
+    jobs.push(new Promise(res => {
+      let timer = 0;
+      const end = () => { clearTimeout(timer); v.removeEventListener("seeked", end); res() };
+      v.addEventListener("seeked", end);
+      timer = setTimeout(end, 4000);
+      v.currentTime = want;
+    }));
+  }
+  if (jobs.length) await Promise.all(jobs);
+}
+
+// Blur for moving pictures: one reusable surface, redone every frame.
+const liveSurface=document.createElement("canvas");
+function liveBlur(frame,blur) {
+  if(!blur) return frame;
+  const iw=frame.videoWidth||frame.naturalWidth||frame.width, ih=frame.videoHeight||frame.naturalHeight||frame.height;
+  if(!iw||!ih) return frame;
+  const k=Math.min(1,960/Math.max(iw,ih)), w=Math.max(2,Math.round(iw*k)), h=Math.max(2,Math.round(ih*k));
+  if(liveSurface.width!==w||liveSurface.height!==h){liveSurface.width=w;liveSurface.height=h}
+  const g=liveSurface.getContext("2d"), r=blur*Math.min(w,h)/720;
+  g.filter="none"; g.drawImage(frame,0,0,w,h);
+  if("filter" in g){g.filter="blur("+r.toFixed(2)+"px)"; g.drawImage(liveSurface,-r*2,-r*2,w+r*4,h+r*4); g.filter="none"}
+  return liveSurface
+}
 function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   const drift=s.motion && frame.fit!=="contain";
   const clock=Math.max(0,t),zoom=drift ? 1.045+.032*Math.sin(clock/15) : 1;
@@ -1202,7 +1354,8 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
     sx=amount*Math.cos(angle)*wave;sy=amount*Math.sin(angle)*wave;
     margin=amount*2;
   }
-  const img=deformImage(blurredPhoto(bg,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
+  const live=motionFrame(track,t);
+  const img=live ? liveBlur(live,s.backBlur) : deformImage(blurredPhoto(bg,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
   ctx.save();
   ctx.translate(sx,sy);
   coverDraw(ctx,img,-margin,-margin,w+2*margin,h+2*margin,frame,drift ? .5+.10*Math.sin(clock/19):.5,drift ? .5+.065*Math.sin(clock/23):.5,zoom);
@@ -1482,7 +1635,7 @@ var drawMusicTemplate = (() => {
       tagline: clean(s.templateTagline), palette: palette(s), seed: trackSeed(track),
       position: "",
       cover: userCover(track), frame: typeof frameFor === "function" ? frameFor(track, "cover") : track?.coverFrame || {},
-      back: userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
+      back: (!placeholder && typeof motionFrame === "function" ? motionFrame(track, t) : null) || userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
       angle: s.motion === false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
@@ -1689,7 +1842,7 @@ var drawMusicTemplate = (() => {
     }
     if (!surface) return null;
     paint(surface.getContext("2d"));
-    while (pressingPixels + edge * edge > 16000000 && pressings.size) {
+    while (pressingPixels + edge * edge > 30000000 && pressings.size) {
       const oldest = pressings.keys().next().value;
       pressingPixels -= pressings.get(oldest).width ** 2; pressings.delete(oldest);
     }
@@ -1734,7 +1887,10 @@ var drawMusicTemplate = (() => {
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
     if (surface) c.drawImage(surface, -r, -r, r * 2, r * 2); else pressing(c, 0, 0, r, p, style, tone);
     c.restore();
-    sheen(c, cx, cy, r, p, style === "gold" ? .7 : 1);
+    // The reflection is a smooth gradient: a small layer scaled up looks the same and costs nothing.
+    const lightEdge = Math.min(edge, 640), lightKey = ["sheen", lightEdge, p.accent, style === "gold"].join("/");
+    const light = cachedLayer(c, lightKey, lightEdge, g => sheen(g, lightEdge / 2, lightEdge / 2, lightEdge / 2, p, style === "gold" ? .7 : 1));
+    if (light) c.drawImage(light, cx - r, cy - r, r * 2, r * 2); else sheen(c, cx, cy, r, p, style === "gold" ? .7 : 1);
     bevel(c, cx, cy, r);
     const label = r * .323;
     if (style !== "picture") discLabel(c, d, cx, cy, r, label, tone);
@@ -2520,7 +2676,9 @@ var drawMusicTemplate = (() => {
 })();
 
 function canDraw(img) {
-  return img && ((img.naturalWidth && img.complete) || img instanceof HTMLCanvasElement)
+  return !!img && ((img.naturalWidth && img.complete) || img instanceof HTMLCanvasElement ||
+    (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement && img.readyState >= 2 && img.videoWidth > 0) ||
+    (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap && img.width > 0))
 }
 
 const defaultFrame = {fit:"cover", zoom:100, x:0, y:0};
@@ -2538,7 +2696,7 @@ function imagePlacement(iw, ih, w, h, frame, zoom=1) {
 
 function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1) {
   if (!canDraw(img)) return;
-  const p = imagePlacement(img.naturalWidth || img.width, img.naturalHeight || img.height, w, h, frame, zoom);
+  const p = imagePlacement(img.naturalWidth || img.videoWidth || img.width, img.naturalHeight || img.videoHeight || img.height, w, h, frame, zoom);
   c.save();
   c.beginPath(); c.rect(x,y,w,h); c.clip();
   const dx=x+(w-p.width)*pan+p.travelX*frame.x/100, dy=y+(h-p.height)*tilt+p.travelY*frame.y/100;
@@ -3051,38 +3209,53 @@ function fxNegative(c, w, h, u, fx, s, col, beat) {
 }
 
 // Neon lines on a plane tilted back in 3D, scrolling as the song goes.
+// Each line's glow is painted once and reused; only the composition moves per frame.
 let fxPlane = null;
+const fxNeonLines = new Map();
+function fxNeonLine(text, size, W, lineH, color, glow) {
+  const key = [text, size.toFixed(1), W, color, glow].join("|");
+  let cv = fxNeonLines.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas"); cv.width = W; cv.height = Math.ceil(lineH * 1.6);
+  const g = cv.getContext("2d"), y = cv.height / 2;
+  g.textBaseline = "middle"; g.textAlign = "center"; g.font = fxSerif(size);
+  if (glow === "glow") {
+    g.shadowColor = color; g.shadowBlur = size * .7; g.fillStyle = color; g.fillText(text, W / 2, y);
+    g.shadowBlur = size * .3; g.fillText(text, W / 2, y);
+  } else if (glow === "core") {
+    g.shadowColor = "#ffffff"; g.shadowBlur = size * .08; g.fillStyle = mixHex(color, "#ffffff", .78); g.fillText(text, W / 2, y);
+  } else { g.fillStyle = color; g.fillText(text, W / 2, y) }
+  if (fxNeonLines.size > 18) fxNeonLines.delete(fxNeonLines.keys().next().value);
+  fxNeonLines.set(key, cv);
+  return cv
+}
 function fxNeon(c, w, h, u, fx, s, col, beat, track) {
-  const {win} = fx, cues = track.cues, px = u * .11, lineH = px * 1.75;
-  const W = Math.ceil(w * 1.05), H = Math.ceil(lineH * 5.2);
+  // The plane is painted at up to 2400 px wide, then projected: glow and text stay smooth at 4K.
+  const q = Math.min(1, 2400 / (w * 1.05)), {win} = fx, cues = track.cues, px = u * .11 * q, lineH = px * 1.75;
+  const W = Math.ceil(w * 1.05 * q), H = Math.ceil(lineH * 5.2);
   if (!fxPlane) fxPlane = document.createElement("canvas");
   if (fxPlane.width !== W || fxPlane.height !== H) { fxPlane.width = W; fxPlane.height = H }
   const g = fxPlane.getContext("2d");
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
-  g.textBaseline = "middle"; g.textAlign = "center";
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
   const shift = (1 - win.progress) * lineH, mid = H * .56;
   for (let d = -2; d <= 2; d++) {
     const cue = cues[win.i + d];
     if (!cue?.text) continue;
     const y = mid + d * lineH + shift, size = fxFit(g, cue.text, fxSerif, W * .86, px);
-    g.font = fxSerif(size);
-    if (d === 0) {
-      const glow = .8 + beat * .5;
-      g.globalAlpha = win.exit;
-      g.shadowColor = col.key; g.shadowBlur = size * .7 * glow; g.fillStyle = col.key; g.fillText(cue.text, W / 2, y);
-      g.shadowBlur = size * .3 * glow; g.fillText(cue.text, W / 2, y);
-      g.shadowBlur = size * .08; g.shadowColor = "#ffffff"; g.fillStyle = mixHex(col.key, "#ffffff", .78); g.fillText(cue.text, W / 2, y);
-    } else {
-      g.shadowBlur = 0; g.globalAlpha = (d < 0 ? .26 : .2) * (1 - Math.abs(d) * .3);
-      g.fillStyle = col.ink; g.fillText(cue.text, W / 2, y);
-    }
+    const put = (kind, color, alpha) => {
+      const line = fxNeonLine(cue.text, size, W, lineH, color, kind);
+      g.globalAlpha = clamp(alpha, 0, 1); g.drawImage(line, 0, y - line.height / 2);
+    };
+    if (d === 0) { put("glow", col.key, win.exit * (.6 + beat * .4)); put("glow", col.key, win.exit * .4); put("core", col.key, win.exit) }
+    else put("flat", col.ink, (d < 0 ? .26 : .2) * (1 - Math.abs(d) * .3));
   }
+  g.globalAlpha = 1;
   const tiltX = .78, sin = Math.sin(tiltX), cos = Math.cos(tiltX), focal = H * 1.3, strips = 110;
   c.save(); c.translate(w / 2, fxCentre(h, s)); c.rotate(-.17);
   c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
-  const place = y => { const yc = y - mid, z = -yc * sin, k = focal / (focal + z); return {y: yc * cos * k * 1.55, k} };
+  const place = y => { const yc = y - mid, z = -yc * sin, k = focal / (focal + z); return {y: yc * cos * k * 1.55 / q, k} };
   for (let j = 0; j < strips; j++) {
-    const y0 = H * j / strips, y1 = H * (j + 1) / strips, a = place(y0), b = place(y1), k = (a.k + b.k) / 2, dw = W * k;
+    const y0 = H * j / strips, y1 = H * (j + 1) / strips, a = place(y0), b = place(y1), k = (a.k + b.k) / 2, dw = W * k / q;
     c.drawImage(fxPlane, 0, y0, W, y1 - y0, -dw / 2, a.y, dw, Math.max(.5, b.y - a.y) + .6);
   }
   c.restore();
@@ -3109,19 +3282,35 @@ function fxPop(c, w, h, u, fx, s, col, beat) {
 }
 
 // Words come into focus from a blur and rise softly; unsung words wait, dimmed.
+// Blur is drawn from a few cached steps per word, never filtered live on the full frame.
+const fxBlurWords = new Map();
+function fxBlurWord(text, font, px, color, level) {
+  const key = [text, font, color, level].join("|");
+  let cv = fxBlurWords.get(key);
+  if (cv) return cv;
+  const probe = fxPlane?.getContext?.("2d") || document.createElement("canvas").getContext("2d");
+  probe.font = font;
+  const pad = Math.ceil(px * .4), tw = Math.ceil(probe.measureText(text).width);
+  cv = document.createElement("canvas"); cv.width = tw + pad * 2; cv.height = Math.ceil(px * 1.5) + pad * 2;
+  const g = cv.getContext("2d");
+  g.font = font; g.textBaseline = "middle"; g.fillStyle = color;
+  if (level > 0 && "filter" in g) g.filter = "blur(" + (level / 5 * px * .3).toFixed(1) + "px)";
+  g.fillText(text, pad, cv.height / 2);
+  if (fxBlurWords.size > 240) fxBlurWords.clear();
+  fxBlurWords.set(key, cv);
+  return cv
+}
 function fxBlur(c, w, h, u, fx, s, col) {
   const {words, t} = fx, px = u * .078, font = fxBold(px), maxW = w * .8;
   const rows = fxRows(c, words, font, maxW, px * .3, false), lead = px * 1.2;
-  const y0 = fxCentre(h, s) - (rows.length - 1) * lead / 2, filter = "filter" in c;
-  c.font = font;
+  const y0 = fxCentre(h, s) - (rows.length - 1) * lead / 2;
   rows.forEach((row, r) => { for (const it of row.items) {
-    const a = fxEase(clamp((t - it.word.t + .3) / .45, 0, 1)), blur = (1 - a) * px * .3;
-    if (filter) c.filter = blur > .4 ? "blur(" + blur.toFixed(1) + "px)" : "none";
+    const a = fxEase(clamp((t - it.word.t + .3) / .45, 0, 1)), level = Math.round((1 - a) * 5);
+    const img = fxBlurWord(it.text, font, px, it.word.key && a >= 1 ? col.key : col.ink, level);
+    const pad = (img.width - Math.ceil(it.w)) / 2;
     c.globalAlpha = fx.alpha * (.18 + .82 * a);
-    c.fillStyle = it.word.key && a >= 1 ? col.key : col.ink;
-    c.fillText(it.text, w / 2 + it.x, y0 + r * lead + (1 - a) * px * .28);
+    c.drawImage(img, w / 2 + it.x - pad, y0 + r * lead + (1 - a) * px * .28 - img.height / 2);
   } });
-  if (filter) c.filter = "none";
 }
 
 // RGB split and sliced displacement on the beat and on every new word.
@@ -3259,6 +3448,28 @@ function discSignature(c, s) {
   drawSignature(c, c.canvas, s);
   discSpot.signed = true;
 }
+// Everything about the glass that does not depend on what is behind it is computed once per shape.
+let glassCache = null;
+function glassLayers(mask, font) {
+  if (glassCache?.key === signMaskKey) return glassCache;
+  const W = mask.width, H = mask.height, d = Math.max(1, font * .024);
+  const layer = paint => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; paint(cv.getContext("2d")); return cv };
+  const soft = "blur(" + Math.max(.4, font * .007).toFixed(1) + "px)";
+  const rim = (shift, light) => { const r = signRims(mask, W, H, shift, light); return layer(g => { g.filter = soft; g.drawImage(r, 0, 0) }) };
+  const dark = rim(d, false), light = rim(d, true), spec = layer(g => g.drawImage(signRims(mask, W, H, Math.max(.6, d * .3), true), 0, 0));
+  // One finished layer: cast shadow outside the shape, then shaded and lit rims on its edges.
+  const art = layer(g => {
+    g.filter = "blur(" + (font * .1).toFixed(1) + "px)"; g.drawImage(mask, 0, font * .07); g.filter = "none";
+    g.globalCompositeOperation = "source-in"; g.fillStyle = "#00000080"; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = "destination-out"; g.drawImage(mask, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = .45; g.drawImage(dark, 0, 0);
+    g.globalAlpha = .8; g.drawImage(light, 0, 0);
+    g.globalAlpha = 1; g.drawImage(spec, 0, 0);
+  });
+  glassCache = {key: signMaskKey, art};
+  return glassCache
+}
 function drawSignature(c, canvas, s) {
   const w = canvas.width, h = canvas.height, spot = s.signPos === "disc" ? discSpot : null;
   const place = s.signPos === "disc" && !spot ? "center" : s.signPos;
@@ -3309,39 +3520,32 @@ function drawSignature(c, canvas, s) {
     }
     c.restore(); return
   }
-  // 1. Soft cast shadow below the glass.
-  c.save(); c.globalAlpha *= .5; c.shadowColor = "#000000a6"; c.shadowBlur = font * .2;
-  c.shadowOffsetX = 10000; c.shadowOffsetY = font * .07;
-  c.drawImage(mask, ox - 10000, oy); c.restore();
+  const glassArt = glassLayers(mask, font);
   // 2. Lens: what is behind, magnified and slightly shifted, seen only through the shape.
   if (signLens.width !== W || signLens.height !== H) { signLens.width = W; signLens.height = H }
   const g = signLens.getContext("2d");
   g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, W, H);
   // Magnify around the shape's centre; on a disc, undo its turn so the lens stays true to the scene.
   const zoom = 1.22, shift = font * .06, cx = ox + W / 2, cy = oy + H / 2;
-  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-  g.filter = "saturate(1.25) brightness(1.08)";
-  g.translate(W / 2, H / 2); g.scale(zoom, zoom);
-  if (place === "disc") g.rotate(-(spot.angle || 0));
-  g.translate(-cx + shift, -cy + shift);
-  g.drawImage(canvas, 0, 0);
-  g.restore(); g.filter = "none";
+  const reach = Math.hypot(W, H) / 2 / zoom + shift + 2;
+  const sx = Math.max(0, Math.floor(cx - reach)), sy = Math.max(0, Math.floor(cy - reach));
+  const sw = Math.min(w, Math.ceil(cx + reach)) - sx, sh = Math.min(h, Math.ceil(cy + reach)) - sy;
+  if (sw > 0 && sh > 0) {
+    g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.translate(W / 2, H / 2); g.scale(zoom, zoom);
+    if (place === "disc") g.rotate(-(spot.angle || 0));
+    g.translate(-cx + shift, -cy + shift);
+    g.drawImage(canvas, sx, sy, sw, sh, sx, sy, sw, sh);
+    g.restore();
+  }
   const body = g.createLinearGradient(0, 0, 0, H);
-  body.addColorStop(0, "#ffffff2e"); body.addColorStop(.45, "#ffffff00"); body.addColorStop(1, "#ffffff14");
+  body.addColorStop(0, "#ffffff3a"); body.addColorStop(.45, "#ffffff0a"); body.addColorStop(1, "#ffffff1c");
   g.fillStyle = body; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = "destination-in"; g.drawImage(mask, 0, 0);
   g.globalCompositeOperation = "source-over";
   c.drawImage(signLens, ox, oy);
-  // 3. Bevel: bright rim up-left, shaded rim down-right, then a thin specular line.
-  const d = Math.max(1, font * .024);
-  c.save(); c.filter = "blur(" + Math.max(.4, font * .007).toFixed(1) + "px)";
-  c.globalCompositeOperation = "multiply"; c.globalAlpha = s.signAlpha / 100 * .5;
-  c.drawImage(signRims(mask, W, H, d, false), ox, oy);
-  c.globalCompositeOperation = "screen"; c.globalAlpha = s.signAlpha / 100 * .75;
-  c.drawImage(signRims(mask, W, H, d, true), ox, oy);
-  c.filter = "none"; c.globalAlpha = s.signAlpha / 100;
-  c.drawImage(signRims(mask, W, H, Math.max(.6, d * .3), true), ox, oy);
-  c.restore();
+  // 3. Shadow and bevel, prepared once for this shape.
+  c.drawImage(glassArt.art, ox, oy);
   c.restore()
 }
 
@@ -4253,6 +4457,7 @@ function stopPlay() {
   startingPlay = false;
   cancelAnimationFrame(raf);
   previewAudio?.pause();
+  pauseMotion();
   updatePosition()
   if (wasPlaying) previewFrame();
   if (wasPlaying && Math.abs(position-finite(project.playhead))>.05) { project.playhead=position; dirty() }
@@ -6849,6 +7054,7 @@ async function renderFast(seq, s, plan, sink, sig, onProgress) {
         aborted(sig);
         if (error) throw error;
         const t = frame / fps, next = Math.min(seq.duration, (frame + 1) / fps);
+        await syncMotion(t, seq);
         renderFrame(c, t, seq, s);
         const vf = new VideoFrame(c, {timestamp: Math.round(t * 1e6), duration: Math.max(1, Math.round(next * 1e6) - Math.round(t * 1e6))});
         try {
@@ -7049,6 +7255,7 @@ async function startExport() {
     ac.resume().catch(() => {})
   }
   exporting = true;
+  motionExact = p.mode !== "record";
   controller = new AbortController();
   const sig = controller.signal;
   let sink, finished = false;
@@ -7355,6 +7562,58 @@ function quickPicker(kind) {
   quickImage = {kind, track: project.selected};
   $("imageFiles").click()
 }
+// Animated background of the selected track.
+const clipLabel = v => Math.floor(v / 60) + ":" + (v % 60).toFixed(1).padStart(4, "0");
+let motionWaiting = "";
+function refreshMotionBox() {
+  const tr = selected(), m = motionOf(tr);
+  $("motionPick").disabled = !tr;
+  $("motionClear").hidden = $("motionAll").hidden = $("motionTrim").hidden = !m;
+  if (!m) { $("motionName").textContent = tr?.motionBg ? "Fichier à réassocier : " + tr.motionBg.name : "Une vidéo ou un GIF remplace l’image de fond de ce morceau."; return }
+  const e = motionEntry(m);
+  if (!e.ready) {
+    $("motionTrim").hidden = true;
+    $("motionName").textContent = e.failed ? "Lecture impossible de " + m.name + " : essaie un MP4 (H.264), un WebM ou un GIF." : "Chargement de " + m.name + "…";
+    if (!e.failed && motionWaiting !== m.id) { motionWaiting = m.id; e.waiters.push(() => { motionWaiting = ""; refreshMotionBox() }) }
+    return
+  }
+  const total = e.duration, {a, b} = motionWindow(m, e);
+  $("motionName").textContent = m.name + " · " + clipLabel(total) + (m.kind === "gif" ? " · GIF animé" : " · vidéo") + " · extrait de " + clipLabel(b - a);
+  for (const id of ["motionStart", "motionEnd"]) $(id).max = total.toFixed(2);
+  $("motionStart").value = a; $("motionEnd").value = b;
+  $("motionStartValue").value = clipLabel(a); $("motionEndValue").value = clipLabel(b);
+  $("motionMode").value = m.mode;
+}
+$("motionPick").onclick = () => selected() ? $("motionFile").click() : notify("Ajoute d’abord un morceau.");
+nativeFile("motionFile", list => {
+  const tr = selected(), file = list[0];
+  if (!tr || !file) return;
+  const name = file.name || "", type = file.type || "";
+  const kind = /^image\/(gif|webp|apng)$/.test(type) || /\.(gif|webp|apng)$/i.test(name) ? "gif" :
+    type.startsWith("video/") || /\.(mp4|webm|mov|m4v|mkv)$/i.test(name) ? "video" : null;
+  if (!kind) { notify("Choisis une vidéo (MP4, WebM, MOV) ou un GIF animé."); return }
+  const id = uid();
+  files.set(id, file); dirtyBlobs.add(id);
+  tr.motionBg = {id, kind, name, start: 0, end: null, mode: "loop"};
+  dirty(); refreshMotionBox(); previewFrame();
+  notify("Fond animé associé à " + (tr.title || "ce morceau") + ".");
+});
+for (const id of ["motionStart", "motionEnd"]) $(id).addEventListener("input", () => {
+  const m = motionOf(selected());
+  if (!m) return;
+  const e = motionEntry(m), total = e.duration || 0, v = Number($(id).value);
+  if (id === "motionStart") m.start = clamp(v, 0, Math.max(0, (m.end ?? total) - .1));
+  else m.end = clamp(v, (m.start || 0) + .1, total);
+  dirty(); refreshMotionBox(); previewFrame();
+});
+$("motionMode").onchange = () => { const m = motionOf(selected()); if (m) { m.mode = $("motionMode").value; dirty(); previewFrame() } };
+$("motionClear").onclick = () => { const tr = selected(); if (tr) { tr.motionBg = null; dirty(); refreshMotionBox(); previewFrame() } };
+$("motionAll").onclick = () => {
+  const m = motionOf(selected());
+  if (!m) return;
+  for (const tr of project.tracks) tr.motionBg = {...m};
+  dirty(); notify("Fond animé appliqué aux " + project.tracks.length + " morceaux.");
+};
 $("coverCurrent").onclick = () => quickPicker("cover");
 $("backCurrent").onclick = () => quickPicker("back");
 $("clearArt").onclick = () => {
@@ -7596,6 +7855,7 @@ function updateSettings() {
   $("customBox").hidden = s.format !== "custom";
   $("coverCurrent").disabled = $("backCurrent").disabled = !selected();
   $("clearArt").disabled = !selected()?.coverId && !selected()?.backId;
+  refreshMotionBox();
   for (const b of $("swatches").children) b.setAttribute("aria-pressed", b.dataset.theme === s.theme)
 }
 
