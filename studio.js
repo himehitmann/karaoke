@@ -4158,7 +4158,8 @@ async function seedOutput(endpoint,id,signal) {
     throw Error("La connexion au moteur s’est interrompue.")
   }finally{reader.cancel().catch(()=>{})}
 }
-async function neuralSinging(vocal,ref,rate,signal,report) {
+async function neuralSinging(vocal,ref,rate,signal,report,settings={}) {
+  const shift=await voiceShift(settings,vocal,ref,rate,signal,report);
   const config=await (await seedRequest(seedPath+"/info",{signal})).json();
   const method=Object.entries(config.named_endpoints || {}).find(([,e])=>e.parameters?.some(p=>p.parameter_name==="f0_condition"));
   const endpoint=method?.[0]?.replace(/^\//,"");
@@ -4170,7 +4171,7 @@ async function neuralSinging(vocal,ref,rate,signal,report) {
     const from=Math.max(0,start-overlap),end=Math.min(vocal.length,start+size+overlap);
     report("Conversion chantée · passage "+(part+1)+" sur "+count,part/count);
     const input=await seedUpload(sampleWav(vocal.subarray(from,end),rate),"chant.wav",signal);
-    const named={source_audio_path:input,source:input,target_audio_path:reference,target:reference,diffusion_steps:35,length_adjust:1,inference_cfg_rate:.7,f0_condition:true,auto_f0_adjust:false,pitch_shift:0};
+    const named={source_audio_path:input,source:input,target_audio_path:reference,target:reference,diffusion_steps:35,length_adjust:1,inference_cfg_rate:.7,f0_condition:true,auto_f0_adjust:false,pitch_shift:shift};
     const args=method[1].parameters.map(p=>{if(Object.hasOwn(named,p.parameter_name))return named[p.parameter_name];if(p.parameter_has_default)return p.parameter_default;throw Error("Le service a modifié ses paramètres de conversion.")});
     const response=await seedRequest(seedPath+"/call/"+endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:args}),signal});
     const {event_id}=await response.json();if(!event_id)throw Error("Le moteur n’a pas accepté le passage.");
@@ -4184,11 +4185,35 @@ async function neuralSinging(vocal,ref,rate,signal,report) {
   }
   return output
 }
-async function cloneVocal(vocal,ref,rate,signal,report) {
+// Register of a voice (median sung or spoken pitch), measured by the voice worker.
+const voicePitches = new WeakMap();
+async function medianVoicePitch(samples,rate,signal,key=null) {
+  if(key && voicePitches.has(key))return voicePitches.get(key);
+  const [hz]=await runVoiceModel({engine:"pitch",reference:samples.slice(),rate},signal);
+  if(key)voicePitches.set(key,hz);
+  return hz
+}
+// Transpose only by whole octaves: the new voice then stays in tune with the band.
+async function voiceShift(settings,vocal,ref,rate,signal,report) {
+  const chosen=String(settings.pitch ?? "auto");
+  if(chosen!=="auto")return clamp(Math.round(Number(chosen)||0),-24,24);
+  try{
+    report("Comparaison de la hauteur des deux voix…",.02);
+    const reference=monoSamples(await decodeBlob(ref,22050));
+    const [a,b]=[await medianVoicePitch(reference,22050,signal,ref),await medianVoicePitch(await resampleVoice(vocal,rate,22050),22050,signal)];
+    if(!(a>0 && b>0))return 0;
+    const octaves=Math.log2(a/b);
+    // A spoken extract sits lower than the same person's singing: only clear gaps count.
+    return octaves>.8 ? 12 : octaves<-.85 ? -12 : 0
+  }catch(error){if(error.name==="AbortError")throw error;return 0}
+}
+async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
   const modelRate=22050;
+  const shift=await voiceShift(settings,vocal,ref,rate,signal,report);
+  if(shift)report(shift>0 ? "Voix importée plus aiguë : le chant monte d’une octave pour rester juste." : "Voix importée plus grave : le chant descend d’une octave pour rester juste.",.05);
   const profile=await singerReferenceProfile(ref,modelRate,"clone",signal,(msg,p)=>report(msg,.12*p));
   const voice=await resampleVoice(vocal,rate,modelRate);
-  const converted=await runVoiceModel({source:voice===vocal?voice.slice():voice,profile},signal,(msg,p)=>report(msg,.12+.88*p));
+  const converted=await runVoiceModel({source:voice===vocal?voice.slice():voice,profile,shift,strength:(Number(settings.strength)||100)/100},signal,(msg,p)=>report(msg,.12+.88*p));
   return resampleVoice(converted,modelRate,rate,vocal.length)
 }
 async function renderReference(buffer,settings,start,length,signal,progress=()=>{},engineUsed=()=>{}) {
@@ -4221,18 +4246,18 @@ async function renderReference(buffer,settings,start,length,signal,progress=()=>
   voiceAborted(signal);
   let changed=result.changed;
   if(settings.mode==="clone") {
-    changed=await cloneVocal(result.vocal,ref,rate,signal,report)
+    changed=await cloneVocal(result.vocal,ref,rate,signal,report,settings)
   }else if(settings.mode==="neural") {
     const timeout=new AbortController();
     const timer=setTimeout(()=>timeout.abort(),Math.max(180000,Math.ceil(length/rate/35)*150000));
     const abort=()=>timeout.abort();signal.addEventListener("abort",abort,{once:true});
-    try{changed=await neuralSinging(result.vocal,ref,rate,timeout.signal,report)}
+    try{changed=await neuralSinging(result.vocal,ref,rate,timeout.signal,report,settings)}
     catch(e){
       voiceAborted(signal);engineUsed("clone");
       const reason=/quota/i.test(e.message)?"Quota Seed-VC atteint":"Seed-VC indisponible";
       const localReport=(message,p)=>report(reason+" · "+message,p);
       localReport("reprise sur ton appareil…",0);
-      changed=await cloneVocal(result.vocal,ref,rate,signal,localReport)
+      changed=await cloneVocal(result.vocal,ref,rate,signal,localReport,settings)
     }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
   }
   voiceAborted(signal);
@@ -4480,13 +4505,16 @@ function voiceSettings() {
   const mode=$("voiceMode").value;
   if(["quick","clone","neural","color"].includes(mode)) {
     const ref=activeReference();
-    return {revision:mode==="quick"?4:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0}
+    const neural=mode==="clone" || mode==="neural";
+    return {revision:mode==="quick"?4:neural?5:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+      pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
 }
 
 function sameVoice(a, b) {
   return a && a.revision === b.revision && a.mode===b.mode && a.referenceId===b.referenceId && a.focus === b.focus && a.depth === b.depth && a.warmth === b.warmth
+    && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100)
 }
 
 function voiceAborted(signal) {
@@ -4606,7 +4634,8 @@ function syncVoiceButtons() {
   const suffix = n === 1 ? "un morceau" : n + " morceaux";
   $("voiceControls").disabled = !!voiceJob;
   const settings=voiceSettings(),referenceOK=!settings.mode || (!!settings.referenceId && !referenceBusy);
-  $("voiceApply").textContent = settings.mode==="neural" && n ? "Envoyer et convertir "+suffix : n ? "Appliquer à " + suffix : "Appliquer";
+  const replacing=settings.mode==="clone" || settings.mode==="neural";
+  $("voiceApply").textContent = replacing ? (n>1 ? "Remplacer la voix de "+suffix : "Remplacer la voix de la musique") : n ? "Appliquer à " + suffix : "Appliquer";
   $("voiceApply").disabled = !n || !referenceOK;
   $("voiceApply").hidden = $("voiceReset").hidden = !!voiceJob;
   $("voiceReset").textContent = n > 1 ? "Rétablir les originaux" : "Rétablir l’original";
@@ -4683,9 +4712,12 @@ function showVoiceSettings() {
   const reference=!!s.mode;
   $("studioVoiceSettings").hidden=reference;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
+  $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refStrengthBox").hidden=s.mode!=="clone";
+  const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
+  $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
     ? "Le chant garde ses notes, son vibrato et son articulation. Le timbre se rapproche de ton extrait. "+(s.focus==="isolated"?"La piste isolée est traitée sans modèle à charger.":"Le premier mix charge le modèle local de séparation du chant.")+" L’audio reste sur cet appareil."
-    : s.mode==="clone" ? "OpenVoice resynthétise le chant avec ta référence. Le modèle se charge au premier essai. L’audio reste sur cet appareil."
+    : s.mode==="clone" ? "Le chant du morceau est isolé, puis rechanté avec la voix de ton extrait : mêmes notes, mêmes paroles, timbre du personnage. L’accompagnement est remixé ensuite. Le modèle se charge au premier essai et l’audio reste sur cet appareil."
     : s.mode==="neural" ? "Écouter l’effet ou appliquer envoie le chant et la référence à Seed-VC sur Hugging Face. Si le service échoue, OpenVoice termine la conversion sur cet appareil." : "Le studio rapproche la couleur du chant de celle de l’extrait sur ton appareil. La mélodie et les paroles sont conservées.";
   const depth = (s.depth ? "−" : "") + s.depth.toLocaleString("fr-FR") + (s.depth > 1 ? " demi-tons" : " demi-ton");
   $("voiceDepthValue").value = depth;
@@ -4886,9 +4918,7 @@ function queueVoiceUpgrade() {
 // The portable and hosted builds share this control. Also accept templates
 // that already declare the option, without adding it twice.
 const voiceModeMenu=$("voiceMode");
-if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Chant rapide · sur cet appareil","quick"),0);
-const openVoiceOption=voiceModeMenu.querySelector('option[value="clone"]');
-if(openVoiceOption)openVoiceOption.textContent="Voix neuronale locale · OpenVoice";
+if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Rapprocher le timbre · rapide","quick"));
 $("openVoice").onclick = async () => {
   await studioReady;
   await importChain;
@@ -4898,10 +4928,12 @@ $("openVoice").onclick = async () => {
   voiceSelection.clear(); voiceHadAudio = false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
-  $("voiceMode").value=previous ? previous.mode || "studio" : "quick";
+  $("voiceMode").value=previous ? previous.mode || "studio" : "clone";
   refreshReferences(previous?.referenceId);
   $("refStatus").textContent="Un extrait avec une seule voix bien audible donne un timbre plus fidèle.";
   $("refMix").value=previous?.focus==="isolated" ? "isolated" : "mix";$("refAmount").value=previous?.mode==="color" ? previous.warmth : 80;
+  $("refPitch").value=["auto","0","12","-12"].includes(String(previous?.pitch)) ? String(previous.pitch) : "auto";
+  $("refStrength").value=previous?.mode==="clone" && previous.strength ? previous.strength : 120;
   $("voiceDepth").value = s.depth;
   $("voiceWarmth").value = s.warmth;
   $("voiceFocus").value = ["full","center"].includes(s.focus) ? s.focus : "vocal";
@@ -4930,7 +4962,7 @@ for (const button of document.querySelectorAll("[data-voice-preset]")) {
 $("voiceMode").onchange=()=>{
   stopVoiceAudition();discardReferenceDraft();$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
 };
-$("refMix").onchange=$("refAmount").oninput=editVoiceSettings;
+$("refMix").onchange=$("refAmount").oninput=$("refPitch").onchange=$("refStrength").oninput=editVoiceSettings;
 $("voiceDepth").oninput = $("voiceWarmth").oninput = $("voiceFocus").onchange = editVoiceSettings;
 $("voiceListenTrack").onchange = () => { stopVoiceAudition(); $("voiceStatus").textContent = "" };
 $("voiceListenDry").onclick = () => listenToVoice("dry");
@@ -5953,7 +5985,7 @@ function configureOffline() {
     const available=!local && navigator.onLine && !cached;
     if(onlineMode)onlineMode.disabled=!available;
     const search=$("refFind").closest("details");if(search)search.hidden=!available;
-    if(!available && $("voiceMode").value==="neural"){$("voiceMode").value="quick";showVoiceSettings();}
+    if(!available && $("voiceMode").value==="neural"){$("voiceMode").value="clone";showVoiceSettings();}
   }
   navigator.serviceWorker?.addEventListener("controllerchange",connection);
   connection();window.addEventListener("online",connection);window.addEventListener("offline",connection);

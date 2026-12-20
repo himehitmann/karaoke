@@ -29,7 +29,7 @@
 <h3 class="media-heading"><i data-i="music"></i>Sons <span id="audioCount" class="counter">0</span></h3>
 <div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Audio et paroles du même nom</small></button></div>
 <button class="folderlink" id="pickAudioFolder"><i data-i="folderOpen"></i>Choisir un dossier de sons</button>
-<button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Changer la voix</button>
+<button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
 <div class="listhead"><h3>Ordre de lecture</h3><span id="trackCountDetail"></span></div>
 <div id="tracks" class="media-list"></div>
 <div id="emptyTracks" class="empty"><i data-i="queue"></i><strong>La playlist est vide</strong><span>Ajoute un son pour commencer.</span><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button></div>
@@ -100,14 +100,14 @@
 <input id="voiceImportFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.webm" multiple hidden>
 <dialog id="voiceDialog" aria-labelledby="voiceTitle">
 <div class="dialog-body">
-<div class="dialog-head voice-head"><div class="panel-title"><span class="dialogicon"><i data-i="wave"></i></span><h2 id="voiceTitle">Changer la voix</h2></div><button id="closeVoice" class="iconbtn" aria-label="Fermer le changeur de voix" autofocus><i data-i="close"></i></button></div>
+<div class="dialog-head voice-head"><div class="panel-title"><span class="dialogicon"><i data-i="wave"></i></span><h2 id="voiceTitle">Remplacer la voix du morceau</h2></div><button id="closeVoice" class="iconbtn" aria-label="Fermer le changeur de voix" autofocus><i data-i="close"></i></button></div>
 <div id="voiceEmpty" class="voice-empty" hidden><p>Ajoute le morceau à transformer. Tu peux aussi préparer ta voix de référence ci-dessous.</p><button id="voiceImport" class="btn tint"><i data-i="musicPlus"></i>Importer des sons</button></div>
 <div id="voiceEditor">
 <fieldset id="voiceControls" class="voice-controls">
 <div id="voiceTrackList"><div class="voice-section-head"><h3>Morceaux</h3><span id="voiceCount"></span></div>
 <label class="voice-all"><input id="voiceAll" type="checkbox">Tout sélectionner</label>
 <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div></div>
-<label class="field voice-mode">Transformation<select id="voiceMode"><option value="quick">Timbre chanté · rapide et local</option><option value="clone">Réinterprétation du chant · OpenVoice local</option><option value="neural">Conversion chantée en ligne · Seed-VC</option><option value="studio">Grave et chaleur · sur cet appareil</option><option value="color">Timbre d’un extrait · sur cet appareil</option></select></label>
+<label class="field voice-mode">Transformation<select id="voiceMode"><option value="clone">Remplacer par la voix importée · IA sur cet appareil (recommandé)</option><option value="neural">Remplacer par la voix importée · Seed-VC en ligne</option><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Grave et chaleur · sans référence</option></select></label>
 <section id="refBox" class="ref-box" hidden>
 <label class="field">Voix de référence<select id="refChoice"></select></label>
 <div class="toolrow"><button id="refPick" type="button" class="btn small"><i data-i="upload"></i>Importer un extrait de voix</button><button id="refFromTrack" type="button" class="textbtn">Utiliser un son de la playlist</button><button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button><button id="refExample" type="button" class="textbtn">Essayer la voix du narrateur</button><button id="removeRef" type="button" class="textbtn" hidden>Retirer</button></div>
@@ -126,6 +126,8 @@
 <details><summary>Chercher un extrait de personnage</summary><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
 <p id="refStatus" class="hint" role="status">Un extrait avec une seule voix bien audible donne un timbre plus fidèle.</p>
 <label class="field">Audio du morceau<select id="refMix"><option value="mix">Chant avec accompagnement · séparation automatique</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
+<label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
+<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Ressemblance avec la voix importée <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="120"></label>
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
 <p id="refNetwork" class="hint"></p>
 <p class="hint">La ressemblance dépend de la référence et du chant source. Aucun modèle ne garantit une copie exacte de la voix.</p>
