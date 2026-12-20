@@ -1,0 +1,11 @@
+Hime Lyrics Studio · édition hors connexion
+
+Extrais tout le ZIP dans un même dossier.
+Windows : ouvre Lancer-Hime.cmd. Il utilise Windows PowerShell et .NET intégrés.
+macOS : ouvre Lancer-Hime.command. Python 3 doit être installé.
+Linux : depuis le dossier extrait, lance python3 lancer.py.
+Sur macOS ou Linux, python3 lancer.py fonctionne aussi si l’archive a perdu les permissions du lanceur.
+
+Le studio s’ouvre dans ton navigateur sur 127.0.0.1. Garde la fenêtre du lanceur ouverte. Les fichiers, les modèles de voix et de paroles sont inclus. Un navigateur récent tel que Chrome ou Edge donne accès aux options d’export disponibles sur l’appareil.
+
+Dans Projet, utilise Sauvegarder le projet pour conserver les sons, les images, les points d’animation et les réglages ensemble dans un fichier .hime. Ouvrir un projet permet de reprendre ce montage sur un autre ordinateur ou depuis la version en ligne. Les projets sont enregistrés séparément pour chaque adresse et profil de navigateur.

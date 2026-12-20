@@ -1,0 +1,517 @@
+function complexFFT(size) {
+  const reversed=new Uint16Array(size),cos=new Float32Array(size/2),sin=new Float32Array(size/2);
+  for(let i=1;i<size;i++)reversed[i]=(reversed[i>>1]>>1)|((i&1)*(size>>1));
+  for(let i=0;i<size/2;i++){cos[i]=Math.cos(2*Math.PI*i/size);sin[i]=Math.sin(2*Math.PI*i/size)}
+  return (real,imag,inverse=false)=>{
+    for(let i=0;i<size;i++){
+      const j=reversed[i];if(j<=i)continue;
+      const r=real[i],v=imag[i];real[i]=real[j];imag[i]=imag[j];real[j]=r;imag[j]=v
+    }
+    for(let length=2;length<=size;length*=2){
+      const half=length/2,stride=size/length;
+      for(let base=0;base<size;base+=length)for(let j=0;j<half;j++){
+        const a=base+j,b=a+half,k=j*stride,s=inverse?sin[k]:-sin[k];
+        const r=real[b]*cos[k]-imag[b]*s,v=real[b]*s+imag[b]*cos[k];
+        real[b]=real[a]-r;imag[b]=imag[a]-v;real[a]+=r;imag[a]+=v
+      }
+    }
+    if(inverse)for(let i=0;i<size;i++){real[i]/=size;imag[i]/=size}
+  }
+}
+
+// The converter can transpose a sung vowel towards the reference speaker.
+// Track the melody on the source stem and pitch-synchronously reassemble the converted vowels.
+function vocalPitchTrack(samples,rate,hop) {
+  const stride=4,lowRate=rate/stride,low=new Float32Array(Math.ceil(samples.length/stride));
+  for(let i=0;i<low.length;i++){
+    const j=i*stride;
+    low[i]=((samples[j-2]||0)+4*(samples[j-1]||0)+6*(samples[j]||0)+4*(samples[j+1]||0)+(samples[j+2]||0))/16
+  }
+  const last=Math.ceil(lowRate/53),first=Math.max(2,Math.floor(lowRate/1150));
+  const window=Math.round(lowRate*.032),scores=new Float32Array(last+1),values=new Float32Array(Math.ceil(samples.length/hop));
+  for(let f=0;f<values.length;f++){
+    const center=Math.round(f*hop/stride),start=center-Math.floor((window+last)/2);
+    let energy=0;for(let i=0;i<window;i++)energy+=(low[start+i]||0)**2;
+    if(energy/window<1.6e-7)continue;
+    let sum=0; scores[0]=1;
+    for(let lag=1;lag<=last;lag++){
+      let d=0;
+      for(let i=0;i<window;i++){const a=(low[start+i]||0)-(low[start+i+lag]||0);d+=a*a}
+      sum+=d;scores[lag]=sum ? d*lag/sum : 1
+    }
+    let best=0;
+    for(let lag=first;lag<last;lag++){
+      if(scores[lag]<=scores[lag-1] && scores[lag]<scores[lag+1]){
+        if(!best || scores[lag]<scores[best])best=lag;
+        if(scores[lag]<.14){best=lag;break}
+      }
+    }
+    if(!best||scores[best]>.29)continue;
+    const a=scores[best-1],b=scores[best],c=scores[best+1],den=a+c-2*b;
+    const precise=best+(Math.abs(den)>1e-7?.5*(a-c)/den:0);
+    values[f]=stride*precise
+  }
+  const raw=values.slice();
+  for(let i=1;i<raw.length-1;i++){
+    const a=raw[i-1],b=raw[i],c=raw[i+1];
+    if(a && c && Math.abs(a-c)<.12*Math.min(a,c) && (!b || b<.8*Math.min(a,c)||b>1.2*Math.max(a,c)))values[i]=(a+c)/2
+  }
+  return values
+}
+function keepVocalMelody(dry,wet,rate) {
+  const hop=Math.round(rate*.009),source=vocalPitchTrack(dry,rate,hop),voice=vocalPitchTrack(wet,rate,hop);
+  const out=wet.slice(),sum=new Float32Array(wet.length),weights=new Float32Array(wet.length);
+  // Pitch tracks store periods in samples. Local interpolation follows vibrato inside each frame.
+  const period=(track,pos)=>{
+    const x=Math.max(0,Math.min(track.length-1,pos/hop)),i=Math.floor(x),a=track[i],b=track[i+1]||a;
+    return (a||b)+(x-i)*(b-(a||b))
+  };
+  for(let f=0;f<source.length;){
+    if(!source[f]||!voice[f]){f++;continue}
+    const first=f;let deviation=0;
+    while(f<source.length && source[f]&&voice[f]){deviation+=Math.abs(Math.log2(source[f]/voice[f]));f++}
+    if(f-first<4 || deviation/(f-first)<.028)continue;
+    const begin=first*hop,end=Math.min(wet.length,f*hop),marks=[];
+    let initial=begin;
+    for(let i=begin+1;i<Math.min(end,begin+voice[first]);i++)if(wet[i]>wet[initial])initial=i;
+    for(let pos=initial;pos<end;){
+      marks.push(pos);const p=period(voice,pos),next=pos+p;
+      if(!p||next>=end)break;
+      // Match the preceding pitch pulse in a short neighbourhood of the predicted epoch.
+      const tol=Math.max(1,Math.floor(p*.15)),radius=Math.min(24,Math.round(p/4));
+      let mark=Math.round(next),best=-Infinity;
+      for(let k=Math.max(pos+1,mark-tol),limit=Math.min(end-1,mark+tol);k<=limit;k++){
+        let cross=0,power=1e-9;
+        for(let j=-radius;j<=radius;j+=2){const a=wet[pos+j]||0,b=wet[k+j]||0;cross+=a*b;power+=b*b}
+        const score=cross/Math.sqrt(power);if(score>best){best=score;mark=k}
+      }
+      pos=mark
+    }
+    let cursor=0;
+    for(let dest=initial;dest<end;){
+      const center=Math.round(dest),p=period(source,dest);if(!p)break;
+      while(cursor+1<marks.length && Math.abs(marks[cursor+1]-dest)<Math.abs(marks[cursor]-dest))cursor++;
+      const mark=marks[cursor],radius=Math.ceil(Math.max(p,period(voice,mark))*1.12);
+      for(let j=Math.max(-radius,begin-center,-mark);j<=Math.min(radius,end-1-center,wet.length-1-mark);j++){
+        const w=.5+.5*Math.cos(Math.PI*j/radius);sum[center+j]+=wet[mark+j]*w;weights[center+j]+=w
+      }
+      dest+=p
+    }
+    const fade=Math.min(rate*.014,(end-begin)/3);
+    for(let i=begin;i<end;i++)if(weights[i]>.02){
+      const mix=Math.min(1,(i-begin)/fade,(end-i)/fade);out[i]+=mix*(sum[i]/weights[i]-out[i])
+    }
+  }
+  // Preserve breath, consonant attacks and true gaps that the vocoder tends to smear.
+  // A short ramp keeps the transitions into and out of pitched notes click-free.
+  let dryMix=0;
+  const attack=1-Math.exp(-1/(rate*.004)),release=1-Math.exp(-1/(rate*.010));
+  for(let f=0;f<source.length;f++){
+    const start=f*hop,end=Math.min(out.length,start+hop);
+    let energy=0,high=0,previous=dry[Math.max(0,start-1)]||0;
+    for(let i=start;i<end;i++){const v=dry[i];energy+=v*v;high+=(v-previous)**2;previous=v}
+    const quiet=energy<Math.max(1,end-start)*2e-7;
+    const target=quiet?1:source[f]?0:Math.min(1,high/(energy+1e-9)*2.6);
+    for(let i=start;i<end;i++){
+      dryMix+=(target-dryMix)*(target>dryMix?attack:release);
+      out[i]+=dryMix*(dry[i]-out[i])
+    }
+  }
+  return out
+}
+
+// The quick singer changes smooth spectral envelopes on the original performance.
+// One real-valued gain field for both channels preserves their phase relationship.
+function quickSingerAnalysis(rate, channels) {
+  const size=2**Math.round(Math.log2(rate*.043)),hop=size/2,bins=hop+1;
+  const fft=complexFFT(size),window=Float32Array.from({length:size},(_,i)=>Math.sin(Math.PI*(i+.5)/size));
+  const spectra=channels.map(()=>({real:new Float32Array(size),imag:new Float32Array(size)}));
+  const powers=new Float64Array(bins),prefix=new Float64Array(bins+1);
+  const centers=[];
+  for(let b=1;b<=34;b++){
+    const hz=600*Math.sinh(b*.11);
+    if(hz>=rate*.49)break;
+    centers.push(hz)
+  }
+  const bands=centers.length,band=new Uint8Array(bins),fraction=new Float32Array(bins),edge=new Float32Array(bins);
+  for(let k=0,b=0;k<bins;k++){
+    const hz=k*rate/size;
+    while(b<bands-2 && centers[b+1]<hz)b++;
+    band[k]=b;fraction[k]=Math.max(0,Math.min(1,(hz-centers[b])/(centers[b+1]-centers[b])));
+    edge[k]=Math.max(0,Math.min(1,(hz-55)/105,(9800-hz)/3400))
+  }
+
+  // Local normalized autocorrelation only sets envelope bandwidth and a voicing
+  // gate. An octave error here cannot retune or move a single source sample.
+  const stride=Math.max(1,Math.round(rate/5500)),lowRate=rate/stride;
+  const firstLag=Math.max(2,Math.floor(lowRate/1200)),lastLag=Math.ceil(lowRate/57);
+  const pairs=Math.round(.025*lowRate),low=new Float32Array(pairs+lastLag);
+  const scores=new Float32Array(lastLag+1);
+  function periodicity(samples,center){
+    const from=center-Math.floor(low.length*stride/2);
+    for(let i=0,pos=from;i<low.length;i++,pos+=stride){
+      let sum=0;
+      for(let j=Math.max(0,pos),end=Math.min(samples.length,pos+stride);j<end;j++)sum+=samples[j];
+      low[i]=sum/stride
+    }
+    let peak=0;
+    for(let lag=firstLag-1;lag<=lastLag;lag++){
+      let cross=0,power=0;
+      for(let j=0;j<pairs;j++){
+        const a=low[j],b=low[j+lag];cross+=a*b;power+=a*a+b*b
+      }
+      scores[lag]=2*cross/(power+1e-14)
+    }
+    for(let i=firstLag;i<lastLag;i++)if(scores[i]>=scores[i-1] && scores[i]>scores[i+1])peak=Math.max(peak,scores[i]);
+    if(peak<.48)return {hz:160,weight:0};
+    for(let i=firstLag;i<lastLag;i++)if(scores[i]>=peak*.93 && scores[i]>=scores[i-1] && scores[i]>scores[i+1]){
+      return {hz:lowRate/i,weight:Math.min(1,(scores[i]-.46)/.37)}
+    }
+    return {hz:160,weight:0}
+  }
+  function analyse(center) {
+    powers.fill(0);
+    let loudest=0,maxEnergy=0;
+    for(let c=0;c<channels.length;c++){
+      const {real,imag}=spectra[c],samples=channels[c],from=center-hop;
+      real.fill(0);imag.fill(0);let energy=0;
+      for(let j=Math.max(0,-from),end=Math.min(size,samples.length-from);j<end;j++){
+        const v=samples[from+j]*window[j];real[j]=v;energy+=v*v
+      }
+      if(energy>maxEnergy){loudest=c;maxEnergy=energy}
+      fft(real,imag);
+      for(let k=1;k<bins;k++)powers[k]+=real[k]*real[k]+imag[k]*imag[k]
+    }
+    const level=maxEnergy/hop;
+    if(level<1e-10)return {level,weight:0};
+    const {hz,weight}=periodicity(channels[loudest],center);
+    if(!weight)return {level,weight};
+    for(let k=0;k<bins;k++)prefix[k+1]=prefix[k]+powers[k];
+    const floor=1e-9*prefix[bins]/bins+1e-20,env=new Float32Array(bands);
+    let mean=0,count=0;
+    for(let b=0;b<bands;b++){
+      const freq=centers[b],width=Math.max(100,hz*.92,80+freq*.14);
+      const lo=Math.max(1,Math.round((freq-width)*size/rate)),hi=Math.min(bins,Math.max(lo+1,1+Math.round((freq+width)*size/rate)));
+      env[b]=.5*Math.log((prefix[hi]-prefix[lo])/(hi-lo)+floor);
+      if(freq>=220 && freq<=3200){mean+=env[b];count++}
+    }
+    for(let b=0;b<bands;b++)env[b]-=mean/count;
+    return {level,weight,env,hz}
+  }
+  return {size,hop,bins,fft,window,spectra,powers,centers,band,fraction,edge,analyse}
+}
+
+function singerEnvelopeDistance(a,b,centers,sourceMean,targetMean){
+  let sum=0,count=0;
+  for(let i=0;i<centers.length;i++)if(centers[i]>=240 && centers[i]<=3700){
+    const d=(a[i]-sourceMean[i])-(b[i]-targetMean[i]);sum+=Math.min(4,d*d);count++
+  }
+  return sum/count
+}
+
+function singerProfile(analysis,length,withVowels){
+  const {hop,centers,analyse}=analysis,frames=[];
+  const step=Math.max(hop,Math.ceil(length/220/hop)*hop);
+  let peak=0;
+  for(let i=Math.min(Math.floor(length/2),Math.floor(hop/2));i<length;i+=step){
+    const frame=analyse(i);
+    if(frame.weight>=.35){frames.push(frame);peak=Math.max(peak,frame.level)}
+  }
+  const voiced=frames.filter(f=>f.level>=peak*.001 && f.weight>=.35);
+  if(!voiced.length)return null;
+  const mean=new Float32Array(centers.length);
+  let total=0;
+  for(const f of voiced){
+    const w=f.weight*Math.min(1,Math.sqrt(f.level/(peak*.065)));
+    for(let b=0;b<mean.length;b++)mean[b]+=w*f.env[b];
+    total+=w
+  }
+  for(let b=0;b<mean.length;b++)mean[b]/=total;
+  if(!withVowels)return mean;
+
+  // Cluster reference shapes in the vowel range. Matching deviations from
+  // each singer's own average avoids selecting a vowel merely for its brightness.
+  const shapes=[mean.slice()],groups=Math.min(8,Math.ceil(voiced.length/4));
+  const nearest=voiced.map(()=>Infinity);
+  while(shapes.length<groups){
+    let farthest=0;
+    for(let i=0;i<voiced.length;i++){
+      nearest[i]=Math.min(nearest[i],singerEnvelopeDistance(voiced[i].env,shapes.at(-1),centers,mean,mean));
+      if(nearest[i]>nearest[farthest])farthest=i
+    }
+    if(nearest[farthest]<.025)break;
+    shapes.push(voiced[farthest].env.slice())
+  }
+  let counts;
+  for(let pass=0;pass<4;pass++){
+    const sums=shapes.map(()=>new Float64Array(mean.length));counts=shapes.map(()=>0);
+    for(const f of voiced){
+      let best=0,min=Infinity;
+      for(let j=0;j<shapes.length;j++){
+        const d=singerEnvelopeDistance(f.env,shapes[j],centers,mean,mean);
+        if(d<min){min=d;best=j}
+      }
+      counts[best]+=f.weight;
+      for(let b=0;b<mean.length;b++)sums[best][b]+=f.weight*f.env[b]
+    }
+    for(let j=0;j<shapes.length;j++)if(counts[j])for(let b=0;b<mean.length;b++)shapes[j][b]=sums[j][b]/counts[j]
+  }
+  return {mean,shapes,counts}
+}
+
+function quickSingerProfile(reference,rate){
+  const profile=singerProfile(quickSingerAnalysis(rate,[reference]),reference.length,true);
+  if(!profile)throw Error('Aucune voix assez distincte dans la référence. Choisis un passage avec une voyelle audible.');
+  return profile
+}
+
+function quickSinging(channels,rate,target,progress){
+  const length=channels[0].length,analysis=quickSingerAnalysis(rate,channels);
+  const {size,hop,bins,fft,window,spectra,powers,centers,band,fraction,edge,analyse}=analysis;
+  const source=singerProfile(analysis,length,false),out=channels.map(ch=>ch.slice());
+  const gains=new Float32Array(bins),bandGain=new Float32Array(centers.length),previous=new Float32Array(centers.length);
+  const weights=new Float32Array(target.shapes.length);
+  const smoothing=Math.exp(-hop/(rate*.037));
+  let active=false;
+  for(let center=0;center<length+hop;center+=hop){
+    if(center%(hop*64)===0)progress(Math.min(1,center/length));
+    const {weight,env,hz}=analyse(center);
+    if(!weight){active=false;continue}
+    const anchor=source||env;
+    let closest=Infinity,total=0;
+    for(let j=0;j<weights.length;j++){
+      weights[j]=singerEnvelopeDistance(env,target.shapes[j],centers,anchor,target.mean);
+      closest=Math.min(closest,weights[j])
+    }
+    for(let j=0;j<weights.length;j++){
+      weights[j]=Math.sqrt(target.counts[j])*Math.exp((closest-weights[j])/.23);total+=weights[j]
+    }
+    for(let b=0;b<bandGain.length;b++){
+      let vowel=0;
+      for(let j=0;j<weights.length;j++)vowel+=weights[j]*target.shapes[j][b];
+      const global=target.mean[b]-anchor[b],local=(vowel/total-target.mean[b])-(env[b]-anchor[b]);
+      const logGain=Math.max(-1.38,Math.min(1.38,.92*global+.48*local));
+      previous[b]=active?smoothing*previous[b]+(1-smoothing)*logGain:logGain;
+      bandGain[b]=Math.exp(previous[b])
+    }
+    active=true;
+    let dry=0,wet=0;
+    for(let k=0;k<bins;k++){
+      const b=band[k],g=bandGain[b]+fraction[k]*(bandGain[b+1]-bandGain[b]);
+      gains[k]=g;const energy=powers[k]*edge[k];dry+=energy;wet+=energy*g*g
+    }
+    const balance=Math.max(.5,Math.min(2,Math.sqrt((dry+1e-12)/(wet+1e-12))));
+    // Retain the low harmonics that establish the note, especially on high vowels.
+    for(let k=0;k<bins;k++){
+      const harmonic=k*rate/(size*hz);
+      const blend=.24+.76*Math.max(0,Math.min(1,(harmonic-1.6)/2.4));
+      gains[k]=weight*edge[k]*blend*(gains[k]*balance-1)
+    }
+    // Overlap-add only the change. Silent/unvoiced windows add exactly zero.
+    for(let c=0;c<out.length;c++){
+      const {real,imag}=spectra[c];
+      for(let k=0;k<size;k++){const g=gains[k<bins?k:size-k];real[k]*=g;imag[k]*=g}
+      fft(real,imag,true);
+      const from=center-hop;
+      for(let j=Math.max(0,-from),end=Math.min(size,length-from);j<end;j++)out[c][from+j]+=real[j]*window[j]
+    }
+  }
+  return out
+}
+
+const stemFFTSize=4096,stemHop=1024,stemBins=2049;
+const stemTransform=complexFFT(stemFFTSize);
+const stemWindow=Float32Array.from({length:stemFFTSize},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/stemFFTSize));
+let stemSession;
+async function separateSingerChannels(left,right,base) {
+  await loadVoiceRuntime(base);
+  if(!stemSession){
+    announce('Chargement du modèle de séparation du chant…',.01);
+    const bytes=await voiceModelFile(base,'vocals.onnx',17820856);
+    stemSession=await runtime.InferenceSession.create(bytes,{executionProviders:['wasm']})
+  }
+  const channels=[left,right||left],length=left.length,frames=1+Math.floor(length/stemHop);
+  const stems=channels.map(()=>new Float32Array(length)),norm=new Float32Array(length);
+  const real=new Float32Array(stemFFTSize),imag=new Float32Array(stemFFTSize),edge=Math.max(1,length-1);
+  function analyse(ch,f){
+    const offset=f*stemHop-stemFFTSize/2;imag.fill(0);
+    for(let i=0;i<stemFFTSize;i++){
+      const k=Math.abs(offset+i)%(2*edge);real[i]=(ch[Math.min(k,2*edge-k)]||0)*stemWindow[i]
+    }
+    stemTransform(real,imag)
+  }
+  // Bidirectional LSTM context overlaps between batches. Synthesize each central STFT frame once.
+  const batch=192,context=36;
+  for(let start=0;start<frames;start+=batch){
+    const first=Math.max(0,start-context),end=Math.min(frames,start+batch),last=Math.min(frames,end+context),count=last-first;
+    const magnitude=new Float32Array(2*stemBins*count);
+    for(let ch=0;ch<2;ch++)for(let f=first;f<last;f++){
+      analyse(channels[ch],f);
+      for(let k=0;k<stemBins;k++)magnitude[(ch*stemBins+k)*count+f-first]=Math.hypot(real[k],imag[k])
+    }
+    const input=new runtime.Tensor('float32',magnitude,[1,2,stemBins,count]);let output;
+    try{
+      output=(await stemSession.run({[stemSession.inputNames[0]]:input}))[stemSession.outputNames[0]];
+      const estimate=output.data;
+      for(let ch=0;ch<2;ch++)for(let f=start;f<end;f++){
+        analyse(channels[ch],f);
+        for(let k=0;k<stemBins;k++){
+          const idx=(ch*stemBins+k)*count+f-first,mask=Math.min(1,Math.max(0,estimate[idx])/(magnitude[idx]+1e-8));
+          real[k]*=mask;imag[k]*=mask;
+          if(k && k<stemBins-1){real[stemFFTSize-k]*=mask;imag[stemFFTSize-k]*=mask}
+        }
+        stemTransform(real,imag,true);
+        const offset=f*stemHop-stemFFTSize/2;
+        for(let i=Math.max(0,-offset),limit=Math.min(stemFFTSize,length-offset);i<limit;i++){
+          stems[ch][offset+i]+=real[i]*stemWindow[i];if(!ch)norm[offset+i]+=stemWindow[i]**2
+        }
+      }
+    }finally{input.dispose();output?.dispose()}
+    announce('Séparation du chant et de l’accompagnement · '+Math.round(100*end/frames)+' %',end/frames)
+  }
+  for(const stem of stems)for(let i=0;i<length;i++)stem[i]/=norm[i]||1;
+  return stems
+}
+
+'use strict';
+const modelRate=22050, fftSize=1024, frameHop=256, binCount=513;
+let runtime, encoder, converter;
+const taper=Float32Array.from({length:fftSize},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/fftSize));
+const voiceTransform=complexFFT(fftSize);
+
+// OpenVoice uses reflect padding of 384, a periodic Hann window and linear magnitudes.
+function voiceSpectrum(samples,timeFirst=false) {
+  const frames=Math.max(1,Math.floor(samples.length/frameHop)),data=new Float32Array(frames*binCount);
+  const real=new Float32Array(fftSize),imag=new Float32Array(fftSize),edge=Math.max(1,samples.length-1);
+  for(let f=0;f<frames;f++){
+    imag.fill(0);
+    for(let i=0;i<fftSize;i++){
+      const pos=Math.abs(f*frameHop+i-384)%(2*edge);
+      real[i]=(samples[Math.min(pos,2*edge-pos)]||0)*taper[i]
+    }
+    voiceTransform(real,imag);
+    for(let k=0;k<binCount;k++)data[timeFirst?f*binCount+k:k*frames+f]=Math.sqrt(real[k]**2+imag[k]**2+1e-6)
+  }
+  return {data,frames}
+}
+const gaussian=(()=>{
+  const out=new Float32Array(65536);let seed=0x491cf6b7;
+  const uniform=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)+1)/4294967297;
+  for(let i=0;i<out.length;i+=2){const r=Math.sqrt(-2*Math.log(uniform())),a=2*Math.PI*uniform();out[i]=r*Math.cos(a);out[i+1]=r*Math.sin(a)}
+  return out
+})();
+function posteriorNoise(frames,offset) {
+  const noise=new Float32Array(192*frames);
+  for(let k=0;k<192;k++)for(let f=0;f<frames;f++)noise[k*frames+f]=gaussian[((offset+f)*197+k*3253)&65535];
+  return noise
+}
+async function modelBytes(url) {
+  const r=await fetch(url);if(!r.ok)throw Error('Chargement du modèle impossible ('+r.status+').');
+  return new Uint8Array(await r.arrayBuffer())
+}
+const announce=(text,progress)=>self.postMessage({type:'progress',text,progress});
+async function loadVoiceRuntime(base) {
+  if(runtime)return;
+  if(!base) throw Error('Ouvre le lanceur du dossier hors connexion pour charger les modèles locaux.');
+  const engine=new URL('recognition/',base).href;
+  runtime=await import(engine+'ort.bundle.min.mjs');
+  runtime.env.wasm.numThreads=1;runtime.env.wasm.wasmPaths={mjs:engine+'ort-wasm-simd-threaded.jsep.mjs',wasm:engine+'ort-wasm-simd-threaded.jsep.wasm'}
+}
+async function voiceModelFile(base,name,length) {
+  if(!base)throw Error('Les modèles sont dans le dossier hors connexion.');
+  const folder=new URL('voice-model/',base).href,bytes=new Uint8Array(length);
+  const count=Math.ceil(length/8000000);let offset=0;
+  for(let i=0;i<count;i++){
+    const part=await modelBytes(folder+name+(count>1?'.'+i:''));bytes.set(part,offset);offset+=part.length;
+    const what=name==='vocals.onnx'?'Séparation du chant':'Modèle de voix';
+    announce(what+' · '+Math.ceil(offset/1e6)+' / '+Math.ceil(length/1e6)+' Mo',.03+.09*offset/bytes.length)
+  }
+  if(offset!==length)throw Error('Le téléchargement du modèle est incomplet. Relance la conversion.');
+  return bytes
+}
+async function loadModels(base) {
+  if(converter)return;
+  announce('Chargement du moteur de voix sur cet appareil…',.02);
+  await loadVoiceRuntime(base);
+  const options={executionProviders:['wasm']};
+  encoder=await runtime.InferenceSession.create(await voiceModelFile(base,'ref_encoder.onnx',836521),options);
+  converter=await runtime.InferenceSession.create(await voiceModelFile(base,'converter.onnx',32664984),options)
+}
+function sourceReference(samples) {
+  // Count voiced time in a continuous window so an instrumental intro or isolated peak cannot dominate.
+  const windowSize=Math.min(samples.length,modelRate*7),step=Math.round(modelRate/4),cells=Math.ceil(windowSize/step);
+  const energy=[];let running=0,best=-1,start=0;
+  for(let i=0;i<samples.length;i+=step){
+    let e=0,n=0;for(let j=i;j<Math.min(samples.length,i+step);j+=8){e+=samples[j]**2;n++}
+    const score=Math.min(1,Math.sqrt(e/Math.max(1,n))/.055);running+=score;energy.push(score);
+    if(energy.length>cells)running-=energy[energy.length-cells-1];
+    if(energy.length>=cells && running>best){best=running;start=Math.min(samples.length-windowSize,(energy.length-cells)*step)}
+  }
+  return samples.subarray(start,start+windowSize)
+}
+async function embedding(samples) {
+  const {data,frames}=voiceSpectrum(samples,true),spec=new runtime.Tensor('float32',data,[1,frames,binCount]);
+  const result=await encoder.run({spec});
+  try {return new runtime.Tensor('float32',new Float32Array(result.se.data),[1,256,1])}
+  finally{spec.dispose();result.se.dispose()}
+}
+async function revoice(source,reference,profile) {
+  announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
+  const target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await embedding(reference);
+  let src;
+  const core=280,overlap=6,context=22,total=Math.ceil(source.length/frameHop),out=new Float32Array(source.length);
+  try {
+    src=await embedding(sourceReference(source));
+    for(let start=0;start<total;start+=core){
+      const lo=Math.max(0,start-overlap),hi=Math.min(total,start+core+overlap);
+      const from=Math.max(0,lo-context),end=Math.min(total,hi+context);
+      const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop,end*frameHop));
+      const {data,frames}=voiceSpectrum(wave),spec=new runtime.Tensor('float32',data,[1,binCount,frames]);
+      const noise=new runtime.Tensor('float32',posteriorNoise(frames,from),[1,192,frames]);
+      let result;
+      try {
+        result=await converter.run({spec,noise,src_se:src,tgt_se:target});
+        const samples=keepVocalMelody(wave,result.wav.data,modelRate);
+        if(samples.length!==wave.length)throw Error('Durée de sortie du modèle inattendue.');
+        const first=lo*frameHop,last=Math.min(source.length,hi*frameHop),cross=2*overlap*frameHop;
+        for(let i=first;i<last;i++){
+          const fadeIn=lo?Math.min(1,(i-first)/cross):1;
+          const fadeOut=hi<total?Math.min(1,(last-i)/cross):1;
+          out[i]+=samples[i-from*frameHop]*Math.min(fadeIn,fadeOut)
+        }
+      }finally{spec.dispose();noise.dispose();result?.wav.dispose()}
+      announce('Remplacement de la voix · passage '+(1+Math.floor(start/core))+' sur '+Math.ceil(total/core),.17+.82*Math.min(total,start+core)/total)
+    }
+  }finally{src?.dispose();target.dispose()}
+  if(!out.every(Number.isFinite))throw Error('Le moteur a produit un signal illisible.');
+  return out
+}
+self.onmessage=async({data})=>{
+  try{
+    if(data.engine==='quick-profile'){
+      const profile=quickSingerProfile(data.reference,data.rate);
+      self.postMessage({type:'result',profile});return
+    }
+    if(data.engine==='quick'){
+      const profile=data.profile||quickSingerProfile(data.reference,data.rate);
+      const stems=quickSinging(data.channels||[data.source],data.rate,profile,p=>announce('Transfert du timbre sur le chant…',p));
+      const result=data.channels?{stems}:{changed:stems[0]};
+      self.postMessage({type:'result',...result},stems.map(ch=>ch.buffer));return
+    }
+    if(data.left){
+      const stems=await separateSingerChannels(data.left,data.right,data.base);
+      self.postMessage({type:'result',stems},stems.map(s=>s.buffer));return
+    }
+    await loadModels(data.base);
+    if(data.engine==='clone-profile'){
+      const tensor=await embedding(data.reference);
+      try{
+        const profile=new Float32Array(tensor.data);
+        self.postMessage({type:'result',profile},[profile.buffer])
+      }finally{tensor.dispose()}
+      return
+    }
+    const changed=await revoice(data.source,data.reference,data.profile);
+    self.postMessage({type:'result',changed},[changed.buffer])
+  }catch(error){self.postMessage({type:'error',message:String(error.message||error)})}
+};
