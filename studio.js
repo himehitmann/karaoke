@@ -4089,7 +4089,7 @@ function combineVocalCues(guide,known,matches,speech,duration) {
     let lo=0,hi=duration;
     for(let k=i-1;k>=0;k--)if(fixed.has(k)){lo=cues[k].t;break}
     for(let k=i+1;k<cues.length;k++)if(fixed.has(k)){hi=cues[k].t;break}
-    const t=refineWordOnsets([[cues[i].text,match.t,match.firstEnd]],speech)[0][1];
+    const t=match.attack ? match.t : refineWordOnsets([[cues[i].text,match.t,match.firstEnd]],speech)[0][1];
     if(!Number.isFinite(t)||t<lo-.08||t>hi-.08||match.e-t<.11)continue;
     usable.push({i,t:clamp(t,lo,hi),e:clamp(match.e,t,duration),words:match.words})
   }
@@ -4139,15 +4139,25 @@ function forcedWordCues(text,words,start,end) {
 }
 
 let speechWorker, speechIdle, speechWorkerURL, speechCooldown=0;
-function recognizeWords(samples, language, status, signal, alignment=null) {
-  if (Date.now()<speechCooldown) return Promise.reject(Error("Modèle vocal indisponible"));
-  clearTimeout(speechIdle);
+function speechRecognizer() {
   if (!speechWorker) {
     const inline=$("speechWorker");
     if (!speechWorkerURL) speechWorkerURL=inline ? URL.createObjectURL(new Blob([inline.textContent],{type:"text/javascript"})) : new URL("./speech-worker.js",document.baseURI).href;
     speechWorker=new Worker(speechWorkerURL,{type:"module"})
   }
-  const worker=speechWorker,id=uid();
+  return speechWorker
+}
+
+// Load the recognition model while the voice is being isolated (two cores at work).
+function warmSpeech() {
+  if (Date.now()<speechCooldown) return;
+  try { clearTimeout(speechIdle); speechRecognizer().postMessage({id:uid(),warm:true}) } catch {}
+}
+
+function recognizeWords(samples, language, status, signal, alignment=null) {
+  if (Date.now()<speechCooldown) return Promise.reject(Error("Modèle vocal indisponible"));
+  clearTimeout(speechIdle);
+  const worker=speechRecognizer(),id=uid();
   return new Promise((resolve,reject)=>{
     let timer,modelReady=false;
     const finish=(error,words)=>{
@@ -4181,7 +4191,7 @@ function recognizeWords(samples, language, status, signal, alignment=null) {
 }
 
 let syncWorkerURL, activeSync = null, syncTimer = 0, tapIndex = 0, pcmCache = null;
-const syncQueue = new Map(), alignmentVersion = 6, attemptedSpeech = new WeakSet();
+const syncQueue = new Map(), alignmentVersion = 7, attemptedSpeech = new WeakSet();
 
 function nextSync() {
   clearTimeout(syncTimer); syncTimer = 0;
@@ -4238,6 +4248,7 @@ function statusFor(track) {
   if (!files.has(track.fileId)) return "Son à réassocier dans la médiathèque. Le calage démarrera dès son retour.";
   if(track.cueKind==="aligned"){
     const direct=track.recognitionCount || 0,forced=track.forceCount || 0,rest=Math.max(0,track.cues.length-direct-forced);
+    if(track.alignMode==="sequence")return forced+" lignes sur "+track.cues.length+" calées directement sur le chant isolé."+(rest ? " "+rest+" placées entre leurs voisines." : "");
     return (direct+forced)+" lignes sur "+track.cues.length+" calées sur le chant · "+direct+" par mots reconnus, "+forced+" par comparaison du texte."+(rest ? " "+rest+" repères acoustiques complémentaires." : "")
   }
   if (track.cueKind==="recognized") return track.recognitionCount+" lignes sur "+track.cues.length+" calées sur les mots reconnus."+(track.recognitionCount<track.cues.length ? " Les autres suivent les repères acoustiques." : "");
@@ -4419,6 +4430,32 @@ async function alignTrack(tr=selected()) {
     }
     try {
       const language=!tr.lang || ["auto","other"].includes(tr.lang) ? lyricLanguage(lines) : tr.lang;
+      let vocal=isolatedVocals.get(files.get(tr.fileId)) || null;
+      if(lines.length){
+        // Direct path: the supplied text is laid on the isolated voice, window after window.
+        // Free transcription (several minutes on a long song) only runs as a fallback.
+        if(!vocal && tr.duration>=2){
+          warmSpeech();
+          try{vocal=await isolateVocal16k(tr,speech,speechSide,job.controller.signal,text=>syncMessage(job,text))}
+          catch(error){if(activeSync!==job || error.name==="AbortError")return}
+          if(activeSync!==job)return
+        }
+        const source=vocal || speech;
+        let matches=[];
+        try{matches=await recognizeWords(source,language,msg=>syncMessage(job,msg),job.controller.signal,{sequence:true,lines})}
+        catch(error){if(activeSync!==job || error.name==="AbortError")return;throw error}
+        if(activeSync!==job || tr.lyrics!==raw || !project.tracks.includes(tr))return;
+        const aligned=combineVocalCues(local,[],matches,source,tr.duration);
+        if(aligned.count>=Math.max(1,Math.ceil(lines.length*.5))){
+          tr.cues=aligned.cues;tr.wordCues=lines.map((_,i)=>aligned.wordCues[i]);
+          tr.cueKind="aligned";tr.alignMode="sequence";tr.recognitionCount=0;tr.forceCount=aligned.count;tr.cueMode="auto";
+          if(vocal)snapLineOnsets(tr,vocal);
+          tr.speechRetry=false;delete tr.speechError;
+          attemptedSpeech.add(tr);tr.alignVersion=alignmentVersion;dirty();previewFrame();
+          return
+        }
+        delete tr.alignMode
+      }
       let cache=tr.speechWords;
       if (!cache || cache.lang!==language || cache.size!==files.get(tr.fileId).size) {
         const words=await recognizeWords(speech,language,message=>syncMessage(job,message),job.controller.signal);
@@ -4430,7 +4467,6 @@ async function alignTrack(tr=selected()) {
       const assess=words=>lines.length ? matchSpokenLines(lines,words,local,tr.duration) : transcribedLines(words,tr.duration,speech);
       let result=assess(cache.words);
       const weak=lines.length ? !result || result.coverage<.65 : !result.length;
-      let vocal=isolatedVocals.get(files.get(tr.fileId)) || null;
       if(weak && tr.duration>=2){
         if(!cache.vocalWords || !vocal){
           syncMessage(job,"Deuxième écoute sur le chant isolé…");

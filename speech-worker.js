@@ -49,29 +49,41 @@ async function identifyLanguage(samples) {
   for(const tensor of Object.values(out))tensor?.dispose?.();
   ids.dispose?.();input.input_features.dispose?.();return detected
 }
+let loading=null;
+function prepare(){
+  if(!loading)loading=(async()=>{
+    notifyProgress("Préparation de la reconnaissance des mots…");
+    if(!base) throw Error("Ouvre le lanceur du dossier autonome pour reconnaître les paroles.");
+    const runtime=await import(base+"transformers.min.js"),{pipeline,env}=runtime;TensorClass=runtime.Tensor;
+    env.allowLocalModels=true;env.allowRemoteModels=false;
+    if(hosted)env.localModelPath=base+"models/";
+    // Several threads only when the page is cross-origin isolated (else the runtime refuses).
+    env.backends.onnx.wasm.numThreads=self.crossOriginIsolated ? Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)) : 1;
+    env.backends.onnx.wasm.wasmPaths={mjs:base+"ort-wasm-simd-threaded.jsep.mjs",wasm:base+"ort-wasm-simd-threaded.jsep.wasm"};
+    const progress=new Map();let last=0;
+    recognizer=await pipeline("automatic-speech-recognition","Xenova/whisper-base",{device:"wasm",dtype:"q8",
+      progress_callback:event=>{
+        if(event.status!=="progress")return;progress.set(event.file,event.loaded||0);
+        if(Date.now()-last<350)return;last=Date.now();
+        const mb=[...progress.values()].reduce((a,b)=>a+b,0)/1048576;
+        notifyProgress("Chargement de la reconnaissance · "+Math.round(mb)+" Mo")
+      }})
+  })().catch(error=>{loading=null;recognizer=null;throw error});
+  return loading
+}
 self.onmessage=async({data})=>{
   const {id,samples,language,alignment}=data;
+  if(data.warm){prepare().then(()=>self.postMessage({id,type:"ready"}),()=>{});return}
   const status=text=>self.postMessage({id,type:"status",text});
   notifyProgress=status;
   try {
-    if(!recognizer){
-      status("Préparation de la reconnaissance des mots…");
-      if(!base) throw Error("Ouvre le lanceur du dossier autonome pour reconnaître les paroles.");
-      const runtime=await import(base+"transformers.min.js"),{pipeline,env}=runtime;TensorClass=runtime.Tensor;
-      env.allowLocalModels=true;env.allowRemoteModels=false;
-      if(hosted)env.localModelPath=base+"models/";
-      env.backends.onnx.wasm.numThreads=1;env.backends.onnx.wasm.wasmPaths={mjs:base+"ort-wasm-simd-threaded.jsep.mjs",wasm:base+"ort-wasm-simd-threaded.jsep.wasm"};
-      const progress=new Map();let last=0;
-      recognizer=await pipeline("automatic-speech-recognition","Xenova/whisper-base",{device:"wasm",dtype:"q8",
-        progress_callback:event=>{
-          if(event.status!=="progress")return;progress.set(event.file,event.loaded||0);
-          if(Date.now()-last<350)return;last=Date.now();
-          const mb=[...progress.values()].reduce((a,b)=>a+b,0)/1048576;
-          notifyProgress("Chargement de la reconnaissance · "+Math.round(mb)+" Mo")
-        }})
-    }
+    if(!recognizer)await prepare();
     status("Reconnaissance des mots sur cet appareil…");
     const lang=language && !["auto","other"].includes(language) ? language : await identifyLanguage(samples);
+    if(alignment?.sequence){
+      const matches=await alignSequence(samples,lang,alignment.lines,status);
+      self.postMessage({id,type:"matches",matches,language:lang});return
+    }
     if(alignment){
       const matches=await timeSuppliedLyrics(samples,lang,alignment,status);
       self.postMessage({id,type:"matches",matches});return
@@ -80,7 +92,7 @@ self.onmessage=async({data})=>{
       task:"transcribe",do_sample:false,chunk_callback_function:()=>status("Reconnaissance des mots sur cet appareil…")});
     const words=(result.chunks||[]).filter(w=>w.text?.trim() && Number.isFinite(w.timestamp?.[0])).map(w=>[w.text.trim(),w.timestamp[0],w.timestamp[1]]);
     self.postMessage({id,type:"words",words,language:lang})
-  }catch(error){recognizer=null;self.postMessage({id,type:"error",message:String(error.message||error).slice(0,200)})}
+  }catch(error){recognizer=null;loading=null;self.postMessage({id,type:"error",message:String(error.message||error).slice(0,200)})}
 };
 
 // Each window conditions the acoustic decoder on the supplied lyric tokens.
@@ -150,4 +162,173 @@ async function timeSuppliedLyrics(samples,language,alignment,report) {
     first=last+1
   }
   return matches
+}
+
+// Sung-voice activity on the isolated vocal, 20 ms frames. Gaps shorter than a breath are
+// closed, isolated clicks (drum bleed) are dropped.
+function voiceActivity(samples){
+  const hop=320,n=Math.floor(samples.length/hop),rms=new Float32Array(n);
+  for(let f=0;f<n;f++){let sum=0;for(let j=f*hop,end=j+hop;j<end;j++)sum+=samples[j]*samples[j];rms[f]=Math.sqrt(sum/hop)}
+  const sorted=Float32Array.from(rms).sort(),floor=sorted[Math.floor(n*.2)]||0,peak=sorted[Math.floor(n*.97)]||0;
+  const limit=Math.max(.0025,floor+(peak-floor)*.07),on=new Uint8Array(n);
+  for(let f=0;f<n;f++)on[f]=rms[f]>limit ? 1 : 0;
+  const runs=(value,shorter,fill)=>{
+    for(let f=0;f<n;){
+      if(on[f]!==value){f++;continue}
+      let g=f;while(g<n && on[g]===value)g++;
+      if(g-f<shorter && f>0 && g<n)on.fill(fill,f,g);
+      f=g
+    }
+  };
+  runs(0,13,1);runs(1,5,0);
+  const db=new Float32Array(n);for(let f=0;f<n;f++)db[f]=20*Math.log10(rms[f]+1e-6);
+  return {on,db}
+}
+
+// Lyrics supplied by the user are laid on the voice window after window, in order. The decoder
+// reads the text conditioned on the audio, cross-attention gives each token its time, and the
+// token probabilities tell whether the line is really sung in that window. No free transcription.
+async function alignSequence(samples,language,lines,report){
+  const fps=50,duration=samples.length/16000,{on,db}=voiceActivity(samples),frames=on.length;
+  const at=t=>Math.max(0,Math.min(frames,Math.round(t*fps)));
+  const nextActive=t=>{for(let f=at(t);f<frames;f++)if(on[f])return f/fps;return null};
+  const share=(a,b)=>{let hit=0,all=0;for(let f=at(a);f<Math.min(frames,Math.max(at(a)+1,at(b)));f++){all++;hit+=on[f]}return all ? hit/all : 0};
+  const segmentEnd=t=>{let f=at(t);while(f<frames && on[f])f++;return f/fps};
+  // End the window in the longest breath of its last part so no sung line is cut in half.
+  const lastPause=(from,to)=>{
+    let best=null,bestLength=0;
+    for(let f=at(from);f<at(to);f++){
+      if(on[f] || !on[f-1])continue;
+      let g=f;while(g<frames && !on[g])g++;
+      const length=g-f;
+      if(length>=20 && length>=bestLength){best=f/fps+Math.min(.45,length/fps/2);bestLength=length}
+      f=g
+    }
+    return best
+  };
+  // Phrase attacks: voice after a rest of at least 0.2 s.
+  const onsets=[];
+  for(let f=1,quiet=on[0] ? 0 : 1;f<frames;f++){
+    if(on[f] && !on[f-1] && quiet>=10)onsets.push({t:f/fps,rest:Math.min(quiet,50)/fps});
+    quiet=on[f] ? 0 : quiet+1
+  }
+  const attack=(t,floor)=>{
+    // Placed on a rest: the line starts at the next attack.
+    if(!on[at(t)] && !on[at(t+.1)]){
+      for(const o of onsets)if(o.t>=t && o.t>floor)return o.t<=t+2.5 ? soften(o.t) : null;
+      return null
+    }
+    let best=null,score=-Infinity;
+    for(const o of onsets){
+      if(o.t<t-1.2 || o.t<=floor)continue;
+        if(o.t>t+.35)break;
+      const value=o.rest-Math.abs(o.t-t)*.45;
+      if(value>score){score=value;best=o.t}
+    }
+    // Still inside the previous phrase: the line starts after it.
+    if(best==null)for(const o of onsets)if(o.t>t && o.t>floor){if(o.t<=t+2 && o.rest>=.3)best=o.t;break}
+    return best==null ? null : soften(best)
+  };
+  // Soft consonants (s, f, h) sit under the activity threshold: include them.
+  const soften=t=>{
+    let f=at(t),base=Infinity;
+    for(let g=Math.max(0,f-30);g<f;g++)base=Math.min(base,db[g]);
+    let k=f;while(k>0 && f-k<25 && db[k-1]>base+12)k--;
+    return k/fps
+  };
+  const cfg=recognizer.model.generation_config,lang=cfg.lang_to_id["<|"+language+"|>"];
+  const prompt=[cfg.decoder_start_token_id,...(lang==null ? [] : [lang]),cfg.task_to_id.transcribe,cfg.no_timestamps_token_id];
+  const parts=lines.map(line=>line.trim() ? recognizer.tokenizer.encode(" "+line.trim(),{add_special_tokens:false}).slice(0,150) : []);
+  const matches=[];
+  let p=0,ws=0,stall=null,windows=0;
+  while(p<lines.length && windows<lines.length*4+20){
+    if(!parts[p].length){p++;continue}
+    const active=nextActive(ws);
+    if(active==null)break;
+    ws=Math.max(ws,active-.8);
+    let we=Math.min(duration,ws+29.5);
+    if(we<duration){const cut=lastPause(ws+9,we-.3);if(cut)we=Math.min(we,cut)}
+    let q=p,tokens=0;
+    while(q<lines.length && tokens+parts[q].length<=230){tokens+=parts[q].length;q++}
+    windows++;
+    report("Calage du texte sur le chant · "+Math.min(lines.length,p+1)+" sur "+lines.length+" lignes");
+    const timed=await alignWindow(samples,ws,we,prompt,parts,p,q,cfg);
+    if(!timed)break;
+    let accepted=0;
+    const placed=line=>!(we<duration-.05 && line.lastStart>we-.4 && line.i<lines.length-1) && share(line.t,Math.max(line.t+.25,line.lastStart+.15))>.35;
+    const heard=line=>parts[line.i].length<3 ? line.score>.12 : line.score>.1 || (line.score>.03 && line.evidence>=.25);
+    for(let k=0;k<timed.length;k++){
+      const line=timed[k];
+      if(!placed(line))break;
+      // A line the decoder barely recognises still sits between two recognised neighbours.
+      if(!heard(line)){
+        const ahead=timed.slice(k+1,k+3).filter(placed);
+        if(!ahead.some(heard))break;
+        line.weak=true
+      }
+      line.e=Math.min(line.e,Math.max(line.lastStart+.12,segmentEnd(line.lastStart)));
+      // Sung vowels drag the attention late: start the line on the voice attack it belongs to.
+      const previous=matches.at(-1),start=attack(line.t,previous ? previous.t+.6 : -1);
+      if(start!=null && start<line.lastStart){
+        const shift=start-.02-line.t;line.t+=shift;line.firstEnd=Math.max(line.firstEnd,line.t+.1);line.attack=true;
+        if(line.words[0])line.words[0].t=line.t;
+        if(previous && previous.e>line.t){previous.e=line.t;for(const w of previous.words){if(w.e>line.t)w.e=line.t;if(w.t>line.t-.05)w.t=Math.max(previous.t,line.t-.05)}}
+      }
+      matches.push(line);accepted++
+    }
+    if(accepted){p+=accepted;ws=Math.max(ws+1,segmentEnd(matches.at(-1).lastStart));stall=null;continue}
+    // Nothing usable here: jump to where the decoder placed the line, else move on.
+    // Nothing usable: look once where the decoder placed the line, then leave that line to
+    // its neighbours (it is interpolated) rather than wander into a later chorus.
+    if(!stall || stall.p!==p)stall={p,ws,count:0};
+    stall.count++;
+    const first=timed[0];
+    if(stall.count===1 && first && first.t>ws+1.5 && first.t<we-1)ws=first.t-.8;
+    else{p++;ws=stall.ws;stall=null}
+  }
+  return matches
+}
+
+async function alignWindow(samples,ws,we,prompt,parts,p,q,cfg){
+  const clip=samples.subarray(Math.floor(ws*16000),Math.ceil(we*16000));
+  if(clip.length<3200)return null;
+  const input=await recognizer.processor(clip);
+  const all=[...prompt,...parts.slice(p,q).flat(),cfg.eos_token_id];
+  const ids=new TensorClass("int64",BigInt64Array.from(all,BigInt),[1,all.length]);
+  let output,clock;
+  try{
+    output=await recognizer.model({input_features:input.input_features,decoder_input_ids:ids});
+    const heads=Array.from({length:recognizer.model.config.decoder_layers},(_,l)=>output["cross_attentions."+l]);
+    if(heads.some(h=>!h))return null;
+    clock=recognizer.model._extract_token_timestamps({cross_attentions:[heads],sequences:{dims:[1,all.length+1]}},
+      cfg.alignment_heads,Math.max(1,Math.min(1500,Math.ceil(clip.length/320))));
+    const times=clock.data,logits=output.logits.data,vocab=output.logits.dims[2],out=[];
+    let pos=prompt.length;
+    for(let i=p;i<q;i++){
+      const tokens=parts[i],n=tokens.length;
+      let evidence=0,probability=0;
+      for(let k=0;k<n;k++){
+        const offset=(pos+k-1)*vocab;let max=-Infinity;
+        for(let j=offset;j<offset+vocab;j++)if(logits[j]>max)max=logits[j];
+        let sum=0;for(let j=offset;j<offset+vocab;j++)sum+=Math.exp(logits[j]-max);
+        const chance=Math.exp(logits[offset+tokens[k]]-max)/sum;probability+=chance;if(chance>.025)evidence++
+      }
+      let firstWord=1;while(firstWord<n && !/^\s/u.test(recognizer.tokenizer.decode([tokens[firstWord]])))firstWord++;
+      const words=[];
+      for(let k=0;k<n;k++){
+        const piece=recognizer.tokenizer.decode([tokens[k]]),t=ws+times[pos+k];
+        if(!words.length || /^\s/u.test(piece))words.push({text:piece.trim(),t});
+        else words.at(-1).text+=piece
+      }
+      const e=ws+times[pos+n];
+      for(let k=0;k<words.length;k++)words[k].e=k+1<words.length ? words[k+1].t : e;
+      out.push({i,t:ws+times[pos],firstEnd:ws+times[pos+firstWord],lastStart:ws+times[pos+n-1],e,score:probability/n,evidence:evidence/n,
+        words:words.filter(w=>Number.isFinite(w.t) && w.text)});
+      pos+=n
+    }
+    return out
+  }finally{
+    for(const value of Object.values(output||{}))value?.dispose?.();
+    ids.dispose?.();input.input_features.dispose?.();clock?.dispose?.()
+  }
 }
