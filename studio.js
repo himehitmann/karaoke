@@ -1214,7 +1214,21 @@ var drawMusicTemplate = (() => {
     c.save();
     c.beginPath(); c.rect(area.x, area.y, area.w, area.h); c.clip();
     c.font = run.font; c.textAlign = align; c.textBaseline = "middle"; c.fillStyle = opt.color;
+    if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = run.size * .32; }
     for (let i = 0; i < run.rows.length; i++) c.fillText(run.rows[i], x, y + (i + .5) * run.step);
+    const k = opt.karaoke;
+    if (k && typeof karaokeReach === "function") {
+      const cursor = {n: 0};
+      for (let i = 0; i < run.rows.length; i++) {
+        const row = run.rows[i], reach = karaokeReach(c, row, k.words, cursor, k.t);
+        if (reach <= 0) continue;
+        const width = c.measureText(row).width, x0 = align === "right" ? x - width : align === "center" ? x - width / 2 : x;
+        const cy = y + (i + .5) * run.step;
+        c.save(); c.beginPath(); c.rect(x0 - run.size, cy - run.step * .62, reach + run.size, run.step * 1.24); c.clip();
+        c.fillStyle = k.color; c.shadowColor = k.color; c.shadowBlur = run.size * .5;
+        c.fillText(row, x, cy); c.shadowBlur = 0; c.fillText(row, x, cy); c.restore();
+      }
+    }
     c.restore();
     return run.height;
   }
@@ -1250,6 +1264,13 @@ var drawMusicTemplate = (() => {
       }
       i = low - 1;
     }
+    if (typeof lyricWindow === "function") {
+      const win = lyricWindow(track, t), text = clean(win?.current?.text);
+      if (!text || t >= win.until || win.view < win.current.t) return null;
+      const still = s.lyricMotion === "still";
+      return {text, index: win.i, start: win.current.t, end: win.end,
+        alpha: still ? 1 : win.progress * win.exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - win.progress : 0};
+    }
     const cue = cues[i], text = clean(cue?.text);
     if (!text) return null;
     const start = number(cue.t, Infinity);
@@ -1259,7 +1280,7 @@ var drawMusicTemplate = (() => {
     const enter = ease((t - start) / Math.min(.25, (end - start) * .4));
     const exit = ease((end - t) / Math.min(.18, (end - start) * .3));
     const still = s.lyricMotion === "still";
-    return {text, alpha: still ? 1 : enter * exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - enter : 0};
+    return {text, index: i, start, end, alpha: still ? 1 : enter * exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - enter : 0};
   }
 
   function userCover(track) {
@@ -1566,8 +1587,14 @@ var drawMusicTemplate = (() => {
     line(c, area.x + u * .003, mid - barH / 2, area.x + u * .003, mid + barH / 2, p.mark, u * .004);
     write(c, cue.text, box(area.x + indent, area.y, area.w - indent * 1.2, area.h),
       {size, min: size * .63, lines: book || d.tall ? 4 : 3, leading: 1.18, family: d.family,
-        style: d.type === "serif" ? "italic 400" : "400", color: p.ink, centerY: true, offsetY: cue.shift * size * .32});
+        style: d.type === "serif" ? "italic 400" : "400", color: p.ink, centerY: true, offsetY: cue.shift * size * .32,
+        karaoke: lyricKaraoke(d, cue, p.lightInk ? p.accent : p.mark)});
     c.restore();
+  }
+
+  function lyricKaraoke(d, cue, color) {
+    if (!d.s.karaokeOn || !cue || typeof karaokeTimes !== "function" || !Number.isInteger(cue.index)) return null;
+    return {words: karaokeTimes(d.track, cue.index, cue.start, cue.end), t: d.t, color};
   }
 
   // A feather immediately under the type keeps the owner's photograph visible.
@@ -1930,19 +1957,61 @@ function multiText(c, text, x, y, maxW, lines, leading) {
 }
 const emptyTrack = {title: "Crépuscule", artist: "", duration: 1, cues: [], coverId: null, backId: null};
 
+// A line finishes entering exactly when its first word is sung, and stays a moment after
+// its last word so the eye can follow. Word highlights use the true singing time.
+const lyricLead = .25, lyricTail = .35;
+function lyricWindow(track, t) {
+  const cues = track?.cues;
+  if (!Array.isArray(cues) || !cues.length) return null;
+  const view = t + lyricLead, i = cueIndex(cues, view), current = cues[i];
+  if (!current) return null;
+  const before = cues[i-1], after = cues[i+1], duration = finite(track.duration, Infinity);
+  const end = Math.min(current.e ?? duration, after?.t ?? duration);
+  const until = Math.min(duration, Math.max(end, Math.min(end + lyricTail, (after?.t ?? Infinity) - lyricLead)));
+  const seconds = Math.max(.001, until - current.t + lyricLead);
+  const enter = Math.max(.06, Math.min(lyricLead, seconds * .44));
+  const previousVisible = !!before?.text && (before.e == null || before.e + lyricTail >= current.t - lyricLead - .06);
+  const nextVisible = !!after?.text && until >= after.t - lyricLead - .06;
+  return {i, current, before, after, end, until, view, seconds, enter, previousVisible, nextVisible,
+    progress: smoothStep((view - current.t) / enter), exit: smoothStep((until - t) / Math.min(.22, seconds * .3))}
+}
+
+// Karaoke wipe: how far the sung colour has travelled through one wrapped row, in pixels.
+const karaokeWord = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+function karaokeTimes(track, index, t0, t1) {
+  const cue = track.cues[index], timed = track.wordCues?.[index];
+  if (Array.isArray(timed) && timed.length) return timed;
+  const tokens = sungTokens(cue?.text || ""), span = Math.max(.12, t1 - t0);
+  return tokens.map((text, k) => ({text, t: t0 + span * k / tokens.length, e: t0 + span * (k + 1) / tokens.length}))
+}
+function karaokeReach(c, row, words, cursor, t) {
+  let reach = 0, n = cursor.n;
+  for (const match of row.matchAll(karaokeWord)) {
+    const word = words[n++];
+    if (!word) continue;
+    const f = clamp((t - word.t) / Math.max(.06, word.e - word.t), 0, 1);
+    if (f > 0) reach = c.measureText(row.slice(0, match.index)).width + c.measureText(match[0]).width * f;
+  }
+  cursor.n = n;
+  return reach
+}
+function karaokeColor(s) {
+  const accent = /^#[0-9a-f]{6}$/i.test(s.templateAccent) ? s.templateAccent : (themes[s.theme] || themes.lavender).swatch;
+  return accent
+}
+
 function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
-  const cues = track.cues, i = cueIndex(cues,t), current = cues[i];
-  if (!current?.text || bottom-top < 12) return;
-  const before = cues[i-1], after = cues[i+1];
-  const end = Math.min(current.e ?? track.duration, after?.t ?? track.duration);
-  if (t >= end) return;
-  const seconds = Math.max(.001,end-current.t), size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/1.2);
-  const motion = s.lyricMotion, duration = Math.min(.30,seconds*.44);
-  const previousVisible = !!before?.text && (before.e == null || before.e >= current.t-.06);
-  const nextVisible = !!after?.text && end >= after.t-.06;
-  const progress = smoothStep((t-current.t)/duration);
+  const cues = track.cues, win = lyricWindow(track, t);
+  if (!win || !win.current.text || bottom-top < 12) return;
+  const {i, current, before, after, end, until} = win;
+  if (t >= until) return;
+  const seconds = win.seconds, size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/1.2);
+  const motion = s.lyricMotion;
+  const previousVisible = win.previousVisible;
+  const nextVisible = win.nextVisible;
+  const progress = win.progress;
   const intro = previousVisible && motion === "scroll" ? 1 : progress;
-  const outro = nextVisible && motion === "scroll" ? 1 : smoothStep((end-t)/Math.min(.20,seconds*.3));
+  const outro = nextVisible && motion === "scroll" ? 1 : win.exit;
   const maxLines = Math.max(1,Math.min(4,Math.floor((bottom-top)/(size*1.17))));
   const font = (s.font === "serif" ? "italic " : "") + size + "px " + family;
   c.save();
@@ -1954,24 +2023,17 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
     if (!lines.length || opacity <= 0) return;
     c.save(); c.globalAlpha *= opacity; c.translate(x,y); c.scale(scale,scale);
     const karaoke=!!s.karaokeOn&&cueNumber===i;
-    const timed=track.wordCues?.[i]||[];
-    const duration=Math.max(.12,end-current.t),fallback=karaoke&&!timed.length?sungTokens(current.text).map((text,index,all)=>({text,t:current.t+duration*index/all.length,e:current.t+duration*(index+1)/all.length})):timed;
-    let wordIndex=0;
+    const words=karaoke ? karaokeTimes(track,i,current.t,end) : null, cursor={n:0}, sung=karaoke ? karaokeColor(s) : "";
     for (let j=0;j<lines.length;j++) {
       const line=lines[j],baseline=j*size*1.17;
       if(!karaoke){c.fillText(line,0,baseline);continue}
-      const matches=[...line.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)];
-      if(!matches.length){c.fillText(line,0,baseline);continue}
-      const width=c.measureText(line).width,leftAligned=!!left;
-      let pen=leftAligned?0:-width/2,cursor=0;
-      const draw=(text,color)=>{if(!text)return;c.fillStyle=color;c.textAlign='left';c.fillText(text,pen,baseline);pen+=c.measureText(text).width};
-      for(const match of matches){
-        draw(line.slice(cursor,match.index),'#fff8fc');
-        const token=match[0],word=fallback[wordIndex++];
-        draw(token,word?(t<word.t?'#a9a0b2':t<=word.e?'#d7baff':'#f7f0ff'):'#fff8fc');
-        cursor=match.index+token.length
-      }
-      draw(line.slice(cursor),'#fff8fc');c.textAlign=leftAligned?'left':'center'
+      const reach=karaokeReach(c,line,words,cursor,t);
+      c.fillStyle="#fff8fc";c.fillText(line,0,baseline);
+      if(reach<=0)continue;
+      const width=c.measureText(line).width,x0=left ? 0 : -width/2;
+      c.save();c.beginPath();c.rect(x0-size,baseline-size*.35,reach+size,size*1.75);c.clip();
+      c.shadowColor=sung;c.shadowBlur=size*.45;c.fillStyle=sung;c.fillText(line,0,baseline);
+      c.shadowBlur=0;c.fillText(line,0,baseline);c.restore();c.fillStyle="#fff8fc"
     }
     c.restore()
   };
@@ -2183,15 +2245,31 @@ function drawSignature(c, canvas, s) {
   c.restore()
 }
 
-function previewFrame() {
-  const c = $("previewCanvas"), [w, h] = dimensions(project.settings, 1080), k = Math.min(1, 1280 / Math.max(w, h));
-  let W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k));
+// The preview is drawn at the real pixel density of the screen (up to 4K, e.g. in full
+// screen on a 4K display), never above the video size. During playback a slow device
+// lowers the density step by step and gets it back as soon as it can; a paused frame is
+// always drawn at full definition.
+let previewScale = 1, previewCost = 0;
+function previewFrame(t=position) {
+  const c = $("previewCanvas"), [w, h] = dimensions(project.settings, 2160), long = Math.max(w, h);
+  const box = $("screen").getBoundingClientRect(), dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+  const fit = box.width > 8 && box.height > 8 ? Math.min(box.width / w, box.height / h) * dpr : 1280 / long;
+  let k = Math.min(1, 3840 / long, fit) * (playing ? previewScale : 1);
+  k = clamp(Math.ceil(k * 48) / 48, 160 / long, 1);
+  const W = Math.max(2, Math.round(w * k / 2) * 2), H = Math.max(2, Math.round(h * k / 2) * 2);
   if (c.width !== W || c.height !== H) {
     c.width = W;
     c.height = H
   }
-  renderFrame(c, position)
+  const started = performance.now();
+  renderFrame(c, t);
+  if (playing) {
+    previewCost = previewCost * .88 + (performance.now() - started) * .12;
+    if (previewCost > 24 && previewScale > .4) { previewScale = Math.max(.4, previewScale * .86); previewCost = 16 }
+    else if (previewCost < 10 && previewScale < 1) previewScale = Math.min(1, previewScale * 1.04)
+  }
 }
+if (window.ResizeObserver) new ResizeObserver(() => { if (!playing && !exporting && typeof project !== "undefined") previewFrame() }).observe($("screen"));
 
 let focusPinId=null,pinDraft=null,pinPreviewClock=0,pinAnim=0,pinOwner="",pinListKey="";
 function pinTrack() {return selected()}
@@ -2334,14 +2412,23 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   const credit=[artist,s.templateTagline].filter(Boolean).join("  ·  ");
   if(credit) c.fillText(credit,w*.5,top+size*(titleRows.length+.02),w*.82);
   if(s.lyricsOn && tr.cues?.length && !placeholder) {
-    const cue=tr.cues[cueIndex(tr.cues,t)],next=tr.cues[cueIndex(tr.cues,t)+1];
-    if(cue?.text && t<(cue.e??next?.t??tr.duration)) {
+    const win=lyricWindow(tr,t),cue=win?.current;
+    if(cue?.text && t<win.until) {
       const px=unit*.047*s.textSize/100;
       c.font="600 "+px+"px "+family;
       const lines=wrapped(c,cue.text,w*.82,3), base=h*.89-(lines.length-1)*px*1.15;
       c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
-      if(s.lyricMotion!=="still") c.globalAlpha*=Math.min(1,Math.max(0,(t-cue.t)/.12));
+      if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
       lines.forEach((v,i)=>{c.strokeText(v,w*.5,base+i*px*1.15);c.fillText(v,w*.5,base+i*px*1.15);});
+      if(s.karaokeOn){
+        const words=karaokeTimes(tr,win.i,cue.t,win.end),cursor={n:0},sung=karaokeColor(s);
+        lines.forEach((v,i)=>{
+          const reach=karaokeReach(c,v,words,cursor,t);if(reach<=0)return;
+          const width=c.measureText(v).width,y=base+i*px*1.15;
+          c.save();c.beginPath();c.rect(w*.5-width/2-px,y-px,reach+px,px*2);c.clip();
+          c.shadowColor=sung;c.shadowBlur=px*.5;c.fillStyle=sung;c.fillText(v,w*.5,y);c.restore()
+        })
+      }
     }
   }
   if(s.showTemplateProgress && tr.duration>1) {
@@ -2962,6 +3049,12 @@ class AudioTransport {
       if (next) this.load(standby, next)
     }
   }
+  // Position of the track inside its own file, as the media element is actually playing it.
+  mediaTime(trackId) {
+    const s = this.slots.find(s => s.id === trackId && s.wanted);
+    const a = s?.audio;
+    return a && !a.paused && !a.seeking && a.readyState >= 3 ? a.currentTime : null
+  }
   pause() {
     for (const s of this.slots) {
       s.request++;
@@ -3041,12 +3134,29 @@ function stopPlay() {
   cancelAnimationFrame(raf);
   previewAudio?.pause();
   updatePosition()
+  if (wasPlaying) previewFrame();
   if (wasPlaying && Math.abs(position-finite(project.playhead))>.05) { project.playhead=position; dirty() }
+}
+
+// What is on screen must match what is heard: the audio graph and the output device
+// (Bluetooth headphones especially) delay the sound after the clock reads it.
+function outputDelay() {
+  if (!previewCtx) return 0;
+  return clamp(finite(previewCtx.outputLatency) + finite(previewCtx.baseLatency), 0, .5)
 }
 
 function playLoop() {
   if (!playing) return;
   position = Math.max(0, previewCtx.currentTime - anchorTime);
+  // Follow the media element softly so the picture never drifts away from the song.
+  const live = atTime(position);
+  if (live && !live.prev) {
+    const media = previewAudio.mediaTime(live.now.track.id);
+    if (media != null) {
+      const drift = live.now.start + media - position;
+      if (Math.abs(drift) < .28 && Math.abs(drift) > .004) { anchorTime -= drift * .12; position += drift * .12 }
+    }
+  }
   if (position >= lineup.duration) {
     position = lineup.duration;
     stopPlay();
@@ -3067,7 +3177,7 @@ function playLoop() {
   }
   $("seek").value = String(position);
   $("playtime").textContent = timeLabel(position);
-  previewFrame();
+  previewFrame(Math.max(0, position - outputDelay()));
   raf = requestAnimationFrame(playLoop)
 }
 
@@ -3224,11 +3334,25 @@ function matchSpokenLines(lines, words, fallback, duration) {
   }
   const anchors=[];
   matched.forEach((pairs,line)=>{
-    if (pairs.length<Math.max(1,Math.ceil(lineWords[line]*.42))) return;
-    const first=pairs.at(-1),last=pairs[0];
+    // A recognised word far away from its neighbours in the same line is usually a
+    // hallucination smeared over an earlier phrase: keep the largest coherent run only.
+    const sorted=pairs.slice().sort((a,b)=>a.index-b.index);
+    let best=[],run=[];
+    for(const p of sorted){
+      const prev=run.at(-1);
+      if(prev && (p.start-prev.end>1.1+.55*(p.index-prev.index-1) || p.start<prev.start-.05)){if(run.length>best.length)best=run;run=[]}
+      run.push(p)
+    }
+    if(run.length>best.length)best=run;
+    matched[line]=best;
+    if (best.length<Math.max(1,Math.ceil(lineWords[line]*.42))) return;
+    const first=best[0],last=best.at(-1);
     if (first.index>Math.max(1,lineWords[line]*.35)) return;
-    const wordTime=clamp((last.end-first.start)/Math.max(1,last.index-first.index+1),.09,.5);
-    anchors.push({line,t:Math.max(0,first.start-first.index*wordTime),end:Math.min(duration,last.end+(lineWords[line]-1-last.index)*wordTime)})
+    const lengths=best.map(p=>p.end-p.start).sort((a,b)=>a-b);
+    const wordTime=clamp(lengths[lengths.length>>1],.12,.45);
+    // Only a line whose first word was heard has a measured onset. The others get a
+    // provisional start and are timed again by the lyric-conditioned pass.
+    anchors.push({line,t:Math.max(0,first.start-first.index*wordTime),end:Math.min(duration,last.end+(lineWords[line]-1-last.index)*wordTime),exact:first.index===0})
   });
   if (count/n<.29 || anchors.length<Math.min(lines.length,2) || (n<4 && count!==n)) return null;
   const timeline=lines.map((_,k)=>finite(fallback[k]?.t,k*duration/lines.length));
@@ -3262,7 +3386,7 @@ function matchSpokenLines(lines, words, fallback, duration) {
     }
     return out.map((word,index)=>word||{text:tokens[index],t:start+(end-start)*index/tokens.length,e:start+(end-start)*(index+1)/tokens.length})
   });
-  return {cues,wordCues,matched:anchors.length,total:lines.length,coverage:count/n,known:anchors.map(a=>a.line)}
+  return {cues,wordCues,matched:anchors.length,total:lines.length,coverage:count/n,known:anchors.filter(a=>a.exact).map(a=>a.line)}
 }
 
 // Group timestamped words into short, singable phrases; ignore silence and common
@@ -3309,9 +3433,14 @@ function combineVocalCues(guide,known,matches,speech,duration) {
     for(let k=i+1;k<cues.length;k++)if(fixed.has(k)){hi=cues[k].t;break}
     const t=refineWordOnsets([[cues[i].text,match.t,match.firstEnd]],speech)[0][1];
     if(!Number.isFinite(t)||t<lo-.08||t>hi-.08||match.e-t<.11)continue;
-    usable.push({i,t:clamp(t,lo,hi),e:clamp(match.e,t,duration)})
+    usable.push({i,t:clamp(t,lo,hi),e:clamp(match.e,t,duration),words:match.words})
   }
-  for(const cue of usable){cues[cue.i]={text:cues[cue.i].text,t:cue.t,e:cue.e};fixed.add(cue.i)}
+  const wordCues=[];
+  for(const cue of usable){
+    cues[cue.i]={text:cues[cue.i].text,t:cue.t,e:cue.e};fixed.add(cue.i);
+    const timed=forcedWordCues(cues[cue.i].text,cue.words,cue.t,cue.e);
+    if(timed)wordCues[cue.i]=timed
+  }
   const anchors=[-1,...[...fixed].sort((a,b)=>a-b),cues.length];
   for(let a=1;a<anchors.length;a++){
     const lo=anchors[a-1],hi=anchors[a],start=cues[lo]?.t ?? 0,end=cues[hi]?.t ?? duration;
@@ -3326,7 +3455,29 @@ function combineVocalCues(guide,known,matches,speech,duration) {
     cues[i].t=clamp(cues[i].t,i ? cues[i-1].t : 0,duration);
     if(cues[i].e!=null)cues[i].e=clamp(cues[i].e,cues[i].t,cues[i+1]?.t ?? duration)
   }
-  return {cues,count:usable.length}
+  return {cues,count:usable.length,wordCues}
+}
+
+// Spread the decoder's word timings over the tokens the karaoke highlight uses.
+function forcedWordCues(text,words,start,end) {
+  const tokens=sungTokens(text);
+  if(!tokens.length || !Array.isArray(words) || !words.length)return null;
+  const out=[];
+  for(const word of words){
+    const parts=sungTokens(word.text);if(!parts.length)continue;
+    const t0=clamp(finite(word.t,start),start,end),t1=clamp(finite(word.e,t0),t0,end);
+    parts.forEach((part,k)=>out.push({text:part,t:t0+(t1-t0)*k/parts.length,e:t0+(t1-t0)*(k+1)/parts.length}))
+  }
+  if(!out.length)return null;
+  // The first sung word starts at the refined line onset.
+  const shift=start-out[0].t;
+  if(Math.abs(shift)<.6)for(const w of out){w.t=clamp(w.t+(w===out[0]?shift:0),start,end);w.e=Math.max(w.t+.02,w.e)}
+  if(out.length!==tokens.length){
+    // Different tokenisation: keep the measured span, distribute evenly inside it.
+    const a=out[0].t,b=out.at(-1).e;
+    return tokens.map((token,k)=>({text:token,t:a+(b-a)*k/tokens.length,e:a+(b-a)*(k+1)/tokens.length}))
+  }
+  return out.map((w,k)=>({...w,text:tokens[k],e:Math.min(w.e,out[k+1]?.t ?? end)}))
 }
 
 let speechWorker, speechIdle, speechWorkerURL, speechCooldown=0;
@@ -3488,8 +3639,10 @@ async function pcmFor(tr) {
   const blob = files.get(tr.fileId);
   if (pcmCache?.blob === blob) return pcmCache;
   const b = await decodeBlob(blob,16000), speech = new Float32Array(b.getChannelData(0));
-  let side;
+  let side = null;
   if (b.numberOfChannels > 1) {
+    // Stereo files are the norm for music: keep the centre (voice) and the sides separately.
+    side = new Float32Array(speech.length);
     const right = b.getChannelData(1);
     for (let i=0;i<speech.length;i++) { side[i] = (speech[i]-right[i])*.5; speech[i] = (speech[i]+right[i])*.5 }
     let midPower = 0, sidePower = 0;
@@ -3498,6 +3651,62 @@ async function pcmFor(tr) {
   }
   const half = samples=>Float32Array.from({length:Math.floor(samples.length/2)},(_,i)=>(samples[i*2]+samples[i*2+1])*.5);
   return pcmCache = {blob, pcm:half(speech), side:side && half(side), speech,speechSide:side}
+}
+
+// Speech models stretch the first word of a phrase back over the preceding rest. On the
+// isolated voice that rest is true silence, so the first sung attack is easy to find.
+function snapLineOnsets(tr, vocal) {
+  const cues = tr.cues, duration = tr.duration;
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i], first = tr.wordCues?.[i]?.[0];
+    const floor = i ? Math.max(cues[i-1].t + .05, finite(cues[i-1].e, cues[i-1].t)) : 0;
+    const from = Math.max(floor, c.t - .12), limit = Math.min(cues[i+1]?.t ?? duration, Math.max(first?.e ?? c.t + .5, c.t + .25));
+    if (limit - from < .14) continue;
+    const t = refineWordOnsets([[c.text, from, limit]], vocal)[0][1];
+    if (!(t > from + .005) || t >= limit - .03 || Math.abs(t - c.t) < .015) continue;
+    const delta = t - c.t;
+    c.t = t;
+    if (c.e != null) c.e = Math.max(c.e, t + .2);
+    const words = tr.wordCues?.[i];
+    if (words?.length) {
+      words[0].t = t;
+      if (words[0].e <= t) words[0].e = Math.min(limit, t + .12);
+      for (let k = 1; k < words.length && words[k].t < words[k-1].t; k++) words[k].t = words[k-1].t
+    }
+    if (delta < 0 && i) { const prev = cues[i-1]; if (prev.e > t) prev.e = t }
+  }
+}
+
+// Isolated lead vocal at 16 kHz for the second listen. The neural separator (the same one
+// used by the voice changer) is far cleaner than the spectral estimate; the latter remains
+// the fallback when the model cannot load (portable file:// build, old browser).
+const isolatedVocals = new WeakMap();
+async function isolateVocal16k(tr, speech, speechSide, signal, report) {
+  const blob = files.get(tr.fileId);
+  if (isolatedVocals.has(blob)) return isolatedVocals.get(blob);
+  let vocal = null;
+  try {
+    const b = await decodeBlob(blob, 44100);
+    const left = b.getChannelData(0).slice(), right = b.numberOfChannels > 1 ? b.getChannelData(1).slice() : null;
+    const stems = await runVoiceModel({left, right}, signal, (text, p) => report("Isolation du chant · " + Math.round(clamp(p, 0, 1) * 100) + " %"));
+    const mono = new Float32Array(stems[0].length), other = stems[1] || stems[0];
+    for (let i = 0; i < mono.length; i++) mono[i] = (stems[0][i] + other[i]) * .5;
+    vocal = await resampleVoice(mono, 44100, 16000, speech.length);
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    const isolated = await separateLayer({mid: speech.slice(), side: speechSide?.slice(), rate: 16000, isolated: false}, signal,
+      p => report("Isolation du chant · " + Math.round(p * 100) + " %"));
+    vocal = isolated.vocal
+  }
+  let peak = 0;
+  for (let i = 0; i < vocal.length; i++) peak = Math.max(peak, Math.abs(vocal[i]));
+  if (peak <= .0005) vocal = null;
+  else {
+    const gain = Math.min(9, .88 / peak);
+    if (gain > 1) for (let i = 0; i < vocal.length; i++) vocal[i] *= gain;
+  }
+  isolatedVocals.set(blob, vocal);
+  return vocal
 }
 
 async function alignTrack(tr=selected()) {
@@ -3563,20 +3772,19 @@ async function alignTrack(tr=selected()) {
       const assess=words=>lines.length ? matchSpokenLines(lines,words,local,tr.duration) : transcribedLines(words,tr.duration,speech);
       let result=assess(cache.words);
       const weak=lines.length ? !result || result.coverage<.65 : !result.length;
+      let vocal=isolatedVocals.get(files.get(tr.fileId)) || null;
       if(weak && tr.duration>=2){
-        if(!cache.vocalWords){
+        if(!cache.vocalWords || !vocal){
           syncMessage(job,"Deuxième écoute sur le chant isolé…");
-          const isolated=await separateLayer({mid:speech.slice(),side:speechSide?.slice(),rate:16000,isolated:false},job.controller.signal,
-            p=>syncMessage(job,"Isolation du chant · "+Math.round(p*100)+" %"));
+          vocal=await isolateVocal16k(tr,speech,speechSide,job.controller.signal,text=>syncMessage(job,text));
           if(activeSync!==job)return;
-          let peak=0;for(let i=0;i<isolated.vocal.length;i++)peak=Math.max(peak,Math.abs(isolated.vocal[i]));
-          if(peak>.0005){
-            const gain=Math.min(9,.88/peak);
-            if(gain>1)for(let i=0;i<isolated.vocal.length;i++)isolated.vocal[i]*=gain;
+        }
+        if(!cache.vocalWords){
+          if(vocal){
             try {
-              const words=await recognizeWords(isolated.vocal,language,message=>syncMessage(job,message),job.controller.signal);
+              const words=await recognizeWords(vocal,language,message=>syncMessage(job,message),job.controller.signal);
               if(activeSync!==job)return;
-              cache.vocalWords=refineWordOnsets(words,isolated.vocal)
+              cache.vocalWords=refineWordOnsets(words,vocal)
             }catch(error){if(activeSync!==job || error.name==="AbortError")return}
           }else cache.vocalWords=[]
         }
@@ -3590,12 +3798,25 @@ async function alignTrack(tr=selected()) {
         const known=result?.known || [],guide=result?.cues || local;
         if(known.length<lines.length){
           try{
-            const matches=await recognizeWords(speech,language,msg=>syncMessage(job,msg),job.controller.signal,{lines,guide,known});
+            // The isolated voice gives the decoder clean consonant attacks, and the onset
+            // search a true silence before each phrase (the band never stops in the mix).
+            if(!vocal && tr.duration>=2){
+              try{vocal=await isolateVocal16k(tr,speech,speechSide,job.controller.signal,text=>syncMessage(job,text))}
+              catch(error){if(activeSync!==job || error.name==="AbortError")return}
+              if(activeSync!==job)return
+            }
+            const source=vocal || speech;
+            const matches=await recognizeWords(source,language,msg=>syncMessage(job,msg),job.controller.signal,{lines,guide,known});
             if(activeSync!==job || tr.lyrics!==raw || !project.tracks.includes(tr))return;
-            const aligned=combineVocalCues(guide,known,matches,speech,tr.duration);
-            if(aligned.count){tr.cues=aligned.cues;tr.cueKind="aligned";tr.recognitionCount=known.length;tr.forceCount=aligned.count;tr.cueMode="auto"}
+            const aligned=combineVocalCues(guide,known,matches,source,tr.duration);
+            if(aligned.count){
+              const words=(result?.wordCues || lines.map(()=>undefined)).slice();
+              aligned.wordCues.forEach((timed,i)=>{if(timed)words[i]=timed});
+              tr.cues=aligned.cues;tr.wordCues=words;tr.cueKind="aligned";tr.recognitionCount=known.length;tr.forceCount=aligned.count;tr.cueMode="auto"
+            }
           }catch(error){if(activeSync!==job || error.name==="AbortError")return}
         }
+        if(vocal && tr.cueMode==="auto")snapLineOnsets(tr,vocal)
       }else{
         tr.cues=result;tr.lyrics=result.map(c=>c.text).join("\n");tr.cueKind=result.length ? "transcribed" : "noWords"
       }

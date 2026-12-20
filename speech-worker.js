@@ -129,8 +129,17 @@ async function timeSuppliedLyrics(samples,language,alignment,report) {
           let firstWord=1;while(firstWord<n && !/^\s/u.test(recognizer.tokenizer.decode([ids[firstWord]])))firstWord++;
           const t=start+times[pos],firstEnd=start+times[pos+firstWord],e=start+times[pos+n];
           const supported=n<3 ? probability/n>.22 : evidence>=Math.ceil(n*.35) && probability/n>.065;
-          if(supported && Number.isFinite(t) && e-t>.12 && Math.abs(t-guide[i].t)<10)
-            matches.push({i,t,firstEnd,e,score:probability/n})
+          if(supported && Number.isFinite(t) && e-t>.12 && Math.abs(t-guide[i].t)<10){
+            // Word timing for the karaoke highlight: a token that starts with a space opens a new word.
+            const words=[];
+            for(let k=0;k<n;k++){
+              const piece=recognizer.tokenizer.decode([ids[k]]),at=start+times[pos+k];
+              if(!words.length || /^\s/u.test(piece))words.push({text:piece.trim(),t:at});
+              else words.at(-1).text+=piece
+            }
+            for(let k=0;k<words.length;k++)words[k].e=k+1<words.length ? words[k+1].t : e;
+            matches.push({i,t,firstEnd,e,score:probability/n,words:words.filter(w=>Number.isFinite(w.t) && w.text)})
+          }
         }
         pos+=n
       }
