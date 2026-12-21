@@ -326,27 +326,31 @@ const stemFFTSize=4096,stemHop=1024,stemBins=2049;
 const stemTransform=complexFFT(stemFFTSize);
 const stemWindow=Float32Array.from({length:stemFFTSize},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/stemFFTSize));
 let stemSession;
-async function separateSingerChannels(left,right,base) {
+// range (optional): this engine only synthesises frames [frameFrom, frameTo) of a song of `total`
+// samples, from a slice that starts at sample `sliceStart`. Several engines share a song this
+// way; the UI adds their unnormalised outputs and the window weights, then divides once.
+async function separateSingerChannels(left,right,base,range=null) {
   await loadVoiceRuntime(base);
   if(!stemSession){
     announce('Chargement du modèle de séparation du chant…',.01);
     const bytes=await voiceModelFile(base,'vocals.onnx',17820856);
     stemSession=await runtime.InferenceSession.create(bytes,{executionProviders:['wasm']})
   }
-  const channels=[left,right||left],length=left.length,frames=1+Math.floor(length/stemHop);
+  const channels=[left,right||left],total=range ? range.total : left.length,shift=range ? range.sliceStart : 0;
+  const length=left.length,frames=1+Math.floor(total/stemHop);
   const stems=channels.map(()=>new Float32Array(length)),norm=new Float32Array(length);
-  const real=new Float32Array(stemFFTSize),imag=new Float32Array(stemFFTSize),edge=Math.max(1,length-1);
+  const real=new Float32Array(stemFFTSize),imag=new Float32Array(stemFFTSize),edge=Math.max(1,total-1);
   function analyse(ch,f){
     const offset=f*stemHop-stemFFTSize/2;imag.fill(0);
     for(let i=0;i<stemFFTSize;i++){
-      const k=Math.abs(offset+i)%(2*edge);real[i]=(ch[Math.min(k,2*edge-k)]||0)*stemWindow[i]
+      const k=Math.abs(offset+i)%(2*edge);real[i]=(ch[Math.min(k,2*edge-k)-shift]||0)*stemWindow[i]
     }
     stemTransform(real,imag)
   }
   // Bidirectional LSTM context overlaps between batches. Synthesize each central STFT frame once.
-  const batch=192,context=36;
-  for(let start=0;start<frames;start+=batch){
-    const first=Math.max(0,start-context),end=Math.min(frames,start+batch),last=Math.min(frames,end+context),count=last-first;
+  const batch=192,context=36,from=range ? range.frameFrom : 0,to=range ? Math.min(frames,range.frameTo) : frames;
+  for(let start=from;start<to;start+=batch){
+    const first=Math.max(0,start-context),end=Math.min(to,start+batch),last=Math.min(frames,end+context),count=last-first;
     const magnitude=new Float32Array(2*stemBins*count);
     for(let ch=0;ch<2;ch++)for(let f=first;f<last;f++){
       analyse(channels[ch],f);
@@ -364,14 +368,16 @@ async function separateSingerChannels(left,right,base) {
           if(k && k<stemBins-1){real[stemFFTSize-k]*=mask;imag[stemFFTSize-k]*=mask}
         }
         stemTransform(real,imag,true);
-        const offset=f*stemHop-stemFFTSize/2;
+        const offset=f*stemHop-stemFFTSize/2-shift;
         for(let i=Math.max(0,-offset),limit=Math.min(stemFFTSize,length-offset);i<limit;i++){
           stems[ch][offset+i]+=real[i]*stemWindow[i];if(!ch)norm[offset+i]+=stemWindow[i]**2
         }
       }
     }finally{input.dispose();output?.dispose()}
-    announce('Séparation du chant et de l’accompagnement · '+Math.round(100*end/frames)+' %',end/frames)
+    const done=(end-from)/Math.max(1,to-from);
+    announce('Séparation du chant et de l’accompagnement · '+Math.round(100*done)+' %',done)
   }
+  if(range)return [...stems,norm];
   for(const stem of stems)for(let i=0;i<length;i++)stem[i]/=norm[i]||1;
   return stems
 }
@@ -562,7 +568,7 @@ self.onmessage=async({data})=>{
       self.postMessage({type:'result',profile:Float32Array.of(medianPitch(data.reference,data.rate))});return
     }
     if(data.left){
-      const stems=await separateSingerChannels(data.left,data.right,data.base);
+      const stems=await separateSingerChannels(data.left,data.right,data.base,data.range||null);
       self.postMessage({type:'result',stems},stems.map(s=>s.buffer));return
     }
     await loadModels(data.base);

@@ -4871,7 +4871,7 @@ function warmSpeech() {
   try { clearTimeout(speechIdle); speechRecognizer().postMessage({id:uid(),warm:true}) } catch {}
 }
 
-function recognizeWords(samples, language, status, signal, alignment=null) {
+function recognizeWords(samples, language, status, signal, alignment=null, onPartial=null) {
   if (Date.now()<speechCooldown) return Promise.reject(Error("Modèle vocal indisponible"));
   clearTimeout(speechIdle);
   const worker=speechRecognizer(),id=uid();
@@ -4898,6 +4898,7 @@ function recognizeWords(samples, language, status, signal, alignment=null) {
       if (data.id!==id) return;
       if (data.type==="words") finish(null,data.words);
       else if(data.type==="matches")finish(null,data.matches);
+      else if(data.type==="partial"){watchdog();try{onPartial?.(data.matches)}catch{}}
       else if (data.type==="error") finish(Error(data.message));
       else if (data.type==="status") { if(data.text.startsWith("Reconnaissance"))modelReady=true;watchdog();status(data.text) }
     };
@@ -4965,11 +4966,12 @@ function statusFor(track) {
   if (!files.has(track.fileId)) return "Son à réassocier dans la médiathèque. Le calage démarrera dès son retour.";
   if(track.cueKind==="aligned"){
     const direct=track.recognitionCount || 0,forced=track.forceCount || 0,rest=Math.max(0,track.cues.length-direct-forced);
-    if(track.alignMode==="sequence")return forced+" lignes sur "+track.cues.length+" calées directement sur le chant isolé."+(rest ? " "+rest+" placées entre leurs voisines." : "");
+    const source=track.lyricsSource ? "Paroles officielles trouvées en ligne. " : "";
+    if(track.alignMode==="sequence")return source+forced+" lignes sur "+track.cues.length+" calées au mot près sur le chant isolé."+(rest ? " "+rest+" placées entre leurs voisines." : "");
     return (direct+forced)+" lignes sur "+track.cues.length+" calées sur le chant · "+direct+" par mots reconnus, "+forced+" par comparaison du texte."+(rest ? " "+rest+" repères acoustiques complémentaires." : "")
   }
   if (track.cueKind==="recognized") return track.recognitionCount+" lignes sur "+track.cues.length+" calées sur les mots reconnus."+(track.recognitionCount<track.cues.length ? " Les autres suivent les repères acoustiques." : "");
-  if (track.cueKind==="transcribed") return "Paroles détectées et horodatées sur cet appareil.";
+  if (track.cueKind==="transcribed") return "Paroles reconnues à l’oreille sur cet appareil. Pour un texte exact, vérifie le titre et l’artiste puis « Trouver les paroles officielles », ou colle les paroles.";
   if (track.cueKind==="noWords") return "Aucune parole suffisamment distincte détectée. Tu peux aussi coller le texte.";
   if (track.speechRetry && !track.lyrics.trim()) return "Reconnaissance vocale indisponible pour le moment. Tu peux coller le texte pour lancer le calage acoustique.";
   if (track.speechRetry && track.cueKind!=="manual") return "Repères acoustiques disponibles. Le modèle de reconnaissance des mots sera réessayé avec une connexion.";
@@ -4977,6 +4979,7 @@ function statusFor(track) {
     empty: "",
     draft: "Les paroles seront calées dès que le son sera disponible.",
     timed: "Horodatages du texte appliqués.",
+    online: track.lyricsSource?.trusted ? "Paroles officielles et leurs horodatages trouvés en ligne." : "Paroles officielles trouvées en ligne. Calage sur la voix en attente.",
     estimated: "Paroles calées automatiquement sur la voix.",
     uncertain: "Calage automatique terminé. Certains départs de phrase sont approximatifs.",
     manual: "Repères ajustés à la main.",
@@ -4999,6 +5002,161 @@ function refreshLyrics() {
   if ($("cueDetails").open) drawCues()
 }
 
+// Paroles officielles en ligne (LRCLIB, base libre et sans compte). Seuls le titre, l'artiste et la
+// durée du morceau sont envoyés. Les horodatages trouvés s'affichent tout de suite, puis le calage
+// sur la voix isolée les affine au mot près.
+const onlineLyricsKey = "hime.onlineLyrics";
+const onlineLyricsOn = () => { try { return localStorage.getItem(onlineLyricsKey) !== "0" } catch { return true } };
+function onlineLyricsReachable() {
+  return /^https?:$/.test(location.protocol) && navigator.onLine !== false && !navigator.serviceWorker?.controller
+}
+const songVariant = /\b(sped[\s._-]*up|speed[\s._-]*up|nightcore|slowed|daycore|pitched|8d audio)\b/i;
+function cleanSongTitle(text) {
+  return String(text || "")
+    .replace(/\.(mp3|m4a|wav|flac|ogg|opus|aac|webm|mp4)$/i, "")
+    .replace(/_+/g, " ")
+    .replace(/\[[A-Za-z0-9_-]{11}\]/g, "")
+    .replace(/^\s*\d{1,3}\s*[.)\-–]\s*/, "").replace(/^\s*\d{1,2}\s+(?=\D)/, "")
+    .replace(/[\[(【「（][^\])】」）]*\b(official|officiel(le)?|video|vid[ée]o|clip|audio|lyrics?|paroles|mv|m\/v|hd|hq|4k|visuali[sz]er|remaster(ed)?|sped|speed|slowed|reverb|nightcore|tiktok|version|extended|live|karaoke|instrumental)\b[^\])】」）]*[\])】」）]/gi, "")
+    .replace(/\b(sped[\s._-]*up|speed[\s._-]*up|slowed(\s*(\+|and|&)\s*reverb)?|nightcore|tiktok version|official (music )?video|lyrics? video)\b/gi, "")
+    .replace(/\s*[\[(（](feat|ft|featuring)\.?\s[^\])）]*[\])）]/gi, "")
+    .replace(/\s+(feat|ft|featuring)\.?\s.*$/i, "")
+    .replace(/[\[(（]\s*[\])）]/g, "")
+    .replace(/\s{2,}/g, " ").replace(/^[\s\-–—|·:]+|[\s\-–—|·:]+$/g, "").trim()
+}
+const lyricKey = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function textOverlap(a, b) {
+  const x = lyricKey(a), y = lyricKey(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  const A = new Set(x.split(" ")), B = new Set(y.split(" "));
+  let common = 0; for (const w of A) if (B.has(w)) common++;
+  const dice = 2 * common / (A.size + B.size);
+  // Écritures sans espaces (japonais, chinois) : comparer les caractères.
+  if (A.size === 1 && B.size === 1 && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(x + y)) {
+    const chars = new Set(y); let hit = 0; for (const c of x) if (chars.has(c)) hit++;
+    return Math.max(dice, hit / Math.max(x.length, y.length))
+  }
+  return Math.max(dice, (x.includes(y) || y.includes(x)) ? .8 : 0)
+}
+
+// ID3v2 (MP3) : titre et artiste enregistrés dans le fichier.
+async function audioTags(blob) {
+  try {
+    const head = new Uint8Array(await blob.slice(0, 10).arrayBuffer());
+    if (head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return {};
+    const version = head[3], size = (head[6] & 127) << 21 | (head[7] & 127) << 14 | (head[8] & 127) << 7 | (head[9] & 127);
+    const data = new Uint8Array(await blob.slice(10, 10 + Math.min(size, 4 << 20)).arrayBuffer()), tags = {};
+    const decode = bytes => {
+      const kind = bytes[0], body = bytes.subarray(1);
+      const label = kind === 0 ? "latin1" : kind === 1 ? "utf-16" : kind === 2 ? "utf-16be" : "utf-8";
+      try { return new TextDecoder(label).decode(body).replace(/\0+$/g, "").split("\0")[0].trim() } catch { return "" }
+    };
+    for (let at = 0; at + 10 <= data.length;) {
+      const id = String.fromCharCode(...data.subarray(at, at + 4));
+      if (!/^[A-Z0-9]{4}$/.test(id)) break;
+      const raw = data.subarray(at + 4, at + 8);
+      const length = version >= 4 ? (raw[0] & 127) << 21 | (raw[1] & 127) << 14 | (raw[2] & 127) << 7 | (raw[3] & 127) : (raw[0] << 24 | raw[1] << 16 | raw[2] << 8 | raw[3]) >>> 0;
+      if (!length || at + 10 + length > data.length) break;
+      if (id === "TIT2" && !tags.title) tags.title = decode(data.subarray(at + 10, at + 10 + length));
+      if (id === "TPE1" && !tags.artist) tags.artist = decode(data.subarray(at + 10, at + 10 + length));
+      if (tags.title && tags.artist) break;
+      at += 10 + length
+    }
+    return tags
+  } catch { return {} }
+}
+
+function songQuery(tr, tags = {}) {
+  const source = [tr.title, tr.fileName].join(" ");
+  let title = cleanSongTitle(tags.title || tr.title), artist = cleanSongTitle(tags.artist || tr.artist);
+  if (!artist) {
+    const parts = title.split(/\s+[-–—|]\s+|\s*[｜]\s*/).filter(Boolean);
+    if (parts.length >= 2) { artist = parts[0]; title = parts.slice(1).join(" ") }
+  }
+  return {title, artist, variant: songVariant.test(source + " " + (tags.title || ""))}
+}
+
+async function searchLyricsSite(params, signal) {
+  const response = await fetch("https://lrclib.net/api/search?" + new URLSearchParams(params), {signal, credentials: "omit", referrerPolicy: "no-referrer"});
+  if (!response.ok) return [];
+  const list = await response.json();
+  return Array.isArray(list) ? list : []
+}
+
+async function findOnlineLyrics(tr, query, signal) {
+  const {title, artist, variant} = query;
+  if (!title || lyricKey(title).length < 2) return null;
+  const tries = [];
+  if (artist) tries.push({track_name: title, artist_name: artist});
+  tries.push({q: (artist ? artist + " " : "") + title});
+  if (artist) tries.push({track_name: title});
+  let best = null, bestScore = -Infinity;
+  for (const params of tries) {
+    let list = [];
+    try { list = await searchLyricsSite(params, signal) } catch (error) { if (error.name === "AbortError") throw error; continue }
+    for (const item of list.slice(0, 20)) {
+      if (item.instrumental || !(item.syncedLyrics || item.plainLyrics)) continue;
+      const titleMatch = textOverlap(title, item.trackName);
+      const artistMatch = artist ? textOverlap(artist, item.artistName) : textOverlap(title, item.trackName + " " + item.artistName) * .6;
+      if (titleMatch < .5 || (artist && artistMatch < .25 && titleMatch < .95)) continue;
+      const gap = Math.abs((item.duration || 0) - tr.duration);
+      const score = titleMatch * 3 + artistMatch * 1.6 + (item.syncedLyrics ? .7 : 0) - (variant ? 0 : Math.min(2.5, Math.max(0, gap - 2) / 12));
+      if (score > bestScore) { bestScore = score; best = item }
+    }
+    if (best && bestScore >= 3.4) break
+  }
+  if (!best || bestScore < 2.6) return null;
+  // Version accélérée ou ralentie : même texte, temps proportionnels à la durée.
+  const lengthRatio = best.duration > 0 ? tr.duration / best.duration : 1;
+  const sameCut = Math.abs((best.duration || 0) - tr.duration) <= 3 && !variant;
+  const scaled = !sameCut && best.syncedLyrics && best.duration > 0 && (variant || Math.abs(lengthRatio - 1) > .04) && lengthRatio > .55 && lengthRatio < 1.7;
+  let cues = [];
+  if (best.syncedLyrics && (sameCut || scaled)) {
+    const raw = parseLyrics(best.syncedLyrics, Math.max(tr.duration, best.duration || 0) + 5).cues;
+    const scale = scaled ? lengthRatio : 1;
+    for (const c of raw) {
+      const t = c.t * scale, text = c.text.replace(/\s+/g, " ").trim();
+      if (cues.length && cues.at(-1).e == null) cues.at(-1).e = t;
+      if (text && t < tr.duration) cues.push({t, text})
+    }
+    for (const c of cues) if (c.e != null && (c.e - c.t > 12 || c.e <= c.t)) delete c.e
+  }
+  const lines = cues.length ? cues.map(c => c.text)
+    : String(best.plainLyrics || best.syncedLyrics || "").replace(/\[[^\]]*\]/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (!lines.length) return null;
+  return {lines, cues, trusted: sameCut && cues.length > 0, scaled: !!scaled, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
+    track: String(best.trackName || "").slice(0, 120), artist: String(best.artistName || "").slice(0, 120)}
+}
+
+function applyOnlineLyrics(tr, found) {
+  // A raw file name ("Artist - Title (Official Video)") gives way to the clean published names.
+  if (found.track && tr.title === (tr.fileName || "").replace(/\.[^.]+$/, "").replace(/_/g, " ")) tr.title = found.track;
+  if (found.artist && !tr.artist) tr.artist = found.artist;
+  tr.lyrics = found.lines.join("\n");
+  tr.autoLyricsOff = false;
+  tr.lyricsSource = {site: "LRCLIB", id: found.id, name: found.name, synced: found.cues.length > 0, trusted: found.trusted};
+  delete tr.wordCues; delete tr.manualCues; delete tr.cueMode; delete tr.speechError;
+  if (found.cues.length) { tr.onlineCues = found.cues.map(c => ({...c})); tr.cues = found.cues.map(c => ({...c})); tr.cueKind = "online" }
+  else { delete tr.onlineCues; const p = parseLyrics(tr.lyrics, tr.duration); tr.cues = p.cues; tr.cueKind = p.kind }
+  tapIndex = 0;
+  dirty(); drawMediaList("audio"); refreshLyrics(); previewFrame()
+}
+
+async function lookupOnlineLyrics(tr, signal, report = () => {}) {
+  const blob = files.get(tr.fileId);
+  const tags = blob ? await audioTags(blob) : {};
+  if (tags.artist && !tr.artist) tr.artist = tags.artist.slice(0, 120);
+  if (tags.title && tr.title === (tr.fileName || "").replace(/\.[^.]+$/, "").replace(/_/g, " ")) tr.title = tags.title.slice(0, 120);
+  if (!onlineLyricsReachable()) return null;
+  report("Recherche des paroles officielles en ligne…");
+  const timer = new AbortController(), stop = setTimeout(() => timer.abort(), 9000);
+  const both = AbortSignal.any ? AbortSignal.any([signal, timer.signal]) : timer.signal;
+  try { return await findOnlineLyrics(tr, songQuery(tr), both) }
+  catch (error) { if (signal.aborted) throw error; return null }
+  finally { clearTimeout(stop) }
+}
+
 function storeText(track, text, auto=true) {
   cancelSync(track.id);
   track.lyrics = text; track.autoLyricsOff=!text.trim(); delete track.speechError;
@@ -5007,6 +5165,7 @@ function storeText(track, text, auto=true) {
   delete track.wordCues;
   track.cueKind = p.kind;
   delete track.manualCues; delete track.cueMode; delete track.speechRetry;
+  if (track.lyrics !== (track.onlineCues || []).map(c => c.text).join("\n")) { delete track.onlineCues; delete track.lyricsSource }
   delete track.alignVersion;
   tapIndex = 0;
   dirty();
@@ -5014,6 +5173,25 @@ function storeText(track, text, auto=true) {
   refreshLyrics();
   previewFrame();
   if (auto && p.kind === "draft" && p.cues.length) { queueLyricSync(track,480); refreshLyrics() }
+}
+
+// Lines the decoder clearly read in the voice. Their measured start wins over a published one.
+const heardLines = matches => new Set(matches.filter(m => !m.weak).map(m => m.i));
+// Elsewhere (a line only placed between its neighbours, or out of order) the published start is
+// kept when the analysis lands more than a second away from it. Its words move with it.
+function keepOnlineTimes(tr, online, heard = new Set()) {
+  const cues = tr.cues;
+  for (let i = 0; i < cues.length; i++) {
+    const want = online[i]?.t;
+    if (!Number.isFinite(want)) continue;
+    const off = cues[i].t - want, wrongOrder = i && cues[i].t < cues[i-1].t;
+    if ((Math.abs(off) <= 1 || heard.has(i)) && !wrongOrder) continue;
+    cues[i].t = want;
+    cues[i].e = online[i].e ?? (cues[i].e != null ? cues[i].e - off : undefined);
+    if (cues[i].e == null || cues[i].e <= want) delete cues[i].e;
+    const words = tr.wordCues?.[i];
+    if (words?.length) for (const w of words) { w.t -= off; if (w.e != null) w.e -= off }
+  }
 }
 
 function syncMessage(job, text) {
@@ -5074,7 +5252,7 @@ async function isolateVocal16k(tr, speech, speechSide, signal, report) {
   try {
     const b = await decodeBlob(blob, 44100);
     const left = b.getChannelData(0).slice(), right = b.numberOfChannels > 1 ? b.getChannelData(1).slice() : null;
-    const stems = await runVoiceModel({left, right}, signal, (text, p) => report("Isolation du chant · " + Math.round(clamp(p, 0, 1) * 100) + " %"));
+    const stems = await parallelSeparate({left, right}, signal, (text, p) => report("Isolation du chant · " + Math.round(clamp(p, 0, 1) * 100) + " %"));
     const mono = new Float32Array(stems[0].length), other = stems[1] || stems[0];
     for (let i = 0; i < mono.length; i++) mono[i] = (stems[0][i] + other[i]) * .5;
     vocal = await resampleVoice(mono, 44100, 16000, speech.length);
@@ -5102,18 +5280,31 @@ async function alignTrack(tr=selected()) {
     return
   }
   syncQueue.delete(tr.id);
-  const raw = tr.lyrics;
-  const lines = parseLyrics(raw, tr.duration).cues.map(c => c.text).filter(Boolean);
-  if (tr.cueKind==="manual" && tr.cues.length) tr.manualCues=deepCopy(tr.cues);
-  const keepManual = tr.cueKind==="manual" && tr.manualCues?.length;
   const job = {id:tr.id,status:"Décodage audio sur cet appareil…",worker:null,controller:new AbortController()};
   activeSync = job;
   refreshLyrics();
+  if (!tr.lyrics.trim() && !tr.onlineTried && onlineLyricsOn()) {
+    // Paroles officielles d'abord : texte exact en une seconde, pendant que le son se décode.
+    tr.onlineTried = true;
+    const decoding = pcmFor(tr).catch(() => null);
+    let found = null;
+    try { found = await lookupOnlineLyrics(tr, job.controller.signal, text => syncMessage(job, text)) } catch {}
+    if (activeSync !== job) return;
+    if (found && !tr.lyrics.trim()) applyOnlineLyrics(tr, found);
+    await decoding;
+    if (activeSync !== job) return;
+  }
+  const raw = tr.lyrics;
+  const lines = parseLyrics(raw, tr.duration).cues.map(c => c.text).filter(Boolean);
+  const online = tr.onlineCues?.length === lines.length && tr.onlineCues.every((c, i) => c.text === lines[i]) ? tr.onlineCues : null;
+  const trusted = !!(online && tr.lyricsSource?.trusted);
+  if (tr.cueKind==="manual" && tr.cues.length) tr.manualCues=deepCopy(tr.cues);
+  const keepManual = tr.cueKind==="manual" && tr.manualCues?.length;
   try {
     const {pcm,side,speech,speechSide} = await pcmFor(tr);
     if (activeSync !== job) return;
-    let local=lines.map((text,i)=>({text,t:i*tr.duration/lines.length}));
-    if (lines.length) {
+    let local=online ? online.map(c => ({...c})) : lines.map((text,i)=>({text,t:i*tr.duration/lines.length}));
+    if (lines.length && !online) {
       if (!syncWorkerURL) syncWorkerURL = $("acousticWorker") ? URL.createObjectURL(new Blob([$("acousticWorker").textContent], {type: "text/javascript"})) : new URL("./acoustic-worker.js", document.baseURI).href;
       const worker = new Worker(syncWorkerURL);
       job.worker = worker;
@@ -5158,26 +5349,50 @@ async function alignTrack(tr=selected()) {
           if(activeSync!==job)return
         }
         const source=vocal || speech;
+        // Each calibrated passage shows up at once; the rest keeps its estimate until its turn.
+        const partial=found=>{
+          if(activeSync!==job || tr.lyrics!==raw || keepManual || !found.length)return;
+          const step=combineVocalCues(local,[],found,source,tr.duration);
+          tr.cues=step.cues;tr.wordCues=lines.map((_,i)=>step.wordCues[i]);
+          if(trusted)keepOnlineTimes(tr,online,heardLines(found));
+          previewFrame()
+        };
         let matches=[];
-        try{matches=await recognizeWords(source,language,msg=>syncMessage(job,msg),job.controller.signal,{sequence:true,lines})}
+        try{matches=await recognizeWords(source,language,msg=>syncMessage(job,msg),job.controller.signal,{sequence:true,lines},partial)}
         catch(error){if(activeSync!==job || error.name==="AbortError")return;throw error}
         if(activeSync!==job || tr.lyrics!==raw || !project.tracks.includes(tr))return;
         const aligned=combineVocalCues(local,[],matches,source,tr.duration);
-        if(aligned.count>=Math.max(1,Math.ceil(lines.length*.5))){
+        if(aligned.count>=Math.max(1,Math.ceil(lines.length*.5)) || (trusted && aligned.count)){
           tr.cues=aligned.cues;tr.wordCues=lines.map((_,i)=>aligned.wordCues[i]);
           tr.cueKind="aligned";tr.alignMode="sequence";tr.recognitionCount=0;tr.forceCount=aligned.count;tr.cueMode="auto";
           if(vocal)snapLineOnsets(tr,vocal);
+          if(trusted)keepOnlineTimes(tr,online,heardLines(matches));
           tr.speechRetry=false;delete tr.speechError;
           attemptedSpeech.add(tr);tr.alignVersion=alignmentVersion;dirty();previewFrame();
+          return
+        }
+        if(trusted){
+          // The voice could not be read here: the published timings stay as they are.
+          tr.cues=online.map(c=>({...c}));delete tr.wordCues;tr.cueKind="online";tr.cueMode="auto";
+          tr.speechRetry=false;attemptedSpeech.add(tr);tr.alignVersion=alignmentVersion;dirty();previewFrame();
           return
         }
         delete tr.alignMode
       }
       let cache=tr.speechWords;
       if (!cache || cache.lang!==language || cache.size!==files.get(tr.fileId).size) {
-        const words=await recognizeWords(speech,language,message=>syncMessage(job,message),job.controller.signal);
+        // No text at all: listen to the isolated voice only. Instruments are what make the
+        // model invent words, and its quiet parts (intro, solo) are skipped faster.
+        if(!lines.length && !vocal && tr.duration>=2){
+          try{vocal=await isolateVocal16k(tr,speech,speechSide,job.controller.signal,text=>syncMessage(job,text))}
+          catch(error){if(activeSync!==job || error.name==="AbortError")return}
+          if(activeSync!==job)return
+        }
+        const heard=!lines.length && vocal ? vocal : speech;
+        const words=await recognizeWords(heard,language,message=>syncMessage(job,message),job.controller.signal);
         if (activeSync!==job || tr.lyrics!==raw || !project.tracks.includes(tr)) return;
         cache={lang:language,size:files.get(tr.fileId).size,words,onsetVersion:0};
+        if(heard===vocal){cache.words=refineWordOnsets(words,vocal);cache.onsetVersion=2;cache.vocalWords=cache.words}
         tr.speechWords=cache
       }
       if(cache.onsetVersion!==2){cache.words=refineWordOnsets(cache.words,speech);cache.onsetVersion=2}
@@ -5400,12 +5615,46 @@ function poolDispatch(index,inputs,signal,report) {
     worker.onerror=e=>fail(Error(e.message||'Le moteur vocal a été interrompu.'));
     worker.onmessage=({data})=>{
       if(data.type==='progress')report(data.text,data.progress);
-      else if(data.type==='result'){cleanup();clonePoolTimer=setTimeout(releaseClonePool,90000);resolve(data.changed)}
+      else if(data.type==='result'){cleanup();clonePoolTimer=setTimeout(releaseClonePool,90000);resolve(data.stems??data.changed)}
       else fail(Error(data.message||'Conversion vocale interrompue.'))
     };
     const base=/^https?:$/.test(location.protocol)?new URL('.',document.baseURI).href:null;
-    try{worker.postMessage({base,...inputs},[inputs.source.buffer])}catch(e){fail(e)}
+    const owned=[inputs.source,inputs.left,inputs.right].filter(Boolean).map(a=>a.buffer);
+    try{worker.postMessage({base,...inputs},owned)}catch(e){fail(e)}
   })
+}
+// Song-length separation shared by several engines, one per core. Each engine synthesises whole
+// batches of the separator (with their LSTM context), so the sum equals the single-engine result.
+async function parallelSeparate(inputs,signal,report=()=>{}) {
+  const total=inputs.left.length,hop=1024,batch=192,frames=1+Math.floor(total/hop),batches=Math.ceil(frames/batch);
+  const parts=Math.min(clonePoolSize(),Math.floor(batches/2));
+  if(parts<2)return runVoiceModel(inputs,signal,report);
+  const progress=new Float32Array(parts),tell=()=>report('Séparation du chant · '+parts+' moteurs en parallèle',progress.reduce((a,b)=>a+b,0)/parts);
+  const spans=Array.from({length:parts},(_,k)=>{
+    const frameFrom=Math.round(batches*k/parts)*batch,frameTo=Math.min(frames,Math.round(batches*(k+1)/parts)*batch);
+    const sliceStart=Math.max(0,(frameFrom-36)*hop-2048),sliceEnd=Math.min(total,(frameTo+36)*hop+2048);
+    return {frameFrom,frameTo,sliceStart,sliceEnd}
+  });
+  try{
+    const outs=await Promise.all(spans.map((span,part)=>{
+      const job={left:inputs.left.slice(span.sliceStart,span.sliceEnd),right:inputs.right?.slice(span.sliceStart,span.sliceEnd),
+        range:{total,sliceStart:span.sliceStart,frameFrom:span.frameFrom,frameTo:span.frameTo}};
+      const onReport=(text,p)=>{progress[part]=p;tell()};
+      return part ? poolDispatch(part-1,job,signal,onReport) : runVoiceModel(job,signal,onReport)
+    }));
+    const stems=[new Float32Array(total),new Float32Array(total)],norm=new Float32Array(total);
+    outs.forEach((out,part)=>{
+      const at=spans[part].sliceStart,weights=out[2];
+      for(let c=0;c<2;c++){const target=stems[c],piece=out[c];for(let i=0;i<piece.length;i++)target[at+i]+=piece[i]}
+      for(let i=0;i<weights.length;i++)norm[at+i]+=weights[i]
+    });
+    for(const stem of stems)for(let i=0;i<total;i++)stem[i]/=norm[i]||1;
+    return stems
+  }catch(error){
+    if(error.name==='AbortError')throw error;
+    releaseClonePool();
+    return runVoiceModel(inputs,signal,report)
+  }
 }
 async function parallelRevoice(source,inputs,signal,report) {
   const parts=clonePoolSize(),progress=new Float32Array(parts);
@@ -5463,7 +5712,7 @@ async function splitVocalStem(buffer,start,length,signal,report) {
   }
   const inputs={left:await channel(0)};
   if(buffer.numberOfChannels>1)inputs.right=await channel(1);
-  const separated=await runVoiceModel(inputs,signal,report);
+  const separated=await parallelSeparate(inputs,signal,report);
   const stems=await Promise.all(separated.slice(0,buffer.numberOfChannels).map(samples=>resampleVoice(samples,44100,rate,length)));
   voiceAborted(signal);
   // One exact window only. A shorter preview has different separator context.
@@ -7822,6 +8071,28 @@ $("lyricsText").oninput = e => {
   if (tr) storeText(tr, e.target.value)
 };
 $("pickLyrics").onclick = () => $("lyricFile").click();
+$("onlineLyrics").checked = onlineLyricsOn();
+$("onlineLyrics").onchange = e => { try { localStorage.setItem(onlineLyricsKey, e.target.checked ? "1" : "0") } catch {} };
+$("findLyrics").onclick = () => {
+  const tr = selected();
+  if (!tr) return;
+  const run = async () => {
+    cancelSync(tr.id);
+    const button = $("findLyrics"); button.disabled = true;
+    try {
+      if (!onlineLyricsReachable()) { $("syncStatus").textContent = "La recherche en ligne demande une connexion (et la version en ligne du studio)."; return }
+      const found = await lookupOnlineLyrics(tr, new AbortController().signal, text => { $("syncStatus").textContent = text });
+      if (!found) { $("syncStatus").textContent = "Aucune parole trouvée pour « " + (songQuery(tr).title || tr.title) + " ». Vérifie le titre et l’artiste ci-dessus, puis réessaie."; return }
+      tr.onlineTried = true;
+      applyOnlineLyrics(tr, found);
+      delete tr.alignVersion; attemptedSpeech.delete(tr);
+      queueLyricSync(tr, 150);
+      notify("Paroles trouvées : " + found.name)
+    } finally { button.disabled = false; refreshLyrics() }
+  };
+  if (tr.lyrics.trim()) askDialog("Remplacer les paroles ?", "Les paroles actuelles de ce morceau seront remplacées par la version officielle trouvée en ligne.", "Remplacer", null, () => { run() });
+  else run()
+};
 nativeFile("lyricFile", async list => {
   const tr = selected();
   if (tr) storeText(tr, await list[0].text())

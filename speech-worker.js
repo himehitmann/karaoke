@@ -81,7 +81,7 @@ self.onmessage=async({data})=>{
     status("Reconnaissance des mots sur cet appareil…");
     const lang=language && !["auto","other"].includes(language) ? language : await identifyLanguage(samples);
     if(alignment?.sequence){
-      const matches=await alignSequence(samples,lang,alignment.lines,status);
+      const matches=await alignSequence(samples,lang,alignment.lines,status,found=>self.postMessage({id,type:"partial",matches:found}));
       self.postMessage({id,type:"matches",matches,language:lang});return
     }
     if(alignment){
@@ -90,7 +90,8 @@ self.onmessage=async({data})=>{
     }
     const result=await recognizer(samples,{language:lang,return_timestamps:"word",chunk_length_s:30,stride_length_s:5,
       task:"transcribe",do_sample:false,chunk_callback_function:()=>status("Reconnaissance des mots sur cet appareil…")});
-    const words=(result.chunks||[]).filter(w=>w.text?.trim() && Number.isFinite(w.timestamp?.[0])).map(w=>[w.text.trim(),w.timestamp[0],w.timestamp[1]]);
+    // Music notes and lone symbols are what the model writes over instruments, not sung words.
+    const words=(result.chunks||[]).filter(w=>/[\p{L}\p{N}]/u.test(w.text||"") && Number.isFinite(w.timestamp?.[0])).map(w=>[w.text.replace(/[♪♫♬]/g,"").trim(),w.timestamp[0],w.timestamp[1]]);
     self.postMessage({id,type:"words",words,language:lang})
   }catch(error){recognizer=null;loading=null;self.postMessage({id,type:"error",message:String(error.message||error).slice(0,200)})}
 };
@@ -188,7 +189,7 @@ function voiceActivity(samples){
 // Lyrics supplied by the user are laid on the voice window after window, in order. The decoder
 // reads the text conditioned on the audio, cross-attention gives each token its time, and the
 // token probabilities tell whether the line is really sung in that window. No free transcription.
-async function alignSequence(samples,language,lines,report){
+async function alignSequence(samples,language,lines,report,partial=()=>{}){
   const fps=50,duration=samples.length/16000,{on,db}=voiceActivity(samples),frames=on.length;
   const at=t=>Math.max(0,Math.min(frames,Math.round(t*fps)));
   const nextActive=t=>{for(let f=at(t);f<frames;f++)if(on[f])return f/fps;return null};
@@ -276,7 +277,7 @@ async function alignSequence(samples,language,lines,report){
       }
       matches.push(line);accepted++
     }
-    if(accepted){p+=accepted;ws=Math.max(ws+1,segmentEnd(matches.at(-1).lastStart));stall=null;continue}
+    if(accepted){p+=accepted;ws=Math.max(ws+1,segmentEnd(matches.at(-1).lastStart));stall=null;partial(matches.slice());continue}
     // Nothing usable here: jump to where the decoder placed the line, else move on.
     // Nothing usable: look once where the decoder placed the line, then leave that line to
     // its neighbours (it is interpolated) rather than wander into a later chorus.
