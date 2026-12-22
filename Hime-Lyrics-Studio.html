@@ -6707,6 +6707,44 @@ function himeRepeats(tracks,media) {
   }
   return repeated
 }
+// Keep internal drags responsive between two rows and just past the last one.
+// Row handlers own direct drops. External files only go through the importer.
+function himeListEdge(e) {
+  if (!dragged || exporting || !e.dataTransfer?.types.includes("application/x-hime-item") ||
+      e.dataTransfer.types.includes("Files")) return false;
+  const box=$(dragged.kind==="audio"?"tracks":"images");
+  const rect=box.getBoundingClientRect();
+  if (!rect.width || !rect.height || e.clientX<rect.left || e.clientX>rect.right ||
+      e.clientY<rect.top-8 || e.clientY>rect.bottom+12) return false;
+  if (e.target!==box && (box.contains(e.target) || (e.clientY>=rect.top && e.clientY<=rect.bottom))) return false;
+  if (e.clientY<rect.top && box.scrollTop>0) return false;
+  if (e.clientY>rect.bottom && box.scrollTop+box.clientHeight+1<box.scrollHeight) return false;
+  const rows=box.children;
+  if (!rows.length) return false;
+  let to=0;
+  if (e.clientY>=rect.bottom) to=rows.length-1;
+  else if (e.clientY>rect.top) {
+    // First row whose lower edge is below the pointer. In the gap,
+    // use the adjacent row in the direction of movement.
+    let lo=0,hi=rows.length-1;
+    while(lo<hi){
+      const mid=(lo+hi)>>1;
+      if(rows[mid].getBoundingClientRect().bottom<e.clientY)lo=mid+1;
+      else hi=mid;
+    }
+    to=lo;
+    if(to>0 && rows[to].getBoundingClientRect().top>e.clientY &&
+        rows[to].dataset.id===dragged.id) to--;
+  }
+  e.preventDefault();
+  e.dataTransfer.dropEffect="move";
+  if(e.type==="drop"){
+    const {kind,id}=dragged;
+    dragged=null;
+    moveItem(kind,id,to);
+  }
+  return true;
+}
 function drawMediaList(kind) {
   const audio = kind === "audio", box = $(audio ? "tracks" : "images"), arr = audio ? project.tracks : project.images.filter(i => i.kind === $("imageKind").value), frag = document.createDocumentFragment(), chosen = selected();
   const repeats=audio?himeRepeats(arr,files):null;
@@ -6767,6 +6805,7 @@ function drawMediaList(kind) {
     const im = el("img", "thumb");
     im.alt = "";
     im.loading = "lazy";
+    im.draggable = false;
     im.src = audio ? (assetURL(v.coverId) || coverThumbURL) : assetURL(v.id);
     const text = el("span", "media-name");
     const soundDetails = audio && files.has(playbackFileId(v))
@@ -10876,10 +10915,12 @@ nativeFile("imageFolder", fs => queueImport(fs.sort((a, b) => a.webkitRelativePa
 bindDrops("audioDrop", "audio");
 bindDrops("imageDrop", "image");
 document.addEventListener("dragover", e => {
-  if (e.dataTransfer?.types.includes("Files")) e.preventDefault()
+  if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+  else himeListEdge(e)
 });
 document.addEventListener("drop", e => {
-  if (e.dataTransfer?.types.includes("Files")) e.preventDefault()
+  if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+  else himeListEdge(e)
 });
 $("imageKind").onchange = () => drawMediaList("image");
 $("imageTarget").onchange = () => selectTrack($("imageTarget").value);
@@ -10945,7 +10986,7 @@ $("motionAll").onclick = () => {
   const m = motionOf(selected());
   if (!m) return;
   for (const tr of project.tracks) tr.motionBg = {...m};
-  dirty(); notify("Fond animé appliqué aux " + project.tracks.length + " morceaux.");
+  dirty(); notify(project.tracks.length===1 ? "Fond animé appliqué au morceau." : "Fond animé appliqué aux " + project.tracks.length + " morceaux.");
 };
 $("coverCurrent").onclick = () => quickPicker("cover");
 $("backCurrent").onclick = () => quickPicker("back");

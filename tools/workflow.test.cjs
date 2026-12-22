@@ -296,3 +296,36 @@ test('Un changement de projet pendant la reconnaissance des fichiers annule le l
   await new Promise(resolve=>setImmediate(resolve));
   api.project={};complete([]);await queued;assert.equal(loads,0)
 });
+test('Glisser-déposer · bord final et espace entre deux lignes, sans détourner les fichiers ni la liste masquée',()=>{
+  const moves=[],box={getBoundingClientRect:()=>({width:200,height:165,left:50,right:250,top:50,bottom:215}),
+    children:[0,1,2].map(n=>({dataset:{id:String(n)},getBoundingClientRect:()=>({top:50+n*57,bottom:101+n*57})})),
+    contains:()=>false,scrollTop:0,clientHeight:165,scrollHeight:165};
+  const api=use([part('function himeListEdge','function drawMediaList')],{
+    $:()=>box,dragged:{kind:'audio',id:'0'},exporting:false,moveItem:(...args)=>moves.push(args)
+  });
+  const evt=(y,type='drop')=>({clientX:104,clientY:y,target:box,type,dataTransfer:{types:['application/x-hime-item']},preventDefault(){this.prevented=true}});
+  const hover=evt(219,'dragover');
+  assert.equal(api.himeListEdge(hover),true);assert.ok(hover.prevented);assert.equal(moves.length,0);
+  assert.equal(api.himeListEdge(evt(219)),true);assert.equal(api.dragged,null);
+  api.dragged={kind:'image',id:'1'};
+  assert.equal(api.himeListEdge(evt(104)),true);
+  api.dragged={kind:'audio',id:'0'};
+  assert.equal(api.himeListEdge(evt(105)),true);
+  assert.deepEqual(moves,[['audio','0',2],['image','1',0],['audio','0',1]]);
+  api.dragged={kind:'audio',id:'2'};
+  const files=evt(104);files.dataTransfer.types.push('Files');
+  assert.equal(api.himeListEdge(files),false);assert.equal(files.prevented,undefined);
+  assert.equal(api.himeListEdge(evt(240)),false);
+  box.scrollHeight=300;assert.equal(api.himeListEdge(evt(216)),false);
+  box.getBoundingClientRect=()=>({width:0,height:0});assert.equal(api.himeListEdge(evt(104)),false);
+  assert.equal(moves.length,3)
+});
+test('Fond animé · confirmation au singulier et copie indépendante pour les autres pistes',()=>{
+  const tracks=[{}],m={start:3.2,end:28.8},button={},notes=[];
+  const apply=use([part('$("motionAll").onclick =','$("coverCurrent").onclick =')],{
+    $:()=>button,project:{tracks},selected:()=>tracks[0],motionOf:()=>m,dirty(){},notify:t=>notes.push(t)
+  });
+  button.onclick();tracks.push({});button.onclick();
+  assert.deepEqual(notes,['Fond animé appliqué au morceau.','Fond animé appliqué aux 2 morceaux.']);
+  tracks[1].motionBg.start=0;assert.equal(tracks[0].motionBg.start,3.2);assert.equal(m.start,3.2)
+});
