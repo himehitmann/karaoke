@@ -679,13 +679,29 @@ for(const file of scripts){
       const gone=api.currentDisc();
       const hidden2=frame({...s,discOn:false,spinOn:false});
       const turn=diff(pixels(active),pixels(stopped)).count,hide=diff(pixels(hidden),pixels(stopped)).count;
-      if(turn<24||hide<200||gone||still?.angle||moving?.angle===0||diff(pixels(hidden),pixels(hidden2)).count>0){
+      if(turn<24||hide<200||gone||!still||still.angle||!moving?.angle||diff(pixels(hidden),pixels(hidden2)).count>0){
         failures.push({format,layout,turn,hide,moving,still,gone});
       }
       if(format==='wide')for(const [j,v] of [active,stopped,hidden].entries())sheet.add(i*3+j,layout+' · '+['rotation','fixe','masqué'][j],v);
     }
     sheet.save();
     assert.deepEqual(failures,[]);
+  });
+  test(scenario+' · signature sur le cristal et rotation indépendante du mouvement de fond',()=>{
+    for(const layout of discs)for(const discStyle of ["auto","crystal"]){
+      const params={layout,discStyle,discOn:true,spinOn:true,discSpeed:65,signOn:true,signText:'Lumière',signPos:'disc',signStyle:'plain',motion:false};
+      frame(params,1.12);
+      const spot=api.currentDisc();
+      assert.equal(spot?.signed,true,layout+' / '+discStyle);
+      assert.ok(Math.abs(spot.angle-1.1648)<1e-6,layout);
+      frame({...params,motion:true,spinOn:false},1.12);
+      assert.equal(api.currentDisc().angle,0);
+    }
+    const cinema={layout:'cinema-disc',transition:'sleeve',discOn:true};
+    frame(cinema,1);
+    const x=api.currentDisc().x;
+    frame(cinema,2.38);
+    assert.ok(api.currentDisc().x>x,'Sortie progressive du disque cinéma')
   });
   test(scenario+' · transitions, accès direct et image reproductible',()=>{
     for(const transition of ['fade','sleeve']){

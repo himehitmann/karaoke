@@ -556,8 +556,8 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 <div class="toolrow"><button id="pickLyrics" class="btn small"><i data-i="upload"></i>Importer des paroles</button><button id="findLyrics" class="btn small tint" type="button"><i data-i="wave"></i>Trouver les paroles officielles</button><select id="language" aria-label="Langue des paroles"><option value="auto">Langue automatique</option><option value="fr">Français</option><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="es">Espagnol</option><option value="other">Autre langue</option></select></div><label class="switch-label online-switch"><input type="checkbox" id="onlineLyrics"><span class="switch"></span>À l’import, chercher les paroles officielles en ligne (seuls le titre, l’artiste et la durée sont envoyés à LRCLIB)</label><p id="syncStatus" role="status" class="hint"></p>
 <details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details></div>
 </div>
-<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Modèles vidéo</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement léger</label></div><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div><div hidden><label class="field" >Composition<select id="layout"><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold"><summary><span class="fold-title">Couleurs<small>Une teinte pour tout le modèle, accent, texte et fond</small></span></summary><div class="fold-body"><div class="two-fields tint-row"><label class="field" >Couleur du modèle<input type="color" id="tintColor"></label><label class="field" >Intensité du filtre couleur<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">La même couleur teinte l’image, le fond et le disque, quel que soit le modèle.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
-<details class="fold" id="discBox"><summary><span class="fold-title">Disque vinyle<small>Matière, couleur, vitesse et étiquette</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field">Style du disque<select id="discStyle"><option value="auto">Celui du modèle</option><option value="black">Noir classique</option><option value="color">Vinyle de couleur</option><option value="crystal">Transparent cristal</option><option value="marble">Marbré</option><option value="glitter">Pailleté</option><option value="gold">Métallique (doré par défaut)</option><option value="picture">Picture disc (pochette sur tout le disque)</option></select></label><label class="field" id="discColorField">Couleur du disque<input type="color" id="discColor"></label></div><label class="field">Vitesse de rotation<span class="inline-range"><input id="discSpeed" type="range" min="0" max="100" step="1"><output id="discSpeedValue" for="discSpeed"></output></span></label><div class="two-fields"><label class="field">Étiquette centrale<select id="discLabel"><option value="cover">Pochette du morceau</option><option value="color">Couleur du disque avec le titre</option></select></label><div class="toolrow"><button type="button" class="btn small" id="discReset">Disque d’origine</button></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div></div></details>
+<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Modèles vidéo</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div><div hidden><label class="field" >Composition<select id="layout"><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold"><summary><span class="fold-title">Couleurs<small>Une teinte pour tout le modèle, accent, texte et fond</small></span></summary><div class="fold-body"><div class="two-fields tint-row"><label class="field" >Couleur du modèle<input type="color" id="tintColor"></label><label class="field" >Intensité du filtre couleur<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">La même couleur teinte l’image, le fond et le disque, quel que soit le modèle.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
+<details class="fold" id="discBox"><summary><span class="fold-title">Disque vinyle<small id="discBoxState">Matière, vitesse et étiquette</small></span></summary><div class="fold-body"><label class="field">Affichage du vinyle<select id="styleRecord"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label><div class="two-fields"><label class="field">Style du disque<select id="discStyle"><option value="auto">Celui du modèle</option><option value="black">Noir classique</option><option value="color">Vinyle de couleur</option><option value="crystal">Transparent cristal</option><option value="marble">Marbré</option><option value="glitter">Pailleté</option><option value="gold">Métallique (doré par défaut)</option><option value="picture">Picture disc (pochette sur tout le disque)</option></select></label><label class="field" id="discColorField">Couleur du disque<input type="color" id="discColor"></label></div><label class="field">Vitesse de rotation<span class="inline-range"><input id="discSpeed" type="range" min="0" max="100" step="1"><output id="discSpeedValue" for="discSpeed"></output></span></label><div class="two-fields"><label class="field">Étiquette centrale<select id="discLabel"><option value="cover">Pochette du morceau</option><option value="color">Couleur du disque avec le titre</option></select></label><div class="toolrow"><button type="button" class="btn small" id="discReset">Disque d’origine</button></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div></div></details>
 <details class="fold"><summary><span class="fold-title">Texte du modèle<small>Police, taille, artiste et barre de lecture</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field" >Typographie<select id="font"><option value="serif">Éditoriale · Serif</option><option value="sans">Minimaliste · Sans serif</option><option value="mono">Studio · Monospace</option></select></label><label class="field" >Taille des paroles<span class="inline-range"><input id="textSize" type="range" min="65" max="150" step="5"><output id="textSizeValue" for="textSize"></output></span></label></div><div id="templateDetails"><div class="two-fields"><label class="field" >Artiste par défaut<input id="templateArtist" type="text" maxlength="120" placeholder="Si le morceau n’en indique pas"></label><label class="field" >Texte secondaire<input id="templateTagline" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="toolrow"><label class="switch-label" id="meterField"><input id="showTemplateMeter" type="checkbox"><span class="switch"></span>Spectre audio</label><label class="switch-label" ><input id="showTemplateProgress" type="checkbox"><span class="switch"></span>Barre de lecture</label></div></div></div></details>
 <details class="fold"><summary><span class="fold-title">Fond · image, vidéo ou GIF<small>Pochette, fond animé, flou, grain et voile</small></span></summary><div class="fold-body"><div class="toolrow"><button id="coverCurrent" class="btn small"><i data-i="imagePlus"></i>Pochette du morceau</button><button id="backCurrent" class="btn small"><i data-i="image"></i>Fond du morceau</button><button id="clearArt" class="textbtn">Retirer ses images</button></div><div id="motionBox" class="motion-box"><h3 class="sub-label">Vidéo ou GIF en fond</h3><div class="toolrow"><button id="motionPick" class="btn small" type="button"><i data-i="image"></i>Choisir une vidéo ou un GIF</button><button id="motionAll" class="textbtn" type="button" hidden>Utiliser pour tous les morceaux</button><button id="motionClear" class="textbtn" type="button" hidden>Retirer le fond animé</button></div><p id="motionName" class="hint" role="status"></p><div id="motionTrim" hidden><div class="two-fields"><label class="field">Début de l’extrait<span class="inline-range"><input id="motionStart" type="range" min="0" max="10" step="0.05"><output id="motionStartValue" for="motionStart"></output></span></label><label class="field">Fin de l’extrait<span class="inline-range"><input id="motionEnd" type="range" min="0" max="10" step="0.05"><output id="motionEndValue" for="motionEnd"></output></span></label></div><label class="field">Durée<select id="motionMode"><option value="loop">Extrait en boucle sur tout le morceau</option><option value="stretch">Extrait étiré sur toute la durée du morceau</option></select></label></div><input id="motionFile" type="file" accept="video/*,image/gif,image/webp,image/apng,.gif,.mp4,.webm,.mov,.m4v,.mkv" hidden></div><h3 class="sub-label">Texture</h3><div class="three-fields"><label class="field" >Flou du fond<span class="inline-range"><input id="backBlur" type="range" min="0" max="28" step="1"><output id="backBlurValue" for="backBlur"></output></span></label><label class="field" >Grain argentique<span class="inline-range"><input id="backGrain" type="range" min="0" max="100" step="1"><output id="backGrainValue" for="backGrain"></output></span></label><label class="field" >Voile de couleur<span class="inline-range"><input id="backVeil" type="range" min="0" max="100" step="1"><output id="backVeilValue" for="backVeil"></output></span></label></div></div></details>
 <details class="fold"><summary><span class="fold-title">Particules et paillettes<small>Type, couleur libre, taille et éclat</small></span></summary><div class="fold-body"><div class="particle-settings"><label class="field">Effet de particules<select id="particleKind"><option value="none">Aucun effet</option><option value="sparkle">Paillettes scintillantes</option><option value="dust">Poussière lumineuse</option><option value="stars">Pluie d’étoiles filantes</option><option value="bokeh">Bokeh doux</option><option value="fireflies">Lucioles</option><option value="snow">Flocons</option><option value="petals">Pétales de sakura</option><option value="hearts">Cœurs brillants</option></select></label>
@@ -2463,7 +2463,7 @@ const themes = {
   mono: {label: "Graphite", swatch: "#d5d3d5", tint: "#37363b"}
 };
 const defaults = {
-  format: "wide", discOn:true, spinOn:true, pulseMode:"off", pulseAmount:4, capPlace:"auto",
+  format: "wide", discOn:true, spinOn:true, independentSpin:true, pulseMode:"off", pulseAmount:4, capPlace:"auto",
   customW: 1920,
   customH: 1080,
   layout: "sleeve-player",
@@ -2993,6 +2993,9 @@ async function loadStored() {
 
 function normalize(p) {
   const s = {...defaults, ...p.settings};
+  // Keep the old appearance on projects where background drift used to stop the disc.
+  if(p.settings?.independentSpin!==true && s.motion===false)s.spinOn=false;
+  s.independentSpin=true;
   s.voiceRefs=Array.isArray(s.voiceRefs) ? s.voiceRefs.filter(r=>r && typeof r.id==="string").map(r=>({id:r.id,sourceId:typeof r.sourceId==="string" ? r.sourceId : null,sourceName:String(r.sourceName||"").slice(0,200),start:Math.max(0,finite(r.start)),end:Math.max(0,finite(r.end)),example:!!r.example,name:String(r.name||"Référence").slice(0,100),source:optionalWebURL(r.source),credit:String(r.credit||"").slice(0,280)})) : [];
   if (!particleKinds.includes(s.particleKind)) s.particleKind = "none";
   // Keep the resolution chosen by the author, including pre-migration projects.
@@ -4060,7 +4063,7 @@ var drawMusicTemplate = (() => {
       back: (!placeholder && typeof motionFrame === "function" ? motionFrame(track, t) : null) || userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
-      angle: s.motion === false || s.spinOn===false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
+      angle: s.spinOn===false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
       reveal: clampTo(number(reveal, 1), 0, 1)
     };
   }
@@ -4296,7 +4299,11 @@ var drawMusicTemplate = (() => {
       const m = c.getTransform();
       discSpot = {x: m.a * cx + m.c * cy + m.e, y: m.b * cx + m.d * cy + m.f, r: r * Math.hypot(m.a, m.b), angle: d.angle};
     }
-    if (style === "crystal") return crystalDisc(c, d, cx, cy, r);
+    if (style === "crystal") {
+      crystalDisc(c, d, cx, cy, r);
+      if (typeof discSignature === "function") discSignature(c, d.s);
+      return;
+    }
     const m = typeof c.getTransform === "function" ? c.getTransform() : null, px = m ? Math.hypot(m.a, m.b) || 1 : 1;
     const tone = discTone(d, style), edge = clampTo(Math.ceil(2 * r * px / 8) * 8, 32, 3072);
     const key = ["disc", style, edge, p.night, p.accent, tone].join("/");
@@ -5043,7 +5050,7 @@ var drawMusicTemplate = (() => {
     const visible = crystal ? .62 : .44;
     const cx = (tall ? w * (crystal ? .04 : -.04) : r * (visible * 2 - 1) + h * .02) - r * .9 * (1 - d.reveal);
     const cy = tall ? h * .35 : square ? h * .43 : h * .5;
-    if(d.s.discOn!==false){if (crystal && discStyleOf(d.s, "crystal") === "crystal") crystalDisc(c, d, cx, cy, r); else blackDisc(c, d, cx, cy, r)}
+    if(d.s.discOn!==false){if (crystal && discStyleOf(d.s, "crystal") === "crystal") record(c, d, cx, cy, r, "crystal"); else blackDisc(c, d, cx, cy, r)}
     const textLeft = tall || d.s.discOn===false ? w * .08 : Math.max(cx + r + u * .05, w * .3), textRight = w - (tall ? w * .08 : u * .07);
     const head = tall ? h * .07 : h * .085;
     if (crystal) {
@@ -5835,7 +5842,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   } else if (!a.prev) {
     drawScene(c,canvas,a.now.track,t-a.now.start,s)
   } else {
-    const sleeve = s.discOn!==false && s.transition === "sleeve" && ["vinyl","sleeve-player","vinyl-airy","vinyl-crystal"].includes(s.layout);
+    const sleeve = s.discOn!==false && s.transition === "sleeve" && himeDiscLayout(s.layout);
     const mix = sleeve ? smoothStep((a.blend-.43)/.14) : a.blend;
     const outgoing = sleeve ? 1-smoothStep(a.blend/.43) : 1;
     const incoming = sleeve ? smoothStep((a.blend-.57)/.43) : 1;
@@ -6262,7 +6269,7 @@ function refreshVisualEditor() {
   $("templateBack").value=s.templateBack||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#fbfafc":themes[s.theme].tint);
   $("discColor").value=s.discColor||themes[s.theme].swatch;
   $("tintColor").value=s.tintColor||themes[s.theme].swatch;
-  $("discBox").hidden=!["vinyl","sleeve-player","cinema-disc","vinyl-airy","vinyl-crystal"].includes(s.layout);
+  $("discBox").hidden=!himeDiscLayout(s.layout);
   $("discColorField").hidden=s.discStyle==="picture";
   $("shakeControls").hidden=!s.shakeOn;
   const modern=[...templateLayouts,"caption-film"].includes(s.layout);
@@ -11897,7 +11904,11 @@ function himeRefresh(){
   himeControl("quickInfo").textContent=!tr?"Dépose tes sons pour commencer":!can?"Son à réassocier":clips.length?clips.length+" clip"+(clips.length>1?"s":"")+" · "+tr.title.slice(0,28):dims.join(" × ")+" px · "+s.fps+" i/s";
   himeControl("clipTotal").hidden=!clips.length;$("clipTotal").textContent=clips.length;
   himeControl("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute un morceau pour commencer";
-  himeControl("recordView").value=s.discOn===false?"hide":s.spinOn===false?"still":"spin";
+  const view=himeRecordView(s);
+  himeControl("recordView").value=view;
+  himeControl("styleRecord").value=view;
+  $("discSpeed").disabled=view==="hide"||s.spinOn===false;
+  $("discBoxState").textContent=({spin:"En rotation",still:"Immobile",hide:"Masqué"})[view]+" · matière, vitesse et étiquette";
   himeControl("capPlace").value=s.capPlace||"auto";
   himeControl("pulseMode").value=s.pulseMode||"off";$("pulseAmount").value=s.pulseAmount??4;
   himeControl("pulseValue").textContent=$("pulseAmount").value+" %";
@@ -11945,7 +11956,7 @@ function himeRefresh(){
     }
     list.append(row)
   }
-  if(!himePending)$("clipStatus").textContent=clips.length?"Le son des vidéos est coupé. Décoche pour retrouver le fond d’origine.":"Les clips sont facultatifs. Dépose-les aussi directement sur l’aperçu.";
+  if(!himePending)$("clipStatus").textContent=himeClipNote(tr);
   himeBeatStatus(tr)
 }
 function himeBeatStatus(tr){
@@ -12259,6 +12270,17 @@ function applyPresentation(s,mode) {
 function restorePresentation(s,{before,patch}){
   for(const key of Object.keys(before))if(s[key]===patch[key])s[key]=before[key]
 }
+function himeDiscLayout(layout){
+  return ["vinyl","sleeve-player","cinema-disc","vinyl-airy","vinyl-crystal"].includes(layout)
+}
+function himeRecordView(s){
+  if(!himeDiscLayout(s.layout)||s.discOn===false)return "hide";
+  return s.spinOn===false || Number(s.discSpeed)<=0 ? "still" : "spin"
+}
+function himeClipNote(track){
+  if(!himeClips(track).length)return "Les clips sont facultatifs. Dépose-les aussi directement sur l’aperçu.";
+  return himeHasEdit(track)?"Clips muets. Décoche pour retrouver le fond d’origine.":"Fond d’origine actif. Coche pour réutiliser les clips et tes coupes."
+}
 function himeStyleState(s) {
   for(const [id,mode] of [["buildList","list"],["buildSing","sing"],["quickBuild","short"]]){
     const preset=himePresets[mode];
@@ -12367,11 +12389,11 @@ function himeStudioUI(){
     delete project.settings.subBottom;delete project.settings.subRight;
     himeStyleState(project.settings);dirty();previewFrame()
   };
-  himeControl("recordView").onchange=e=>{
+  himeControl("styleRecord").onchange=himeControl("recordView").onchange=e=>{
     const s=project.settings;s.discOn=e.target.value!=="hide";s.spinOn=e.target.value==="spin";
     if(s.discOn){
-      if(!["sleeve-player","vinyl","vinyl-crystal","vinyl-airy","cinema-disc"].includes(s.layout))s.layout="sleeve-player";
-      if(s.spinOn){s.motion=true;if(!s.discSpeed)s.discSpeed=25}
+      if(!himeDiscLayout(s.layout))s.layout="sleeve-player";
+      if(s.spinOn&&!(s.discSpeed>0))s.discSpeed=25
     }
     dirty();updateUI()
   };

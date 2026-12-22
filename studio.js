@@ -102,7 +102,7 @@ const themes = {
   mono: {label: "Graphite", swatch: "#d5d3d5", tint: "#37363b"}
 };
 const defaults = {
-  format: "wide", discOn:true, spinOn:true, pulseMode:"off", pulseAmount:4, capPlace:"auto",
+  format: "wide", discOn:true, spinOn:true, independentSpin:true, pulseMode:"off", pulseAmount:4, capPlace:"auto",
   customW: 1920,
   customH: 1080,
   layout: "sleeve-player",
@@ -632,6 +632,9 @@ async function loadStored() {
 
 function normalize(p) {
   const s = {...defaults, ...p.settings};
+  // Keep the old appearance on projects where background drift used to stop the disc.
+  if(p.settings?.independentSpin!==true && s.motion===false)s.spinOn=false;
+  s.independentSpin=true;
   s.voiceRefs=Array.isArray(s.voiceRefs) ? s.voiceRefs.filter(r=>r && typeof r.id==="string").map(r=>({id:r.id,sourceId:typeof r.sourceId==="string" ? r.sourceId : null,sourceName:String(r.sourceName||"").slice(0,200),start:Math.max(0,finite(r.start)),end:Math.max(0,finite(r.end)),example:!!r.example,name:String(r.name||"Référence").slice(0,100),source:optionalWebURL(r.source),credit:String(r.credit||"").slice(0,280)})) : [];
   if (!particleKinds.includes(s.particleKind)) s.particleKind = "none";
   // Keep the resolution chosen by the author, including pre-migration projects.
@@ -1699,7 +1702,7 @@ var drawMusicTemplate = (() => {
       back: (!placeholder && typeof motionFrame === "function" ? motionFrame(track, t) : null) || userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
-      angle: s.motion === false || s.spinOn===false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
+      angle: s.spinOn===false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
       reveal: clampTo(number(reveal, 1), 0, 1)
     };
   }
@@ -1935,7 +1938,11 @@ var drawMusicTemplate = (() => {
       const m = c.getTransform();
       discSpot = {x: m.a * cx + m.c * cy + m.e, y: m.b * cx + m.d * cy + m.f, r: r * Math.hypot(m.a, m.b), angle: d.angle};
     }
-    if (style === "crystal") return crystalDisc(c, d, cx, cy, r);
+    if (style === "crystal") {
+      crystalDisc(c, d, cx, cy, r);
+      if (typeof discSignature === "function") discSignature(c, d.s);
+      return;
+    }
     const m = typeof c.getTransform === "function" ? c.getTransform() : null, px = m ? Math.hypot(m.a, m.b) || 1 : 1;
     const tone = discTone(d, style), edge = clampTo(Math.ceil(2 * r * px / 8) * 8, 32, 3072);
     const key = ["disc", style, edge, p.night, p.accent, tone].join("/");
@@ -2682,7 +2689,7 @@ var drawMusicTemplate = (() => {
     const visible = crystal ? .62 : .44;
     const cx = (tall ? w * (crystal ? .04 : -.04) : r * (visible * 2 - 1) + h * .02) - r * .9 * (1 - d.reveal);
     const cy = tall ? h * .35 : square ? h * .43 : h * .5;
-    if(d.s.discOn!==false){if (crystal && discStyleOf(d.s, "crystal") === "crystal") crystalDisc(c, d, cx, cy, r); else blackDisc(c, d, cx, cy, r)}
+    if(d.s.discOn!==false){if (crystal && discStyleOf(d.s, "crystal") === "crystal") record(c, d, cx, cy, r, "crystal"); else blackDisc(c, d, cx, cy, r)}
     const textLeft = tall || d.s.discOn===false ? w * .08 : Math.max(cx + r + u * .05, w * .3), textRight = w - (tall ? w * .08 : u * .07);
     const head = tall ? h * .07 : h * .085;
     if (crystal) {
@@ -3474,7 +3481,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   } else if (!a.prev) {
     drawScene(c,canvas,a.now.track,t-a.now.start,s)
   } else {
-    const sleeve = s.discOn!==false && s.transition === "sleeve" && ["vinyl","sleeve-player","vinyl-airy","vinyl-crystal"].includes(s.layout);
+    const sleeve = s.discOn!==false && s.transition === "sleeve" && himeDiscLayout(s.layout);
     const mix = sleeve ? smoothStep((a.blend-.43)/.14) : a.blend;
     const outgoing = sleeve ? 1-smoothStep(a.blend/.43) : 1;
     const incoming = sleeve ? smoothStep((a.blend-.57)/.43) : 1;
@@ -3901,7 +3908,7 @@ function refreshVisualEditor() {
   $("templateBack").value=s.templateBack||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#fbfafc":themes[s.theme].tint);
   $("discColor").value=s.discColor||themes[s.theme].swatch;
   $("tintColor").value=s.tintColor||themes[s.theme].swatch;
-  $("discBox").hidden=!["vinyl","sleeve-player","cinema-disc","vinyl-airy","vinyl-crystal"].includes(s.layout);
+  $("discBox").hidden=!himeDiscLayout(s.layout);
   $("discColorField").hidden=s.discStyle==="picture";
   $("shakeControls").hidden=!s.shakeOn;
   const modern=[...templateLayouts,"caption-film"].includes(s.layout);
@@ -9536,7 +9543,11 @@ function himeRefresh(){
   himeControl("quickInfo").textContent=!tr?"Dépose tes sons pour commencer":!can?"Son à réassocier":clips.length?clips.length+" clip"+(clips.length>1?"s":"")+" · "+tr.title.slice(0,28):dims.join(" × ")+" px · "+s.fps+" i/s";
   himeControl("clipTotal").hidden=!clips.length;$("clipTotal").textContent=clips.length;
   himeControl("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute un morceau pour commencer";
-  himeControl("recordView").value=s.discOn===false?"hide":s.spinOn===false?"still":"spin";
+  const view=himeRecordView(s);
+  himeControl("recordView").value=view;
+  himeControl("styleRecord").value=view;
+  $("discSpeed").disabled=view==="hide"||s.spinOn===false;
+  $("discBoxState").textContent=({spin:"En rotation",still:"Immobile",hide:"Masqué"})[view]+" · matière, vitesse et étiquette";
   himeControl("capPlace").value=s.capPlace||"auto";
   himeControl("pulseMode").value=s.pulseMode||"off";$("pulseAmount").value=s.pulseAmount??4;
   himeControl("pulseValue").textContent=$("pulseAmount").value+" %";
@@ -9584,7 +9595,7 @@ function himeRefresh(){
     }
     list.append(row)
   }
-  if(!himePending)$("clipStatus").textContent=clips.length?"Le son des vidéos est coupé. Décoche pour retrouver le fond d’origine.":"Les clips sont facultatifs. Dépose-les aussi directement sur l’aperçu.";
+  if(!himePending)$("clipStatus").textContent=himeClipNote(tr);
   himeBeatStatus(tr)
 }
 function himeBeatStatus(tr){
@@ -9898,6 +9909,17 @@ function applyPresentation(s,mode) {
 function restorePresentation(s,{before,patch}){
   for(const key of Object.keys(before))if(s[key]===patch[key])s[key]=before[key]
 }
+function himeDiscLayout(layout){
+  return ["vinyl","sleeve-player","cinema-disc","vinyl-airy","vinyl-crystal"].includes(layout)
+}
+function himeRecordView(s){
+  if(!himeDiscLayout(s.layout)||s.discOn===false)return "hide";
+  return s.spinOn===false || Number(s.discSpeed)<=0 ? "still" : "spin"
+}
+function himeClipNote(track){
+  if(!himeClips(track).length)return "Les clips sont facultatifs. Dépose-les aussi directement sur l’aperçu.";
+  return himeHasEdit(track)?"Clips muets. Décoche pour retrouver le fond d’origine.":"Fond d’origine actif. Coche pour réutiliser les clips et tes coupes."
+}
 function himeStyleState(s) {
   for(const [id,mode] of [["buildList","list"],["buildSing","sing"],["quickBuild","short"]]){
     const preset=himePresets[mode];
@@ -10006,11 +10028,11 @@ function himeStudioUI(){
     delete project.settings.subBottom;delete project.settings.subRight;
     himeStyleState(project.settings);dirty();previewFrame()
   };
-  himeControl("recordView").onchange=e=>{
+  himeControl("styleRecord").onchange=himeControl("recordView").onchange=e=>{
     const s=project.settings;s.discOn=e.target.value!=="hide";s.spinOn=e.target.value==="spin";
     if(s.discOn){
-      if(!["sleeve-player","vinyl","vinyl-crystal","vinyl-airy","cinema-disc"].includes(s.layout))s.layout="sleeve-player";
-      if(s.spinOn){s.motion=true;if(!s.discSpeed)s.discSpeed=25}
+      if(!himeDiscLayout(s.layout))s.layout="sleeve-player";
+      if(s.spinOn&&!(s.discSpeed>0))s.discSpeed=25
     }
     dirty();updateUI()
   };

@@ -91,7 +91,16 @@ test('Sauvegarde .hime, réouverture et contrôle des médias, titres, repères 
   assert.equal(result.p.settings.resolution,1080);
   assert.equal(result.p.tracks[0].cues[0].text,'Voilà');assert.equal(result.p.title,'Essai');
   assert.equal(await result.blobs.get('F').text(),'abcdef');
-  await assert.rejects(api.readProject(buf.slice(0,buf.size-1)),/incomplet/)
+  await assert.rejects(api.readProject(buf.slice(0,buf.size-1)),/incomplet/);
+  const p=result.p;
+  Object.assign(p.settings,{motion:false,spinOn:true});
+  delete p.settings.independentSpin;
+  const legacy=api.normalize(p);
+  assert.equal(legacy.settings.spinOn,false);
+  legacy.settings.spinOn=true;
+  const current=api.normalize(legacy);
+  assert.equal(current.settings.motion,false);
+  assert.equal(current.settings.spinOn,true)
 });
 test('Une demande d’export laisse le calage finir puis revérifie l’encodeur',async()=>{
   let calls=0; const syncQueue=new Map([['T',Date.now()]]);
@@ -144,4 +153,25 @@ test('L’annulation conserve son message et libère la sortie sans relancer la 
   await api.startExport();
   assert.ok(aborted);assert.equal(restarted,false);assert.equal(api.exporting,false);
   assert.match(ui.exportInfo.textContent,/annulé/);assert.equal(ui.startExport.disabled,false)
+});
+test('Le sélecteur reflète le modèle visible, la rotation et la vitesse nulle',()=>{
+  const {himeRecordView:view}=use([express]);
+  for(const layout of ['sleeve-player','vinyl','vinyl-airy','vinyl-crystal','cinema-disc']){
+    const s={layout,discOn:true,discSpeed:25,spinOn:true,motion:false};
+    assert.equal(view(s),'spin');
+    assert.equal(view({...s,discSpeed:0}),'still');
+    assert.equal(view({...s,spinOn:false}),'still');
+    assert.equal(view({...s,discOn:false}),'hide')
+  }
+  for(const layout of ['caption-film','stream-player','type','full','lyric-notebook'])
+    assert.equal(view({layout,discOn:true,spinOn:true}),'hide');
+});
+test('Le message du fond vidéo correspond à l’état de la case et au nombre de clips',()=>{
+  const {himeClipNote:note}=use([express]);
+  assert.match(note(null),/facultatifs/);
+  const tr={clips:[{id:'paysage'}]};
+  assert.match(note(tr),/muets/);
+  tr.clipsOn=false;
+  assert.match(note(tr),/Fond d’origine actif/);
+  assert.doesNotMatch(note(tr),/Décoche/)
 });
