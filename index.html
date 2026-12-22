@@ -6,7 +6,7 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="./studio.css?v=1e29b3eb2c94">
+<link rel="stylesheet" href="./studio.css?v=76a8de7327f6">
 </head>
 <body>
 <header class="topbar"><div class="topinner">
@@ -22,11 +22,17 @@
 <div class="project-meta"><span><i data-i="music"></i><span id="totalTracks">0 morceau</span></span><span class="meta-sep"></span><span><i data-i="clock"></i><span id="totalDuration">0:00</span></span></div>
 </section>
 <section id="quickBar" aria-label="Raccourcis de montage">
-  <button class="quick-primary" id="quickBuild" title="Créer un montage vertical pour le morceau sélectionné"><i data-i="wave"></i>Montage express</button>
+  <div class="presets" role="group" aria-label="Montage express de la playlist">
+    <button id="buildList" title="Playlist 16:9 avec vinyle et titres" aria-pressed="false"><i data-i="queue"></i><span>Playlist<small>Vinyle · 16:9</small></span></button>
+    <button id="buildSing" title="Karaoké 16:9 avec surlignage du chant" aria-pressed="false"><i data-i="lyrics"></i><span>Karaoké<small>Paroles · 16:9</small></span></button>
+    <button id="quickBuild" title="Montage express vertical sur les temps forts" aria-pressed="false"><i data-i="wave"></i><span>Clip vertical<small>Rythme · 9:16</small></span></button>
+  </div>
+  <div class="quick-tools">
   <button id="quickClips" aria-expanded="false" aria-controls="cutPanel"><i data-i="layers"></i>Clips et rythme <span id="clipTotal" hidden></span></button>
   <button id="quickLyrics"><i data-i="lyrics"></i>Paroles</button>
   <button id="quickDesc"><i data-i="queue"></i>Description</button>
-  <span id="quickInfo" role="status"></span>
+  </div>
+  <div class="quick-summary"><span id="quickInfo" role="status"></span><button id="revertStyle" hidden>Annuler le style</button></div>
 </section>
 <section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
   <div class="cut-title"><h2 id="cutHeading">Montage du morceau</h2><button class="iconbtn" id="closeCuts" aria-label="Fermer les réglages du montage"><i data-i="close"></i></button></div>
@@ -35,6 +41,7 @@
       <button id="clipDrop" class="cut-drop"><i data-i="layers"></i><strong>Dépose tes vidéos ou clique ici</strong><small>MP4, WebM, MOV · son des clips coupé</small></button>
       <input id="clipFiles" type="file" accept="video/*,.webm,.mov,.mp4" multiple hidden>
       <ol id="clipRows" aria-label="Ordre des clips"></ol>
+      <div class="cut-actions"><button class="textbtn" id="undoCuts" hidden>Annuler la dernière modification</button><button class="textbtn" id="cancelClips" hidden>Annuler l’import des clips</button></div>
       <p class="hint" id="clipStatus" role="status"></p>
       <label class="switch-label"><input type="checkbox" id="useClips"><span class="switch"></span>Utiliser ces clips comme fond</label>
     </div>
@@ -47,14 +54,38 @@
       <div class="cut-actions"><button class="btn small tint" id="scanBeat">Analyser le rythme</button><button class="textbtn" id="alignWords">Paroles et détection</button></div>
       <p class="hint" id="beatStatus" role="status"></p>
       <div class="cut-reel" id="cutReel" aria-label="Aller à un changement de plan"></div>
+      <div id="cutEdit" hidden>
+        <p id="cutDetails" class="hint" role="status"></p>
+        <div class="cut-actions">
+          <button class="btn small" id="prevCut" aria-label="Plan précédent">‹</button>
+          <button class="btn small" id="nextCut" aria-label="Plan suivant">›</button>
+          <button class="btn small tint" id="pinCut">Verrouiller ce plan</button>
+          <button class="textbtn" id="rollCuts">Varier les plans libres</button>
+          <button class="textbtn" id="markCut">Couper à la tête de lecture</button>
+          <button class="textbtn" id="clearCuts">Retirer les coupes manuelles</button>
+        </div>
+      </div>
+      <details class="cut-tempo"><summary>Ajuster le tempo et le décalage</summary>
+        <p class="hint">Les coupes et le zoom suivent le rythme du morceau. Laisse le tempo vide pour garder la détection. Un tempo saisi crée des pulsations régulières, même dans les silences.</p>
+        <div class="two-fields">
+          <label class="field">Tempo en BPM<input id="cutBpm" type="number" min="40" max="240" step=".1" placeholder="Automatique"></label>
+          <label class="field">Décalage en ms<input id="cutShift" type="number" min="-2000" max="2000" step="1" value="0"></label>
+        </div>
+        <div class="cut-actions"><button id="tapBpm" class="btn small">Taper le tempo</button><button id="applyBpm" class="btn small tint">Appliquer</button><button id="resetBpm" class="textbtn">Retour au rythme détecté</button></div>
+        <p id="tapStatus" class="hint" role="status"></p>
+      </details>
     </div>
     <div>
       <div class="two-fields"><label class="field">Disque<select id="recordView"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label>
       <label class="field">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label></div>
       <label class="switch-label"><input id="safeGuides" type="checkbox"><span class="switch"></span>Repères de cadrage dans l’aperçu</label>
+      <details class="guide-settings"><summary>Marges des sous-titres du film</summary>
+      <label class="field">Espace en bas <span class="inline-range"><input id="subBottom" type="range" min="6" max="35" step="1"><output id="subBottomOut" for="subBottom"></output></span></label>
+      <label class="field">Espace à droite <span class="inline-range"><input id="subRight" type="range" min="6" max="24" step="1"><output id="subRightOut" for="subRight"></output></span></label>
+      <button id="resetMargins" class="textbtn">Marges automatiques</button></details>
       <label class="switch-label"><input id="quickLookup" type="checkbox"><span class="switch"></span>Compléter les paroles avec LRCLIB</label>
-      <p class="hint">Le montage express passe la playlist en 9:16, avec sous-titres et zoom sur les impacts. Si tu coches LRCLIB, le titre, l’artiste et la durée du morceau sélectionné servent à la recherche.</p>
-      <div class="cut-actions"><button id="applyQuick" class="btn small accent">Créer le montage</button><button id="undoQuick" class="textbtn" hidden>Annuler le style express</button></div>
+      <p class="hint">Le clip vertical passe toute la playlist en 9:16. Les plans et leur cadence restent propres au morceau. Si tu coches LRCLIB, le titre, l’artiste et la durée du morceau sélectionné servent à la recherche.</p>
+      <div class="cut-actions"><button id="applyQuick" class="btn small accent">Créer le clip vertical</button><button id="undoQuick" class="textbtn" hidden>Annuler le style express</button></div>
     </div>
   </div>
 </section>
@@ -67,9 +98,9 @@
 <div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Sons + paroles · même nom</small></button></div>
 <button class="folderlink" id="pickAudioFolder"><i data-i="folderOpen"></i>Choisir un dossier de sons</button>
 <button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
-<div class="listhead"><h3>Ordre de lecture</h3><span id="trackCountDetail"></span></div>
+<p id="duplicateHint" class="hint" hidden></p><div class="listhead"><h3>Ordre de lecture</h3><span id="trackCountDetail"></span></div>
 <div id="tracks" class="media-list"></div>
-<div id="emptyTracks" class="empty"><i data-i="queue"></i><strong>La playlist est vide</strong><span>Ajoute un son pour commencer.</span><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button></div>
+<div id="emptyTracks" class="empty"><i data-i="queue"></i><strong>La playlist est vide</strong><span>Ajoute un son pour commencer.</span><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button><a class="textbtn" href="?essai=clip" target="_blank" rel="noopener">Ouvrir un clip déjà monté</a></div>
 </section>
 <section id="imagesPane" hidden>
 <h3 class="media-heading"><i data-i="image"></i>Images <span id="imageCount" class="counter">0</span></h3>
@@ -92,7 +123,7 @@
 <div id="customBox" class="custom-box" hidden><label>Largeur <input id="customW" type="number" min="64" max="4096" step="2" value="1920"></label><span>×</span><label>Hauteur <input id="customH" type="number" min="64" max="4096" step="2" value="1080"></label><span>px</span><button class="btn small" id="applySize">Appliquer</button></div>
 <div class="screen" id="screen"><canvas id="previewCanvas" width="1280" height="720" aria-label="Aperçu du montage vidéo"></canvas></div>
 <div class="scrubber"><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div><div class="transport"><div class="transport-buttons"><button id="prev" class="iconbtn" aria-label="Morceau précédent" title="Morceau précédent"><i data-i="prev"></i></button><button id="play" class="playbtn" aria-label="Lire la playlist" title="Lire la playlist"><i data-i="play"></i></button><button id="next" class="iconbtn" aria-label="Morceau suivant" title="Morceau suivant"><i data-i="next"></i></button></div><span class="time" id="playtime">0:00</span><span id="endtime" class="time muted">0:00</span><button class="iconbtn" id="mute" aria-label="Couper le son de l’aperçu" title="Couper le son de l’aperçu"><i data-i="volume"></i></button><button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button></div>
-<div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
+<div id="previewStatus"><span id="currentTrack"></span><span id="captionStatus"></span></div><div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
 </section>
 <section class="card inspector"><div class="edit-tabs" aria-label="Réglages du montage"><button data-panel="lyrics" aria-pressed="false"><i data-i="lyrics"></i>Paroles</button><button data-panel="style" aria-pressed="true"><i data-i="sliders"></i>Style &amp; mouvement</button><button data-panel="framing" aria-pressed="false"><i data-i="frame"></i>Cadrage</button><button data-panel="thumbnail" aria-pressed="false"><i data-i="image"></i>Miniature</button><button data-panel="signature" aria-pressed="false"><i data-i="pen"></i>Signature</button></div>
 <div class="edit-body" id="panel-lyrics" hidden>
@@ -151,7 +182,14 @@
 <div id="voiceTrackList"><div class="voice-section-head"><h3>Morceaux</h3><span id="voiceCount"></span></div>
 <label class="voice-all"><input id="voiceAll" type="checkbox">Tout sélectionner</label>
 <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div></div>
-<label class="field voice-mode">Transformation<select id="voiceMode"><optgroup label="Remplacer le chanteur par la voix importée"><option value="clone">IA sur cet appareil (recommandé)</option><option value="neural">Seed-VC en ligne · la plus fidèle (compte gratuit)</option></optgroup><optgroup label="Autres effets · le chanteur d’origine reste"><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Grave et chaleur · sans référence</option></optgroup></select></label><label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
+<label class="field voice-mode">Transformation<select id="voiceMode"><optgroup label="Remplacer le chanteur par la voix importée"><option value="clone">IA sur cet appareil (recommandé)</option><option value="neural">Seed-VC · en ligne sur Hugging Face</option><option value="external">Mixer une piste de chant déjà convertie</option></optgroup><optgroup label="Autres effets · le chanteur d’origine reste"><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Grave et chaleur · sans référence</option></optgroup></select></label><label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
+<section class="ref-box" id="voiceExternal" hidden>
+<label class="field">Le morceau sélectionné contient<select id="externalBase"><option value="mix">Voix et musique · isoler la voix d’origine</option><option value="backing">Instrumental seul · aucun modèle requis</option></select></label>
+<button id="externalPick" type="button" class="btn small"><i data-i="upload"></i>Importer le chant déjà converti</button>
+<input id="externalFile" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus" hidden>
+<p id="externalName" class="hint" role="status"></p>
+<p class="hint">Sélectionne un seul morceau. Importe le chant seul depuis le début du morceau, silences compris. Le studio garde la durée du morceau et complète par du silence ou coupe la fin. Le mix est enregistré dans ton projet. Pour le modifier plus tard, réimporte le chant.</p>
+</section>
 <section id="refBox" class="ref-box" hidden>
 <label class="field">Voix de référence<select id="refChoice"></select></label>
 <div class="toolrow"><button id="refPick" type="button" class="btn small"><i data-i="upload"></i>Importer un extrait de voix</button><button id="refFromTrack" type="button" class="textbtn">Utiliser un son de la playlist</button><button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button><button id="refExample" type="button" class="textbtn">Essayer la voix du narrateur</button><button id="removeRef" type="button" class="textbtn" hidden>Retirer</button></div>
@@ -170,7 +208,7 @@
 <details><summary>Chercher un extrait de personnage</summary><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
 <p id="refStatus" class="hint" role="status">Un extrait avec une seule voix bien audible donne un timbre plus fidèle.</p>
 <label class="field">Audio du morceau<select id="refMix"><option value="mix">Chant avec accompagnement · séparation automatique</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
-<label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · recommandé, on n’entend plus le chanteur d’origine</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
+<label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · atténuation renforcée</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
 <label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Ressemblance avec la voix importée <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="120"></label>
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
 <p id="refNetwork" class="hint"></p>
@@ -189,7 +227,19 @@
 <div class="voice-focus"><label for="voiceFocus">Partie à traiter</label><select id="voiceFocus"><option value="vocal">Voix du morceau · isolation automatique</option><option value="center">Centre stéréo</option><option value="full">Piste entière</option></select><p class="hint" id="voiceFocusHint"></p></div>
 </div><div class="voice-audition" id="voiceAuditionPanel">
 <div class="voice-audition-head"><label for="voiceListenTrack">Comparer sur un extrait</label><select id="voiceListenTrack" aria-label="Morceau à écouter"></select></div>
-<div class="toolrow"><button id="voiceListenDry" type="button" class="btn small"><i data-i="play"></i>Écouter l’original</button><button id="voiceListenWet" type="button" class="btn small tint"><i data-i="play"></i>Écouter l’effet</button></div>
+<div class="voice-trial">
+<label class="field" for="voiceStart">Début de l’essai (s)<input id="voiceStart" type="number" step=".1" min="0" placeholder="Auto" inputmode="decimal"></label>
+<label class="field" for="voiceLength">Durée<select id="voiceLength"><option value="4">4 secondes</option><option value="8" selected>8 secondes</option><option value="15">15 secondes</option></select></label>
+</div>
+<div id="voiceMixTools" hidden>
+<div class="voice-sliders">
+<label class="voice-slider" for="voiceGain"><span>Gain du chant <output id="voiceGainValue" for="voiceGain"></output></span><input id="voiceGain" type="range" min="-18" max="9" step=".5" value="0"></label>
+<label class="voice-slider" for="voiceDelay"><span>Décalage <output id="voiceDelayValue" for="voiceDelay"></output></span><input id="voiceDelay" type="range" min="-500" max="500" step="5" value="0"></label>
+</div>
+<div class="voice-mix-row"><span class="hint">Un décalage positif retarde le chant.</span><button type="button" class="textbtn" id="voiceMixDefault">Remettre à zéro</button></div>
+</div>
+<label class="voice-all"><input id="voiceMatch" type="checkbox" checked>Équilibrer le volume à l’écoute du mix</label>
+<div class="toolrow" id="voiceComparisons"><button type="button" class="btn small" id="voiceListenBand" hidden>Écouter l’instrumental</button><button type="button" class="btn small" id="voiceListenSolo" hidden>Écouter le chant seul</button><button id="voiceListenDry" type="button" class="btn small"><i data-i="play"></i>Écouter l’original</button><button id="voiceListenWet" type="button" class="btn small tint"><i data-i="play"></i>Écouter l’effet</button></div>
 </div>
 </fieldset>
 <div id="voiceProgress" hidden><label id="voiceProgressLabel" for="voiceProgressBar"></label><progress id="voiceProgressBar" value="0" max="1"></progress></div>
@@ -197,30 +247,48 @@
 <div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
 <details class="voice-reference"><summary>Utiliser la voix Deep de Cartesia</summary><p class="hint">Les timbres de l’atelier sont des effets locaux. Pour travailler avec la voix James de Cartesia, importe dans la médiathèque un fichier déjà converti avec leur outil.</p><div class="toolrow"><a href="https://www.cartesia.ai/voice-changer/deep" target="_blank" rel="noopener noreferrer">Ouvrir Deep chez Cartesia</a><button type="button" class="btn small" id="importCartesia"><i data-i="upload"></i>Importer mes rendus Cartesia</button></div></details>
 </div></div></dialog>
+<dialog id="trimClip" aria-labelledby="trimClipTitle"><div class="dialog-body">
+  <div class="dialog-head"><h2 id="trimClipTitle">Découper le clip</h2><button class="iconbtn" id="closeTrimClip" aria-label="Fermer le découpage"><i data-i="close"></i></button></div>
+  <p class="hint" id="trimName"></p>
+  <video id="trimPreview" muted playsinline controls preload="auto"></video>
+  <div class="two-fields">
+    <label class="field">Entrée (s)<input id="trimIn" type="number" min="0" step=".001"></label>
+    <label class="field">Sortie (s)<input id="trimOut" type="number" min="0" step=".001"></label>
+  </div>
+  <div class="cut-actions"><button class="btn small" id="setTrimIn">Entrée ici</button><button class="btn small" id="setTrimOut">Sortie ici</button><button class="textbtn" id="resetTrim">Clip entier</button></div>
+  <p class="hint">Le même extrait sera utilisé à chaque passage de ce clip. Les autres plans verrouillés gardent leur position.</p>
+  <div class="cut-actions"><button class="btn small" id="findScenes">Repérer les plans et les images noires</button></div>
+  <div id="sceneChoices" class="cut-reel" aria-label="Passages proposés"></div>
+  <p id="trimStatus" role="status" class="hint"></p>
+  <div class="dialog-actions"><button id="previewTrim" class="btn">Lire l’extrait</button><button class="btn accent" id="saveTrim">Garder cet extrait</button></div>
+</div></dialog>
 <dialog id="credits" aria-labelledby="creditsTitle"><div class="dialog-body">
 <div class="dialog-head"><h2 id="creditsTitle">Description et chapitres</h2><button class="iconbtn" id="closeCredits" aria-label="Fermer la description"><i data-i="close"></i></button></div>
-<div class="two-fields"><label class="field">Présentation<select id="creditsMode"><option value="youtube">YouTube · horodatages</option><option value="number">Liste numérotée</option><option value="plain">Titres et artistes</option></select></label>
+<div class="two-fields"><label class="field">Présentation<select id="creditsMode"><option value="youtube">YouTube · horodatages</option><option value="short">Description courte · Shorts</option><option value="number">Liste numérotée</option><option value="plain">Titres et artistes</option></select></label>
 <label class="field">Introduction<input id="creditsIntro" maxlength="400" placeholder="Nom de la playlist"></label></div>
+<label class="switch-label" id="clipsCreditRow"><input id="creditClips" type="checkbox"><span class="switch"></span>Inclure les noms des clips muets</label>
 <label class="field">Texte prêt à copier<textarea id="creditsText" rows="9" spellcheck="false"></textarea></label>
 <p class="hint" role="status" id="creditsHint"></p>
-<div class="cut-actions"><button class="btn accent" id="copyCredits">Copier le texte</button><button class="btn" id="saveCredits">Enregistrer .txt</button><button class="textbtn" id="saveSrt">Sous-titres .srt</button></div>
+<div class="cut-actions"><button class="textbtn" id="refreshCredits" hidden>Recalculer la liste</button><button class="btn accent" id="copyCredits">Copier le texte</button><button class="btn" id="saveCredits">Enregistrer .txt</button><button class="textbtn" id="saveSrt">Sous-titres .srt</button></div>
 </div></dialog>
 <dialog id="exportDialog"><div class="dialog-body"><div class="dialog-head"><span class="dialogicon"><i data-i="export"></i></span><button id="closeExport" class="iconbtn" aria-label="Fermer l’export"><i data-i="close"></i></button></div><h2>Exporter la vidéo</h2><p class="hint" id="exportSummary"></p>
 <div id="exportOptions"><div class="two-fields"><label class="field">Format de l’image<select id="exportFormat"></select></label><label class="field">Définition<select id="resolution"><option value="720">HD · 720p</option><option value="1080">Full HD · 1080p</option><option value="2160" selected>4K Ultra HD · 2160p</option></select></label></div>
 <div class="two-fields" id="exportCustom" hidden><label class="field">Largeur en pixels<input id="exportW" type="number" min="64" max="4096" step="2"></label><label class="field">Hauteur en pixels<input id="exportH" type="number" min="64" max="4096" step="2"></label></div>
 <div class="two-fields"><label class="field">Images par seconde<select id="fps"><option value="24">24 i/s</option><option value="30" selected>30 i/s</option><option value="60">60 i/s</option></select></label><label class="field">Qualité<select id="quality"><option value="high">Haute qualité</option><option value="max">Qualité maximale</option></select></label></div>
 <label class="field">Fichier vidéo<select id="container"><option value="mp4">MP4</option><option value="webm">WebM</option></select></label><label id="destinationField" class="field">Enregistrer dans<select id="destination"><option value="download">Téléchargements</option><option value="disk">Un fichier sur le disque</option></select></label></div>
-<button class="textbtn" id="exportCredits">Description YouTube et sous-titres</button><p class="notice" id="exportInfo" role="status"></p><div id="exportProgress" hidden><progress id="progressBar" max="1" value="0"></progress><p id="progressText" role="status"></p></div>
+<button class="textbtn" id="exportCredits">Description YouTube et sous-titres</button><p class="notice" id="exportInfo" role="status"></p>
+<label class="switch-label" id="skipWaitRow" hidden><input type="checkbox" id="skipWait"><span class="switch"></span>Exporter avec les repères actuels sans attendre le calage</label>
+<section id="checkResult" hidden><p id="checkStatus" role="status" class="hint"></p><video controls playsinline preload="metadata" id="checkVideo" hidden aria-label="Relire la vidéo exportée"></video></section><div id="exportProgress" hidden><progress id="progressBar" max="1" value="0"></progress><p id="progressText" role="status"></p></div>
 <div class="dialog-actions"><button class="btn" id="cancelExport" hidden>Annuler l’export</button><button class="btn accent" id="startExport"><i data-i="download"></i>Créer la vidéo</button><a id="videoDownload" class="btn accent" download hidden><i data-i="download"></i>Télécharger la vidéo</a></div>
 </div></dialog>
 <dialog id="projectDialog"><form id="projectForm" class="dialog-body"><h2 id="projectDialogTitle"></h2><p class="hint" id="projectDialogText"></p><input id="projectNameInput" class="fullinput" maxlength="120"><div class="dialog-actions"><button type="button" class="btn" id="projectCancel">Annuler</button><button class="btn accent" id="projectConfirm">Enregistrer</button></div></form></dialog>
 <dialog id="offlineDialog" aria-labelledby="offlineTitle"><div class="dialog-body"><div class="dialog-head"><h2 id="offlineTitle">Utiliser hors connexion</h2><button class="iconbtn" id="closeOffline" aria-label="Fermer"><i data-i="close"></i></button></div><h3>Dans ce navigateur</h3><p class="hint">Prépare le studio une fois avec une connexion. Tu pourras rouvrir cette adresse avec les modèles de voix et de paroles sur cet appareil.</p><button class="btn tint" type="button" id="offline"><i data-i="drive"></i><span data-offline-label>Préparer le hors connexion</span></button><p class="hint" id="offlineStatus" role="status"></p><h3>Dossier autonome</h3><p class="hint">Télécharge le studio complet pour l’ouvrir depuis un disque. Extrais le ZIP puis ouvre le lanceur Windows ou macOS. Sous Linux, lance python3 lancer.py.</p><div class="toolrow"><button id="downloadKit" type="button" class="btn"><i data-i="download"></i>Télécharger le ZIP complet</button><button type="button" id="kitCancel" class="textbtn" hidden>Annuler</button></div><p class="hint" id="kitStatus" role="status"></p></div></dialog>
 <dialog id="helpDialog"><div class="dialog-body"><div class="dialog-head"><h2>Utiliser le studio</h2><button class="iconbtn" id="closeHelp" aria-label="Fermer l’aide"><i data-i="close"></i></button></div>
-<p><a class="btn small" href="?essai=1" target="_blank" rel="noopener">Ouvrir un montage d’essai</a></p><ol class="guide"><li><strong>Compose la playlist.</strong> Ajoute plusieurs sons, ou un dossier entier. Déplace un morceau avec sa poignée, ses flèches ou son numéro de position.</li><li><strong>Associe les images.</strong> Choisis Pochettes ou Arrière-plans. Clique sur une image pour le morceau sélectionné, ou utilise « Associer dans l’ordre ». Dans Cadrage, déplace-la dans l’aperçu ou ajuste le zoom.</li><li><strong>Synchronise les paroles.</strong> Le studio écoute les mots à l’import et cale aussi les paroles que tu colles. Le modèle est inclus dans le dossier autonome. Tu peux aussi importer les paroles avec le son du même nom. Les fichiers horodatés gardent leurs repères.</li><li><strong>Change la voix.</strong> Dans Sons, ouvre Changer la voix. Importe ta référence, règle le début et la fin, puis choisis « Garder cet extrait ». Compare les voix à l’écoute avant d’appliquer la nouvelle aux morceaux sélectionnés.</li><li><strong>Choisis ton rendu.</strong> Active les paroles, le mouvement et ta signature selon tes envies. Le fondu mélange le son et l’image entre deux morceaux.</li><li><strong>Exporte.</strong> Choisis le cadrage et la qualité. Garde le studio ouvert jusqu’à la fin du calcul.</li></ol><p class="notice">Le montage est enregistré automatiquement sur cet appareil. Le menu Projet permet de conserver une copie avec les médias et de télécharger le dossier autonome avec son lanceur et tous les modèles.</p></div></dialog>
+<p><a class="btn small" href="?essai=1" target="_blank" rel="noopener">Paroles et voix</a> <a class="btn small" href="?essai=clip" target="_blank" rel="noopener">Montage avec quatre clips</a></p><ol class="guide"><li><strong>Choisis un style après le dépôt.</strong> Playlist, Karaoké ou Clip vertical modifient la présentation de toute la playlist. Annule le style pour retrouver tes réglages. Clique sur Clips et rythme pour monter les plans du morceau courant, et sur Description pour préparer les crédits.</li><li><strong>Compose la playlist.</strong> Ajoute plusieurs sons, ou un dossier entier. Déplace un morceau avec sa poignée, ses flèches ou son numéro de position.</li><li><strong>Associe les images.</strong> Choisis Pochettes ou Arrière-plans. Clique sur une image pour le morceau sélectionné, ou utilise « Associer dans l’ordre ». Dans Cadrage, déplace-la dans l’aperçu ou ajuste le zoom.</li><li><strong>Synchronise les paroles.</strong> Le studio écoute les mots à l’import et cale aussi les paroles que tu colles. Le modèle est inclus dans le dossier autonome. Tu peux aussi importer les paroles avec le son du même nom. Les fichiers horodatés gardent leurs repères.</li><li><strong>Change la voix.</strong> Dans Sons, ouvre Remplacer la voix. Importe ta référence, règle le début et la fin, puis choisis « Garder cet extrait ». Compare les voix à l’écoute avant d’appliquer la nouvelle aux morceaux sélectionnés.</li><li><strong>Choisis ton rendu.</strong> Active les paroles, le mouvement et ta signature selon tes envies. Le fondu mélange le son et l’image entre deux morceaux.</li><li><strong>Exporte.</strong> Choisis le cadrage et la qualité. Garde le studio ouvert jusqu’à la fin du calcul.</li></ol><p class="notice">Le montage est enregistré automatiquement sur cet appareil. Le menu Projet permet de conserver une copie avec les médias et de télécharger le dossier autonome avec son lanceur et tous les modèles.</p></div></dialog>
 
 
 
 
 
-<script src="./studio.js?v=87f084b4a2d4"></script>
+<script src="./studio.js?v=b3ddf3eedc74"></script>
 </body></html>

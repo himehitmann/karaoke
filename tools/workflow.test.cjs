@@ -1,0 +1,115 @@
+'use strict';
+// node --test tools/*.test.cjs (Node 22 or later)
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict'),test=require('node:test');
+const src=fs.readFileSync(path.join(__dirname,'..','studio.js'),'utf8');
+function part(a,b){
+  const first=src.indexOf(a),last=src.indexOf(b,first+a.length);
+  assert.ok(first>=0 && last>first,a+' / '+b);
+  return src.slice(first,last)
+}
+function use(blocks,more={}){
+  const ctx=vm.createContext({crypto:require('node:crypto').webcrypto,File,Blob,TextDecoder,TextEncoder,URLSearchParams,location:{search:''},setTimeout,clearTimeout,console,...more});
+  const code=[part('const clamp =','const tick ='),...blocks].join('\n;\n');
+  vm.runInContext(code,ctx);
+  return ctx
+}
+const config=part('const themes =','const artURL'),express=part('// EXPRESS-BEGIN','// EXPRESS-END'),
+ dims=part('function dimensions(','function cueIndex(');
+test('Trois styles en une action, retour sans supprimer une retouche',()=>{
+  const api=use([config,dims,express]);
+  for(const [id,format] of [['short','1080,1920'],['list','1920,1080'],['sing','1920,1080']]){
+    const s={format:'portrait',lyricsOn:true,textSize:80};
+    const undo=api.applyPresentation(s,id);
+    assert.equal(String(api.dimensions(s)),format);
+    assert.equal(s.lyricsOn,id!=='list');
+    s.textSize=117;
+    api.restorePresentation(s,undo);
+    assert.equal(s.textSize,117);assert.equal(s.format,'portrait');assert.ok(s.lyricsOn)
+  }
+});
+test('Les marges sont bornées et les contrôles reviennent à leurs valeurs automatiques',()=>{
+  const api=use([express]);
+  assert.equal(api.himeBounds({},true).bottom,23);
+  assert.equal(api.himeBounds({},false).right,6);
+  assert.equal(api.himeBounds({subRight:36},true).right,24);
+  assert.equal(api.himeBounds({subBottom:-10},false).bottom,6);
+  assert.equal(api.himeBounds({subRight:12},true).right,12)
+});
+test('Trois titres, les deux fondus et la description courte réordonnée',()=>{
+  const api=use([dims,express]);
+  const tracks=[60,75,45].map((duration,i)=>({duration,title:['A','B','C'][i],artist:'H'}));
+  const make=()=>api.makeTimeline(tracks,{transition:'fade',fade:5});
+  const seq=make();
+  assert.equal(seq.duration,170);
+  assert.equal(api.himeDescription(seq,'youtube','').text,'Chapitres\n\n00:00 H — A\n00:55 H — B\n02:05 H — C');
+  tracks.unshift(tracks.pop());
+  assert.equal(api.himeDescription(make(),'youtube','').text,'Chapitres\n\n00:00 H — C\n00:40 H — A\n01:35 H — B');
+  assert.equal(api.himeDescription(make(),'short','Concert').text,'Concert\nH — C  /  H — A  /  H — B');
+  tracks[0].clips=[{name:'a.mov'},{name:'b.mp4'}];tracks[2].clips=[{name:'c.mp4'}];tracks[2].clipsOn=false;
+  assert.equal(api.himeClipCredits(make()).join(' / '),'1. a.mov / 1. b.mp4')
+});
+test('Un fichier homonyme de taille différente ne déclenche pas l’alerte',()=>{
+  const a=use([part('function himeRepeats','function drawMediaList')]);
+  const tracks=[1,2,3].map(id=>({fileName:'Titre.wav',id,fileId:id,duration:12.123}));
+  const flags=a.himeRepeats(tracks,new Map([[1,{size:800}],[2,{size:809}],[3,{size:800}]]));
+  assert.deepEqual([...flags],[1,3]);assert.equal(tracks.length,3)
+});
+test('Import de dix fichiers, quatre décodages concurrents, un échec et deux pistes longues',async()=>{
+  const input=Array.from({length:10},(_,i)=>new File([String(i)],(i===7?1:i)+'.wav',{type:'audio/wav'}));
+  const noop=()=>{},ui={},files=new Map(),project={tracks:[],pendingLyrics:[]};
+  const api=use([part('function trackRecord','function makeWavDemo'),part('async function importBatch','let dragged =')],{
+    project,files,dirtyBlobs:new Set(),exporting:false,importing:false,acceptsFile:()=>true,lyricPattern:/\.txt$/,
+    $:id=>ui[id]??={},readMedia:async f=>{let i=input.indexOf(f);await new Promise(r=>setTimeout(r,10-i));if(i===3)throw Error();return i>7?1850:30},
+    decodeBlob:async()=>{throw Error()},dirty:noop,updateUI:noop,queueProjectLyrics:noop,matchLyricFiles:async()=>0,
+    rebuildTimeline:noop,tick:()=>{if(project.tracks.length===3)project.tracks.reverse()}
+  });
+  assert.equal(await api.importBatch(input,'audio'),9);
+  assert.deepEqual(project.tracks.map(t=>input.indexOf(files.get(t.fileId))),[2,1,0,4,5,6,7,8,9]);
+  assert.equal(project.tracks[8].duration,1850);assert.match(ui.importStatus.textContent,/3\.wav/)
+});
+test('Une sauvegarde interrompue libère les seuls fragments provisoires et préserve le précédent projet',async()=>{
+  const deleted=[],stored=new Set(['sain','nouveau/0','nouveau/1']);
+  const media={delete:k=>{deleted.push(k);stored.delete(k)}};
+  let message='';
+  const api=use([part('function deepCopy','function makeWavDemo'),part('function flushSave()','async function loadStored()')],{
+    saveTimer:0,queuedVersion:0,saveVersion:1,project:{},dirtyBlobs:new Set(['A','B']),files:new Map([['A',1],['B',2]]),
+    neededIds:()=>['A','B'],saveQueue:Promise.resolve(),clearMediaOnSave:false,
+    dbOpen:Promise.resolve({transaction:()=>({objectStore:()=>media})}),txDone:async()=>{},
+    stageMedia:async(_,f)=>{if(f===2)throw Error('QuotaExceededError');return {prefix:'nouveau/',count:2}},
+    discardParts:(store,r)=>{for(let i=0;i<r.count;i++)store.delete(r.prefix+i)},storageLabel:v=>{message=v}
+  });
+  await api.flushSave();assert.equal(api.queuedVersion,-1);assert.equal(deleted.length,2);
+  assert.deepEqual([...stored],['sain']);assert.equal(api.dirtyBlobs.size,2);assert.match(message,/sauvegarde/)
+});
+test('Sauvegarde .hime, réouverture et contrôle des médias, titres, repères et définition',async()=>{
+  const api=use([config,express,part('const studioLayouts=','function drawFilmForeground('),part('function normalize(p)','function downloadBlob('),
+    part('function neededIds(','function releaseUnusedMedia('),part('async function readProject(','// Positions use playlist time'),
+    'Object.assign(project,{title:"Essai",selected:"1",savedAt:1,tracks:[{id:"1",title:"Épreuve",duration:20,fileId:"F",lyrics:"Voilà",cues:[{text:"Voilà",t:1}]}]});project.settings.resolution=1080;delete project.settings.uhdDefault;files.set("F",new File(["abcdef"],"Exemple.mp3"));'],
+    {particleKinds:['none'],particleColors:{},cleanMotion:()=>null,validMotionPoints:()=>[]});
+  const buf=api.projectBlob(),result=await api.readProject(buf);
+  assert.equal(result.p.settings.resolution,1080);
+  assert.equal(result.p.tracks[0].cues[0].text,'Voilà');assert.equal(result.p.title,'Essai');
+  assert.equal(await result.blobs.get('F').text(),'abcdef');
+  await assert.rejects(api.readProject(buf.slice(0,buf.size-1)),/incomplet/)
+});
+test('Une demande d’export laisse le calage finir puis revérifie l’encodeur',async()=>{
+  let calls=0; const syncQueue=new Map([['T',Date.now()]]);
+  const api=use([part('function nextSync()','// Give the foreground')],{
+    syncQueue,syncTimer:0,activeSync:null,exporting:false,project:{selected:'T',tracks:[{id:'T',fileId:'A',lyrics:'ligne'}]},
+    files:new Map([['A',1]]),$:id=>({open:id==='exportDialog',hidden:false}),probeExport:()=>calls++,
+    alignTrack:()=>api.nextSync()
+  });
+  api.nextSync(); await new Promise(r=>setTimeout(r,30));
+  assert.equal(syncQueue.size,0);assert.equal(calls,1)
+});
+test('Fichier final relu et contrôlé, durée tronquée, taille incohérente et fichier vide signalés',async()=>{
+  const api=use([part('function himeVideoReview','function resetReview()')]);
+  const p={width:720,height:1280,mode:'fast',fps:30},f={size:55221},v={videoWidth:720,videoHeight:1280,duration:15.998};
+  assert.ok(api.himeVideoReview(v,f,p,16).ok);
+  for(const change of [{duration:14},{duration:Infinity},{videoWidth:800}])assert.equal(api.himeVideoReview({...v,...change},f,p,16).ok,false);
+  assert.equal(api.himeVideoReview(v,{size:0},p,16).ok,false);
+  const target=new EventTarget();
+  await api.himeVideoWait(target,'loadeddata',()=>target.dispatchEvent(new Event('loadeddata')));
+  await assert.rejects(api.himeVideoWait(target,'seeked',()=>target.dispatchEvent(new Event('error'))),/impossible/)
+});

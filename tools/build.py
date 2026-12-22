@@ -7,6 +7,7 @@
 
 Run from anywhere:  python3 tools/build.py
 """
+import argparse
 import hashlib
 import json
 import pathlib
@@ -48,13 +49,29 @@ def single_file():
     (ROOT / "Hime-Lyrics-Studio.html").write_text(page, encoding="utf-8")
 
 
-def manifest():
+def manifest(reuse_models=False):
     previous = json.loads(text("offline-assets.json"))
     sw = text("sw.js")
+    if reuse_models:
+        expected = hashlib.sha256((ROOT / "offline-assets.json").read_bytes()).hexdigest()
+        if 'const RELEASE = "' + expected + '";' not in sw:
+            raise SystemExit("Previous release and offline inventory do not match")
     sw = re.sub(r'const RELEASE = "[^"]*";', PLACEHOLDER, sw, count=1)
     files = []
+    if not any(item["path"] == "exemples/Les-heures-bleues.hime" for item in previous["files"]):
+        previous["files"].append({"path": "exemples/Les-heures-bleues.hime", "mime": "application/octet-stream"})
     for entry in previous["files"]:
         path = ROOT / entry["path"]
+        # Only for a sparse checkout at the exact same model revision. Runtime
+        # verification still checks every model against the complete inventory.
+        if reuse_models and not path.exists() and re.fullmatch(
+            r"(?:voice-model/(?:vocals|converter)\.onnx\.\d+|recognition/ort-wasm-simd-threaded\.jsep\.wasm|"
+            r"recognition/models/Xenova/whisper-base/(?:tokenizer\.json|onnx/(?:encoder_model|decoder_model_merged)_quantized\.onnx\.\d+))",
+            entry["path"],
+        ):
+            print("Keeping pinned model", entry["path"])
+            files.append(entry)
+            continue
         data = path.read_bytes()
         files.append({**entry, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
     inventory = {
@@ -71,5 +88,9 @@ def manifest():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reuse-models", action="store_true",
+                        help="Use pinned sizes and hashes for absent, unchanged model binaries only.")
+    args = parser.parse_args()
     single_file()
-    print("offline release", manifest())
+    print("offline release", manifest(args.reuse_models))
