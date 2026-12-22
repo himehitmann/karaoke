@@ -4081,8 +4081,47 @@ async function matchLyricFiles(attachments) {
   return used.size
 }
 
+// Some mobile shares and browser downloads have neither a suffix nor a MIME
+// type. Read a bounded header locally. The decoder still validates the media.
+function himeHeaderType(data) {
+  const b=new Uint8Array(data);
+  const at=(i,text)=>[...text].every((c,j)=>b[i+j]===c.charCodeAt(0));
+  if(at(0,"\x89PNG\r\n\x1a\n"))return "image/png";
+  if(at(0,"\xff\xd8\xff"))return "image/jpeg";
+  if(at(0,"GIF87a")||at(0,"GIF89a"))return "image/gif";
+  if(at(0,"RIFF")){
+    if(at(8,"WEBP"))return "image/webp";
+    if(at(8,"WAVE"))return "audio/wav";
+  }
+  if(at(0,"fLaC"))return "audio/flac";
+  if(at(0,"ID3")&&b.length>=10&&b[3]>=2&&b[3]<=4)return "audio/mpeg";
+  if(at(0,"OggS")&&(at(28,"OpusHead")||at(29,"vorbis")))return "audio/ogg";
+  if(at(4,"ftyp")){
+    if(at(8,"avif")||at(8,"avis"))return "image/avif";
+    if(at(8,"M4A "))return "audio/mp4";
+    if(at(8,"qt  "))return "video/quicktime";
+    if(at(8,"iso")||at(8,"mp4")||at(8,"M4V ")||at(8,"avc1"))return "video/mp4"
+  }
+  if(at(0,"\x1a\x45\xdf\xa3")&&String.fromCharCode(...b).includes("webm"))return "video/webm";
+  return ""
+}
+async function himeReadTypes(input,signal){
+  const files=Array.from(input);
+  for(let i=0;i<files.length;i+=8){
+    if(signal?.aborted)break;
+    await Promise.all(files.slice(i,i+8).map(async (file,j)=>{
+      if((file.type&&file.type!=="application/octet-stream")||/\.[A-Za-z0-9]{1,6}$/.test(file.name))return;
+      try{
+        const type=himeHeaderType(await file.slice(0,64).arrayBuffer());
+        if(type)files[i+j]=new File([file],file.name,{type,lastModified:file.lastModified})
+      }catch{} // An unreadable item must not discard the rest of the batch.
+    }))
+  }
+  return files
+}
+
 function acceptsFile(file, kind) {
-  return kind === "audio" ? (file.type.startsWith("audio/") || audioPattern.test(file.name)) : (file.type.startsWith("image/") || imagePattern.test(file.name))
+  return kind === "audio" ? (file.type.startsWith("audio/") || ["video/mp4","video/webm"].includes(file.type) || audioPattern.test(file.name)) : (file.type.startsWith("image/") || imagePattern.test(file.name))
 }
 
 async function directoryFiles(dt) {
@@ -4142,7 +4181,12 @@ let importChain = Promise.resolve();
 function queueImport(list, kind, category=$("imageKind").value, target=null) {
   const input = [...list];
   if (!input.length) return Promise.resolve();
-  importChain = importChain.then(() => importBatch(input, kind, category, target)).catch(e => {
+  const owner=project;
+  importChain = importChain.then(async() => {
+    if(project!==owner)return;
+    const typed=await himeReadTypes(input);
+    if(project===owner)return importBatch(typed,kind,category,target)
+  }).catch(e => {
     importing = false;
     notify("Import interrompu. " + e.message);
     updateUI()
@@ -8512,9 +8556,9 @@ function refreshMotionBox() {
   $("motionMode").value = m.mode;
 }
 $("motionPick").onclick = () => selected() ? $("motionFile").click() : notify("Ajoute d’abord un morceau.");
-nativeFile("motionFile", list => {
-  const tr = selected(), file = list[0];
-  if (!tr || !file) return;
+nativeFile("motionFile", async list => {
+  const tr=selected(), [file]=await himeReadTypes(list);
+  if (!tr || tr!==selected() || !file || exporting) return;
   const name = file.name || "", type = file.type || "";
   const kind = /^image\/(gif|webp|apng)$/.test(type) || /\.(gif|webp|apng)$/i.test(name) ? "gif" :
     type.startsWith("video/") || /\.(mp4|webm|mov|m4v|mkv)$/i.test(name) ? "video" : null;
@@ -9899,13 +9943,14 @@ async function himeAddClips(input){
   if(himePending || exporting)return;
   const tr=selected(),owner=project;
   if(!tr){notify("Dépose le morceau à utiliser avant tes clips.");return}
-  const filesIn=Array.from(input).filter(f=>f.type.startsWith("video/")||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
-  if(!filesIn.length){notify("Sélectionne une vidéo compatible avec ce navigateur.");return}
   himeClipImport=new AbortController();
   const {signal}=himeClipImport;
   himePending=true;stopPlay();himePanel();
   const staged=[],rejected=[];
   try{
+    const filesIn=(await himeReadTypes(input,signal)).filter(f=>f.type.startsWith("video/")||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
+    if(signal.aborted||project!==owner||!project.tracks.includes(tr))return;
+    if(!filesIn.length){notify("Sélectionne une vidéo compatible avec ce navigateur.");return}
     for(const [index,file] of filesIn.entries()){
       himeControl("clipStatus").textContent="Lecture des clips · "+(index+1)+" / "+filesIn.length;
       const clip={kind:"video",name:file.name,id:uid()};
@@ -10099,7 +10144,9 @@ function himeStudioUI(){
       if(!e.dataTransfer?.types.includes("Files"))return;
       e.preventDefault();e.stopPropagation();
       try{
-        const list=await directoryFiles(e.dataTransfer);
+        const owner=project;
+        const list=await himeReadTypes(await directoryFiles(e.dataTransfer));
+        if(project!==owner||exporting)return;
         const clips=[],songs=[],images=[];
         for(const f of list){
           if(f.type.startsWith("video/")||/\.(mov|mp4|webm|m4v|mkv)$/i.test(f.name))clips.push(f);

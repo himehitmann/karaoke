@@ -260,3 +260,39 @@ test('Sans OPFS, le plafond des petits téléchargements ne bloque pas une vidé
   await sink.reset();await sink.write(new Blob(['test']));
   assert.equal(await (await sink.finish()).blob.text(),'test')
 });
+test('Fichiers sans extension · un PNG, un WAV et un MP4 retrouvent leur type sans altérer leur nom ni leurs données',async()=>{
+  const api=use([part('function himeHeaderType','async function directoryFiles')]);
+  const headers=['89504e470d0a1a0a','524946462000000057415645','000000186674797069736f6d'];
+  const files=headers.map((hex,i)=>new File([Buffer.from(hex,'hex')],'essai-'+i,{type:i?'':'application/octet-stream',lastModified:35}));
+  const typed=await api.himeReadTypes(files);
+  for(const [i,t] of ['image/png','audio/wav','video/mp4'].entries()){
+    assert.equal(typed[i].type,t);
+    assert.equal(typed[i].name,files[i].name);
+    assert.equal(typed[i].lastModified,35);
+    assert.deepEqual(await typed[i].arrayBuffer(),await files[i].arrayBuffer());
+    assert.ok(api.acceptsFile(typed[i],i?'audio':'image'));
+  }
+});
+test('Identification locale · ordre conservé, formats inconnus ignorés et aucun accès aux fichiers déjà nommés',async()=>{
+  const api=use([part('function himeHeaderType','async function directoryFiles')]);
+  let reads=0;
+  const named={name:'chant.lrc',slice(){reads++;throw Error('refus')}};
+  const unreadable={name:'sans-nom',slice(){reads++;throw Error('refus')}};
+  const ignored=new File(['<html>texte</html>'],'inconnu');
+  const audio=new File(['fLaC1234'],'audio');
+  const typed=await api.himeReadTypes([named,unreadable,ignored,audio]);
+  assert.equal(typed[0],named);assert.equal(typed[1],unreadable);assert.equal(typed[2],ignored);
+  assert.equal(typed[3].type,'audio/flac');assert.equal(reads,1);
+  const ctrl=new AbortController();ctrl.abort();
+  assert.equal((await api.himeReadTypes([unreadable],ctrl.signal))[0],unreadable);
+  assert.equal(reads,1);
+});
+test('Un changement de projet pendant la reconnaissance des fichiers annule le lot en attente',async()=>{
+  let complete,loads=0;
+  const api=use([part('let importChain =','async function importBatch')],{
+    project:{},importBatch(){loads++},himeReadTypes:()=>new Promise(resolve=>{complete=resolve})
+  });
+  const queued=api.queueImport([new File(['test'],'son')],'audio','cover');
+  await new Promise(resolve=>setImmediate(resolve));
+  api.project={};complete([]);await queued;assert.equal(loads,0)
+});
