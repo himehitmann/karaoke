@@ -29,6 +29,11 @@ def text(name):
 
 def single_file():
     index, css, js = text("index.html"), text("studio.css"), text("studio.js")
+    for name in ("studio.css", "studio.js"):
+        version = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:12]
+        index = re.sub(r'\./' + re.escape(name) + r'(?:\?v=[0-9a-f]+)?(?=")', "./" + name + "?v=" + version, index)
+    (ROOT / "index.html").write_text(index, encoding="utf-8")
+    index = re.sub(r'(\./studio\.(?:js|css))\?v=[0-9a-f]+(?=")', r'\1', index)
     head, rest = index.split('<link rel="stylesheet" href="./studio.css">')
     body, tail = rest.split('<script src="./studio.js"></script>')
     scripts = ""
@@ -58,7 +63,7 @@ def manifest():
         "bytes": sum(f["bytes"] for f in files),
         "files": files,
     }
-    raw = json.dumps(inventory, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    raw = (json.dumps(inventory, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     (ROOT / "offline-assets.json").write_bytes(raw)
     release = hashlib.sha256(raw).hexdigest()
     (ROOT / "sw.js").write_text(sw.replace(PLACEHOLDER, 'const RELEASE = "%s";' % release, 1), encoding="utf-8")
