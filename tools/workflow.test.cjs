@@ -113,3 +113,21 @@ test('Fichier final relu et contrôlé, durée tronquée, taille incohérente et
   await api.himeVideoWait(target,'loadeddata',()=>target.dispatchEvent(new Event('loadeddata')));
   await assert.rejects(api.himeVideoWait(target,'seeked',()=>target.dispatchEvent(new Event('error'))),/impossible/)
 });
+test('Une variation évite de répéter le clip du plan verrouillé sur ses deux côtés',()=>{
+  const api=use([express]);
+  const clips=[0,1,2,3].map(id=>({id:String(id),duration:2.5}));
+  const cuts=[1,1,1,3].map((clip,t)=>({clip,t:t*2,duration:2,indexInClip:0}));
+  const out=api.himeOverlay(cuts,[{t:2,id:'1',length:2,source:.25}],clips);
+  assert.equal(out[1].clip,1);assert.equal(out[1].indexInClip,.25);
+  for(let i=1;i<out.length;i++)assert.notEqual(out[i-1].clip,out[i].clip);
+  const tiny=api.himeOverlay([{clip:0,duration:2,t:0},{clip:0,duration:2,t:2}],
+    [{t:2,id:'0',length:2,source:.2}],[clips[0],{id:'1',duration:.17}]);
+  assert.equal(tiny[0].clip,0)
+});
+test('Un décalage de 150 ms à 100 BPM ne produit pas de flash de 50 ms entre deux plans de 2,5 s',()=>{
+  const api=use([part('function himePulse(','// EXPRESS-BEGIN')]);
+  const map={origin:0,bpm:100,beats:Array.from({length:20},(_,i)=>({t:i*.6+.15,strong:true,strength:i%4?.8:1}))};
+  const shots=api.himeMakeCuts(map,12,[2.5,2.5,2.5,2.5],'4');
+  assert.ok(shots.every(s=>s.duration>.18));assert.equal(shots[1].t,1.275);
+  assert.equal(api.himePulse(map,.75,false,true),0);assert.ok(api.himePulse(map,.75,true)>.7);assert.equal(api.himePulse(map,.15,false,true),1)
+});

@@ -1053,7 +1053,7 @@ function spectrumAt(track,t) {
   return bins;
 }
 function usesRhythm(s) {
-  return ["all","strong"].includes(s.pulseMode) || lyricFxOn(s) || (s.barsOn && s.barsBeat > 0) || (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
+  return ["all","strong","major"].includes(s.pulseMode) || lyricFxOn(s) || (s.barsOn && s.barsBeat > 0) || (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
 }
 async function prepareRhythm(seq,s,signal) {
   if(!usesRhythm(s) && !seq.parts.some(p=>himeHasEdit(p.track))) return;
@@ -8100,8 +8100,10 @@ async function checkSavedVideo(file,plan,seq,url){
     status.classList.add("warn");status.textContent="Relecture à vérifier · "+e.message+". Contrôle la vidéo dans un lecteur externe."
   }finally{video.hidden=!(video.readyState>=2)}
 }
+let reviewObjectURL=null;
 function resetReview(){
   const v=$("checkVideo");v.pause();v.removeAttribute("src");v.load();
+  if(reviewObjectURL){URL.revokeObjectURL(reviewObjectURL);reviewObjectURL=null}
   v.hidden=true;$("checkResult").hidden=true
 }
 
@@ -8199,9 +8201,8 @@ async function startExport() {
       $("videoDownload").download = filename;
       $("videoDownload").hidden = false
     }
-    const reviewUrl=out.review?URL.createObjectURL(out.review):lastDownload?.url;
-    try{await checkSavedVideo(out.blob||out.review,p,seq,reviewUrl)}
-    finally{if(out.review && reviewUrl)URL.revokeObjectURL(reviewUrl)}
+    if(out.review)reviewObjectURL=URL.createObjectURL(out.review);
+    await checkSavedVideo(out.blob||out.review,p,seq,reviewObjectURL||lastDownload?.url)
     $("progressText").textContent = "Export terminé · " + p.width + " × " + p.height + " px · " + timeLabel(seq.duration);
   } catch (e) {
     if (sink && !finished) await sink.abort().catch(() => {});
@@ -9251,7 +9252,7 @@ function himeBeatMap(audioBuffer) {
 }
 
 // The same media time gives the same zoom after seeking and during export.
-function himePulse(map, time, strongOnly) {
+function himePulse(map, time, strongOnly, majorOnly=false) {
   const beats = map?.beats;
   if (!beats?.length) return 0;
   let lo = 0, hi = beats.length;
@@ -9264,6 +9265,7 @@ function himePulse(map, time, strongOnly) {
   for (let i = lo - 1; i >= 0; i--) {
     const b = beats[i], age = time - b.t;
     if (age >= .3) break;
+    if (majorOnly && (!b.strong || b.strength<.94))continue;
     if (!strongOnly || b.strong) level = Math.max(level, b.strength * (1 - age / .3) ** 3);
   }
   return level;
@@ -9312,7 +9314,11 @@ function himeMakeCuts(map, duration, clipDurations, mode, seed=0, manual=[]) {
     const end = markers[i];
     while (t < end) {
       const clip = clips[(cuts.length + seed) % clips.length], length = clipDurations[clip];
-      const next = Math.min(end, t + length);
+      let next = Math.min(end, t + length);
+      // A tiny remainder (e.g. 50 ms) would create an unintended flash.
+      // Split the interval evenly if both sources can cover their halves.
+      const following=clips[(cuts.length+seed+1)%clips.length],half=(end-t)*.5;
+      if(end-next>1e-8 && end-next<.18 && half>=.12 && half<=length && half<=clipDurations[following])next=t+half;
       if (next <= t) return cuts;
       const span = next - t;
       const indexInClip = offsets[clip] + span <= length ? offsets[clip] : 0;
@@ -9394,6 +9400,23 @@ function himeOverlay(base,locks,clips){
     }
   }
   for(;i<base.length;i++)out.push(base[i]);
+  // A fixed shot may now touch a free shot of the same source. Only reassign
+  // a free shot when another excerpt is long enough to keep both cut points.
+  if(clips.length>1){
+    const lengths=clips.map(clip=>{const w=himeWindow(clip);return w.end-w.start});
+    for(let j=0;j<out.length;j++){
+      const cut=out[j],prev=out[j-1],next=out[j+1];
+      if(cut.locked || (prev?.clip!==cut.clip && !(next?.locked && next.clip===cut.clip)))continue;
+      let fallback=-1;
+      for(let d=1;d<clips.length;d++){
+        const candidate=(cut.clip+d)%clips.length;
+        if(candidate===prev?.clip || lengths[candidate]+1e-7<cut.duration)continue;
+        if(candidate!==next?.clip){fallback=candidate;break}
+        if(!next.locked)fallback=candidate
+      }
+      if(fallback>=0)out[j]={...cut,clip:fallback,indexInClip:0}
+    }
+  }
   return out
 }
 function himePlan(track){
@@ -9423,8 +9446,8 @@ function himeSource(track,t){
   return {...video,start,end,sourceTime:clamp(start+cut.indexInClip+(t-cut.t),start,end-.001)}
 }
 function himeZoom(track,t,s){
-  if(!["strong","all"].includes(s.pulseMode))return 1;
-  return 1+clamp(finite(s.pulseAmount,4),0,12)*.01*himePulse(himeGrid(track,rhythmFor(track)?.map),t,s.pulseMode==="strong")
+  if(!["strong","all","major"].includes(s.pulseMode))return 1;
+  return 1+clamp(finite(s.pulseAmount,4),0,12)*.01*himePulse(himeGrid(track,rhythmFor(track)?.map),t,s.pulseMode==="strong",s.pulseMode==="major")
 }
 function himeCaptionPage(c,tr,win,t,s,w,h,px) {
   const vertical=h>w*1.1,{bottom,right}=himeBounds(s,vertical);
@@ -9574,7 +9597,7 @@ function himeBeatStatus(tr){
   const current=himeFindCut(cuts,himeCursor.get(tr)??0),i=cuts.indexOf(current);
   const start=Math.max(0,i-24);
   for(const c of cuts.slice(start,start+50)){
-    const b=el("button","",(c.locked?"Fixé · ":"")+himeStamp(c.t)+" · "+(c.clip+1));b.title=tr.clips[c.clip].name+" · "+c.t.toFixed(2)+" s";
+    const b=el("button","",(c.locked?"Fixé · ":"")+himeStamp(c.t)+((Math.round(c.t*1000)%1000)?","+String(Math.floor(c.t*1000+.00001)%1000).padStart(3,"0"):"")+" · "+(c.clip+1));b.title=tr.clips[c.clip].name+" · "+c.t.toFixed(2)+" s";
     b.setAttribute("aria-pressed",String(c===current));
     b.onclick=()=>himeSelectCut(tr,c,true);
     reel.append(b);
