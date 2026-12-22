@@ -479,7 +479,11 @@ async function averageEmbedding(parts) {
   const sum=new Float32Array(256);
   for(const part of parts){
     const tensor=await embedding(part);
-    try{const data=tensor.data;for(let i=0;i<256;i++)sum[i]+=data[i]/parts.length}finally{tensor.dispose()}
+    try{
+      const data=tensor.data;
+      if(data.length!==256 || !data.every(Number.isFinite))throw Error('Empreinte vocale invalide. Essaie un autre passage.');
+      for(let i=0;i<256;i++)sum[i]+=data[i]/parts.length
+    }finally{tensor.dispose()}
   }
   return new runtime.Tensor('float32',sum,[1,256,1])
 }
@@ -491,9 +495,74 @@ function medianPitch(samples,rate) {
 }
 async function embedding(samples) {
   const {data,frames}=voiceSpectrum(samples,true),spec=new runtime.Tensor('float32',data,[1,frames,binCount]);
-  const result=await encoder.run({spec});
-  try {return new runtime.Tensor('float32',new Float32Array(result.se.data),[1,256,1])}
-  finally{spec.dispose();result.se.dispose()}
+  let result;
+  try {
+    result=await encoder.run({spec});
+    return new runtime.Tensor('float32',new Float32Array(result.se.data),[1,256,1])
+  } finally {spec.dispose();result?.se?.dispose()}
+}
+// Pick a few different, mostly voiced excerpts rather than letting an opening
+// pause, an isolated shout or sustained background noise dominate the print.
+// This is a relative signal-quality heuristic, not speaker identification.
+function timbreSegments(samples,rate) {
+  const hop=Math.round(rate*.04), n=Math.ceil(samples.length/hop);
+  if(!n)throw Error('Extrait vocal vide.');
+  const pitch=vocalPitchTrack(samples,rate,hop), levels=new Float32Array(n), clipped=new Float32Array(n);
+  let peak=0;
+  for(let f=0;f<n;f++){
+    const from=f*hop,to=Math.min(samples.length,from+hop);
+    let sum=0;
+    for(let i=from;i<to;i++){
+      const v=samples[i];
+      if(!Number.isFinite(v))throw Error('Référence audio illisible.');
+      peak=Math.max(peak,Math.abs(v));if(Math.abs(v)>=.998)clipped[f]++;
+      sum+=v*v
+    }
+    levels[f]=Math.sqrt(sum/(to-from));clipped[f]/=(to-from)
+  }
+  if(peak<.00015)throw Error('Référence silencieuse. Choisis une autre sélection.');
+  const sorted=levels.slice().sort(), floor=Math.max(.0002,sorted[Math.floor(n*.92)]*.05);
+  const score=new Float32Array(n), windows=[];
+  for(let f=0;f<n;f++){
+    const active=levels[f]>floor;
+    score[f]=(active?(pitch[f] ? 1 : .22):-.28)-Math.min(2,clipped[f]*85)
+  }
+  // 3–5 seconds per embedding, at most four. The last window may overlap
+  // an earlier one, but never by more than one third of its duration.
+  const width=Math.min(n,Math.max(75,Math.min(125,Math.floor(n/Math.max(1,Math.floor(n/90))))));
+  for(let start=0;;start=Math.min(n-width,start+5)){
+    let total=0;
+    for(let f=start;f<start+width;f++)total+=score[f];
+    windows.push({start,rank:total/width});
+    if(start===n-width)break
+  }
+  windows.sort((a,b)=>b.rank-a.rank);
+  const chosen=[];
+  for(const w of windows){
+    if(chosen.length===4 || (chosen.length && w.rank<Math.max(.14,chosen[0].rank*.58)))break;
+    if(chosen.every(v=>Math.abs(v.start-w.start)>=width*.67))chosen.push(w)
+  }
+  return chosen.map(({start})=>{
+    let lo=start,hi=start+width;
+    while(lo<hi-1 && levels[lo]<floor)lo++;
+    while(hi>lo+1 && levels[hi-1]<floor)hi--;
+    if(hi-lo<Math.min(width,18)){lo=start;hi=start+width}
+    const part=samples.subarray(Math.max(start,lo-2)*hop,Math.min(start+width,hi+2)*hop);
+    let dc=0;for(let i=0;i<part.length;i++)dc+=part[i];
+    dc/=part.length;
+    let energy=0,top=0;
+    for(let i=0;i<part.length;i++){
+      const x=part[i]-dc;energy+=x*x;top=Math.max(top,Math.abs(x))
+    }
+    if(top<.00015)throw Error('Référence sans variation audible. Choisis un passage chanté.');
+    const gain=Math.min(6,.94/top,.085/Math.sqrt(energy/part.length));
+    return part.map(v=>(v-dc)*gain)
+  })
+}
+async function targetPrint(samples) {
+  const parts=timbreSegments(samples,modelRate);
+  announce('Empreinte de référence · '+parts.length+(parts.length===1?' passage':' passages'),.10);
+  return averageEmbedding(parts)
 }
 async function sourcePrint(source) {
   const windows=sourceWindows(source);
@@ -501,7 +570,7 @@ async function sourcePrint(source) {
 }
 async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
-  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await embedding(reference);
+  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await targetPrint(reference);
   let src;
   const core=280,overlap=6,context=22,total=Math.ceil(source.length/frameHop),out=new Float32Array(source.length);
   const shift=Number(options.shift)||0,strength=Math.max(.5,Math.min(1.8,Number(options.strength)||1));
@@ -573,7 +642,7 @@ self.onmessage=async({data})=>{
     }
     await loadModels(data.base);
     if(data.engine==='clone-profile'){
-      const tensor=await embedding(data.reference);
+      const tensor=await targetPrint(data.reference);
       try{
         const profile=new Float32Array(tensor.data);
         self.postMessage({type:'result',profile},[profile.buffer])

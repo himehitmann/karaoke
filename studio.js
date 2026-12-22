@@ -113,6 +113,7 @@ const defaults = {
   font: "serif",
   textSize: 100,
   lyricsOn: true,
+  cutFx:"none",grade:"raw",cutPower:75,calmCuts:false,filmTitles:true,
   lyricMotion: "scroll", fxAccent: "", fxInk: "", fxSize: 100, fxPlace: "center",
   barsOn: false, barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
   karaokeOn: false,
@@ -659,7 +660,8 @@ function normalize(p) {
   s.signSize = clamp(finite(s.signSize,100),50,200);
   for (const key of ["signX","signY","glowPower"]) s[key] = clamp(finite(s[key],defaults[key]),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
-  if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
+  himeStyleDefaults(s);
+  if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
   for (const key of ["fxAccent","fxInk"]) if (!/^#[0-9a-f]{6}$/i.test(s[key] || "")) s[key] = "";
   if (!/^#[0-9a-f]{6}$/i.test(s.barsColor || "")) s.barsColor = "#000000";
   if (!["center","low","high"].includes(s.fxPlace)) s.fxPlace = "center";
@@ -673,7 +675,7 @@ function normalize(p) {
   const tracks = p.tracks.map(t => ({
     ...t,
     motionBg: cleanMotion(t.motionBg),
-    clips:himeClips(t).filter(v=>v && typeof v.id==="string" && Number.isFinite(v.duration) && v.duration>=.12).map(v=>({id:v.id,kind:"video",name:String(v.name||"Vidéo").slice(0,255),duration:v.duration,...himeWindow(v)})),
+    clips:himeClips(t).filter(v=>v && typeof v.id==="string" && Number.isFinite(v.duration) && v.duration>=.12).map(v=>({id:v.id,kind:"video",name:String(v.name||"Vidéo").slice(0,255),duration:v.duration,...himeWindow(v),...himeSceneState(v)})),
     ...himeEditState(t),
     clipMode:himeCutMode(t),clipsOn:t.clipsOn!==false,
     motionPoints:validMotionPoints(t.motionPoints),
@@ -1422,7 +1424,7 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   const img=live ? liveBlur(live,s.backBlur) : deformImage(blurredPhoto(bg,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
   ctx.save();
   ctx.translate(sx,sy);
-  coverDraw(ctx,img,-margin,-margin,w+2*margin,h+2*margin,frame,drift ? .5+.10*Math.sin(clock/19):.5,drift ? .5+.065*Math.sin(clock/23):.5,zoom*himeZoom(track,t,s));
+  himeCutDraw(ctx,w,h,track,t,s,()=>coverDraw(ctx,img,-margin,-margin,w+2*margin,h+2*margin,frame,drift ? .5+.10*Math.sin(clock/19):.5,drift ? .5+.065*Math.sin(clock/23):.5,zoom*himeZoom(track,t,s)));
   ctx.restore();
 }
 
@@ -3121,7 +3123,7 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
 }
 // ---- Edit-style lyric animations: full-frame kinetic type over any layout ----
 // Each mode reads the line's word timings, so words land exactly when they are sung.
-const lyricFxModes = ["kinetic","negative","neon3d","pop","blur","glitch"];
+const lyricFxModes = ["kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep"];
 const fxStopWords = new Set(("a an the and or but of to in on at for with is are was be been am i im you he she it its we they me my your our their his her this that " +
   "so oh ah ooh yeah na la le les l un une des de du d et ou mais a à au aux en dans sur pour par avec est es suis je j tu il elle on nous vous ils elles " +
   "me m te t se s ma ta sa mon ton son mes tes ses ce c cet cette qui que qu quoi ne n pas plus y el los las lo una no").split(" "));
@@ -3205,6 +3207,62 @@ function fxRows(c, words, font, maxW, gap, upper) {
   return rows
 }
 
+// Time pagination by sung words, never by the length of the entire track.
+function fxPhrase(c,w,h,u,fx,s,col,track){
+  const {words,t,i}=fx,mode=s.lyricMotion;
+  const {bottom,right}=himeBounds(s,h>w*1.1);
+  const boxW=w*(.94-right/100),boxH=h*(.90-bottom/100);
+  const cx=w*.06+boxW/2,top=.10*h,lower=top+boxH;
+  const marker=mode==="marker",verse=mode==="verse",echo=mode==="echo",comic=mode==="comic";
+  const font=verse?fxSerif:marker?fxBold:fxHeavy;
+  const px=Math.min(u*(verse?.073:echo?.099:.078),boxH*.185,boxW*.17);
+  const rows=fxRows(c,words,font(px),boxW*.91,px*(marker?.40:.29),echo||comic);
+  const active=Math.max(0,words.findLastIndex(word=>word.t<=t));
+  const page=2*Math.floor(rows.findIndex(row=>row.items.some(it=>it.word===words[active]))/2);
+  const lines=rows.slice(page,page+2),lead=px*1.36;
+  const tr=himeTranslation(track,i),extra=tr?px*.9:0;
+  const height=lines.length*lead+extra;
+  const mid=s.fxPlace==="high"?top+height/2+boxH*.07:s.fxPlace==="low"?lower-height/2-boxH*.05:h*.48;
+  const y=clamp(mid,top+height/2,lower-height/2)-height/2+lead/2;
+  c.beginPath();c.rect(w*.06,top,boxW,boxH);c.clip();
+  const alpha=c.globalAlpha*fx.alpha,ink=col.ink,key=col.key;
+  const rgb=key.match(/[0-9a-f]{2}/ig)?.map(q=>parseInt(q,16));
+  const contrast=rgb && rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>152?"#120e20":"#ffffff";
+  for(const [j,row] of lines.entries()){
+    c.save();c.translate(cx,y+lead*j);const k=Math.min(1,boxW*.91/Math.max(1,row.width));c.scale(k,k);
+    if(comic && !s.calmCuts)c.rotate((j%2?1:-1)*.025);
+    for(const {text,word,x,w:ww} of row.items){
+      const on=word===words[active]&&t>=word.t&&t<word.e;
+      const accent=word.key && t>=word.t;
+      const p=fxEase((t-word.t)/.16),lift=s.calmCuts?0:1-p;
+      c.save();c.translate(x,on?-px*lift*.115:0);
+      if(echo && on && accent){c.translate(ww*.5,0);c.scale(1+lift*.065,1+lift*.14);c.translate(-ww*.5,0)}
+      c.globalAlpha=alpha*(word.t<=t?1:verse?.50:.72);
+      c.fillStyle=accent || (on && (verse||marker||mode==="sweep")) ? key : ink;
+      if(on && (marker||comic && accent)){
+        c.fillStyle=key;c.beginPath();c.roundRect(-px*.125,-px*.566,ww+px*.25,px*1.08,marker?px*.21:0);
+        c.fill();c.fillStyle=contrast
+      }else if(echo && on && accent){
+        c.strokeStyle=key;c.lineWidth=px*.022;
+        c.save();c.globalAlpha*=.48;c.strokeText(text,0,px*(.11+.17*lift));c.restore()
+      }else if(verse && on){
+        c.fillRect(0,px*.52,ww*clamp((t-word.t)/Math.max(.001,word.e-word.t),0,1),px*.037)
+      }else if(mode==="sweep" && on){
+        c.fillStyle=ink;c.fillText(text,0,0);
+        c.beginPath();c.rect(-1,-px,1+ww*clamp((t-word.t)/Math.max(.001,word.e-word.t),0,1),px*2);c.clip();
+        c.fillStyle=key
+      }
+      if(!(on && (marker||comic && accent))){
+        c.shadowColor="#090615da";c.shadowBlur=px*.12;c.shadowOffsetY=px*.045;
+        c.strokeStyle="#100b1f91";c.lineWidth=px*(comic?.135:.057);c.strokeText(text,0,0)
+      }
+      c.fillText(text,0,0);c.restore()
+    }
+    c.restore()
+  }
+  if(tr){c.globalAlpha=alpha;himeTranslationDraw(c,track,i,s,cx,y+lead*(lines.length-.5)+extra*.5,boxW*.92,px*.53)}
+}
+
 function drawLyricFx(c, canvas, track, t, s, beat = 0) {
   if (!track?.cues?.length) return;
   const fx = fxState(track, t);
@@ -3222,6 +3280,7 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0) {
     else if (mode === "pop") fxPop(c, w, h, u, fx, s, col, beat);
     else if (mode === "blur") fxBlur(c, w, h, u, fx, s, col);
     else if (mode === "glitch") fxGlitch(c, w, h, u, fx, s, col, beat);
+    else fxPhrase(c,w,h,u,fx,s,col,track);
   } finally { c.restore() }
 }
 
@@ -3830,6 +3889,7 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   const family=s.font==="sans"?"DM Sans,Arial,sans-serif":s.font==="mono"?"IBM Plex Mono, monospace":"Instrument Serif, Georgia,serif";
   c.save();c.textAlign="center";c.textBaseline="middle";
   c.fillStyle=ink;c.shadowColor="rgba(0,0,0,.8)";c.shadowBlur=unit*.009;c.shadowOffsetY=unit*.002;
+  if(s.filmTitles!==false){
   const size=unit*.056;
   c.font="italic "+size+"px "+family;
   const top=Math.max(h*.072,size);
@@ -3838,14 +3898,16 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   c.font="500 "+unit*.024+"px DM Sans,Arial,sans-serif";
   const credit=[artist,s.templateTagline].filter(Boolean).join("  ·  ");
   if(credit) c.fillText(credit,w*.5,top+size*(titleRows.length+.02),w*.82);
+  }
   if(s.lyricsOn && tr.cues?.length && !placeholder) {
     const win=lyricWindow(tr,t),cue=win?.current;
     if(cue?.text && t<win.until) {
       const px=unit*.047*s.textSize/100;
       c.font="600 "+px+"px "+family;
-      const {lines,x,base,words,skip}=himeCaptionPage(c,tr,win,t,s,w,h,px);
+      const {lines,x,base,words,skip,translationY,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
       c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
       if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
+      if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68);
       lines.forEach((v,i)=>{c.strokeText(v,x,base+i*px*1.18);c.fillText(v,x,base+i*px*1.18);});
       if(s.karaokeOn){
         const cursor={n:skip},sung=karaokeColor(s);
@@ -4848,7 +4910,7 @@ function highlightSequence() {
 }
 
 function sungTokens(text) {
-  return String(text).toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"").replace(/['’′ʻ]/g,"")
+  return String(text).toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"").normalize("NFC").replace(/['’′ʻ]/g,"")
     .match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}]+|[\p{L}]/gu) || []
 }
 
@@ -4966,6 +5028,7 @@ function matchSpokenLines(lines, words, fallback, duration) {
   });
   count=matched.reduce((n,list)=>n+list.length,0);
   if (count/n<.29 || anchors.length<Math.min(lines.length,2) || (n<4 && count!==n)) return null;
+  const exactLines=new Set(anchors.filter(a=>a.exact).map(a=>a.line));
   const timeline=lines.map((_,k)=>finite(fallback[k]?.t,k*duration/lines.length));
   const times=[...timeline],ends=new Array(lines.length);
   const bounds=[{line:-1,t:0},...anchors,{line:lines.length,t:duration}];
@@ -4982,7 +5045,7 @@ function matchSpokenLines(lines, words, fallback, duration) {
     const t=times[k];
     const next=times[k+1] ?? duration, end=ends[k] ?? (Number.isFinite(fallback[k]?.e) ? t+fallback[k].e-timeline[k] : next);
     const capped=ends[k]==null ? Math.min(end,t+Math.max(1.25,lineWords[k]*.62)) : end;
-    return {text,t,e:clamp(capped+.06,t,next),estimated:ends[k]==null}
+    return {text,t,e:clamp(capped+.06,t,next),estimated:!exactLines.has(k)}
   });
   const wordCues=lines.map((text,line)=>{
     const tokens=sungTokens(text),pairs=matched[line].sort((a,b)=>a.index-b.index),out=new Array(tokens.length);
@@ -5006,7 +5069,7 @@ function matchSpokenLines(lines, words, fallback, duration) {
       last=word.e=clamp(word.e,word.t,cues[i].e)
     }
   }
-  return {cues,wordCues,matched:anchors.length,total:lines.length,coverage:count/n,known:anchors.filter(a=>a.exact).map(a=>a.line)}
+  return {cues,wordCues,matched:exactLines.size,total:lines.length,coverage:count/n,known:[...exactLines]}
 }
 
 // Group timestamped words into short, singable phrases; ignore silence and common
@@ -5046,14 +5109,29 @@ function transcribedLines(words,duration,pcm) {
 
 function combineVocalCues(guide,known,matches,speech,duration) {
   const fixed=new Set(known),cues=guide.map(c=>({...c})),usable=[];
+  const low=new Float64Array(cues.length),high=new Float64Array(cues.length);
+  for(let i=0,t=0;i<cues.length;i++){
+    low[i]=t;if(fixed.has(i))t=cues[i].t+.04
+  }
+  for(let i=cues.length-1,t=duration;i>=0;i--){
+    high[i]=t;if(fixed.has(i))t=cues[i].t
+  }
+  // A weak match cannot overrule the duration of a clearly heard phrase.
+  // Reject unsupported times instead of flattening them onto the next line.
   for(const match of matches){
-    const i=match.i;if(i<0||i>=cues.length||fixed.has(i))continue;
-    let lo=0,hi=duration;
-    for(let k=i-1;k>=0;k--)if(fixed.has(k)){lo=cues[k].t;break}
-    for(let k=i+1;k<cues.length;k++)if(fixed.has(k)){hi=cues[k].t;break}
-    const t=match.attack ? match.t : refineWordOnsets([[cues[i].text,match.t,match.firstEnd]],speech)[0][1];
-    if(!Number.isFinite(t)||t<lo-.08||t>hi-.08||match.e-t<.11)continue;
-    usable.push({i,t:clamp(t,lo,hi),e:clamp(match.e,t,duration),words:match.words,estimated:!!match.weak})
+    const i=match.i;
+    if(!Number.isInteger(i)||i<0||i>=cues.length||fixed.has(i)||match.weak||
+       !Number.isFinite(match.t)||!Number.isFinite(match.e)||match.t<0)continue;
+    const t=match.attack || !speech?.length ? match.t : refineWordOnsets([[cues[i].text,match.t,match.firstEnd]],speech)[0][1];
+    if(!Number.isFinite(t)||t<low[i]-.04||t>high[i]-.08||match.e-t<.11)continue;
+    const cue={i,t:clamp(t,low[i],high[i]),e:Math.min(match.e,high[i]),words:match.words,estimated:false,score:finite(match.score)};
+    if(cue.e-cue.t<.08)continue;
+    let last=usable.at(-1);
+    if(last && i<last.i)continue;
+    while(last && (i===last.i || cue.t<last.t+.06) && cue.score>last.score){
+      usable.pop();last=usable.at(-1)
+    }
+    if(!last || (i>last.i && cue.t>=last.t+.06))usable.push(cue)
   }
   const wordCues=[];
   for(const cue of usable){
@@ -5084,7 +5162,7 @@ function combineVocalCues(guide,known,matches,speech,duration) {
       at=word.e=clamp(word.e,word.t,cues[i].e??next)
     }
   }
-  return {cues,count:usable.filter(c=>!c.estimated).length,wordCues}
+  return {cues,count:usable.length,heard:new Set(usable.map(c=>c.i)),wordCues}
 }
 
 // Spread the decoder's word timings over the tokens the karaoke highlight uses.
@@ -5095,13 +5173,13 @@ function forcedWordCues(text,words,start,end) {
   for(const word of words){
     const parts=sungTokens(word.text);if(!parts.length)continue;
     const t0=clamp(finite(word.t,start),start,end),t1=clamp(finite(word.e,t0),t0,end);
-    parts.forEach((part,k)=>out.push({text:part,t:t0+(t1-t0)*k/parts.length,e:t0+(t1-t0)*(k+1)/parts.length}))
+    parts.forEach((part,k)=>out.push({text:part,t:t0+(t1-t0)*k/parts.length,e:t0+(t1-t0)*(k+1)/parts.length,...(parts.length>1?{estimated:true}:{})}))
   }
   if(!out.length)return null;
   // The first sung word starts at the refined line onset.
   const shift=start-out[0].t;
   if(Math.abs(shift)<.6)for(const w of out){w.t=clamp(w.t+(w===out[0]?shift:0),start,end);w.e=Math.max(w.t+.02,w.e)}
-  if(out.length!==tokens.length){
+  if(out.length!==tokens.length || out.some((w,k)=>w.text!==tokens[k])){
     // Different tokenisation: keep the measured span, distribute evenly inside it.
     const a=out[0].t,b=out.at(-1).e;
     return tokens.map((token,k)=>({text:token,estimated:true,t:a+(b-a)*k/tokens.length,e:a+(b-a)*(k+1)/tokens.length}))
@@ -5113,7 +5191,7 @@ let speechWorker, speechIdle, speechWorkerURL, speechCooldown=0;
 function speechRecognizer() {
   if (!speechWorker) {
     const inline=$("speechWorker");
-    if (!speechWorkerURL) speechWorkerURL=inline ? URL.createObjectURL(new Blob([inline.textContent],{type:"text/javascript"})) : new URL("./speech-worker.js",document.baseURI).href;
+    if (!speechWorkerURL) speechWorkerURL=inline ? URL.createObjectURL(new Blob([inline.textContent],{type:"text/javascript"})) : new URL("./speech-worker.js?v=8",document.baseURI).href;
     speechWorker=new Worker(speechWorkerURL,{type:"module"})
   }
   return speechWorker
@@ -5225,20 +5303,21 @@ function statusFor(track) {
   if(track.cueKind==="aligned"){
     const direct=track.recognitionCount || 0,forced=track.forceCount || 0,rest=Math.max(0,track.cues.length-direct-forced);
     const source=track.lyricsSource ? "Paroles trouvées en ligne. " : "";
-    if(track.alignMode==="sequence")return source+forced+" lignes sur "+track.cues.length+" alignées sur la voix. Vérifie les mots à l’écoute."+(rest ? " "+rest+" placées entre leurs voisines." : "");
+    if(track.alignMode==="sequence")return source+forced+" lignes sur "+track.cues.length+" alignées sur la voix. Vérifie les mots à l’écoute."+(rest ? " "+rest+" à vérifier avec les repères disponibles." : "");
     return (direct+forced)+" lignes sur "+track.cues.length+" calées sur le chant · "+direct+" par mots reconnus, "+forced+" par comparaison du texte."+(rest ? " "+rest+" repères acoustiques complémentaires." : "")
   }
   if (track.cueKind==="recognized") return track.recognitionCount+" lignes sur "+track.cues.length+" calées sur les mots reconnus."+(track.recognitionCount<track.cues.length ? " Les autres suivent les repères acoustiques." : "");
   if (track.cueKind==="transcribed") return "Paroles reconnues à l’oreille sur cet appareil. Pour un texte exact, vérifie le titre et l’artiste puis « Chercher sur LRCLIB », ou colle les paroles.";
   if (track.cueKind==="noWords") return "Aucune parole suffisamment distincte détectée. Tu peux aussi coller le texte.";
   if (track.speechRetry && !track.lyrics.trim()) return "Reconnaissance vocale indisponible pour le moment. Tu peux coller le texte pour lancer le calage acoustique.";
+  if (track.speechRetry && (track.cueKind==="online" || track.cueKind==="timed"))return "Reconnaissance indisponible. Horodatages d’origine conservés.";
   if (track.speechRetry && track.cueKind!=="manual") return "Repères acoustiques disponibles. Le modèle de reconnaissance des mots sera réessayé avec une connexion.";
   const map = {
     empty: "",
     draft: "Les paroles seront calées dès que le son sera disponible.",
     timed: "Horodatages du texte appliqués.",
     online: track.lyricsSource?.trusted ? "Paroles et leurs horodatages trouvés en ligne." : "Paroles trouvées en ligne. Calage sur la voix en attente.",
-    estimated: "Paroles calées automatiquement sur la voix.",
+    estimated: "Repères acoustiques estimés. Vérifie les départs de phrase à l’écoute.",
     uncertain: "Calage automatique terminé. Certains départs de phrase sont approximatifs.",
     manual: "Repères ajustés à la main.",
     silent: "Aucune voix repérable. Tu peux placer les lignes à l’écoute."
@@ -5250,7 +5329,7 @@ function refreshLyrics() {
   const tr = selected();
   $("lyricSelection").textContent = tr ? "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title : "Sélectionne un morceau dans la médiathèque.";
   $("lyricControls").hidden = !tr;
-  himeDetectionUI(tr);himeSelectionNote(tr);
+  himeDetectionUI(tr);himeSelectionNote(tr);himeTranslationUI(tr);
   if (!tr) return;
   for (const [key, val] of [["trackTitle", tr.title], ["trackArtist", tr.artist], ["lyricsText", tr.lyrics], ["language", tr.lang || "auto"]]) if ($(key).value !== val) $(key).value = val;
   $("syncStatus").textContent = himeSyncHold.has(tr) ? "Calage interrompu. Les repères disponibles sont conservés." : activeSync?.id === tr.id ? activeSync.status : syncQueue.has(tr.id) ? "Calage automatique en attente…" : statusFor(tr);
@@ -5258,6 +5337,11 @@ function refreshLyrics() {
   $("sync").disabled = !tr.lyrics.trim() || !files.has(tr.fileId) || activeSync?.id === tr.id;
   $("cueDetails").hidden = !tr.lyrics.trim();
   $("useManualCues").hidden = !tr.manualCues?.length || tr.cueMode==="manual";
+  if(tr.clipMode==="line"){
+    // Manual edits may change timestamps without replacing the cue array.
+    himePlans.delete(tr);
+    if(!$("cutPanel").hidden && !exporting)himeBeatStatus(tr)
+  }
   if ($("cueDetails").open) drawCues()
 }
 
@@ -5342,7 +5426,7 @@ let himeRetryLyrics = 0, himeNextLyrics = 0, lyricSearchQueue=Promise.resolve();
 const himeOffers = new WeakMap(), himePrevious = new WeakMap(), himeSyncHold = new WeakSet();
 function lyricSnapshot(tr) {
   const copy={};
-  for(const key of ["lyrics","cues","wordCues","manualCues","manualWords","cueKind","cueMode","lyricsSource","onlineCues","alignVersion","alignMode","recognitionCount","forceCount","autoLyricsOff","onlineTried","speechRetry","speechError","lyricNotice","lyricKeys"])copy[key]=tr[key]===undefined?undefined:JSON.parse(JSON.stringify(tr[key]));
+  for(const key of ["lyrics","cues","wordCues","manualCues","manualWords","cueKind","cueMode","lyricsSource","onlineCues","onlineWords","alignVersion","alignMode","recognitionCount","forceCount","autoLyricsOff","onlineTried","speechRetry","speechError","lyricNotice","lyricKeys"])copy[key]=tr[key]===undefined?undefined:JSON.parse(JSON.stringify(tr[key]));
   return copy
 }
 function rememberLyrics(tr, typing=false) {
@@ -5456,16 +5540,23 @@ function lyricCandidate(tr,best,variant,wrongVersion,offset){
   const lengthRatio = best.duration > 0 ? tr.duration / best.duration : 1;
   const sameCut = Math.abs((best.duration || 0) - tr.duration) <= 2 && !variant && !wrongVersion;
   const scaled = !wrongVersion && !sameCut && variant && best.syncedLyrics && best.duration > 0 && lengthRatio > .55 && lengthRatio < 1.7;
-  let cues = [];
   const excerpt=Number.isFinite(offset) && offset>=-1 && !wrongVersion && !variant && best.duration>tr.duration+2 && offset+tr.duration<=best.duration+2;
+  let cues = [],wordCues=[];
   if (best.syncedLyrics && (sameCut || scaled || excerpt)) {
-    const raw = parseLyrics(best.syncedLyrics, Math.max(tr.duration, best.duration || 0) + 5).cues;
-    const scale = scaled ? lengthRatio : 1;
-    for (const c of raw) {
-      const t = c.t * scale-(excerpt?offset:0), text = c.text.replace(/\s+/g, " ").trim();
+    const raw = parseLyrics(best.syncedLyrics, Math.max(tr.duration, best.duration || 0) + 5);
+    const scale=scaled ? lengthRatio : 1, convert=t=>t*scale-(excerpt?offset:0);
+    for (const [i,c] of raw.cues.entries()) {
+      const t=convert(c.t),text=c.text.replace(/\s+/g," ").trim();
       if(t<0)continue;
-      if (cues.length && cues.at(-1).e == null)cues.at(-1).e=Math.min(t,tr.duration);
-      if (text && t < tr.duration) cues.push({t, text})
+      if(cues.length && cues.at(-1).e==null)cues.at(-1).e=Math.min(t,tr.duration);
+      if(!text || t>=tr.duration)continue;
+      const cue={t,text};
+      if(Number.isFinite(c.e))cue.e=Math.min(convert(c.e),tr.duration);
+      if(scaled || excerpt || c.estimated)cue.estimated=true;
+      cues.push(cue);
+      const row=raw.wordCues?.[i];
+      wordCues.push(row?.length && row.every(w=>convert(w.t)<tr.duration)
+        ? row.map(w=>({...w,t:convert(w.t),e:Math.min(tr.duration,convert(w.e))})) : null)
     }
     for (const c of cues) if (c.e != null && c.e <= c.t) delete c.e
   }
@@ -5473,7 +5564,7 @@ function lyricCandidate(tr,best,variant,wrongVersion,offset){
   const lines = cues.length ? cues.map(c => c.text)
     : String(best.plainLyrics || best.syncedLyrics || "").replace(/\[[^\]]*\]/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
   if (!lines.length) return null;
-  return {lines,cues,excerpt,notice:excerpt?"Extrait repéré vers "+Math.max(0,offset).toFixed(1)+" s dans le morceau. Vérifie le début à l’écoute.":"",album:String(best.albumName||"").slice(0,80),duration:Number(best.duration)||0,wrongVersion,trusted: sameCut && cues.length > 0, scaled: !!scaled, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
+  return {lines,cues,wordCues:wordCues.some(Boolean)?wordCues:undefined,excerpt,notice:excerpt?"Extrait repéré vers "+Math.max(0,offset).toFixed(1)+" s dans le morceau. Vérifie le début à l’écoute.":"",album:String(best.albumName||"").slice(0,80),duration:Number(best.duration)||0,wrongVersion,trusted: sameCut && cues.length > 0, scaled: !!scaled, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
     track: String(best.trackName || "").slice(0, 120), artist: String(best.artistName || "").slice(0, 120)}
 }
 
@@ -5485,7 +5576,14 @@ function applyOnlineLyrics(tr, found) {
   tr.autoLyricsOff = false;
   tr.lyricsSource = {site: "LRCLIB", id: found.id, name: found.name, synced: found.cues.length > 0, trusted: found.trusted};
   delete tr.wordCues; delete tr.manualCues; delete tr.manualWords; delete tr.lyricNotice; delete tr.lyricKeys; delete tr.cueMode; delete tr.speechError;
-  if (found.cues.length) { tr.onlineCues = found.cues.map(c => ({...c})); tr.cues = found.cues.map(c => ({...c})); tr.cueKind = "online" }
+  delete tr.onlineWords;
+  if (found.cues.length) {
+    tr.onlineCues=found.cues.map(c=>({...c}));tr.cues=found.cues.map(c=>({...c}));tr.cueKind="online";
+    if(found.wordCues?.length){
+      tr.onlineWords=found.wordCues.map(row=>row?.map(w=>({...w}))||null);
+      tr.wordCues=tr.onlineWords.map(row=>row?.map(w=>({...w}))||null)
+    }
+  }
   else { delete tr.onlineCues; const p = parseLyrics(tr.lyrics, tr.duration); tr.cues = p.cues; tr.cueKind = p.kind }
   tapIndex = 0;
   dirty(); drawMediaList("audio"); drawSequence(); refreshLyrics(); previewFrame()
@@ -5533,7 +5631,7 @@ function storeText(track, text, auto=true, typing=false) {
   track.cueKind = p.kind;
   delete track.manualWords; delete track.lyricKeys;
   delete track.manualCues; delete track.cueMode; delete track.speechRetry;
-  if (track.lyrics !== (track.onlineCues || []).map(c => c.text).join("\n")) { delete track.onlineCues; delete track.lyricsSource }
+  if (track.lyrics !== (track.onlineCues || []).map(c => c.text).join("\n")) { delete track.onlineCues; delete track.onlineWords; delete track.lyricsSource }
   delete track.alignVersion;
   tapIndex = 0;
   dirty();
@@ -5543,23 +5641,143 @@ function storeText(track, text, auto=true, typing=false) {
   if (auto && p.kind === "draft" && p.cues.length) { queueLyricSync(track,480); refreshLyrics() }
 }
 
-// Lines the decoder clearly read in the voice. Their measured start wins over a published one.
-const heardLines = matches => new Set(matches.filter(m => !m.weak).map(m => m.i));
-// Elsewhere (a line only placed between its neighbours, or out of order) the published start is
-// kept when the analysis lands more than a second away from it. Its words move with it.
-function keepOnlineTimes(tr, online, heard = new Set()) {
-  const cues = tr.cues;
-  for (let i = 0; i < cues.length; i++) {
-    const want = online[i]?.t;
-    if (!Number.isFinite(want)) continue;
-    const off = cues[i].t - want, wrongOrder = i && cues[i].t < cues[i-1].t;
-    if ((Math.abs(off) <= 1 || heard.has(i)) && !wrongOrder) continue;
-    cues[i].t = want;
-    cues[i].e = online[i].e ?? (cues[i].e != null ? cues[i].e - off : undefined);
-    if (cues[i].e == null || cues[i].e <= want) delete cues[i].e;
-    const words = tr.wordCues?.[i];
-    if (words?.length) for (const w of words) { w.t -= off; if (w.e != null) w.e -= off }
+// Lines the decoder clearly read in the voice. Estimate a common offset and
+// modest tempo drift from separated anchors. Bound the median regression to
+// 48 evenly sampled anchors even for an hour-long concert.
+function lyricClock(cues,guide,heard){
+  const anchors=[];
+  for(const i of heard){
+    if(Number.isFinite(cues[i]?.t) && Number.isFinite(guide[i]?.t) && !cues[i].estimated)
+      anchors.push({x:guide[i].t,y:cues[i].t})
   }
+  const fallback={scale:1,offset:0,calibrated:false};
+  if(anchors.length<3)return fallback;
+  anchors.sort((a,b)=>a.x-b.x);
+  const pts=anchors.length<=48?anchors:Array.from({length:48},(_,k)=>anchors[Math.round(k*(anchors.length-1)/47)]);
+  const span=pts.at(-1).x-pts[0].x;
+  if(span<3)return fallback;
+  function median(values){
+    const sorted=values.sort((a,b)=>a-b),mid=sorted.length>>1;
+    return (sorted[mid]+sorted[(sorted.length-1)>>1])/2
+  }
+  const slopes=[];
+  if(span>=12 && pts.length>=4){
+    for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+      const delta=pts[j].x-pts[i].x;
+      if(delta>=Math.max(4,span*.18)) slopes.push((pts[j].y-pts[i].y)/delta)
+    }
+  }
+  let scale=slopes.length?median(slopes):1;
+  if(scale<.88 || scale>1.12 || Math.abs(scale-1)*span<.16)scale=1;
+  const offset=median(pts.map(p=>p.y-scale*p.x));
+  if(Math.abs(offset)>12)return fallback;
+  const inliers=pts.filter(p=>Math.abs(p.y-(scale*p.x+offset))<=.38);
+  if(inliers.length<Math.max(3,Math.ceil(pts.length*.65)))return fallback;
+  return {scale,offset,calibrated:true}
+}
+
+// Do not let a single misplaced refrain move the following lines backwards.
+// Keep well-supported onsets, use the calibrated timing for the remaining rows.
+function keepOnlineTimes(tr, online, heard = new Set(),guideWords=null) {
+  const cues=tr.cues,duration=tr.duration;
+  const clock=lyricClock(cues,online,heard);
+  const projectTime=t=>clamp(clock.scale*t+clock.offset,0,duration);
+  const stable=new Set();
+  for(let i=0;i<cues.length;i++){
+    const c=cues[i],g=online[i];
+    if(!g || !Number.isFinite(g.t))continue;
+    const target=projectTime(g.t);
+    const accept=heard.has(i) && !c.estimated && Math.abs(c.t-target)<=(clock.calibrated ? 1.4 : 3.2);
+    if(accept){stable.add(i);continue}
+    const delta=target-c.t;
+    c.t=target;c.estimated=true;
+    if(Number.isFinite(g.e))c.e=projectTime(g.e);
+    else if(c.e!=null)c.e+=delta;
+    if(tr.wordCues)tr.wordCues[i]=null
+  }
+  // Estimate neighbours *between* retained starts without pushing a measured
+  // attack later. The source timing itself is never mutated.
+  const pins=[-1,...stable,cues.length];
+  for(let j=1;j<pins.length;j++){
+    const left=pins[j-1],right=pins[j],start=cues[left]?.t??0,end=cues[right]?.t??duration;
+    const gap=Math.min(.09,Math.max(0,(end-start)/(right-left)));
+    for(let i=left+1;i<right;i++){
+      const c=cues[i],prior=c.t;
+      const lo=i?cues[i-1].t+gap:0,hi=Math.max(lo,end-gap*(right-i));
+      c.t=clamp(prior,lo,hi);
+      if(Number.isFinite(c.e))c.e+=c.t-prior
+    }
+  }
+  if(guideWords){
+    tr.wordCues??=[];
+    guideWords.forEach((row,i)=>{
+      if(!row?.length || !cues[i] || !online[i] || tr.wordCues[i]?.length)return;
+      tr.wordCues[i]=row.map(w=>({...w,estimated:true,
+        t:cues[i].t+clock.scale*(w.t-online[i].t),e:cues[i].t+clock.scale*(w.e-online[i].t)
+      }))
+    })
+  }
+  limitLyricSpans(tr);
+  return stable.size
+}
+
+// Clamp after an onset, guide or voice edit. Each word must fit its own row.
+function limitLyricSpans(tr){
+  for(let i=0;i<tr.cues.length;i++){
+    const c=tr.cues[i],end=tr.cues[i+1]?.t??tr.duration;
+    if(c.e!=null)c.e=clamp(c.e,c.t,end);
+    let at=c.t;
+    for(const word of tr.wordCues?.[i]||[]){
+      word.t=clamp(finite(word.t,at),at,c.e??end);
+      at=word.e=clamp(finite(word.e,word.t),word.t,c.e??end)
+    }
+  }
+}
+
+// When a run of estimated lines falls in a break, use a unique one-to-one
+// sequence of isolated phrases between its two neighbours, or leave it alone.
+// A sound onset cannot establish the words. These rows remain marked estimated.
+function placeEstimatedPhrases(tr,vocal) {
+  if(!vocal?.length || !tr.cues.some(c=>c.estimated))return;
+  const dt=.02,hop=320,frames=Math.floor(vocal.length/hop),level=new Float32Array(frames);
+  for(let i=0;i<frames;i++){
+    let sq=0;
+    for(let j=i*hop,to=j+hop;j<to;j++)sq+=vocal[j]*vocal[j];
+    level[i]=Math.sqrt(sq/hop)
+  }
+  const sorted=level.slice().sort(),peak=sorted[Math.floor(frames*.98)],floor=sorted[Math.floor(frames*.15)];
+  if(!peak || floor>peak*.1)return;
+  const threshold=Math.max(.001,floor*2.7,peak*.035);
+  const {cues}=tr;
+  for(let first=0;first<cues.length;){
+    if(!cues[first].estimated){first++;continue}
+    let after=first+1;
+    while(after<cues.length && cues[after].estimated)after++;
+    const prior=cues[first-1],a=prior?.e??(prior?prior.t+.3:0),b=cues[after]?.t??tr.duration;
+    const passages=[];
+    const last=Math.min(frames,Math.floor(b/dt));
+    for(let i=Math.ceil(a/dt);i<last;){
+      if(level[i]<=threshold){i++;continue}
+      const start=i;
+      while(i<last && level[i]>threshold)i++;
+      if(i-start<3)continue;
+      const prev=passages.at(-1);
+      if(prev && start-prev.end<22)prev.end=i;
+      else passages.push({start,end:i})
+    }
+    const sustained=passages.filter(p=>p.end-p.start>=9);
+    if(sustained.length===after-first && (!prior || sustained[0].start*dt>=a+.08)){
+      for(let j=0;j<sustained.length;j++){
+        const c=cues[first+j],p=sustained[j];
+        const from=p.start*dt,to=Math.min(b,p.end*dt+.08);
+        if(c.t<from+.45 || c.t>to-.12)c.t=from;
+        c.e=Math.max(c.t,Math.min(to,c.t+Math.max(1.6,sungTokens(c.text).length*1.1)));
+        if(tr.wordCues)tr.wordCues[first+j]=null
+      }
+    }
+    first=after
+  }
+  limitLyricSpans(tr)
 }
 
 function syncMessage(job, text) {
@@ -5671,7 +5889,21 @@ async function alignTrack(tr=selected()) {
     raw.split(/\r?\n/).map(line=>line.replace(/\[[^\]]+\]|<[^>]+>/g,"").trim()).filter(Boolean) :
     parsedText.cues.map(c=>c.text).filter(Boolean);
   const online = tr.onlineCues?.length === lines.length && tr.onlineCues.every((c, i) => c.text === lines[i]) ? tr.onlineCues : null;
-  const trusted = !!(online && tr.lyricsSource?.trusted);
+  // A deliberate recalibration of an imported LRC/SRT/VTT should retain
+  // its source timing, including its words, if the model hears nothing.
+  const imported=parsedText.kind==="timed" && !parsedText.missing && lines.length ? parsedText : null;
+  const supplied=imported ? imported.cues.map((c,i)=>{
+    const next=imported.cues[i+1];
+    return c.text && next && !next.text && c.e==null ? {...c,e:next.t} : c
+  }).filter(c=>c.text) : online;
+  const guideWords=imported ? imported.wordCues?.filter((_,i)=>imported.cues[i].text) : online ? tr.onlineWords : null;
+  const trusted = !!(imported || (online && tr.lyricsSource?.trusted));
+  const restoreGuide=()=>{
+    tr.cues=(imported?.cues||supplied).map(c=>({...c}));
+    const original=imported ? imported.wordCues : tr.onlineWords;
+    tr.wordCues=original ? deepCopy(original) : undefined;
+    tr.cueKind=imported?"timed":"online";tr.cueMode="auto"
+  };
   if (tr.cueKind==="manual" && tr.cues.length) {
     tr.manualCues=deepCopy(tr.cues);
     tr.manualWords=tr.wordCues ? deepCopy(tr.wordCues) : undefined
@@ -5680,9 +5912,9 @@ async function alignTrack(tr=selected()) {
   try {
     const {pcm,side,speech,speechSide} = await pcmFor(tr);
     if (activeSync !== job) return;
-    let local=online ? online.map(c => ({...c})) : lines.map((text,i)=>({text,t:i*tr.duration/lines.length}));
-    if (lines.length && !online) {
-      if (!syncWorkerURL) syncWorkerURL = $("acousticWorker") ? URL.createObjectURL(new Blob([$("acousticWorker").textContent], {type: "text/javascript"})) : new URL("./acoustic-worker.js", document.baseURI).href;
+    let local=supplied ? supplied.map(c => ({...c})) : lines.map((text,i)=>({text,t:i*tr.duration/lines.length}));
+    if (lines.length && !supplied) {
+      if (!syncWorkerURL) syncWorkerURL = $("acousticWorker") ? URL.createObjectURL(new Blob([$("acousticWorker").textContent], {type: "text/javascript"})) : new URL("./acoustic-worker.js?v=8", document.baseURI).href;
       const worker = new Worker(syncWorkerURL);
       job.worker = worker;
       const result = await new Promise((ok, no) => {
@@ -5699,19 +5931,27 @@ async function alignTrack(tr=selected()) {
       if (activeSync !== job || tr.lyrics !== raw || !project.tracks.includes(tr)) return;
       if (result.times.length === lines.length) {
         local = lines.map((text, i) => {
-          const entry = {text, t: clamp(result.times[i], 0, tr.duration)};
+          const entry = {text, estimated:true, t: clamp(result.times[i], 0, tr.duration)};
           const end = result.ends?.[i];
           const next = result.times[i+1] ?? tr.duration;
           if (Number.isFinite(end) && end > entry.t+.22 && (result.confidence === "medium" || next-end > .40)) entry.e = Math.min(tr.duration,end+.12,next);
           return entry
         });
         if (!keepManual) {
-          tr.cues=local;
+          tr.cues=local;delete tr.wordCues;
           tr.cueKind=result.confidence==="medium" ? "estimated" : "uncertain";
           previewFrame()
         }
       } else if (!keepManual) { tr.cueKind="silent"; tr.cues=[] }
       job.worker.terminate(); job.worker=null; job.cancel=null;
+      if(result.reason==="silence"){
+        // Zero useful energy. Do not warm the neural models or hallucinate
+        // timestamps for a silent backing track.
+        if(!keepManual)delete tr.wordCues;
+        else tr.cueMode="manual";
+        tr.alignVersion=alignmentVersion;tr.speechRetry=false;
+        attemptedSpeech.add(tr);dirty();previewFrame();return
+      }
     }
     try {
       const language=!tr.lang || ["auto","other"].includes(tr.lang) ? lyricLanguage(lines) : tr.lang;
@@ -5731,7 +5971,7 @@ async function alignTrack(tr=selected()) {
           if(activeSync!==job || tr.lyrics!==raw || keepManual || !found.length)return;
           const step=combineVocalCues(local,[],found,source,tr.duration);
           tr.cues=step.cues;tr.wordCues=lines.map((_,i)=>step.wordCues[i]);
-          if(trusted)keepOnlineTimes(tr,online,heardLines(found));
+          if(trusted)keepOnlineTimes(tr,supplied,step.heard,guideWords);
           previewFrame()
         };
         let matches=[];
@@ -5743,15 +5983,18 @@ async function alignTrack(tr=selected()) {
           tr.cues=aligned.cues;tr.wordCues=lines.map((_,i)=>aligned.wordCues[i]);
           tr.cueKind="aligned";tr.alignMode="sequence";tr.recognitionCount=0;tr.forceCount=aligned.count;tr.cueMode="auto";
           if(vocal)snapLineOnsets(tr,vocal);
-          if(trusted)keepOnlineTimes(tr,online,heardLines(matches));
+          if(trusted || (supplied && lyricClock(tr.cues,supplied,aligned.heard).calibrated))tr.forceCount=keepOnlineTimes(tr,supplied,aligned.heard,guideWords);
+          else if(vocal)placeEstimatedPhrases(tr,vocal);
+          if(trusted && !tr.forceCount)restoreGuide();
+          else limitLyricSpans(tr);
           tr.speechRetry=false;delete tr.speechError;
           attemptedSpeech.add(tr);tr.alignVersion=alignmentVersion;dirty();previewFrame();
           return
         }
         if(trusted){
           // The voice could not be read here: the published timings stay as they are.
-          tr.cues=online.map(c=>({...c}));delete tr.wordCues;tr.cueKind="online";tr.cueMode="auto";
-          tr.speechRetry=false;attemptedSpeech.add(tr);tr.alignVersion=alignmentVersion;dirty();previewFrame();
+          restoreGuide();
+          tr.speechRetry=false;delete tr.speechError;attemptedSpeech.add(tr);tr.alignVersion=alignmentVersion;dirty();previewFrame();
           return
         }
         delete tr.alignMode
@@ -5773,7 +6016,7 @@ async function alignTrack(tr=selected()) {
         tr.speechWords=cache
       }
       if(cache.onsetVersion!==2){cache.words=refineWordOnsets(cache.words,speech);cache.onsetVersion=2}
-      const assess=words=>lines.length ? matchSpokenLines(lines,words,local,tr.duration) : transcribedLines(words,tr.duration,speech);
+      const assess=words=>lines.length ? matchSpokenLines(lines,words,local,tr.duration) : transcribedLines(words,tr.duration,vocal || speech);
       let result=assess(cache.words);
       const weak=lines.length ? !result || result.coverage<.65 : !result.length;
       if(weak && tr.duration>=2){
@@ -5819,7 +6062,9 @@ async function alignTrack(tr=selected()) {
             }
           }catch(error){if(activeSync!==job || error.name==="AbortError")return}
         }
-        if(vocal && tr.cueMode==="auto")snapLineOnsets(tr,vocal)
+        if(vocal && tr.cueMode==="auto" && (result || tr.cueKind==="aligned")){
+          snapLineOnsets(tr,vocal);placeEstimatedPhrases(tr,vocal);limitLyricSpans(tr)
+        }
       }else{
         tr.wordCues=result.map(c=>forcedWordCues(c.text,c.heard,c.t,c.e));
         tr.cues=result.map(({heard,...cue})=>cue);
@@ -5828,6 +6073,7 @@ async function alignTrack(tr=selected()) {
       tr.speechRetry=false;delete tr.speechError
     } catch (error) {
       if (activeSync!==job || error.name==="AbortError") return;
+      if(supplied && !keepManual)restoreGuide();
       tr.speechError=String(error.message||error).slice(0,200);tr.speechRetry=true
     }
     attemptedSpeech.add(tr);
@@ -5836,7 +6082,7 @@ async function alignTrack(tr=selected()) {
     previewFrame();
   } catch (e) {
     if (activeSync === job) {
-      tr.cueKind = "draft";
+      if(supplied && !keepManual)restoreGuide();else if(!keepManual)tr.cueKind="draft";
       syncMessage(job, "Calage indisponible sur ce fichier. Les repères peuvent être ajustés à l’écoute.");
       notify(job.status)
     }
@@ -5898,7 +6144,7 @@ function drawCues() {
     n.onchange = () => changeCue(tr, i, n.value);
     const txt = el("span", "", c.text || "Silence");
     txt.style.overflowWrap="anywhere";
-    const uncertain=c.estimated || tr.cueKind==="uncertain" || tr.cueKind==="draft";
+    const uncertain=c.estimated || tr.cueKind==="uncertain" || tr.cueKind==="estimated" || tr.cueKind==="draft";
     const interpolated=tr.wordCues?.[i]?.filter(w=>w.estimated)?.length;
     if(uncertain || interpolated){
       const label=el("small","hint",uncertain?"Repère estimé":interpolated+" mot(s) interpolé(s)");
@@ -6184,15 +6430,43 @@ function sampleWav(samples,rate) {
   for(let i=0;i<samples.length;i++)pcm.setInt16(i*2,Math.round(samples[i]*gain*32767),true);
   return new Blob([voiceWavHeader(samples.length,1,rate),pcm.buffer],{type:"audio/wav"})
 }
+const narratorSource="https://github.com/himehitmann/karaoke#le-narrateur";
+function useNarrator(){
+  const existing=referenceItems().find(item=>item.example && files.has(item.id));
+  const info={name:"Le narrateur",example:true,credit:"Hime · Exemple intégré pour les essais",source:narratorSource};
+  if(existing)refreshReferences(existing.id);
+  return addReference(new File([unpackBytes(DEMO_REFERENCE)],"Le narrateur.mp3",{type:"audio/mpeg"}),info,existing||null)
+}
+function localVoiceResult(list){
+  const row=el("div","ref-result"),head=el("div"),name=el("strong","","Le narrateur");
+  const use=el("button","btn small","Utiliser");use.type="button";use.onclick=useNarrator;
+  head.append(name,el("small","","Exemple intégré · sur cet appareil"));
+  row.append(head,use);list.append(row)
+}
 async function searchReferences() {
-  const query=$("refQuery").value.trim();if(!query)return;
+  const query=$("refQuery").value.trim();
+  if(!query){
+    refSearchController?.abort();$("refResults").replaceChildren();$("refBrowseLink").hidden=true;
+    $("refStatus").textContent="Indique un nom ou essaie « narrateur ».";return
+  }
   refSearchController?.abort();const controller=new AbortController();refSearchController=controller;
   const list=$("refResults"),link=$("refBrowseLink");
   list.replaceChildren();link.href="https://openverse.org/search/audio/?q="+encodeURIComponent(query);link.hidden=false;
+  if(/^(?:le )?narrateur$|^démo$/iu.test(query)){
+    localVoiceResult(list);
+    link.hidden=!onlineLyricsReachable();
+    $("refStatus").textContent=link.hidden?"Un exemple intégré, accessible hors connexion.":"Un exemple intégré. Le lien Openverse ouvre une recherche en ligne.";
+    return
+  }
+  if(!onlineLyricsReachable()){
+    link.hidden=true;
+    $("refStatus").textContent="Pour le catalogue en ligne, active la connexion et les services web dans Projet. Pour un essai local, cherche « narrateur ».";
+    return
+  }
   $("refStatus").textContent="Recherche d’extraits…";
   try {
     const params=new URLSearchParams({q:query,page_size:"6",license:"cc0,by,by-sa,pdm"});
-    const resp=await fetch("https://api.openverse.org/v1/audio/?"+params,{signal:controller.signal});
+    const resp=await fetch("https://api.openverse.org/v1/audio/?"+params,{signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"});
     if(!resp.ok)throw Error();const result=await resp.json();if(controller.signal.aborted)return;
     for(const item of result.results || []) {
       const url=optionalWebURL(item.url),source=optionalWebURL(item.foreign_landing_url);if(!url||!source)continue;
@@ -6203,8 +6477,11 @@ async function searchReferences() {
       use.onclick=async()=>{
         use.disabled=true;
         try{
-          const r=await fetch(url,{signal:controller.signal});if(!r.ok)throw Error();
-          await addReference(new File([await r.blob()],item.title || "Extrait"),{name:item.title,credit,source})
+          if(!onlineLyricsReachable())throw Error();
+          const r=await fetch(url,{signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw Error();
+          const file=await r.blob();
+          if(controller.signal.aborted || !$("voiceDialog").open)return;
+          await addReference(new File([file],item.title || "Extrait"),{name:item.title,credit,source})
         }catch(e){if(!controller.signal.aborted)$("refStatus").textContent="Ce fournisseur réserve le téléchargement à sa page source. Tu peux y récupérer l’extrait puis l’importer."}
         finally{use.disabled=false}
       };
@@ -6438,7 +6715,10 @@ async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,s
     return Math.sqrt(energy/Math.max(1e-12,originalPower))
   });
   const band=stems && erase!=="off" ? await voiceBacking(buffer,start,length,stems,erase,signal) : null;
-  const layers={buffer,start,length,band,vocal,stems,changed,balance,channelGain};
+  const polish=["clone","neural"].includes(settings.mode) && (settings.polish || settings.onLayers)
+    ? voicePolishRecipe(vocal,changed,buffer.sampleRate) : null;
+  const layers={buffer,start,length,band,vocal,stems,changed,balance,channelGain,polish};
+  if(settings.polish)settings.onPolish?.(polish);
   settings.onLayers?.(layers);
   return renderVocalLayers(layers,settings,signal,progress)
 }
@@ -6452,6 +6732,81 @@ async function voiceBacking(buffer,start,length,stems,erase,signal){
   voiceAborted(signal);
   return result
 }
+// Align the envelope, never the samples: the singer's pitch and phase can differ.
+// Only a distinct peak with several matching attacks can move the converted take.
+function voicePolishRecipe(dry,wet,rate){
+  const hop=Math.max(1,Math.round(rate*.004)), n=Math.ceil(dry.length/hop),radius=Math.round(.080*rate/hop);
+  if(wet.length!==dry.length || !n)throw Error('Chant converti incomplet.');
+  function level(data){
+    const env=new Float32Array(n);
+    const stride=Math.max(1,Math.floor(rate/12000));
+    for(let i=0;i<n;i++){
+      const lo=i*hop,to=Math.min(data.length,lo+hop);
+      let energy=0;
+      for(let j=lo;j<to;j+=stride)energy+=data[j]*data[j];
+      env[i]=Math.sqrt(energy/Math.ceil((to-lo)/stride))
+    }
+    const sorted=env.slice().sort(),ref=Math.max(.0005,sorted[Math.floor(n*.92)],sorted[n-1]*.03);
+    const onset=new Float32Array(n);
+    for(let i=5;i<n-1;i++){
+      const a=env[i-1]+env[i]+env[i+1], b=env[i-5]+env[i-4]+env[i-3];
+      onset[i]=Math.max(0,Math.log((a+ref*.15)/(b+ref*.15))-.10)
+    }
+    return {env,onset,ref}
+  }
+  const input=level(dry),output=level(wet);
+  const agree=(lo,hi)=>{
+    const corr=new Float32Array(2*radius+1);
+    let best=0,score=0,attacks=0;
+    for(let i=lo,last=-99;i<hi;i++){
+      if(input.onset[i]>.33 && i-last>22){attacks++;last=i}
+    }
+    if(attacks<3)return null;
+    for(let lag=-radius;lag<=radius;lag++){
+      let a=0,b=0,c=0;
+      for(let i=lo;i<hi;i++){
+        const x=input.onset[i],y=output.onset[i+lag];a+=x*x;b+=y*y;c+=x*y
+      }
+      const quality=c/Math.sqrt(a*b+1e-12);
+      corr[lag+radius]=quality;
+      if(quality>score){best=lag;score=quality}
+    }
+    let alternative=0;
+    for(let i=0;i<corr.length;i++)if(Math.abs(i-radius-best)>3)alternative=Math.max(alternative,corr[i]);
+    if(score<.63 || score-alternative<.085 || (best && score-corr[radius]<.09))return null;
+    return best
+  };
+  let shift=n>radius*2+20 ? agree(radius,n-radius) : null;
+  if(shift){
+    // A conflicting delay in a different phrase is not a constant latency.
+    const span=Math.max(1,Math.round(6*rate/hop));
+    for(let i=radius;i<n-radius;i+=span){
+      const local=agree(i,Math.min(n-radius,i+span));
+      if(local!==null && Math.abs(shift-local)>2){shift=null;break}
+    }
+  }
+  const lag=(shift||0)*hop;
+  // Fade down only if the dry take is silent around this instant. Preserve
+  // attacks, breaths and unvoiced consonants with look-ahead and a slow release.
+  const gate=new Float32Array(n+1), threshold=Math.max(.00006,Math.min(.00065,input.ref*.004));
+  let g=0,quiet=0;
+  for(let i=0;i<n;i++){
+    let near=0;
+    for(let k=Math.max(0,i-5);k<=Math.min(n-1,i+5);k++)near=Math.max(near,input.env[k]);
+    const goal=Math.min(1,Math.max(0,(near-threshold*.25)/(threshold*.75)));
+    g=i?g+(goal-g)*(goal>g?.80:.10):goal;
+    gate[i]=g;
+    if(g<.1)quiet++
+  }
+  gate[n]=gate[n-1];
+  return {lag,gate,hop,lagMs:Math.round(1000*lag/rate),quietSeconds:quiet*hop/rate}
+}
+function polishSummary(recipe){
+  if(!recipe)return "";
+  const {lagMs,quietSeconds}=recipe;
+  const delta=lagMs>0?"Chant avancé de "+lagMs+" ms":lagMs<0?"Chant retardé de "+(-lagMs)+" ms":"Calage d’origine conservé";
+  return delta+(quietSeconds>=.1?" · "+quietSeconds.toLocaleString("fr-FR",{maximumFractionDigits:1})+" s de pauses atténuées":"")+"."
+}
 function voiceMixParams(settings,rate){
   const gain=10**(clamp(Number(settings.gainDb)||0,-18,9)/20);
   const delay=Math.round(clamp(Number(settings.delayMs)||0,-500,500)*rate/1000);
@@ -6463,11 +6818,20 @@ function renderVocalLayers(layers,settings,signal,progress=()=>{}){
   if(Math.abs(delay)>=length)throw Error("Décalage trop grand pour ce passage. Réduis-le avant de continuer.");
   const source=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c));
   const solo=settings.monitor==="solo";
+  const recipe=settings.polish && layers.polish;
+  const lag=recipe?.lag||0,fade=Math.max(1,Math.round(buffer.sampleRate*.004));
   return writeVocalMix(buffer,start,length,signal,progress,(c,i)=>{
     const sample=i-delay, original=source[c][start+i];
-    const value=imported ? (imported[c][start+sample]??0) :
-      sample>=0 && sample<length ? changed[sample]*balance*(channelGain?.[c]??1) : 0;
-    const wet=value*gain;
+    let wet=0;
+    if(imported)wet=(imported[c][start+sample]??0)*gain;
+    else if(sample>=0 && sample<length && sample+lag>=0 && sample+lag<length){
+      wet=changed[sample+lag]*balance*(channelGain?.[c]??1)*gain;
+      if(recipe){
+        const {gate,hop}=recipe,at=sample/hop,k=Math.floor(at);
+        wet*=gate[k]+(at-k)*(gate[k+1]-gate[k]);
+        if(lag)wet*=Math.min(1,sample/fade,(length-sample-1)/fade,(sample+lag)/fade,(length-sample-lag-1)/fade)
+      }
+    }
     if(solo)return wet-original;
     if(band)return band[c][i]+wet-original;
     return wet-(stems?.[c][i]??vocal?.[i]??0)
@@ -6537,12 +6901,16 @@ async function writeVocalMix(buffer,start,length,signal,progress,delta) {
   }
   const wav=await encodeCleanWav(parts,length,channels,rate,peak,signal);progress(1);return wav
 }
-$("refExample").onclick=()=>addReference(new File([unpackBytes(DEMO_REFERENCE)],"Le narrateur.mp3",{type:"audio/mpeg"}),{name:"Le narrateur",example:true});
+$("refExample").onclick=useNarrator;
 $("refPick").onclick=()=>$("refFile").click();
 nativeFile("refFile",list=>addReference(list[0]));
 $("refChoice").onchange=()=>{discardReferenceDraft();project.settings.lastReference=$("refChoice").value;dirty();refreshReferences();editVoiceSettings()};
 $("refFind").onclick=searchReferences;
 $("refQuery").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();searchReferences()}};
+$("refQuery").oninput=()=>{
+  refSearchController?.abort();$("refResults").replaceChildren();$("refBrowseLink").hidden=true;
+  $("refStatus").textContent=""
+};
 $("removeRef").onclick=()=>{
   discardReferenceDraft();const id=$("refChoice").value;project.settings.voiceRefs=referenceItems().filter(item=>item.id!==id);
   if(project.settings.lastReference===id)delete project.settings.lastReference;
@@ -6558,6 +6926,65 @@ const seedFallback=voiceCheck("Si Seed-VC échoue, essayer OpenVoice sur cet app
 const keepRef=voiceCheck("Inclure la source complète dans le projet pour redécouper plus tard",false,$("refWave").nextElementSibling);
 const refGuide=el("p","hint");
 keepRef.parentNode.after(refGuide);
+// Timeline survey. Cache one cell every 40 ms rather than rescanning the
+// complete recording on each pointer move. Loudness alone is not a voice test.
+function voiceSurvey(samples,rate){
+  const hop=Math.max(1,Math.round(rate*.04)),n=Math.ceil(samples.length/hop),cells=[];
+  let maximum=0;
+  for(let f=0;f<n;f++){
+    const from=f*hop,to=Math.min(samples.length,from+hop);
+    let sum=0,peak=0,clipped=0,turns=0,last=0;
+    for(let i=from;i<to;i++){
+      const v=samples[i],a=Math.abs(v);sum+=v*v;peak=Math.max(peak,a);
+      if(a>=.998)clipped++;
+      if(last*v<0)turns++;
+      if(v)last=v
+    }
+    const rms=Math.sqrt(sum/(to-from));
+    maximum=Math.max(maximum,rms);
+    cells.push({rms,peak,clipped,turns:turns*rate/(to-from)})
+  }
+  const floor=Math.max(.0008,Math.min(.004,maximum*.015));
+  return {cells,hop,rate,duration:samples.length/rate,floor}
+}
+function voiceSelectionStats(scan,start,end){
+  const {rate,hop,cells,floor}=scan;
+  let active=0,clip=0,peak=0;
+  for(let f=Math.floor(start*rate/hop);f<Math.min(cells.length,Math.ceil(end*rate/hop));f++){
+    const slot=cells[f];if(slot.rms>floor)active+=Math.min(end,(f+1)*hop/rate)-Math.max(start,f*hop/rate);
+    clip+=slot.clipped;peak=Math.max(peak,slot.peak)
+  }
+  return {active,clip,peak}
+}
+function suggestedVoiceRange(scan) {
+  const {rate,hop,cells,duration,floor}=scan;
+  // Search windows 4–12 seconds long. A few consonants or short breaths are
+  // normal. Penalize clipped audio, sustained silence and broadband noise.
+  const n=cells.length,score=new Float64Array(n+1),heard=new Uint32Array(n+1);
+  for(let i=0;i<n;i++){
+    const c=cells[i],active=c.rms>floor;
+    const value=!active?-.70:c.turns>5500?-.3:c.turns<65?-.4:Math.min(1,.55+c.rms*6);
+    score[i+1]=score[i]+value-Math.min(4,100*c.clipped/hop);
+    heard[i+1]=heard[i]+Number(active)
+  }
+  let best=null,rank=-Infinity;
+  for(const seconds of [12,10,8,6,4]){
+    const width=Math.min(n,Math.round(seconds*rate/hop));
+    for(let i=0;i+width<=n;i++){
+      const end=i+width,active=heard[end]-heard[i];
+      if(active*hop/rate<.28)continue;
+      const seam=(i?cells[i].rms:0)+(end<n?cells[end-1].rms:0);
+      const q=(score[end]-score[i])/Math.sqrt(width)-Math.min(.7,seam*3);
+      if(q>rank){rank=q;best={start:i,end}}
+    }
+  }
+  if(!best)return null;
+  let {start,end}=best;
+  while(start<end && cells[start].rms<=floor)start++;
+  while(end>start && cells[end-1].rms<=floor)end--;
+  const lo=Math.max(0,Math.min(duration-.5,(start-3)*hop/rate));
+  return {start:lo,end:Math.min(duration,Math.max(lo+.5,(end+3)*hop/rate))}
+}
 function referenceStart(samples,rate){
   const step=Math.ceil(rate*.04);
   let active=0;
@@ -6569,10 +6996,10 @@ function referenceStart(samples,rate){
   }
   return 0
 }
-function referenceHint(samples,rate){
+function referenceHint(samples,rate,stats=null){
   const step=Math.ceil(rate*.02);
-  let clip=0,active=0;
-  for(let i=0;i<samples.length;i+=step){
+  let clip=stats?.clip||0,active=stats?stats.active*rate/step:0;
+  if(!stats)for(let i=0;i<samples.length;i+=step){
     let energy=0;
     for(let j=i;j<Math.min(i+step,samples.length);j++){
       const v=samples[j];energy+=v*v;
@@ -6631,7 +7058,12 @@ function showTrimBounds(editing=null) {
   if(editing!=='refStart')$('refStart').value=d.start.toFixed(2);
   if(editing!=='refEnd')$('refEnd').value=d.end.toFixed(2);
   for(const id of ['refStart','refEnd'])$(id).max=d.duration.toFixed(2);
-  refGuide.textContent=referenceHint(d.samples.subarray(Math.round(d.start*d.rate),Math.round(d.end*d.rate)),d.rate);
+  const q=voiceSelectionStats(d.survey,d.start,d.end);
+  const peak=q.peak ? (20*Math.log10(q.peak)).toLocaleString('fr-FR',{maximumFractionDigits:1})+' dBFS' : 'silence';
+  const advice=referenceHint(d.samples.subarray(Math.round(d.start*d.rate),Math.round(d.end*d.rate)),d.rate,q);
+  refGuide.textContent=referenceTime(q.active)+' s de signal · crête '+peak+'. '+advice;
+  $('refSuggest').textContent=d.lastRange?'Rétablir ma sélection':'Proposer un passage';
+  $('refSuggest').setAttribute('aria-pressed',String(!!d.lastRange));
   $('refTrimDuration').textContent=referenceTime(d.end-d.start)+' s sélectionnées';
   paintReferenceWave()
 }
@@ -6707,7 +7139,7 @@ async function addReference(file, info={}, previous=null) {
     const start=clamp(previous?.start??referenceStart(samples,buffer.sampleRate),0,duration-minReferenceSeconds);
     const end=clamp(previous?.end || (start+Math.min(12,duration)),start+minReferenceSeconds,Math.min(duration,start+maxReferenceSeconds));
     const name=String(info.name || file.name?.replace(/\.[^.]+$/,'') || 'Extrait vocal').slice(0,100);
-    trimDraft={owner,file,previous,name,info,samples,rate:buffer.sampleRate,duration,start,end,peaks:referencePeaks(samples)};
+    trimDraft={owner,file,previous,name,info,samples,rate:buffer.sampleRate,duration,start,end,peaks:referencePeaks(samples),survey:voiceSurvey(samples,buffer.sampleRate)};
     keepRef.checked=!!previous?.sourceId;
     $('refTrimName').textContent=name+' · '+referenceTime(duration)+' s au total';
     $('refStatus').textContent='';$('refTrim').hidden=false;showTrimBounds();
@@ -6716,6 +7148,21 @@ async function addReference(file, info={}, previous=null) {
     if(id===refImportId){discardReferenceDraft();$('refStatus').textContent='Extrait illisible. '+error.message}
   }
 }
+$('refSuggest').onclick=()=>{
+  const d=trimDraft;
+  if(!d)return;
+  stopTrimPlayback();
+  if(d.lastRange){
+    Object.assign(d,d.lastRange);delete d.lastRange;
+    $('refStatus').textContent='Sélection précédente rétablie.';
+  }else{
+    const proposal=suggestedVoiceRange(d.survey);
+    if(!proposal){$('refStatus').textContent='Niveau trop faible pour proposer un passage.';return}
+    d.lastRange={start:d.start,end:d.end};Object.assign(d,proposal);
+    $('refStatus').textContent='Passage proposé selon le niveau et les pauses. Vérifie à l’écoute qu’il n’y a qu’une voix.';
+  }
+  showTrimBounds()
+};
 $('refTrimPlay').onclick=async()=>{
   const d=trimDraft;if(!d)return;
   if(trimPlayback){stopTrimPlayback();return}
@@ -6794,14 +7241,14 @@ function voiceSettings() {
   if(["quick","clone","neural","color"].includes(mode)) {
     const ref=activeReference();
     const neural=mode==="clone" || mode==="neural";
-    return {...(neural?mix:{}),revision:mode==="quick"?4:neural?6:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:neural?7:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
       pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100,erase:neural && $("refMix").value!=="isolated" ? $("refErase").value : "off"}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
 }
 
 function sameVoice(a, b, skipMix=false) {
-  return a && (skipMix || ((a.gainDb??0)===(b.gainDb??0) && (a.delayMs??0)===(b.delayMs??0))) && a.revision === b.revision && a.mode===b.mode && a.referenceId===b.referenceId && a.focus === b.focus && a.depth === b.depth && a.warmth === b.warmth
+  return a && (skipMix || ((a.gainDb??0)===(b.gainDb??0) && (a.delayMs??0)===(b.delayMs??0) && !!a.polish===!!b.polish)) && a.revision === b.revision && a.mode===b.mode && a.referenceId===b.referenceId && a.focus === b.focus && a.depth === b.depth && a.warmth === b.warmth
     && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100) && (a.erase || "off") === (b.erase || "off")
 }
 
@@ -7004,6 +7451,7 @@ function showVoiceSettings() {
   const reference=!!s.mode && s.mode!=="external";
   $("voiceExternal").hidden=s.mode!=="external";
   $("voiceMixTools").hidden=!["clone","neural","external"].includes(s.mode);
+  $("voicePolishRow").hidden=!["clone","neural"].includes(s.mode);
   for(const [id,unit] of [["voiceGain","dB"],["voiceDelay","ms"]]){
     const value=Number($(id).value);
     const label=(value>0?"+":"")+value.toLocaleString("fr-FR")+" "+unit;
@@ -7017,7 +7465,7 @@ function showVoiceSettings() {
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
     ? "Le chant garde ses notes, son vibrato et son articulation. Le timbre se rapproche de ton extrait. "+(s.focus==="isolated"?"La piste isolée est traitée sans modèle à charger.":"Le premier mix charge le modèle local de séparation du chant.")+" L’audio reste sur cet appareil."
-    : s.mode==="clone" ? "OpenVoice traite le chant sur cet appareil après chargement du modèle. Choisis un passage chanté pour ton essai."
+    : s.mode==="clone" ? "OpenVoice analyse jusqu’à quatre passages de ta référence sur cet appareil. Pour garder la mélodie, commence à la hauteur d’origine et à 100 % de timbre."
     : s.mode==="neural" ? "Seed-VC sur Hugging Face reçoit la référence et le chant de l’extrait ou des morceaux sélectionnés. Utilise des voix autorisées. Le mode chant utilise 50 étapes." : "Le studio rapproche la couleur du chant de celle de l’extrait sur ton appareil. La mélodie et les paroles sont conservées.";
   if(s.mode==="clone" && ["auto","-12"].includes(s.pitch))
     $("refNetwork").textContent+=" La descente d’une octave peut être partielle. Vérifie le résultat à l’écoute.";
@@ -7131,6 +7579,7 @@ async function listenToVoice(mode) {
       offset=0
     }
     voiceAborted(controller.signal);
+    const recipe=(mode==="wet" || mode==="solo") && settings.polish && voicePreviewCache?.layers?.polish;
     const source=voiceContext.createBufferSource();
     audition.source=source;source.buffer=output;
     if(mode==="wet" && $("voiceMatch").checked){
@@ -7141,12 +7590,12 @@ async function listenToVoice(mode) {
     source.onended = () => {
       if (voiceAudition === audition) {
         stopVoiceAudition();
-        if(!notice)$("voiceStatus").textContent = ""
+        if(!notice)$("voiceStatus").textContent = polishSummary(recipe)
       }
     };
     source.start(0, offset, length / buffer.sampleRate);
     const label=mode==="solo"?"Chant seul · ":mode==="band"?"Instrumental · ":"";
-    $("voiceStatus").textContent = label+((mode === "wet" || mode==="solo") ? (engine==="clone" && settings.mode==="neural" ? notice+" · conversion locale OpenVoice" : settings.mode ? voiceName(settings) : "Avec l’effet") : mode==="band" ? "Séparation locale" : "Original") + " · " + track.title + " · " + timeLabel(start / buffer.sampleRate) + " – " + timeLabel((start + length) / buffer.sampleRate)
+    $("voiceStatus").textContent = label+((mode === "wet" || mode==="solo") ? (engine==="clone" && settings.mode==="neural" ? notice+" · conversion locale OpenVoice" : settings.mode ? voiceName(settings) : "Avec l’effet") : mode==="band" ? "Séparation locale" : "Original") + " · " + track.title + " · " + timeLabel(start / buffer.sampleRate) + " – " + timeLabel((start + length) / buffer.sampleRate)+(recipe?" · "+polishSummary(recipe):"")
   } catch (error) {
     if (voiceAudition !== audition) return;
     stopVoiceAudition();
@@ -7193,7 +7642,8 @@ async function applyVoice(restore = false) {
         $("voiceProgressLabel").textContent = "Traitement de « " + track.title + " » · " + (i + 1) + " sur " + changed.length;
         const buffer = await decodeVoiceSource(original);
         voiceAborted(job.signal);
-        const wav = await (settings.mode ? renderReference : renderDeep)(buffer, settings, 0, buffer.length, job.signal, progress => {
+        const processSettings=settings.polish?{...settings,onPolish:recipe=>{entry.polish=polishSummary(recipe)}}:settings;
+        const wav = await (settings.mode ? renderReference : renderDeep)(buffer, processSettings, 0, buffer.length, job.signal, progress => {
           $("voiceProgressBar").value = (i + progress) / changed.length
         }, (mode,reason)=>{entry.settings={...settings,mode};entry.notice=reason});
         entry.fileId = uid();
@@ -7221,6 +7671,7 @@ async function applyVoice(restore = false) {
     $("voiceStatus").textContent = reset
       ? (plural ? "Les originaux sont rétablis." : "Le son d’origine est rétabli.")
       : "Voix appliquée à " + (plural ? chosen.length + " morceaux." : "un morceau.") + " Écoute la playlist ou télécharge le WAV à côté du titre.";
+    if(staged.length===1 && staged[0].polish)$("voiceStatus").textContent+=" "+staged[0].polish;
     const local=staged.filter(entry=>entry.notice);
     if(local.length)$("voiceStatus").textContent+=" "+local[0].notice+" · OpenVoice utilisé sur "+local.length+" sur "+staged.length+".";
     updateUI()
@@ -7274,6 +7725,7 @@ $("openVoice").onclick = async () => {
   const s = previous && !previous.mode ? previous : voicePresets.deep;
   $("voiceMode").value=previous?.mode || "clone";
   $("voiceStart").value="";$("voiceLength").value="8";
+  $("voicePolish").checked=previous?.polish??true;
   $("voiceGain").value=previous?.gainDb??0;$("voiceDelay").value=previous?.delayMs??0;
   $("externalBase").value=previous?.focus==="backing"?"backing":"mix";
   refreshReferences(previous?.referenceId);
@@ -7322,7 +7774,7 @@ try{
 }catch{}
 $("hfToken").oninput=seedFallback.onchange=()=>{voicePreviewCache=null;editVoiceSettings()};
 $("refErase").onchange=$("externalBase").onchange=editVoiceSettings;
-$("voiceGain").oninput=$("voiceDelay").oninput=editVoiceSettings;
+$("voicePolish").onchange=$("voiceGain").oninput=$("voiceDelay").oninput=editVoiceSettings;
 $("voiceMixDefault").onclick=()=>{$("voiceGain").value="0";$("voiceDelay").value="0";editVoiceSettings()};
 $("externalPick").onclick=()=>$("externalFile").click();
 nativeFile("externalFile",list=>{
@@ -7355,6 +7807,7 @@ $("voiceDialog").addEventListener("cancel", e => {
 $("voiceDialog").addEventListener("close", () => {
   stopVoiceAudition();discardReferenceDraft();refSearchController?.abort();releaseCloneWorker();releaseClonePool();clearSingerAnalysis();$("hfToken").value="";
   $("refPlayer").pause?.();
+  $("refResults").replaceChildren();$("refBrowseLink").hidden=true;
   externalTake = voiceDecoded = voicePreviewCache = null;
   voiceContext?.close().catch(() => {});
   voiceContext = null;queueVoiceUpgrade()
@@ -8456,7 +8909,11 @@ function configureOffline() {
     $("cachedWebOptions").hidden=local||!cached;
     const available=!local && onlineLyricsReachable();
     if(onlineMode)onlineMode.disabled=!available;
-    const search=$("refFind").closest("details");if(search)search.hidden=!available;
+    if(!available){
+      refSearchController?.abort();
+      $("refBrowseLink").hidden=true;
+      $("refResults").replaceChildren()
+    }
     if(!available && $("voiceMode").value==="neural"){$("voiceMode").value="clone";showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent="Seed-VC hors connexion. OpenVoice sélectionné pour le traitement local.";}
   }
   $("cachedWeb").checked=false;
@@ -8843,6 +9300,7 @@ nativeFile("lyricFile", async list => {
     notify("Compare la proposition dans Paroles avant de remplacer ton texte.")
   } else {rememberLyrics(tr);storeText(tr,text)}
 });
+himeTranslationBind();
 $("language").onchange = () => {
   const tr = selected();
   if (tr) {
@@ -9413,6 +9871,30 @@ function himeBeatMap(audioBuffer) {
     if (confidence >= .4 && !strong && (!onGrid || p.x < .67 * nearby)) continue;
     beats.push({t: p.i * hop / sr, strength: p.x / max, strong});
   }
+  if(beats.length>1){
+    // Use stereo power around each attack. Relative levels prevent a quieter
+    // master from forcing slow edits. A sustained rise differs from one kick.
+    sum.fill(0);
+    for(let i=0;i<frames;i++)sum[i+1]=sum[i]+energy[i]+.7*bass[i];
+    const power=(a,b)=>(sum[Math.min(frames,b)]-sum[Math.max(0,a)])/Math.max(1,Math.min(frames,b)-Math.max(0,a));
+    const at=beats.map(b=>Math.round(b.t/dt));
+    const bar=bpm>0?Math.round(240/bpm/dt):200;
+    const levels=at.map(i=>power(i-bar+12,i+12));
+    const sorted=levels.slice().sort((x,y)=>x-y);
+    const top=sorted[Math.floor(sorted.length*.9)],floor=sorted[Math.floor(sorted.length*.1)];
+    const range=Math.log((top+1e-12)/(floor+1e-12));
+    let last=-Infinity;
+    for(const [k,b] of beats.entries()){
+      const i=at[k],p=levels[k],before=power(i-120,i),after=power(i,i+120);
+      const level=range>.7?1+Math.log((p+1e-12)/(top+1e-12))/Math.min(range,6):.5;
+      b.energy=Math.max(0,Math.min(1,level));
+      const restart=k>0 && b.t-beats[k-1].t>1.3;
+      const peak=b.strong && b.strength>=.85 && after>=top*.37;
+      b.drop=i>=90 && frames-i>=30 && b.t-last>=3 && peak && after>before*3.6 &&
+        (restart || k===0 || p>levels[k-1]*1.3) && power(i+22,i+110)>Math.max(after*.11,before*1.35);
+      if(b.drop)last=b.t
+    }
+  }
   return {bpm, beats, confidence};
 }
 
@@ -9502,7 +9984,7 @@ function himeClips(track) {
   return Array.isArray(track?.clips) ? track.clips : [];
 }
 function himeCutMode(track) {
-  return ["2","4","8","strong"].includes(track?.clipMode) ? track.clipMode : "4"
+  return ["2","4","8","strong","flow","rise","line"].includes(track?.clipMode) ? track.clipMode : "4"
 }
 function himeHasEdit(track) {return track?.clipsOn!==false && himeClips(track).length>0}
 function himeWindow(c) {
@@ -9540,7 +10022,15 @@ function himeGrid(tr,raw){
     const beats=[];
     for(let i=0;i<200000;i++){
       const t=i*60/bpm+delta;if(t>=duration)break;
-      if(t>=0)beats.push({t,strong:i%4===0,strength:i%4===0?1:.6})
+      if(t>=0){
+        const beat={t,strong:i%4===0,strength:i%4===0?1:.6};
+        const near=himeNearest(raw?.beats||[],t-delta);
+        if(near?.energy!=null){
+          beat.energy=Math.abs(near.t-(t-delta))<=1.5?near.energy:0;
+          beat.drop=!!near.drop && Math.round(near.t*bpm/60)===i
+        }
+        beats.push(beat)
+      }
     }
     map={bpm,confidence:1,beats,origin:0,skipped:Math.max(0,Math.ceil(-delta*bpm/60))}
   }else if(raw)map={...raw,origin:raw.beats[0]?.t,skipped:raw.beats.filter(b=>b.t+delta<0).length,beats:raw.beats.map(b=>({...b,t:b.t+delta})).filter(b=>b.t>=0&&b.t<duration)};
@@ -9584,16 +10074,186 @@ function himeOverlay(base,locks,clips){
   }
   return out
 }
+function himeSmart(mode){return mode==="flow"||mode==="rise"||mode==="line"}
+function himeSceneState(clip){
+  if(!Array.isArray(clip.scenes))return {};
+  const scenes=[];
+  for(const s of clip.scenes.slice(0,32)){
+    if(!s || !Number.isFinite(s.start) || !Number.isFinite(s.end) ||
+      s.start<(scenes.at(-1)?.end??0) || s.end>clip.duration || s.end-s.start<.12-1e-8)continue;
+    scenes.push({start:s.start,end:s.end,motion:clamp(finite(s.motion,.5),0,1)})
+  }
+  return scenes.length?{scenes}:{}
+}
+function himeVariants(track){
+  const clips=himeClips(track);
+  return himeSmart(track?.clipMode)?clips.reduce((n,c)=>n+Math.max(1,c.scenes?.length||0),0):clips.length
+}
+function himeLower(times,t){
+  let a=0,b=times.length;
+  while(a<b){const m=(a+b)>>>1;if(times[m].t<t)a=m+1;else b=m}
+  return a
+}
+function himeNearest(times,t){
+  const i=himeLower(times,t);
+  const a=times[i-1],b=times[i];
+  return !a?b:!b||t-a.t<=b.t-t?a:b
+}
+function himePhrase(cues,kind){
+  if(kind==="draft"||kind==="silent"||!Array.isArray(cues))return [];
+  return cues.filter(c=>c && !c.estimated && Number.isFinite(c.t) && c.t>=0 && String(c.text||"").trim())
+}
+// Use the local pulse interval rather than forcing one tempo on the whole song.
+// Preserve song-relative cue times even if the beat grid is shifted manually.
+function himeStoryMarks(map,duration,mode,lines,manual,locks){
+  const beats=map?.beats||[],period=map?.bpm>0?60/map.bpm:.5;
+  const marks=[{t:0,rank:9},{t:duration,rank:9}];
+  const add=(t,rank,reason)=>{if(Number.isFinite(t) && t>0 && t<duration)marks.push({t,rank,reason})};
+  for(const l of locks){add(l.t,9);add(l.t+l.length,9)}
+  for(const t of manual)add(t,8,"manuel");
+  const phrases=mode==="line" && lines.length;
+  if(phrases)for(const l of lines){
+    const nearest=himeNearest(beats,l.t);
+    add(nearest && Math.abs(nearest.t-l.t)<=.12?nearest.t:l.t,6,"paroles")
+  }
+  const drops=beats.filter(b=>b.drop);
+  let last=0;
+  if(beats.length<2 && !phrases){
+    for(let t=period*4;t<duration;t+=period*4)add(t,1,"régulier");
+  }
+  for(const [i,b] of beats.entries()){
+    if(b.t<0 || b.t>=duration)continue;
+    const intervals=[];
+    for(let k=Math.max(1,i-3);k<=Math.min(i+3,beats.length-1);k++){
+      const gap=beats[k].t-beats[k-1].t;
+      if(gap>=.25 && gap<=1.5)intervals.push(gap)
+    }
+    const p=intervals.length?intervals.sort((x,y)=>x-y)[intervals.length>>1]:period;
+    const energy=b.energy??.5;
+    let stride=energy<.32?8:energy>.72?2:4;
+    if(mode==="rise"){
+      const next=drops[himeLower(drops,b.t)];
+      const left=next?(next.t-b.t)/p:Infinity;
+      const previous=drops[himeLower(drops,b.t)-1];
+      if(left<=2.1)stride=1;
+      else if(left<=5.1)stride=2;
+      else if(previous && (b.t-previous.t)/p<3.8)stride=4;
+      else if(!drops.length)stride=[4,4,2,2,2,1,1][Math.floor(i/2)%7];
+      else stride=energy<.32?6:4
+    }
+    const gap=b.t-last;
+    if(b.drop){add(b.t,7,"impact");last=b.t;continue}
+    if(phrases){
+      const close=himeNearest(lines,b.t);
+      if(close && Math.abs(close.t-b.t)<Math.max(.7,p*2))continue;
+    }
+    const restart=i===0||b.t-beats[i-1].t>Math.max(1.3,2.4*p);
+    if((restart && gap>=.45)||gap>=Math.max(.32,p*(stride-(b.strong ? .28 : .12)))){
+      add(b.t,b.strong?3:2,restart?"reprise":b.strong?"accent":"rythme");last=b.t
+    }
+  }
+  marks.sort((a,b)=>a.t-b.t || b.rank-a.rank);
+  const out=[];
+  let j=0;
+  for(const m of marks){
+    while(j<locks.length && locks[j].t+locks[j].length<=m.t+1e-7)j++;
+    if(j<locks.length && m.t>locks[j].t+1e-7)continue;
+    // Manual cuts and both sides of every lock outrank automatic edits.
+    while(out.length){
+      const prev=out.at(-1),d=m.t-prev.t;
+      if(d>1e-7&&(m.rank>=8 && prev.rank>=8 || d>=.32-1e-7))break;
+      if(prev.rank>=m.rank)break;
+      out.pop()
+    }
+    const prev=out.at(-1),gap=m.t-(prev?.t??-Infinity);
+    if(gap>1e-7 && (gap>=.32-1e-7 || m.rank>=8 && prev?.rank>=8))out.push(m);
+  }
+  return out
+}
+function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[]){
+  if(!clips.length||!(duration>0)||!Number.isFinite(duration))return [];
+  const sources=[];
+  for(const [clip,c] of clips.entries()){
+    const win=himeWindow(c),before=sources.length;
+    for(const scene of himeSceneState(c).scenes||[]){
+      const start=Math.max(win.start,scene.start),end=Math.min(win.end,scene.end);
+      if(end-start>=.12-1e-8)sources.push({clip,offset:start-win.start,length:end-start,motion:scene.motion})
+    }
+    if(sources.length===before && win.end>win.start)sources.push({clip,offset:0,length:win.end-win.start,motion:.5})
+  }
+  if(!sources.length)return [];
+  const longest=sources.reduce((v,s)=>Math.max(v,s.length),0);
+  const marks=himeStoryMarks(map,duration,mode,lines,manual,locks),beats=map?.beats||[];
+  const use=new Uint32Array(clips.length),cuts=[];
+  const pins=new Map(locks.map(l=>[l.t,l]));
+  for(const [i,s] of sources.entries()){
+    s.rot=(i+sources.length-seed%sources.length)%sources.length;
+    s.last=-1;s.cursor=0
+  }
+  for(let i=0;i<marks.length-1;i++){
+    const m=marks[i],end=marks[i+1].t;
+    let t=m.t;
+    const pin=pins.get(m.t);
+    const next=pins.get(end),reserved=next && clips.findIndex(c=>c.id===next.id);
+    while(t<end-1e-8){
+      const beat=himeNearest(beats,t);
+      const energy=beat && Math.abs(beat.t-t)<1.6?beat.energy??.5:0;
+      const drop=!!beat?.drop && Math.abs(beat.t-t)<.03;
+      const meta={energy,drop,reason:t===m.t?m.reason:"durée du clip"};
+      if(pin){
+        const clip=clips.findIndex(c=>c.id===pin.id);
+        if(clip>=0){
+          cuts.push({t,duration:pin.length,clip,indexInClip:pin.source-himeWindow(clips[clip]).start,locked:true,...meta});
+          use[clip]++;break
+        }
+      }
+      // Divide overlong intervals before choosing a clip, to avoid flash frames
+      // and to make "Varier" preserve the timing when sources have different lengths.
+      const parts=Math.ceil((end-t-1e-8)/longest);
+      let finish=parts>1?t+(end-t)/parts:end;
+      if(parts>1){
+        const b=himeNearest(beats,finish);
+        if(b && Math.abs(b.t-finish)<.18 && b.t>=t+.32 && end-b.t>=.32 &&
+           b.t<=t+longest && end-b.t<=(parts-1)*longest)finish=b.t
+      }
+      const span=finish-t;
+      let chosen=null,best=Infinity;
+      const prev=cuts.at(-1)?.clip;
+      for(const s of sources){
+        if(s.length+1e-7<span)continue;
+        // Score distinct passages by movement and recency. A stable rotation
+        // breaks ties, so a saved edit is identical after a seek or reload.
+        const cost=(s.clip===prev?8:0)+(finish===end && s.clip===reserved?6:0)+
+          Math.min(4,use[s.clip]*.33)+Math.abs(energy-s.motion)*1.25+
+          (s.last<0?0:1/(cuts.length-s.last))+.23*s.rot/sources.length;
+        if(cost<best){best=cost;chosen=s}
+      }
+      if(!chosen || !(span>0))throw Error("Aucun extrait assez long pour ce plan.");
+      if(chosen.cursor+span>chosen.length+1e-8)chosen.cursor=0;
+      if(seed && !chosen.cursor){
+        // Changing the variation should also change the take when a single
+        // long scene is a much better fit than any alternate clip.
+        chosen.cursor=Math.max(0,chosen.length-span)*((seed*.61803398875)%1)
+      }
+      cuts.push({t,duration:span,clip:chosen.clip,indexInClip:chosen.offset+chosen.cursor,...meta});
+      chosen.cursor+=span;chosen.last=cuts.length-1;use[chosen.clip]++;t=finish
+    }
+  }
+  return cuts
+}
 function himePlan(track){
   if(!himeHasEdit(track))return [];
   const clips=track.clips, map=himeGrid(track,rhythmFor(track)?.map), mode=himeCutMode(track), duration=track.duration;
   const seed=track.clipSeed||0,locks=track.clipLocks,manual=track.manualCuts;
+  const cues=mode==="line"?track.cues:null,kind=mode==="line"?track.cueKind:null;
   const old=himePlans.get(track);
-  if(old && old.map===map && old.mode===mode && old.clips===clips && old.duration===duration && old.seed===seed && old.locks===locks && old.manual===manual)return old.cuts;
+  if(old && old.map===map && old.mode===mode && old.clips===clips && old.duration===duration && old.seed===seed && old.locks===locks && old.manual===manual && old.cues===cues && old.kind===kind)return old.cuts;
   const lengths=clips.map(c=>{const {start,end}=himeWindow(c);return end-start});
   const edges=locks?.length?[...manual||[],...locks.flatMap(l=>[l.t,l.t+l.length])].sort((a,b)=>a-b):manual;
-  const cuts=himeOverlay(himeMakeCuts(map,duration,lengths,mode,seed,edges),locks,clips);
-  himePlans.set(track,{map,mode,clips,duration,seed,locks,manual,cuts});
+  const cuts=himeSmart(mode)
+    ? himeStoryCuts(map,duration,clips,mode,seed,manual,locks,himePhrase(cues,kind))
+    : himeOverlay(himeMakeCuts(map,duration,lengths,mode,seed,edges),locks,clips);
+  himePlans.set(track,{map,mode,clips,duration,seed,locks,manual,cues,kind,cuts});
   return cuts
 }
 function himeFindCut(cuts,t){
@@ -9612,8 +10272,103 @@ function himeSource(track,t){
 }
 function himeZoom(track,t,s){
   if(!["strong","all","major"].includes(s.pulseMode))return 1;
-  return 1+clamp(finite(s.pulseAmount,4),0,12)*.01*himePulse(himeGrid(track,rhythmFor(track)?.map),t,s.pulseMode==="strong",s.pulseMode==="major")
+  return 1+clamp(finite(s.pulseAmount,4),0,12)*(s.calmCuts?.002:.01)*himePulse(himeGrid(track,rhythmFor(track)?.map),t,s.pulseMode==="strong",s.pulseMode==="major")
 }
+// Optional second caption. The original lyrics and every audio timestamp stay
+// independent. Bind to the ordered nonempty phrases so rests need no filler.
+const himeTranslationDrafts=new WeakMap();
+function himeTranslationRows(track) {
+  return (track?.cues || []).map(c=>c?.text || "").filter(Boolean)
+}
+function himeTranslationValid(track) {
+  const d=track?.translation;
+  if(!Array.isArray(d?.source) || !Array.isArray(d.lines) || !d.lines.length || d.source.length!==d.lines.length)return false;
+  let row=0;
+  for(const cue of track.cues||[]){
+    if(!cue?.text)continue;
+    if(cue.text!==d.source[row] || typeof d.lines[row]!=="string")return false;
+    row++
+  }
+  return row===d.source.length
+}
+function himeTranslation(track,index) {
+  if(!track?.translation || !track.cues?.[index]?.text || !himeTranslationValid(track))return "";
+  let row=0;
+  for(let i=0;i<index;i++)if(track.cues[i]?.text)row++;
+  return track.translation.lines[row]||""
+}
+function himeTranslationInput(track,value) {
+  const source=himeTranslationRows(track);
+  const lines=String(value||"").replace(/\r\n?/g,"\n").split("\n").map(v=>v.trim());
+  // A final newline from a text editor is not an extra caption. A deliberate
+  // blank in the middle keeps all the following rows at their original index.
+  while(lines.length>source.length && lines.at(-1)==="")lines.pop();
+  if(!lines.some(Boolean))lines.length=0;
+  const valid=!!source.length && lines.length===source.length;
+  return {source,lines,valid}
+}
+function himeTranslationUI(tr) {
+  const field=$("himeTranslationText");
+  if(!field || !tr)return;
+  const saved=Array.isArray(tr.translation?.lines) ? tr.translation.lines.join("\n") : "";
+  const value=himeTranslationDrafts.get(tr)??saved;
+  if(field.value!==value)field.value=value;
+  const {source,lines,valid}=himeTranslationInput(tr,value);
+  const ready=himeTranslationValid(tr),same=ready && lines.join("\n")===saved;
+  $("himeTranslationApply").disabled=!valid || same;
+  $("himeTranslationRemove").disabled=!tr.translation && !value;
+  const count=lines.length+" / "+source.length+(source.length===1?" ligne":" lignes");
+  const stale=tr.translation && !ready;
+  const message=!source.length ? "Ajoute d’abord les paroles du morceau." :
+    !valid ? "Respecte le nombre de lignes chantées." :
+    same ? "Seconde ligne active sur les modèles compatibles." :
+    stale ? "Vérifie les correspondances avant d’appliquer." : "Prêt à appliquer au morceau.";
+  $("himeTranslationStatus").textContent=count+" · "+(stale?"Paroles modifiées, seconde ligne masquée. ":"")+message;
+  $("himeTranslationLabel").textContent=stale?"Traduction ou phonétique · à vérifier":ready?"Traduction ou phonétique · active":"Traduction ou phonétique"
+}
+function himeTranslationBind() {
+  const field=$("himeTranslationText");
+  if(!field)return;
+  field.oninput=()=>{
+    const tr=selected();if(!tr)return;
+    himeTranslationDrafts.set(tr,field.value);
+    himeTranslationUI(tr)
+  };
+  $("himeTranslationApply").onclick=()=>{
+    const tr=selected();if(!tr)return;
+    const {source,lines,valid}=himeTranslationInput(tr,field.value);
+    if(!valid){himeTranslationUI(tr);return}
+    tr.translation={source,lines};
+    himeTranslationDrafts.delete(tr);
+    dirty();himeTranslationUI(tr);previewFrame()
+  };
+  $("himeTranslationRemove").onclick=()=>{
+    const tr=selected();if(!tr)return;
+    const saved=!!tr.translation;
+    delete tr.translation;himeTranslationDrafts.delete(tr);
+    if(saved)dirty();
+    himeTranslationUI(tr);previewFrame()
+  }
+}
+function himeTranslationDraw(c,track,i,s,x,y,maxW,px){
+  const text=himeTranslation(track,i);
+  if(!text || !(maxW>0) || !(px>0))return false;
+  c.save();
+  c.textAlign="center";c.textBaseline="middle";
+  c.direction=/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)?"rtl":"ltr";
+  const family=' "DM Sans",Arial,sans-serif';
+  c.font="500 "+px+"px"+family;
+  const natural=c.measureText(text).width;
+  if(natural>maxW)c.font="500 "+(px*Math.max(.7,maxW/natural))+"px"+family;
+  c.globalAlpha*=.94;
+  c.lineJoin="round";c.lineWidth=px*.12;
+  c.strokeStyle="#161320";c.fillStyle=s?.templateInk || "#fff";
+  c.shadowColor="rgba(0,0,0,.8)";c.shadowBlur=px*.13;c.shadowOffsetY=px*.04;
+  c.strokeText(text,x,y,maxW);c.fillText(text,x,y,maxW);
+  c.restore();
+  return true
+}
+
 function himeCaptionPage(c,tr,win,t,s,w,h,px) {
   const vertical=h>w*1.1,{bottom,right}=himeBounds(s,vertical);
   const x=w*(1.06-right/100)*.5,width=w*(.91-right/100);
@@ -9629,8 +10384,13 @@ function himeCaptionPage(c,tr,win,t,s,w,h,px) {
   const lines=all.slice(page,page+2);
   const fractions={high:.32,middle:.51,low:1-bottom/100-Math.max(vertical?.033:.05,px*.52/h)};
   const pos=Object.hasOwn(fractions,s.capPlace)?fractions[s.capPlace]:fractions.low;
-  const base=h*pos-(lines.length-1)*px*1.18;
-  return {x,base,lines,skip,words}
+  // Reserve the secondary row inside the same safe area as the lead text.
+  // High captions keep their original top edge to avoid the title and byline.
+  const second=!!himeTranslation(tr,win.i);
+  const lift=second ? (s.capPlace==="high"?0:s.capPlace==="middle"?.5:1)*px*1.04 : 0;
+  const base=h*pos-(lines.length-1)*px*1.18-lift;
+  const translationY=second ? h*pos-lift+px*1.04 : null;
+  return {x,base,lines,skip,words,translationY,maxWidth:width}
 }
 function himeStamp(time,sub=false) {
   const millis=Math.floor(Math.max(0,time)*1000+.00001),sec=Math.floor(millis/1000);
@@ -9716,6 +10476,14 @@ function himeRefresh(){
   himeControl("undoQuick").hidden=!himeUndo || himeUndo.p!==project;
   for(const key of ["buildList","buildSing","quickBuild","applyQuick"])$(key).disabled=himePending || importing || (!!tr && !can);
   himeControl("scanBeat").disabled=!can;
+  const scan=himeControl("scanClips");
+  scan.disabled=!himeSceneJob && (!clips.length || himePending || !clips.some(c=>files.has(c.id)));
+  scan.textContent=himeSceneJob?"Arrêter l’analyse des scènes":"Analyser les scènes";
+  const dynamic=himeSmart(tr?.clipMode);
+  const choice=tr?.clipMode==="rise"?"Les plans raccourcissent avant les impacts, puis respirent.":
+    tr?.clipMode==="line"?"Les coupes suivent les débuts de lignes calées, à 120 ms près du rythme. Sans repères, le montage suit l’énergie.":
+    "Les plans s’allongent dans les passages calmes et accélèrent quand l’énergie monte.";
+  $("cutStyleHint").textContent=dynamic?choice+" L’analyse privilégie les scènes en mouvement sur les passages forts.":"L’analyse des scènes passe en énergie adaptative. Les plans verrouillés sont conservés.";
   himeControl("cancelClips").hidden=!himeClipImport;
   himeControl("undoCuts").hidden=!tr || !himeHistory.get(tr)?.length;
   himeControl("undoCuts").disabled=himePending;
@@ -9759,7 +10527,7 @@ function himeBeatStatus(tr){
   const entry=tr && rhythmFiles.get(files.get(playbackFileId(tr))),map=tr && himeGrid(tr,entry?.map);
   const cuts=map?himePlan(tr):[],reel=$("cutReel");
   himeControl("beatStatus").textContent=entry?.error?"Analyse impossible. Vérifie le fichier audio.":!entry?"Analyse locale du morceau sélectionné.":!map?"Analyse du rythme…":
-    [map.bpm?map.bpm+(tr.cutBpm?" BPM manuels":" BPM estimés"):"Tempo incertain",map.beats.length+(tr.cutBpm?" pulsations":" attaques"),cuts.length?cuts.length+" plans":"",!map.beats.length?"Coupes régulières sans pulsation":""].filter(Boolean).join(" · ");
+    [map.bpm?map.bpm+(tr.cutBpm?" BPM manuels":" BPM estimés"):"Tempo incertain",map.beats.length+(tr.cutBpm?" pulsations":" attaques"),cuts.length?cuts.length+" plans":"",!map.beats.length?(tr.clipMode==="line" && himePhrase(tr.cues,tr.cueKind).length?"Paroles sans pulsation":"Coupes régulières sans pulsation"):himeSmart(tr.clipMode)?map.beats.filter(b=>b.drop).length+" reprises fortes":""].filter(Boolean).join(" · ");
   reel.replaceChildren();
   himeControl("cutEdit").hidden=!cuts.length;
   if($("cutPanel").hidden||!cuts.length)return;
@@ -9772,10 +10540,10 @@ function himeBeatStatus(tr){
     reel.append(b);
     if(c===current)reel.scrollLeft=Math.max(0,b.offsetLeft-reel.clientWidth/3)
   }
-  himeControl("cutDetails").textContent="Plan "+(i+1)+" / "+cuts.length+" · clip "+(current.clip+1)+" · "+current.t.toFixed(2)+" à "+(current.t+current.duration).toFixed(2)+" s"+(current.locked?" · verrouillé":"");
+  himeControl("cutDetails").textContent="Plan "+(i+1)+" / "+cuts.length+" · clip "+(current.clip+1)+" · "+current.t.toFixed(2)+" à "+(current.t+current.duration).toFixed(2)+" s"+(current.locked?" · verrouillé":current.reason?" · "+current.reason:"");
   himeControl("pinCut").textContent=current.locked?"Déverrouiller ce plan":"Verrouiller ce plan";
   himeControl("prevCut").disabled=!i;himeControl("nextCut").disabled=i===cuts.length-1;
-  himeControl("rollCuts").disabled=tr.clips.length<2||cuts.every(c=>c.locked);
+  himeControl("rollCuts").disabled=himeVariants(tr)<2||cuts.every(c=>c.locked);
   himeControl("clearCuts").hidden=!tr.manualCuts?.length
 }
 const himeHistory=new WeakMap(),himeCursor=new WeakMap();
@@ -9812,7 +10580,7 @@ function himeEditBindings(){
   $("prevCut").onclick=act((tr,c,cuts)=>himeSelectCut(tr,cuts[cuts.indexOf(c)-1]));
   $("nextCut").onclick=act((tr,c,cuts)=>himeSelectCut(tr,cuts[cuts.indexOf(c)+1]));
   $("pinCut").onclick=act(himePin);
-  $("rollCuts").onclick=act(tr=>himeApplyEdit(tr,{clipSeed:((tr.clipSeed||0)+1)%tr.clips.length}));
+  $("rollCuts").onclick=act(tr=>himeApplyEdit(tr,{clipSeed:((tr.clipSeed||0)+1)%Math.max(1,himeVariants(tr))}));
   $("markCut").onclick=act((tr,c,cuts)=>{
     const t=position-(lineup.parts.find(p=>p.track===tr)?.start??Infinity),cut=himeFindCut(cuts,t);
     if(!cut||cut.locked||t-cut.t<.12||cut.t+cut.duration-t<.12){notify("Choisis un point à plus de 0,12 s des bords d’un plan libre.");return}
@@ -9844,6 +10612,7 @@ function himeEditBindings(){
     himeTempoTrack=null;himeApplyEdit(tr,{cutBpm:+$("cutBpm").value||0,cutShift:+$("cutShift").value||0})
   });
   $("resetBpm").onclick=act(tr=>{himeTempoTrack=null;himeApplyEdit(tr,{cutBpm:0,cutShift:0})});
+  $("scanClips").onclick=()=>himeInspectClips();
   $("cancelClips").onclick=()=>himeClipImport?.abort()
 }
 function himePanel(open=true){
@@ -9897,7 +10666,7 @@ function himeScenes(samples,duration){
   if(a!==null&&end-a>=.35)steps.push({start:a,end});
   return choices.concat(steps.filter(s=>s.start!==start||s.end!==end).slice(0,30))
 }
-async function himeScanScenes(video,duration,signal,report){
+async function himeScanScenes(video,duration,signal,report,forMontage=false){
   const canvas=document.createElement("canvas");canvas.width=32;canvas.height=18;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   const stop=duration-.01,n=clamp(Math.ceil(duration/.2),3,80),times=new Set();
@@ -9925,7 +10694,86 @@ async function himeScanScenes(video,duration,signal,report){
     const rgba=ctx.getImageData(0,0,32,18).data;
     samples.push({t,...himeFrameStats(rgba,prev)});prev=rgba;report(samples.length,times.size)
   }
-  return himeScenes(samples,duration)
+  return forMontage?himeSceneRanges(samples,duration):himeScenes(samples,duration)
+}
+// Treat changes between successive samples as a movement estimate. Exclude
+// scene boundaries themselves from that estimate, and ignore dark edges.
+function himeSceneRanges(samples,duration){
+  const found=himeScenes(samples,duration);
+  const ranges=found.length>1?found.slice(1):found;
+  const out=[];
+  for(const {start,end} of ranges){
+    const inner=samples.filter(s=>s.t>start && s.t<end);
+    if(inner.some(s=>s.black))continue;
+    const movement=inner.map(s=>Math.min(48,s.change)).sort((a,b)=>a-b);
+    const motion=movement.length?clamp(movement[Math.floor(.65*movement.length)]/22,0,1):.5;
+    out.push({start,end,motion:Math.round(motion*1000)/1000})
+  }
+  return out
+}
+async function himeInspectClip(clip,signal,report){
+  const video=document.createElement("video"),url=URL.createObjectURL(files.get(clip.id));
+  try{
+    await new Promise((ok,no)=>{
+      const timer=setTimeout(()=>end(false),12000);
+      function end(ready){
+        clearTimeout(timer);
+        video.onloadeddata=video.onerror=null;signal.removeEventListener("abort",cancel);
+        ready?ok():no(Error("Lecture interrompue."))
+      }
+      const cancel=()=>end(false);
+      video.preload="auto";video.muted=true;video.playsInline=true;
+      video.onloadeddata=()=>end(true);video.onerror=cancel;
+      signal.addEventListener("abort",cancel,{once:true});video.src=url
+    });
+    return await himeScanScenes(video,clip.duration,signal,report,true)
+  }finally{
+    video.removeAttribute("src");video.load();URL.revokeObjectURL(url)
+  }
+}
+let himeSceneJob=null;
+async function himeInspectClips(){
+  if(himeSceneJob){himeSceneJob.abort();return}
+  const tr=selected(),owner=project,clips=himeClips(tr);
+  if(!tr || !clips.length || exporting || himePending)return;
+  const ctl=new AbortController(),staged=[];
+  himeSceneJob=ctl;himePending=true;
+  const stale=()=>ctl.signal.aborted || owner!==project || selected()!==tr || tr.clips!==clips;
+  const status=$("clipStatus");
+  let done=0,count=0;
+  stopPlay();himeRefresh();
+  try{
+    for(const [i,c] of clips.entries()){
+      if(stale())return;
+      const msg="Scènes · clip "+(i+1)+" / "+clips.length;
+      status.textContent=msg;
+      let scenes;
+      try{
+        if(files.has(c.id))scenes=await himeInspectClip(c,ctl.signal,(n,total)=>{
+          if(stale())ctl.abort();
+          else status.textContent=msg+" · "+n+" / "+total+" images"
+        })
+      }catch{ /* Un clip illisible conserve sa fenêtre et ses réglages. */ }
+      if(stale())return;
+      if(scenes?.length){staged.push({...c,scenes});done++;count+=scenes.length}
+      else staged.push(c)
+    }
+    if(!done || stale())return;
+    const clipMode=himeSmart(tr.clipMode)?tr.clipMode:"flow";
+    himeApplyEdit(tr,{clips:staged,clipsOn:true,clipMode})
+  }finally{
+    himeSceneJob=null;himePending=false;
+    if($("exportDialog").open&&!exporting)probeExport();
+    himeRefresh();
+    if(owner===project && selected()===tr){
+      if(ctl.signal.aborted)status.textContent="Analyse arrêtée. Ton montage est conservé.";
+      else if(!done)status.textContent="Aucune scène exploitable. Le montage est conservé.";
+      else{
+        status.textContent=count+" passage"+(count>1?"s":"")+" sur "+done+" / "+clips.length+" clips. Vérifie les raccords à l’écoute.";
+        himeScan(tr)
+      }
+    }
+  }
 }
 function himeTrimOpen(tr,clip){
   if(tr!==selected()||!tr.clips.includes(clip)||!files.has(clip.id))return;
@@ -10049,7 +10897,7 @@ async function himeAddClips(input){
       for(const clip of staged){files.set(clip.id,clip.file);delete clip.file;dirtyBlobs.add(clip.id)}
       tr.clips=himeClips(tr).concat(staged);tr.clipsOn=true;
       himeClipImport=null;$("cancelClips").hidden=true;
-      if(!tr.clipMode)tr.clipMode="4";
+      if(!tr.clipMode)tr.clipMode=himeLookData.find(row=>row[4]===project.settings.cutFx)?.[3] || "4";
       dirty();updateUI();await himeScan(tr)
     }
   }finally{
@@ -10069,16 +10917,165 @@ async function himeScan(tr=selected()){
   if(tr===selected()){himeBeatStatus(tr);previewFrame()}
   return entry.map
 }
-const himeQuickChanges={format:"tall",layout:"caption-film",font:"sans",resolution:1080,lyricsOn:true,karaokeOn:true,
+// The same timeline is sampled by playback, scrubbing and offline export.
+// Never sample the previous frame: seeking to an impact must be repeatable.
+const himeTransitions=["none","dip","punch","panels","split","light","push","spin","pan"];
+const himeTones={
+  raw:null,ash:["#181922","#abaab5"],ember:["#4c121c","#ff6f54"],iris:["#2c163f","#b681fc"],
+  night:["#041533","#30ccfa"],peach:["#682339","#ffd68a"],mint:["#032d2c","#77dfb6"],blue:["#042142","#8bc3ff"]
+};
+function himeStyleDefaults(s){
+  if(!himeTransitions.includes(s.cutFx))s.cutFx="none";
+  if(!Object.hasOwn(himeTones,s.grade))s.grade="raw";
+  s.cutPower=clamp(finite(s.cutPower,75),0,100);
+  s.calmCuts=s.calmCuts===true;s.filmTitles=s.filmTitles!==false
+}
+function himeCutEnvelope(track,t,s){
+  const cut=himeHasEdit(track)?himeFindCut(himePlan(track),t):null;
+  if(!cut){
+    const map=s.pulseMode!=="off" && himeGrid(track,rhythmFor(track)?.map);
+    return {gain:map?himePulse(map,t,true,s.pulseMode==="major")*.63:0,dir:1}
+  }
+  const elapsed=t-cut.t,left=cut.duration-elapsed,enter=elapsed<left;
+  if(enter?cut.t<.001:track.duration-cut.t-cut.duration<.001)return {gain:0,dir:1};
+  const dist=Math.max(0,enter?elapsed:left),span=Math.min(.36*cut.duration,enter?.205:.13);
+  const a=clamp(1-dist/Math.max(.001,span),0,1);
+  const gain=a*a*(cut.drop?1:.76+.24*clamp(finite(cut.energy,.6),0,1));
+  return {gain,dir:enter?1:-1}
+}
+function himeCutDraw(c,w,h,track,t,s,paint){
+  const power=clamp(finite(s.cutPower,75)/100,0,1),mode=s.cutFx;
+  if(!power || (mode==="none" && s.grade==="raw")){paint();return}
+  const {gain,dir}=mode==="none"?{gain:0,dir:1}:himeCutEnvelope(track,t,s);
+  const a=gain*power*(s.calmCuts?.24:1),u=Math.min(w,h);
+  function layer(k,dx=0,dy=0,theta=0,opacity=1){
+    const co=Math.abs(Math.cos(theta)),si=Math.abs(Math.sin(theta));
+    const cover=Math.max(co+si*h/w,co+si*w/h)*(1+2*Math.max(Math.abs(dx)/w,Math.abs(dy)/h));
+    c.save();c.globalAlpha*=opacity;c.translate(w/2+dx,h/2+dy);c.rotate(theta);
+    const scale=Math.max(cover,k);c.scale(scale,scale);c.translate(-w/2,-h/2);paint();c.restore()
+  }
+  if(a<.003||s.calmCuts)paint();
+  else if(mode==="punch"){
+    layer(1+.26*a,dir*u*.023*a,-u*.01*a);
+    layer(1+.42*a,0,0,0,.26*a)
+  }else if(mode==="panels" || mode==="split"){
+    paint();
+    for(let i=0;i<3;i++){
+      const y=mode==="split"?(.13+i*.31)*h:i*h/3, band=mode==="split"?.086*h:h/3;
+      c.save();c.beginPath();c.rect(0,y,w,band);c.clip();
+      const d=(i===1?-dir:dir)*a;
+      layer(1+.16*a,d*u*.079,0);
+      c.fillStyle=mode==="split"?(i===1?"#ff1e674a":"#48edff44"):"#181222";
+      c.globalAlpha*=a;c.fillRect(0,y,w,mode==="split"?band:u*.012);c.restore()
+    }
+  }else if(mode==="push")layer(1+.27*a,-dir*w*.13*a);
+  else if(mode==="spin")layer(1+.24*a,0,0,dir*a*.099);
+  else if(mode==="pan")layer(1+.11*a,dir*w*.05*a,-dir*h*.025*a);
+  else paint();
+  c.save();
+  const colors=himeTones[s.grade];
+  if(colors){
+    if(s.grade==="ash" || s.grade==="iris"){
+      c.globalCompositeOperation="saturation";c.globalAlpha=(s.grade==="ash"?.98:.32)*power;
+      c.fillStyle="#808080";c.fillRect(0,0,w,h)
+    }
+    const tone=c.createLinearGradient(w*.07,h,w*.85,h*.08);
+    tone.addColorStop(0,colors[0]);tone.addColorStop(1,colors[1]);
+    c.globalCompositeOperation="soft-light";c.globalAlpha=.76*power;
+    c.fillStyle=tone;c.fillRect(0,0,w,h)
+  }
+  if(a>.003){
+    c.globalCompositeOperation="source-over";c.globalAlpha=a;
+    if(mode==="dip"||s.calmCuts){c.fillStyle="#080710";c.fillRect(0,0,w,h)}
+    else if(mode==="light"){
+      const g=c.createLinearGradient(0,0,w,h*.4);
+      g.addColorStop(0,"#ff995fab");g.addColorStop(.38,"#ff7b5b54");g.addColorStop(1,"#ffe4a700");
+      c.globalCompositeOperation="screen";c.fillStyle=g;c.fillRect(0,0,w,h)
+    }else if(mode==="panels"){
+      c.fillStyle="#fff6ec";
+      for(let i=0;i<42;i++){
+        c.save();c.translate(w/2,h/2);c.rotate(i*2.39996);const r=u*(.36+.12*(i%4));
+        c.beginPath();c.moveTo(r,0);c.lineTo(u*2,-u*.011);c.lineTo(u*2,u*.011);c.fill();c.restore()
+      }
+    }
+  }
+  c.restore()
+}
+
+const himeQuickChanges={filmTitles:true,cutFx:"none",grade:"raw",format:"tall",layout:"caption-film",font:"sans",resolution:1080,lyricsOn:true,karaokeOn:true,
   lyricMotion:"fade",capPlace:"auto",pulseMode:"strong",pulseAmount:4,shakeOn:false,backBlur:0,backVeil:14,
   showTemplateProgress:false,discOn:false,templateBack:"",templateInk:"#fffaf7",barsOn:false};
 const himePresets={
-  list:{layout:"vinyl-airy",format:"wide",resolution:1080,discOn:true,spinOn:true,discSpeed:25,motion:true,
+  list:{cutFx:"none",grade:"raw",layout:"vinyl-airy",format:"wide",resolution:1080,discOn:true,spinOn:true,discSpeed:25,motion:true,
     lyricsOn:false,karaokeOn:false,pulseMode:"off",shakeOn:false,showTemplateProgress:true,templateInk:"",templateBack:""},
-  sing:{format:"wide",resolution:1080,layout:"caption-film",lyricsOn:true,karaokeOn:true,font:"sans",lyricMotion:"fade",
+  sing:{filmTitles:true,cutFx:"none",grade:"raw",format:"wide",resolution:1080,layout:"caption-film",lyricsOn:true,karaokeOn:true,font:"sans",lyricMotion:"fade",
     textSize:140,capPlace:"middle",pulseMode:"off",backVeil:38,shakeOn:false,discOn:false,showTemplateProgress:false,templateInk:"#fffaf7",templateBack:""},
   short:{...himeQuickChanges,textSize:100}
 };
+const himeLookData=[
+  ["eclipse","Éclipse","Clair-obscur · fondu noir","line","dip","ash","verse","#eef1ff","low","major",2],
+  ["impact","Impact","Poussée · écho rouge","rise","punch","ember","echo","#ff6f65","center","strong",7],
+  ["panel","Planche","Cases · encre violette","flow","panels","iris","comic","#dfbaff","center","strong",4],
+  ["signal","Signal","Décalage · cyan","rise","split","night","echo","#79faff","center","major",5],
+  ["velvet","Velours","Lueur · italique","line","light","peach","verse","#ffddb8","low","major",2],
+  ["candy","Fluo","Glissé · surligneur","line","push","mint","marker","#efff70","center","all",3],
+  ["orbit","Vertige","Rotation · balayage","rise","spin","blue","sweep","#8fd6ff","center","strong",6],
+  ["coast","Rivage","Travelling · texte bas","flow","pan","raw","sweep","#f7dfb4","low","strong",2]
+];
+const himeLooks={};
+for(const [id,title,note,pace,cutFx,grade,lyricMotion,fxAccent,fxPlace,pulseMode,pulseAmount] of himeLookData){
+  himeLooks[id]={title,note,pace};
+  himePresets[id]={...himePresets.short,cutFx,grade,lyricMotion,fxAccent,fxPlace,pulseMode,pulseAmount,
+    fxInk:"#ffffff",filmTitles:false,backVeil:8,fxSize:100,motion:true,particleKind:"none",tintAmount:0}
+}
+function himeApplyPace(undo,mode,tracks){
+  const next=himeLooks[mode]?.pace;
+  if(!next)return;
+  undo.pace=[];
+  for(const tr of tracks){
+    if(tr.clipMode===next)continue;
+    undo.pace.push({tr,was:tr.clipMode,next});tr.clipMode=next
+  }
+}
+function himeRestorePace(undo){
+  for(const {tr,was,next} of undo.pace||[]){
+    if(tr.clipMode===next){if(was===undefined)delete tr.clipMode;else tr.clipMode=was}
+  }
+}
+function himeLookUI(s){
+  const tr=selected();
+  let active;
+  for(const [id,look] of Object.entries(himeLooks)){
+    const patch=himePresets[id],button=$("look-"+id);
+    const match=Object.keys(patch).every(k=>s[k]===patch[k]) && (!tr || himeCutMode(tr)===look.pace);
+    if(match)active=look;
+    button.setAttribute("aria-pressed",String(match));
+    button.disabled=exporting || himePending || importing
+  }
+  $("lookName").textContent=active?active.title:s.cutFx!=="none"||s.grade!=="raw"?"Sur mesure":"8 styles";
+  $("cutPower").value=s.cutPower;
+  $("cutPowerOut").textContent=s.cutPower+" %";
+  $("cutFx").value=s.cutFx;$("grade").value=s.grade;$("calmCuts").checked=s.calmCuts;$("filmTitles").checked=s.filmTitles!==false;
+  $("lookInfo").textContent=active?active.title+" · "+({line:"Coupes sur les paroles",rise:"Montée avant les impacts",flow:"Coupes selon l’énergie"})[active.pace]+
+    (tr && !himeHasEdit(tr)?" · Ajoute des vidéos dans Clips et rythme.":" · Sur toute la playlist."):"Choisis un style vertical pour la playlist ou règle les effets sans changer de format."
+}
+function himeLookBindings(){
+  for(const [id,look] of Object.entries(himeLooks)){
+    const b=document.createElement("button");b.type="button";b.id="look-"+id;
+    const art=document.createElement("span");art.setAttribute("aria-hidden","true");art.textContent=look.title;
+    const label=document.createElement("strong"),small=document.createElement("small");
+    label.textContent=look.title;small.textContent=look.note;
+    b.append(art,label,small);b.onclick=()=>himeChooseStyle(id);$("lookGrid").append(b)
+  }
+  for(const key of ["cutFx","grade","cutPower","calmCuts","filmTitles"]){
+    const el=$(key);
+    el[key==="cutPower"?"oninput":"onchange"]=()=>{
+      const s=project.settings;s[key]=el.type==="range"?Number(el.value):el.type==="checkbox"?el.checked:el.value;
+      himeStyleState(s);dirty();previewFrame()
+    }
+  }
+}
+
 function himeBounds(s,vertical) {
   const margin=(key,auto,max)=>s[key]==null?auto:clamp(finite(s[key],auto),6,max);
   return {bottom:margin("subBottom",vertical?23:8,35),right:margin("subRight",vertical?14:6,24)}
@@ -10101,9 +11098,11 @@ function himeRecordView(s){
 }
 function himeClipNote(track){
   if(!himeClips(track).length)return "Les clips sont facultatifs. Dépose-les aussi directement sur l’aperçu.";
-  return himeHasEdit(track)?"Clips muets. Décoche pour retrouver le fond d’origine.":"Fond d’origine actif. Coche pour réutiliser les clips et tes coupes."
+  const n=himeClips(track).reduce((a,c)=>a+(c.scenes?.length||0),0);
+  return himeHasEdit(track)?"Clips muets. "+(n && himeSmart(track.clipMode)?n+" passage"+(n>1?"s":"")+" analysé"+(n>1?"s":"")+". ":"")+"Décoche pour retrouver le fond d’origine.":"Fond d’origine actif. Coche pour réutiliser les clips et tes coupes."
 }
 function himeStyleState(s) {
+  himeLookUI(s);
   for(const [id,mode] of [["buildList","list"],["buildSing","sing"],["quickBuild","short"]]){
     const preset=himePresets[mode];
     $(id).setAttribute("aria-pressed",String(Object.keys(preset).every(key=>s[key]===preset[key])))
@@ -10129,20 +11128,21 @@ function himeChooseStyle(mode) {
   const tr=selected(),s=project.settings;
   stopPlay();
   himeUndo={p:project,...applyPresentation(s,mode)};
+  himeApplyPace(himeUndo,mode,project.tracks);
   dirty();updateUI();
   if(!tr){
     $("quickInfo").textContent="Style prêt · ajoute tes sons";
     $("pickAudio").click();
     return
   }
-  if(mode==="short" && files.has(playbackFileId(tr)))himeScan(tr).catch(()=>notify("Analyse du rythme indisponible sur ce son."));
+  if((mode==="short" || himeLooks[mode]) && files.has(playbackFileId(tr)))himeScan(tr).catch(()=>notify("Analyse du rythme indisponible sur ce son."));
   if(s.lyricsOn){
     if($("quickLookup").checked && !tr.lyrics.trim())himeDetect(tr);
     else queueLyricSync(tr)
   }
   if(position>=lineup.duration)selectTrack(tr.id);
   if(!$("cutPanel").hidden)himePanel(false);
-  $("quickInfo").textContent=({list:"Playlist · 16:9",sing:"Karaoké · 16:9",short:"Clip vertical · 9:16"})[mode]+" appliqué à tous les titres";
+  $("quickInfo").textContent= (himeLooks[mode]?.title || ({list:"Playlist · 16:9",sing:"Karaoké · 16:9",short:"Clip vertical · 9:16"})[mode])+" appliqué à tous les titres";
   if(window.matchMedia("(max-width:740px)").matches)$("screen").scrollIntoView({block:"center"})
 }
 function himeBuild(){himeChooseStyle("short")}
@@ -10157,6 +11157,7 @@ function himeGuide(c){
   g.strokeRect(x,y,width,height);g.restore()
 }
 function himeStudioUI(){
+  himeLookBindings();
   himeEditBindings();
   himeControl("quickClips").onclick=()=>himePanel($("cutPanel").hidden);
   himeControl("closeCuts").onclick=()=>{himePanel(false);$("quickClips").focus()};
@@ -10166,7 +11167,7 @@ function himeStudioUI(){
   himeControl("buildSing").onclick=()=>himeChooseStyle("sing");
   himeControl("revertStyle").onclick=himeControl("undoQuick").onclick=()=>{
     if(!himeUndo || himeUndo.p!==project)return;
-    restorePresentation(project.settings,himeUndo);
+    restorePresentation(project.settings,himeUndo);himeRestorePace(himeUndo);
     himeUndo=null;dirty();updateUI()
   };
   himeControl("quickLyrics").onclick=$("alignWords").onclick=()=>{

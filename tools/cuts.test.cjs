@@ -16,6 +16,7 @@ function setup(){
    section('const clamp =','const uid ='),
    section('function neededIds(','function releaseUnusedMedia('),
    section('function normalize(p)','function downloadBlob('),
+   section('const himeTransitions=', 'function himeCutEnvelope('),
    section('async function readProject(','// Positions use playlist time'),
    section('function himeBeatMap(','function himeZoom('),
    section('const himeHistory=','function himePanel('),

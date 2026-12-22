@@ -100,8 +100,10 @@ self.onmessage=async({data})=>{
 // Cross-attention gives their timing even when free transcription chose a homophone.
 async function timeSuppliedLyrics(samples,language,alignment,report) {
   const {lines,guide,known}=alignment,done=new Set(known),duration=samples.length/16000;
+  const activity=voiceActivity(samples);
+  if(!activity.on.some(Boolean))return [];
   const cfg=recognizer.model.generation_config,lang=cfg.lang_to_id["<|"+language+"|>"];
-  const prompt=[cfg.decoder_start_token_id,lang,cfg.task_to_id.transcribe,cfg.no_timestamps_token_id];
+  const prompt=[cfg.decoder_start_token_id,...(lang==null ? [] : [lang]),cfg.task_to_id.transcribe,cfg.no_timestamps_token_id];
   const parts=lines.map(line=>recognizer.tokenizer.encode(" "+line.trim(),{add_special_tokens:false}));
   const matches=[];
   for(let first=0;first<lines.length;){
@@ -142,16 +144,10 @@ async function timeSuppliedLyrics(samples,language,alignment,report) {
           let firstWord=1;while(firstWord<n && !/^\s/u.test(recognizer.tokenizer.decode([ids[firstWord]])))firstWord++;
           const t=start+times[pos],firstEnd=start+times[pos+firstWord],e=start+times[pos+n];
           const supported=n<3 ? probability/n>.22 : evidence>=Math.ceil(n*.35) && probability/n>.065;
-          if(supported && Number.isFinite(t) && e-t>.12 && Math.abs(t-guide[i].t)<10){
-            // Word timing for the karaoke highlight: a token that starts with a space opens a new word.
-            const words=[];
-            for(let k=0;k<n;k++){
-              const piece=recognizer.tokenizer.decode([ids[k]]),at=start+times[pos+k];
-              if(!words.length || /^\s/u.test(piece))words.push({text:piece.trim(),t:at});
-              else words.at(-1).text+=piece
-            }
-            for(let k=0;k<words.length;k++)words[k].e=k+1<words.length ? words[k+1].t : e;
-            matches.push({i,t,firstEnd,e,score:probability/n,words:words.filter(w=>Number.isFinite(w.t) && w.text)})
+          if(supported && Number.isFinite(t) && e-t>.12 && Math.abs(t-guide[i].t)<10 &&
+              hasSound(activity.on,t,Math.min(e,t+1.4))){
+            const words=decodeTimedWords(ids,times,pos,start,end);
+            matches.push({i,t,firstEnd,e:Math.min(e,end),score:probability/n,words})
           }
         }
         pos+=n
@@ -165,23 +161,46 @@ async function timeSuppliedLyrics(samples,language,alignment,report) {
   return matches
 }
 
+// A UTF-8 character may straddle decoder tokens. Decode each group together
+// so accented, Korean and Japanese words survive byte-level tokenization.
+function decodeTimedWords(tokens,clock,pos,start,end){
+  const words=[];
+  const begins=k=>Math.min(end,start+clock[pos+k]);
+  let first=0;
+  for(let k=1;k<=tokens.length;k++){
+    if(k<tokens.length && !/^\s/u.test(recognizer.tokenizer.decode([tokens[k]])))continue;
+    const text=recognizer.tokenizer.decode(tokens.slice(first,k)).trim(),t=begins(first),e=begins(k);
+    if(text && Number.isFinite(t) && Number.isFinite(e))words.push({text,t,e:Math.max(t,e)});
+    first=k
+  }
+  return words
+}
+function hasSound(on,start,end) {
+  const a=Math.max(0,Math.floor(start*50)),b=Math.min(on.length,Math.ceil(end*50));
+  let hits=0;
+  for(let i=a;i<b;i++)if(on[i] && ++hits>=Math.min(5,Math.ceil((b-a)*.4)))return true;
+  return false
+}
+
 // Sung-voice activity on the isolated vocal, 20 ms frames. Gaps shorter than a breath are
 // closed, isolated clicks (drum bleed) are dropped.
 function voiceActivity(samples){
   const hop=320,n=Math.floor(samples.length/hop),rms=new Float32Array(n);
   for(let f=0;f<n;f++){let sum=0;for(let j=f*hop,end=j+hop;j<end;j++)sum+=samples[j]*samples[j];rms[f]=Math.sqrt(sum/hop)}
   const sorted=Float32Array.from(rms).sort(),floor=sorted[Math.floor(n*.2)]||0,peak=sorted[Math.floor(n*.97)]||0;
-  const limit=Math.max(.0025,floor+(peak-floor)*.07),on=new Uint8Array(n);
+  // Do not classify a long, steady note as its own noise floor. On quieter
+  // verses allow sustained low-level attacks below 7% of the chorus level.
+  const limit=Math.max(.0008,Math.min(peak*.55,floor+(peak-floor)*.037)),on=new Uint8Array(n);
   for(let f=0;f<n;f++)on[f]=rms[f]>limit ? 1 : 0;
   const runs=(value,shorter,fill)=>{
     for(let f=0;f<n;){
       if(on[f]!==value){f++;continue}
       let g=f;while(g<n && on[g]===value)g++;
-      if(g-f<shorter && f>0 && g<n)on.fill(fill,f,g);
+      if(g-f<shorter && (value===1 || (f>0 && g<n)))on.fill(fill,f,g);
       f=g
     }
   };
-  runs(0,13,1);runs(1,5,0);
+  runs(1,3,0);runs(0,10,1);runs(1,5,0);
   const db=new Float32Array(n);for(let f=0;f<n;f++)db[f]=20*Math.log10(rms[f]+1e-6);
   return {on,db}
 }
@@ -194,7 +213,9 @@ async function alignSequence(samples,language,lines,report,partial=()=>{}){
   const at=t=>Math.max(0,Math.min(frames,Math.round(t*fps)));
   const nextActive=t=>{for(let f=at(t);f<frames;f++)if(on[f])return f/fps;return null};
   const share=(a,b)=>{let hit=0,all=0;for(let f=at(a);f<Math.min(frames,Math.max(at(a)+1,at(b)));f++){all++;hit+=on[f]}return all ? hit/all : 0};
-  const segmentEnd=t=>{let f=at(t);while(f<frames && on[f])f++;return f/fps};
+  // Limit the scan to the current phrase. A long, continuous passage may
+  // span several decoder windows without a single pause.
+  const segmentEnd=(t,limit)=>{let f=at(t),last=at(limit);while(f<last && on[f])f++;return f/fps};
   // End the window in the longest breath of its last part so no sung line is cut in half.
   const lastPause=(from,to)=>{
     let best=null,bestLength=0;
@@ -256,28 +277,37 @@ async function alignSequence(samples,language,lines,report,partial=()=>{}){
     const timed=await alignWindow(samples,ws,we,prompt,parts,p,q,cfg);
     if(!timed)break;
     let accepted=0;
-    const placed=line=>!(we<duration-.05 && line.lastStart>we-.4 && line.i<lines.length-1) && share(line.t,Math.max(line.t+.25,line.lastStart+.15))>.35;
+    const placed=line=>Number.isFinite(line.e) && line.t>=ws && line.e-line.t>=.10 && line.t<we-.08 &&
+      line.lastStart<=we+.02 && !(we<duration-.05 && line.lastStart>we-.4 && line.i<lines.length-1) && share(line.t,Math.max(line.t+.25,line.lastStart+.15))>.35;
     const heard=line=>parts[line.i].length<3 ? line.score>.12 : line.score>.1 || (line.score>.03 && line.evidence>=.25);
     for(let k=0;k<timed.length;k++){
       const line=timed[k];
-      if(!placed(line))break;
+      if(!placed(line) || line.t<=(matches.at(-1)?.t??-1)+.07)break;
       // A line the decoder barely recognises still sits between two recognised neighbours.
       if(!heard(line)){
         const ahead=timed.slice(k+1,k+3).filter(placed);
         if(!ahead.some(heard))break;
         line.weak=true
       }
-      line.e=Math.min(line.e,Math.max(line.lastStart+.12,segmentEnd(line.lastStart)));
+      line.e=Math.min(line.e,we,Math.max(line.lastStart+.12,segmentEnd(line.lastStart,Math.min(we,line.e))));
       // Sung vowels drag the attention late: start the line on the voice attack it belongs to.
       const previous=matches.at(-1),start=attack(line.t,previous ? previous.t+.6 : -1);
-      if(start!=null && start<line.lastStart){
-        const shift=start-.02-line.t;line.t+=shift;line.firstEnd=Math.max(line.firstEnd,line.t+.1);line.attack=true;
+      if(start!=null && start<line.lastStart && start<line.firstEnd-.035){
+        const shift=Math.max(0,start-.02)-line.t;line.t+=shift;line.firstEnd=Math.max(line.firstEnd,line.t+.1);line.attack=true;
         if(line.words[0])line.words[0].t=line.t;
         if(previous && previous.e>line.t){previous.e=line.t;for(const w of previous.words){if(w.e>line.t)w.e=line.t;if(w.t>line.t-.05)w.t=Math.max(previous.t,line.t-.05)}}
       }
       matches.push(line);accepted++
     }
-    if(accepted){p+=accepted;ws=Math.max(ws+1,segmentEnd(matches.at(-1).lastStart));stall=null;partial(matches.slice());continue}
+    if(accepted){
+      p+=accepted;
+      const last=matches.at(-1),next=timed[accepted];
+      // Retain a little context when retrying the next line. Do not follow
+      // an unbroken activity run to the end of the song or lose a fast line.
+      const resume=Math.min(last.e,we-.06,next?.t??we);
+      ws=Math.max(ws+.04,last.t+.06,last.lastStart-.08,resume-.22);
+      stall=null;partial(matches.slice());continue
+    }
     // Nothing usable here: jump to where the decoder placed the line, else move on.
     // Nothing usable: look once where the decoder placed the line, then leave that line to
     // its neighbours (it is interpolated) rather than wander into a later chorus.
@@ -315,16 +345,10 @@ async function alignWindow(samples,ws,we,prompt,parts,p,q,cfg){
         const chance=Math.exp(logits[offset+tokens[k]]-max)/sum;probability+=chance;if(chance>.025)evidence++
       }
       let firstWord=1;while(firstWord<n && !/^\s/u.test(recognizer.tokenizer.decode([tokens[firstWord]])))firstWord++;
-      const words=[];
-      for(let k=0;k<n;k++){
-        const piece=recognizer.tokenizer.decode([tokens[k]]),t=ws+times[pos+k];
-        if(!words.length || /^\s/u.test(piece))words.push({text:piece.trim(),t});
-        else words.at(-1).text+=piece
-      }
-      const e=ws+times[pos+n];
-      for(let k=0;k<words.length;k++)words[k].e=k+1<words.length ? words[k+1].t : e;
+      const words=decodeTimedWords(tokens,times,pos,ws,we);
+      const e=Math.min(we,ws+times[pos+n]);
       out.push({i,t:ws+times[pos],firstEnd:ws+times[pos+firstWord],lastStart:ws+times[pos+n-1],e,score:probability/n,evidence:evidence/n,
-        words:words.filter(w=>Number.isFinite(w.t) && w.text)});
+        words});
       pos+=n
     }
     return out

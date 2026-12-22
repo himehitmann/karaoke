@@ -419,3 +419,35 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 #cutPanel input[type=number],#trimClip input[type=number]{width:100%;min-width:0}
 #trimClip :focus-visible{outline:2px solid #d5bdff;outline-offset:2px}
 @media(max-width:480px){#clipRows li{flex-wrap:wrap}#clipRows span{flex-basis:100%}#clipRows button{min-height:38px;min-width:38px}}
+
+/* Styles de montage */
+#looks{margin:-5px 0 16px;border:1px solid #393746;border-radius:14px;background:#1d1d25;min-width:0}
+#looks summary{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;font-size:.94rem;font-weight:650;list-style:none}
+#looks summary::-webkit-details-marker{display:none}
+#looks summary::after{content:"";width:8px;height:8px;transform:rotate(45deg);border-right:2px solid currentColor;border-bottom:2px solid currentColor;margin:-5px 4px 0 auto}
+#looks[open] summary::after{transform:rotate(225deg);margin-top:5px}
+.look-mark{width:23px;height:19px;border-radius:4px;background:linear-gradient(112deg,#94d4c7 0 29%,transparent 29% 35%,#d1b3ff 35% 64%,transparent 64% 70%,#ffc798 70%)}
+#lookName{font-size:.77rem;font-weight:550;border-radius:7px;background:#373144;color:#e5cfff;padding:3px 8px}
+#looks small{color:#c3bdd3;font-weight:450;line-height:1.35}
+#lookGrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin:2px 14px 12px}
+#lookGrid button{min-width:0;border:1px solid #44404e;border-radius:10px;background:#282731;text-align:left;overflow:hidden;padding:4px 4px 8px;color:#f6f5fb}
+#lookGrid button:hover{border-color:#b6a1e2}
+#lookGrid button[aria-pressed=true]{border-color:#dcc3ff;box-shadow:0 0 0 1px #dcc3ff;background:#443559}
+#lookGrid span{height:68px;font:900 clamp(.94rem,1.42vw,1.48rem)/1 "DM Sans",sans-serif;border-radius:6px;display:grid;place-items:center;letter-spacing:-.05em;isolation:isolate;text-transform:uppercase;overflow:hidden}
+#lookGrid strong,#lookGrid small{display:block;font-size:.85rem;padding:0 5px}
+#lookGrid strong{margin:7px 0 2px}
+#lookGrid small{font-size:.73rem}
+#look-eclipse span{background:radial-gradient(circle at 54% 58%,#07070a 28px,#ecf0ff 29px,#52535c 30px,#222427 44px,#0b0a10 66px);font:italic 1.24rem Georgia!important;text-transform:none!important}
+#look-impact span{background:linear-gradient(148deg,#4c0d0e,#bb2523 58%,#390606);color:#fff3e4;text-shadow:0 4px #ff5b50,0 8px #f8423a66}
+#look-panel span{background:repeating-conic-gradient(from 25deg,#292034 0deg 4deg,#473260 4deg 9deg);color:#e3c3ff;text-shadow:2px 2px #0f021e,-2px -2px #0f021e;font-style:italic}
+#look-signal span{background:linear-gradient(176deg,#0d1021,#183963 42%,#092337 42% 52%,#162b40 52%);text-shadow:3px 0 #ea4f97,-3px 0 #15e7ff}
+#look-velvet span{background:radial-gradient(ellipse at 2% 16%,#ffd1a0,#b16861 34%,#622137 76%);font:italic 1.42rem Georgia!important;text-transform:none!important}
+#look-candy span{background:linear-gradient(175deg,transparent 28%,#efff70 29% 71%,transparent 72%),linear-gradient(115deg,#03625b,#76c6ae);color:#161222}
+#look-orbit span{background:repeating-radial-gradient(ellipse at 80% 130%,#163050 2px,#20589d 11px,#4781d1 13px);font-style:italic}
+#look-coast span{background:linear-gradient(169deg,#889ba1,#ffbe89 55%,#39757a 56%,#10273e);letter-spacing:.08em;font-size:.82rem;text-shadow:0 1px 5px #000a}
+.look-controls{display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr;gap:12px;align-items:center;margin:0 16px}
+.look-controls .field{margin:0;min-width:0}
+.look-controls .switch-label{margin:15px 0 0;justify-self:center}
+#lookInfo{margin:12px 16px 14px}
+@media(max-width:1190px){#lookGrid{grid-template-columns:repeat(4,minmax(0,1fr))}#lookGrid span{height:55px}.look-controls{grid-template-columns:1fr 1fr}}
+@media(max-width:690px){#looks summary{padding:10px;gap:8px;font-size:.85rem}#looks summary small{display:none}#lookGrid{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 8px 12px}#lookGrid span{height:46px}.look-controls{margin:0 10px;grid-template-columns:repeat(2,minmax(0,1fr))}.look-controls .field,.look-controls .switch-label{font-size:.78rem}.look-controls select{max-width:100%;font-size:.78rem}.look-controls input[type=range]{min-width:0}#lookGrid small{font-size:.7rem}}

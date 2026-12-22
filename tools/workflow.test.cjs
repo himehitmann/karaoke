@@ -352,3 +352,21 @@ test('Poignées souris et tactiles · clic, déplacement, Échap, annulation et 
   start();api.project={};node.onpointerup(point('pointerup',134));
   assert.deepEqual(moves,[['audio','0',2]]);assert.equal(row.draggable,true);
 });
+test('Styles · les huit cadences respectent les plans verrouillés et une retouche ultérieure',()=>{
+  const api=use([config,express]);
+  for(const name of ['eclipse','impact','panel','signal','velvet','candy','orbit','coast']){
+    const s={format:'wide',filmTitles:true,cutPower:60,calmCuts:true},tr={clipMode:'2',manualCuts:[1,3],clipLocks:[{t:0,length:1}]};
+    const second={clipMode:'8'},undo=api.applyPresentation(s,name);
+    api.himeApplyPace(undo,name,[tr,second]);
+    assert.ok(['line','flow','rise'].includes(tr.clipMode));
+    assert.equal(s.calmCuts,true);assert.equal(s.filmTitles,false);
+    assert.equal(s.format,'tall');assert.equal(s.cutPower,60);
+    assert.deepEqual(tr.manualCuts,[1,3]);assert.equal(tr.clipLocks[0].length,1);
+    second.clipMode='strong';const custom=s.grade==='raw'?'peach':'raw';s.grade=custom;api.himeRestorePace(undo);api.restorePresentation(s,undo);
+    assert.equal(tr.clipMode,'2');assert.equal(second.clipMode,'strong');
+    assert.equal(s.filmTitles,true);assert.equal(s.format,'wide');assert.equal(s.grade,custom);
+  }
+  const old={cutPower:891,cutFx:'wrong',grade:'constructor',calmCuts:'0'};
+  api.himeStyleDefaults(old);
+  assert.deepEqual(old,{cutPower:100,cutFx:'none',grade:'raw',calmCuts:false,filmTitles:true});
+});

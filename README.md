@@ -21,6 +21,27 @@ Dans **Style & mouvement**, choisis l’un des dix modèles, par exemple **Vinyl
 
 Dans **Miniature**, prépare une image PNG. L’export vidéo peut aller jusqu’en 4K selon les capacités de ton appareil et de son encodeur.
 
+## Styles de montage
+
+Dans [le projet de démonstration](https://himehitmann.github.io/karaoke/?essai=clip), ouvre **Styles de montage** et clique sur une carte. Les huit styles règlent le cadrage vertical, la typographie, les couleurs, la transition et la cadence de chaque morceau. Les coupes manuelles et les plans verrouillés sont conservés. **Annuler le style** restaure les réglages précédents pendant la session, y compris les cadences restées intactes. Les réglages de transition et de couleur sont également accessibles sans changer de format.
+
+| Style | Image et paroles | Découpage |
+| --- | --- | --- |
+| Éclipse | Tons argent, passage au noir, italique souligné | Phrases |
+| Impact | Double zoom, capitales et écho sur les mots clés | Montée |
+| Planche | Trois cases, traits de vitesse, encre violette | Énergie |
+| Signal | Bandes décalées, bleu nuit et accent cyan | Montée |
+| Velours | Lueur pêche, italique en bas de l’image | Phrases |
+| Fluo | Glissé, surligneur mobile jaune | Phrases |
+| Vertige | Rotation, balayage du chant | Montée |
+| Rivage | Travelling oblique, texte bas et couleur du clip | Énergie |
+
+**Clips et rythme** permet d’analyser les scènes des vidéos localement. L’analyse repère les changements d’image, les passages sombres et les mouvements. La cadence dynamique privilégie les passages animés sur les accents et garde les plages calmes plus longtemps. En mode phrases, les entrées de lignes fiables peuvent se rapprocher d’un impact distant de 120 ms au maximum. Sans repères fiables, le montage suit l’énergie. La détection ne comprend pas le sens des scènes. Contrôle les propositions et verrouille les plans à garder.
+
+**Coupes douces** atténue les à-coups, le zoom rythmique et les mouvements des nouveaux textes. Place l’intensité à zéro pour retirer la couleur et les transitions, puis désactive le zoom rythmique séparément si nécessaire. **Titre et artiste sur le film** affiche ou retire le générique du modèle Film sous-titré. Les nouvelles cartes le masquent par défaut.
+
+Dans **Paroles → Traduction ou phonétique**, colle une ligne par phrase chantée. Une ligne vide saute une phrase. Utilise un des huit styles ou le modèle Film sous-titré et Fondu par ligne. La traduction est fournie par toi. Elle se sauvegarde par morceau et se masque en cas de modification du texte source. Le SRT conserve le texte chanté seul.
+
 ## Voix, paroles et confidentialité
 
 Le mixage et le rendu sont locaux. Les modèles de traitement téléchargés par le navigateur peuvent être volumineux. Utilise des enregistrements et des voix que tu es autorisé à employer.
@@ -29,6 +50,12 @@ Le mixage et le rendu sont locaux. Les modèles de traitement téléchargés par
 - Pour un titre inconnu, la commande **Envoyer l’extrait à AudD** transmet jusqu’à 12 secondes de son et la clé personnelle saisie pour cet appel. Un crédit peut être consommé. La détection par nom de fichier ou métadonnées ne nécessite pas de clé.
 - Dans **Remplacer la voix**, découpe une référence claire avec une seule personne, sans musique. Choisis le début du passage et compare 4, 8 ou 15 secondes. Écoute séparément l’accompagnement, le chant transformé et le mix. Ajuste le gain et le décalage. Si tu as déjà un chant converti et un instrumental, tu peux les mixer sans modèle. Le projet garde l’original et le mix final. Réimporte le chant externe pour refaire ce mix après fermeture. OpenVoice fonctionne localement avec les modèles. Le mode Seed-VC envoie la voix isolée et la référence à Hugging Face. Le jeton facultatif est effacé du champ à la fermeture de l’atelier. L’option de repli local peut être décochée.
 - La conversion conserve la mélodie autant que possible. Le timbre obtenu dépend des enregistrements et du modèle. La séparation peut laisser des traces du chant initial. Une copie exacte et un son sans artefact ne sont pas garantis.
+
+### Le narrateur
+
+Le narrateur est l’extrait d’essai intégré à Hime dans la constante `DEMO_REFERENCE` de `studio.js`. Il permet d’essayer la découpe et le traitement local. La provenance externe et les droits de redistribution de cette voix ne sont pas documentés dans le dépôt. Utilise ta propre référence autorisée pour publier.
+
+Pour préparer une voix, charge une référence comportant une seule voix et demande la sélection du passage le plus exploitable. Écoute la proposition avant de la valider. Le profil local combine jusqu’à quatre fenêtres et le traitement facultatif cherche un retard constant jusqu’à 80 ms dans chaque sens, puis atténue les restes de conversion dans les pauses. Il renonce au décalage quand les indices sont trop faibles ou contradictoires. Compare les extraits avant de convertir tout le titre. Une voix parlée ne permet pas de garantir le timbre ni les inflexions d’un chant.
 
 ## Hors connexion et tests
 

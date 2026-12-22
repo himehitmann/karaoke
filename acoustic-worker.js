@@ -319,6 +319,34 @@ License:
       last=Math.min(count-1,Math.max(last+1,best));return last*dt;
     });
   }
+  // Conservative fallback when phonetic evidence is weak. Only use distinct
+  // islands if their count matches the supplied lines. No speech claim here.
+  function phraseIslands(pcm,hop,lineCount){
+    if(!lineCount)return null;
+    const dt=hop/sampleHz,count=Math.ceil(pcm.length/hop),level=new Float32Array(count);
+    let peak=0;
+    for(let i=0;i<count;i++){
+      let power=0;
+      for(let j=i*hop,to=Math.min(pcm.length,j+hop);j<to;j++)power+=pcm[j]*pcm[j];
+      peak=Math.max(peak,level[i]=Math.sqrt(power/hop))
+    }
+    const floor=level.slice().sort()[Math.floor(count*.1)];
+    if(peak<.0005 || floor>peak*.065)return null;
+    const threshold=Math.max(.00024,peak*.012,floor*3);
+    const spans=[];
+    for(let i=0;i<count;){
+      if(level[i]<=threshold){i++;continue}
+      const start=i;
+      while(i<count && level[i]>threshold)i++;
+      if((i-start)*dt<.06)continue;
+      const previous=spans.at(-1);
+      if(previous && (start-previous.end)*dt<.46)previous.end=i;
+      else spans.push({start,end:i});
+    }
+    const sustained=spans.filter(s=>(s.end-s.start)*dt>=.18);
+    if(sustained.length!==lineCount)return null;
+    return {times:sustained.map(s=>s.start*dt),ends:sustained.map(s=>Math.min(pcm.length/sampleHz,s.end*dt))}
+  }
   function align(input,sampleRate,rawLines,language='auto',progress=()=>{}){
     const samples=input instanceof Float32Array?input:(input instanceof ArrayBuffer?new Float32Array(input):Float32Array.from(input||[]));
     const lines=Array.isArray(rawLines)?rawLines.map(line=>String(line).trim()):[];
@@ -330,7 +358,10 @@ License:
     const hop=160*Math.max(1,Math.ceil(duration/690));const dt=hop/sampleHz;
     progress(.02);const info=probabilities(pcm,hop,progress);
     if(!info)return {times:[],confidence:'low',reason:'silence',method:'phonetic'};
-    const fallback=(reason)=>({times:rhythm(lines,info,dt),confidence:'low',reason,method:'rhythm'});
+    const fallback=(reason)=>{
+      const islands=phraseIslands(pcm,hop,lines.length);
+      return {...(islands||{times:rhythm(lines,info,dt)}),confidence:'low',reason,method:islands?'activity':'rhythm'}
+    };
     if(known>0 && known<2 && !unknown)return fallback('short-text');
     if(!known||pronounced.some(p=>!p.phones.length)||unknown>known*.47)return fallback('unsupported-phonetics');
     if(known>info.count*.92||lines.length*2>=info.count) return fallback('text-length');
@@ -350,6 +381,10 @@ License:
     const comparison=path(decoy,info,dt,lines.length,false,f=>progress(.81+f*.18));
     const specificity=comparison?(fit.score-comparison.score)/Math.max(1,fit.used):0;
     const plausible=known>=13 && known/duration>.18 && known/duration<19 && fit.hitRate>=.58 && fit.gapDiff>.23 && specificity>.17 && fit.used>=known*.72;
+    if(!plausible){
+      const islands=phraseIslands(pcm,hop,lines.length);
+      if(islands)return {...islands,confidence:'low',reason:'distinct-passages',method:'activity'}
+    }
     const times=fit.starts.map(t=>Math.max(0,Math.min(duration,t)));
     progress(1);
     return {times,ends:fit.ends,confidence:plausible?'medium':'low',reason:plausible?'acoustic-fit':known<13?'short-text':'insufficient-evidence',method:'phonetic',evidence:specificity+.23*fit.hitRate+.08*fit.gapDiff};

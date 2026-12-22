@@ -13,7 +13,7 @@ function setup(){
  const mock={},clipFiles=new Map();
  const $=key=>mock[key]??={checked:false,value:"",textContent:"",hidden:false,append(){},setAttribute(){},addEventListener(){},replaceChildren(){},showModal(){this.open=true},close(){this.open=false}};
  const project={title:"Été",settings:{transition:"fade",fade:2},images:[],tracks:[12,12,10].map((duration,i)=>({title:["L’aube","Lune","Le port"][i],id:String(i),artist:"Hime",duration,fileName:"file"+i,fileId:"audio"+i,cues:[{t:0,text:"Mot"+i}]}))};
- const state={project,files:clipFiles,$,selected:()=>project.tracks[0],nativeFile:()=>{},dirty(){},updateUI(){},previewFrame(){},motionOf:t=>t.motionBg,rhythmFor:()=>({map:{beats:[],bpm:0}}),rhythmFiles:new WeakMap(),playbackFileId:t=>t.fileId};
+ const state={document:{createElement:()=>({append(){},setAttribute(){}})},project,files:clipFiles,$,selected:()=>project.tracks[0],nativeFile:()=>{},dirty(){},updateUI(){},previewFrame(){},motionOf:t=>t.motionBg,rhythmFor:()=>({map:{beats:[],bpm:0}}),rhythmFiles:new WeakMap(),playbackFileId:t=>t.fileId};
  vm.runInNewContext(code+"\nhimeStudioUI();",state);
  return state
 }
@@ -448,7 +448,7 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch'];
+const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -507,7 +507,7 @@ function studio(file) {
     const key='function '+name+'(';
     if(source.includes(key)&&!selected.some(s=>s.includes(key)))selected.push(part(key,'\n}')+'\n}');
   }
-  selected.push('({defaults, project, files, imageCache, dimensions, trackRecord, makeTimeline, atTime, drawScene, renderFrame, studioLayouts, lyricFxModes, measureRhythm, rhythmFiles, motionMedia, motionFrame, currentDisc:()=>discSpot, plan:typeof himePlan==="function"?himePlan:null, quick:typeof himeQuickChanges==="object"?himeQuickChanges:null, beat:typeof himeBeatMap==="function"?himeBeatMap:null, preview:t=>{lineup=makeTimeline();drawPreview(t)}})');
+  selected.push('({looks:himeLooks,presets:himePresets,defaults, project, files, imageCache, dimensions, trackRecord, makeTimeline, atTime, drawScene, renderFrame, studioLayouts, lyricFxModes, measureRhythm, rhythmFiles, motionMedia, motionFrame, currentDisc:()=>discSpot, plan:typeof himePlan==="function"?himePlan:null, quick:typeof himeQuickChanges==="object"?himeQuickChanges:null, beat:typeof himeBeatMap==="function"?himeBeatMap:null, preview:t=>{lineup=makeTimeline();drawPreview(t)}})');
   const api=vm.runInContext('"use strict";\n'+selected.join('\n;\n'),ctx,{filename:file+' (rendu)',timeout:10000});
   api.dom=dom;
   const tracks=['Les lumières du port','Le large'].map((title,i)=>{
@@ -586,10 +586,10 @@ for(const file of scripts){
     }
   });
   for (const format of formats) {
-    test(scenario+' · '+format+' · 10 modèles × 9 animations',t=>{
+    test(scenario+' · '+format+' · 10 modèles × 14 animations',t=>{
       const tall=format==='tall';
       const sheet=gallery(10,tall?5:2,tall?224:448,tall?398:252,save('layouts-'+format));
-      const fx=gallery(9,3,tall?243:432,tall?432:243,save('effects-'+format));
+      const fx=gallery(modes.length,4,tall?243:432,tall?432:243,save('effects-'+format));
       const failures=[], distinct=new Set();
       for(const [i,layout] of layouts.entries()){
         const base={layout,format}, clean=pixels(frame({...base,lyricsOn:false}));
@@ -606,8 +606,8 @@ for(const file of scripts){
         }
       }
       sheet.save();fx.save();
-      assert.equal(distinct.size,6,'Deux effets plein écran sont identiques');
-      t.diagnostic('90 combinaisons comparées avec la version sans paroles, à 1,12 s.');
+      assert.equal(distinct.size,modes.length-3,'Deux effets plein écran sont identiques');
+      t.diagnostic('140 combinaisons comparées avec la version sans paroles, à 1,12 s.');
       assert.deepEqual(failures,[],'Paroles sans effet visible');
     });
     test(scenario+' · '+format+' · ligne longue et silence',t=>{
@@ -726,6 +726,50 @@ for(const file of scripts){
     return {id,duration:3,kind:'video'};
   });
   const edits=tracks.map((tr,i)=>({...tr,clips:i?[...clips].reverse():clips,clipsOn:true,clipMode:'2'}));
+  test(scenario+' · 8 styles, coupes avant et après, retour au même instant',()=>{
+    const sheet=gallery(8,4,216,384,save('montages')),sha=new Set();
+    assert.equal(Object.keys(api.looks).length,8);
+    const boundary=api.plan(edits[0])[1].t;
+    for(const [i,id] of Object.keys(api.looks).entries()){
+      const s={...api.presets[id],resolution:360};
+      const titles=edits.map(tr=>({...tr,translation:{source:tr.cues.map(c=>c.text),lines:['Over the sea','The wind calls us']}}));
+      const first=frame(s,boundary+.025,titles);
+      sheet.add(i,api.looks[id].title,first);
+      sha.add(require('node:crypto').createHash('sha256').update(content(first)).digest('hex'));
+      for(const dt of [-.025,.025]){
+        const sample=frame(s,boundary+dt,titles);
+        const none=frame({...s,cutFx:'none'},boundary+dt,titles);
+        assert.ok(diff(pixels(sample),pixels(none)).count>500,id+' / transition '+dt);
+        const soft=frame({...s,calmCuts:true},boundary+dt,titles);
+        assert.ok(diff(pixels(sample),pixels(soft)).count>100,id+' / doux');
+        const zero=frame({...s,cutPower:0},boundary+dt,titles);
+        assert.equal(diff(pixels(zero),pixels(frame({...s,cutFx:'none',grade:'raw'},boundary+dt,titles))).count,0);
+      }
+      frame(s,.05,titles);
+      assert.equal(diff(pixels(first),pixels(frame(s,boundary+.025,titles))).count,0,id+' / retour');
+    }
+    sheet.save();assert.equal(sha.size,8);
+  });
+  test(scenario+' · marges du texte sur trois formats avec seconde langue',()=>{
+    for(const [width,height] of [[360,640],[640,360],[480,480]]){
+      const text='Sous la lumière du phare, les reflets dansent avec les vagues et les bateaux s’éloignent lentement jusqu’à la dernière étoile.';
+      const tr={...tracks[0],duration:9,lyrics:text,cues:[{text,t:0,e:9}],translation:{source:[text],lines:['Le voyage commence']}};
+      for(const lyricMotion of modes.slice(-5))for(const fxPlace of ['low','high','center']){
+        const s={layout:'caption-film',subBottom:27,subRight:18,fxPlace,lyricMotion,fxSize:155};
+        const cv=()=>createCanvas(width,height);
+        const p=pixels(frame(s,6.1,[tr],cv())),q=pixels(frame({...s,lyricsOn:false},6.1,[tr],cv()));
+        let count=0;
+        for(let i=0;i<p.length;i+=4){
+          if(Math.abs(p[i]-q[i])<10)continue;
+          count++;
+          const x=i/4%width,y=Math.floor(i/4/width);
+          assert.ok(x>=width*.06-1 && x<=width*.82+1 && y>=height*.1-1 && y<=height*.73+1,lyricMotion+' '+fxPlace+' '+x+','+y);
+        }
+        assert.ok(count>100,lyricMotion+' et '+fxPlace);
+        assert.ok(diff(p,pixels(frame(s,6.1,[{...tr,translation:null}],cv()))).count>100);
+      }
+    }
+  });
   if(api.plan)test(scenario+' · choix des plans et zoom sur pulsation',t=>{
     const map=api.rhythmFiles.get(api.files.get(tracks[0].fileId)).map;
     assert.ok(map?.beats?.length>=4,'Impulsions synthétiques non repérées');
