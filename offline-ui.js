@@ -8,7 +8,7 @@ export function mayUseRemoteService({userInitiated = false} = {}) {
   const local = ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
   return userInitiated === true && !local && location.protocol === 'https:' && navigator.onLine
     && !document.documentElement.hasAttribute('data-hime-offline')
-    && navigator.serviceWorker?.controller?.scriptURL !== script;
+    && (navigator.serviceWorker?.controller?.scriptURL !== script || document.documentElement.dataset.himeRemote==='on');
 }
 
 function rpc(worker,type,progress) {
@@ -31,14 +31,19 @@ function rpc(worker,type,progress) {
   });
 }
 
-function waitForWorker(worker,registration) {
+function waitForWorker(worker,registration,diagnostic) {
   return new Promise((resolve,reject) => {
+    const timer=setTimeout(()=>{
+      worker.removeEventListener('statechange',changed);
+      reject(Error('Installation trop longue. Relance la préparation pour vérifier les fichiers déjà reçus.'));
+    },600000);
     function changed() {
       const state = worker.state;
       const waiting = state === 'installed' && registration.active;
       if (state !== 'activated' && state !== 'redundant' && !waiting) return;
       worker.removeEventListener('statechange',changed);
-      if (state === 'redundant') reject(Error('Installation interrompue. Vérifie les fichiers et l’espace disponible, puis réessaie.'));
+      clearTimeout(timer);
+      if (state === 'redundant') reject(Error(diagnostic() || 'Installation interrompue. Relance la préparation pour reprendre les fichiers déjà vérifiés.'));
       else resolve(waiting ? 'waiting' : 'ready');
     }
     worker.addEventListener('statechange',changed); changed();
@@ -53,7 +58,7 @@ export function initOfflineUI({
   if (singleton) return singleton;
   const sw = navigator.serviceWorker;
   const supported = !!(isSecureContext && sw && globalThis.caches && crypto.subtle);
-  let state = 'idle', busy, action = 'install';
+  let state = 'idle', busy, action = 'install', failure='';
   const labels = {idle:'Préparer le hors connexion', working:'Préparation en cours…', verifying:'Vérification en cours…',
     ready:'Vérifier le hors connexion', repair:'Réparer le hors connexion', waiting:'Mise à jour prête', unsupported:'Hors connexion indisponible'};
   function emit(next,message,extra={}) {
@@ -93,7 +98,7 @@ export function initOfflineUI({
     await api.ready;
     if (!supported) throw Error('Stockage hors connexion indisponible.');
     const previous = state;
-    action = kind;
+    action = kind;failure='';
     emit(kind === 'verify' ? 'verifying':'working',kind === 'verify' ? 'Vérification des empreintes…':'Préparation de tous les fichiers…');
     let r = await ownRegistration();
     if (kind === 'verify') {
@@ -105,7 +110,7 @@ export function initOfflineUI({
       try { await r.update(); } catch (e) { if (!r.active) throw e; }
     }
     const candidate = r.installing || r.waiting;
-    if (candidate && await waitForWorker(candidate,r) === 'waiting') {
+    if (candidate && await waitForWorker(candidate,r,()=>failure) === 'waiting') {
       return emit('waiting','Mise à jour vérifiée. Ferme les onglets Hime puis rouvre le studio.');
     }
     const active = r.active;
@@ -125,7 +130,11 @@ export function initOfflineUI({
     get state() { return state; }, ready:null};
   singleton = api;
   if (sw) sw.addEventListener('message',({data}) => {
-    if (busy && data?.type === 'HIME_PROGRESS' && data.scope === base.href) progress(data);
+    if (data?.type!=='HIME_PROGRESS'||data.scope!==base.href) return;
+    if (data.failure) {
+      failure=data.failure;
+      if (state==='repair'&&!busy) emit('repair',failure);
+    } else if (busy) progress(data);
   });
   if (button) button.addEventListener('click',() => {
     (state === 'ready' ? api.verify() : api.install()).catch(() => {});

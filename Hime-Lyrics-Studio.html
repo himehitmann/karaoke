@@ -703,7 +703,7 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 <div class="dialog-actions"><button class="btn" id="cancelExport" hidden>Annuler l’export</button><button class="btn accent" id="startExport"><i data-i="download"></i>Créer la vidéo</button><a id="videoDownload" class="btn accent" download hidden><i data-i="download"></i>Télécharger la vidéo</a></div>
 </div></dialog>
 <dialog id="projectDialog"><form id="projectForm" class="dialog-body"><h2 id="projectDialogTitle"></h2><p class="hint" id="projectDialogText"></p><input id="projectNameInput" class="fullinput" maxlength="120"><div class="dialog-actions"><button type="button" class="btn" id="projectCancel">Annuler</button><button class="btn accent" id="projectConfirm">Enregistrer</button></div></form></dialog>
-<dialog id="offlineDialog" aria-labelledby="offlineTitle"><div class="dialog-body"><div class="dialog-head"><h2 id="offlineTitle">Utiliser hors connexion</h2><button class="iconbtn" id="closeOffline" aria-label="Fermer"><i data-i="close"></i></button></div><h3>Dans ce navigateur</h3><p class="hint">Prépare le studio une fois avec une connexion. Tu pourras rouvrir cette adresse avec les modèles de voix et de paroles sur cet appareil.</p><button class="btn tint" type="button" id="offline"><i data-i="drive"></i><span data-offline-label>Préparer le hors connexion</span></button><p class="hint" id="offlineStatus" role="status"></p><h3>Dossier autonome</h3><p class="hint">Télécharge le studio complet pour l’ouvrir depuis un disque. Extrais le ZIP puis ouvre le lanceur Windows ou macOS. Sous Linux, lance python3 lancer.py.</p><div class="toolrow"><button id="downloadKit" type="button" class="btn"><i data-i="download"></i>Télécharger le ZIP complet</button><button type="button" id="kitCancel" class="textbtn" hidden>Annuler</button></div><p class="hint" id="kitStatus" role="status"></p></div></dialog>
+<dialog id="offlineDialog" aria-labelledby="offlineTitle"><div class="dialog-body"><div class="dialog-head"><h2 id="offlineTitle">Utiliser hors connexion</h2><button class="iconbtn" id="closeOffline" aria-label="Fermer"><i data-i="close"></i></button></div><h3>Dans ce navigateur</h3><p class="hint">Prépare le studio une fois avec une connexion. Tu pourras rouvrir cette adresse avec les modèles de voix et de paroles sur cet appareil.</p><button class="btn tint" type="button" id="offline"><i data-i="drive"></i><span data-offline-label>Préparer le hors connexion</span></button><p class="hint" id="offlineStatus" role="status"></p><div id="cachedWebOptions" hidden><label class="switch-label"><input id="cachedWeb" type="checkbox" autocomplete="off"><span class="switch"></span>Autoriser les services en ligne dans cet onglet</label><p class="hint">Désactivés à chaque ouverture en mode local. Si tu les autorises, la recherche automatique peut transmettre le titre et l’artiste à LRCLIB. Les envois audio à AudD et Seed-VC restent à ta demande.</p></div><h3>Dossier autonome</h3><p class="hint">Télécharge le studio complet pour l’ouvrir depuis un disque. Extrais le ZIP puis ouvre le lanceur Windows ou macOS. Sous Linux, lance python3 lancer.py.</p><div class="toolrow"><button id="downloadKit" type="button" class="btn"><i data-i="download"></i>Télécharger le ZIP complet</button><button type="button" id="kitCancel" class="textbtn" hidden>Annuler</button></div><p class="hint" id="kitStatus" role="status"></p></div></dialog>
 <dialog id="helpDialog"><div class="dialog-body"><div class="dialog-head"><h2>Utiliser le studio</h2><button class="iconbtn" id="closeHelp" aria-label="Fermer l’aide"><i data-i="close"></i></button></div>
 <p><a class="btn small" href="?essai=1" target="_blank" rel="noopener">Paroles et voix</a> <a class="btn small" href="?essai=clip" target="_blank" rel="noopener">Montage avec quatre clips</a></p><ol class="guide"><li><strong>Choisis un style après le dépôt.</strong> Playlist, Karaoké ou Clip vertical modifient la présentation de toute la playlist. Annule le style pour retrouver tes réglages. Clique sur Clips et rythme pour monter les plans du morceau courant, et sur Description pour préparer les crédits.</li><li><strong>Compose la playlist.</strong> Ajoute plusieurs sons, ou un dossier entier. Déplace un morceau avec sa poignée, ses flèches ou son numéro de position.</li><li><strong>Associe les images.</strong> Choisis Pochettes ou Arrière-plans. Clique sur une image pour le morceau sélectionné, ou utilise « Associer dans l’ordre ». Dans Cadrage, déplace-la dans l’aperçu ou ajuste le zoom.</li><li><strong>Synchronise les paroles.</strong> Le studio écoute les mots à l’import et cale aussi les paroles que tu colles. Le modèle est inclus dans le dossier autonome. Tu peux aussi importer les paroles avec le son du même nom. Les fichiers horodatés gardent leurs repères.</li><li><strong>Change la voix.</strong> Dans Sons, ouvre Remplacer la voix. Importe ta référence, règle le début et la fin, puis choisis « Garder cet extrait ». Compare les voix à l’écoute avant d’appliquer la nouvelle aux morceaux sélectionnés.</li><li><strong>Choisis ton rendu.</strong> Active les paroles, le mouvement et ta signature selon tes envies. Le fondu mélange le son et l’image entre deux morceaux.</li><li><strong>Exporte.</strong> Choisis le cadrage et la qualité. Garde le studio ouvert jusqu’à la fin du calcul.</li></ol><p class="notice">Le montage est enregistré automatiquement sur cet appareil. Le menu Projet permet de conserver une copie avec les médias et de télécharger le dossier autonome avec son lanceur et tous les modèles.</p></div></dialog>
 <script id="acousticWorker" type="text/plain">/*
@@ -7503,7 +7503,8 @@ function refreshLyrics() {
 const onlineLyricsKey = "hime.onlineLyrics";
 const onlineLyricsOn = () => { try { return localStorage.getItem(onlineLyricsKey) !== "0" } catch { return true } };
 function onlineLyricsReachable() {
-  return /^https?:$/.test(location.protocol) && navigator.onLine !== false && !navigator.serviceWorker?.controller
+  return location.protocol==="https:" && !["localhost","127.0.0.1","[::1]"].includes(location.hostname) &&
+    navigator.onLine !== false && (!navigator.serviceWorker?.controller || document.documentElement.dataset.himeRemote==="on")
 }
 const songVariant = /\b(sped[\s._-]*up|speed[\s._-]*up|nightcore|slowed|daycore|pitched|8d audio)\b/i;
 function cleanSongTitle(text) {
@@ -10669,11 +10670,17 @@ function configureOffline() {
   const onlineMode=$("voiceMode").querySelector('option[value="neural"]');
   function connection(){
     const cached=navigator.serviceWorker?.controller?.scriptURL===new URL("sw.js",document.baseURI).href;
-    const available=!local && navigator.onLine && !cached;
+    $("cachedWebOptions").hidden=local||!cached;
+    const available=!local && onlineLyricsReachable();
     if(onlineMode)onlineMode.disabled=!available;
     const search=$("refFind").closest("details");if(search)search.hidden=!available;
     if(!available && $("voiceMode").value==="neural"){$("voiceMode").value="clone";showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent="Seed-VC hors connexion. OpenVoice sélectionné pour le traitement local.";}
   }
+  $("cachedWeb").checked=false;
+  $("cachedWeb").onchange=()=>{
+    document.documentElement.dataset.himeRemote=$("cachedWeb").checked?"on":"off";
+    connection()
+  };
   navigator.serviceWorker?.addEventListener("controllerchange",connection);
   connection();window.addEventListener("online",connection);window.addEventListener("offline",connection);
   new MutationObserver(()=>{if($("voiceDialog").open)connection()}).observe($("voiceDialog"),{attributes:true,attributeFilter:["open"]});
@@ -10682,7 +10689,7 @@ function configureOffline() {
   if(location.protocol==="file:"){
     $("offline").disabled=$("downloadKit").disabled=true;
     $("offlineStatus").textContent="Pour utiliser tous les modèles, ouvre le lanceur du dossier hors connexion.";
-  }else import("./offline-ui.js").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
+  }else import("./offline-ui.js?v=2").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
 }
 
 let dialogAction = null;
@@ -11336,6 +11343,9 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       return {status:"conflict"}
     }
     let found = null;
+    if(lookupOnly && !online && !keep && navigator.onLine && navigator.serviceWorker?.controller){
+      report("Mode local. Dans Projet puis Utiliser hors connexion, autorise les services en ligne pour cet onglet.");return {status:"offline"}
+    }
     if (!keep && online) {
       report("Recherche sur LRCLIB…");
       const timeout = new AbortController();

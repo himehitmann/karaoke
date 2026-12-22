@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "5a6ed2026d7c4007ebc920d0fdf3f39422cd4b497d37099676620bdb0b626bd7";
+const RELEASE = "8dd29c850458e136b32515b71f189454071d03dd88ec0ca8c1b48783f07e05ae";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';
@@ -60,15 +60,48 @@ async function activeSlot() {
 
 async function notify(progress) {
   const pages = await self.clients.matchAll({type:'window', includeUncontrolled:true});
-  for (const page of pages) if (page.url.startsWith(ROOT.href)) page.postMessage({type:'HIME_PROGRESS', scope:ROOT.href, ...progress});
+  for (const page of pages) if (page.url.startsWith(ROOT.href)) {
+    try { page.postMessage({type:'HIME_PROGRESS', scope:ROOT.href, ...progress}); } catch {}
+  }
+}
+
+async function verified(bytes, file) {
+  return bytes.byteLength === file.bytes && await digest(bytes) === file.sha256;
+}
+
+async function readAsset(cache,url,file) {
+  // A retry only reuses a complete, verified asset of this exact release.
+  const part = await cache.match(url);
+  if (part) {
+    try { if (await verified(await part.arrayBuffer(),file)) return; } catch {}
+  }
+  let data;
+  for (let attempt=0;attempt<3;attempt++) {
+    try {
+      // The HTTP cache may already hold large models from the studio or ZIP.
+      const res = await fetch(url,{...netOptions,cache:attempt?'no-store':'default',signal:AbortSignal.timeout(90000)});
+      if (res.status!==200 || res.redirected || res.type==='opaque') throw Error('HTTP '+res.status);
+      data=await res.arrayBuffer();
+      if (!await verified(data,file)) throw Error('empreinte incorrecte');
+      break;
+    } catch (error) {
+      if (attempt===2) throw Error('Téléchargement de '+file.path+' impossible après 3 essais ('+error.message+').');
+      await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
+    }
+  }
+  try { await cache.put(url,assetResponse(data,file.mime)); }
+  catch (error) {
+    if (error.name==='QuotaExceededError') throw Error('Espace insuffisant pour '+file.path+'. Libère de la place ou télécharge le ZIP.');
+    throw Error('Stockage de '+file.path+' impossible ('+error.name+' · '+error.message+').');
+  }
 }
 
 async function populate(report) {
   const before = await activeSlot();
   const next = before === 'a' ? 'b' : 'a';
   const name = FAMILY+next;
-  // Seul le pointeur rend un lot visible. Un téléchargement interrompu est jetable.
-  await caches.delete(name);
+  // Never publish a partial set. Resume a first installation in the inactive slot.
+  if (before) await caches.delete(name);
   const cache = await caches.open(name);
   try {
     const bytes = await (await download(MANIFEST)).arrayBuffer();
@@ -77,21 +110,17 @@ async function populate(report) {
     await validateWorker(worker,m.workerTemplate);
     let loaded = 0, count = 0;
     for (const f of m.files) {
-      const url = urlFor(f.path), response = await download(url);
-      const data = await response.arrayBuffer();
-      if (data.byteLength !== f.bytes || await digest(data) !== f.sha256) throw Error('Fichier incomplet ou modifié : '+f.path);
-      await cache.put(url,assetResponse(data,f.mime));
+      await readAsset(cache,urlFor(f.path),f);
       loaded += f.bytes;
-      await report({count:++count,total:m.files.length,loaded,bytes:m.bytes});
+      try { await report({count:++count,total:m.files.length,loaded,bytes:m.bytes}); } catch {}
     }
     await cache.put(SCRIPT,assetResponse(worker,'text/javascript'));
     await cache.put(MANIFEST,assetResponse(bytes,'application/json'));
     await (await caches.open(META)).put(MANIFEST,new Response(next));
   } catch (error) {
-    await caches.delete(name);
+    if (before) await caches.delete(name);
     throw error;
   }
-  // Les lecteurs en cours peuvent refaire leur lecture sur le nouveau lot.
   if (before) await caches.delete(FAMILY+before);
 }
 
@@ -125,7 +154,12 @@ async function status(deep, report) {
   return {state:'ready',release:RELEASE,total:m.files.length,bytes:m.bytes};
 }
 
-self.addEventListener('install', event => { event.waitUntil(installSet()); });
+self.addEventListener('install', event => {
+  event.waitUntil(installSet().catch(async error=>{
+    try { await notify({failure:error.message||String(error)}); } catch {}
+    throw error;
+  }));
+});
 self.addEventListener('activate', event => event.waitUntil((async () => {
   // Le cycle standard attend la fermeture des anciens onglets avant cette étape.
   for (const name of await caches.keys()) if (name.startsWith(PREFIX) && !name.startsWith(FAMILY)) await caches.delete(name);
@@ -171,13 +205,18 @@ async function cached(request, url) {
   url.search = ''; url.hash = '';
   if (url.href === ROOT.href) url = new URL('index.html',ROOT);
   let slot = await activeSlot();
-  if (!slot) return new Response(null,{status:503});
+  if (!slot) return fetch(request);
   let response = await caches.match(url,{cacheName:FAMILY+slot});
   if (!response) {
     const current = await activeSlot();
     if (current && current !== slot) response = await caches.match(url,{cacheName:FAMILY+current});
   }
-  if (!response) return new Response(null,{status:404});
+  if (!response) {
+    // Permit recovery online even if storage eviction removed the studio shell.
+    // Avoid mixing a different release into an otherwise usable cached project.
+    if (!await caches.match(new URL('index.html',ROOT).href,{cacheName:FAMILY+slot})) return fetch(request);
+    return new Response(null,{status:404});
+  }
   const headers = new Headers(response.headers);
   if (request.method === 'HEAD') return new Response(null,{headers});
   const value = request.headers.get('Range');
@@ -198,9 +237,9 @@ async function cached(request, url) {
 self.addEventListener('fetch', event => {
   const req = event.request, url = new URL(req.url);
   if (!['http:','https:'].includes(url.protocol)) return;
-  if (url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) {
-    event.respondWith(Response.error()); return;
-  }
+  // A remote request is never placed in the local cache. The application
+  // enables online features only after an explicit choice in this tab.
+  if (url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
   if (!['GET','HEAD'].includes(req.method)) {
     event.respondWith(new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})); return;
   }

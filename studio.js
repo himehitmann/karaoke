@@ -5142,7 +5142,8 @@ function refreshLyrics() {
 const onlineLyricsKey = "hime.onlineLyrics";
 const onlineLyricsOn = () => { try { return localStorage.getItem(onlineLyricsKey) !== "0" } catch { return true } };
 function onlineLyricsReachable() {
-  return /^https?:$/.test(location.protocol) && navigator.onLine !== false && !navigator.serviceWorker?.controller
+  return location.protocol==="https:" && !["localhost","127.0.0.1","[::1]"].includes(location.hostname) &&
+    navigator.onLine !== false && (!navigator.serviceWorker?.controller || document.documentElement.dataset.himeRemote==="on")
 }
 const songVariant = /\b(sped[\s._-]*up|speed[\s._-]*up|nightcore|slowed|daycore|pitched|8d audio)\b/i;
 function cleanSongTitle(text) {
@@ -8308,11 +8309,17 @@ function configureOffline() {
   const onlineMode=$("voiceMode").querySelector('option[value="neural"]');
   function connection(){
     const cached=navigator.serviceWorker?.controller?.scriptURL===new URL("sw.js",document.baseURI).href;
-    const available=!local && navigator.onLine && !cached;
+    $("cachedWebOptions").hidden=local||!cached;
+    const available=!local && onlineLyricsReachable();
     if(onlineMode)onlineMode.disabled=!available;
     const search=$("refFind").closest("details");if(search)search.hidden=!available;
     if(!available && $("voiceMode").value==="neural"){$("voiceMode").value="clone";showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent="Seed-VC hors connexion. OpenVoice sélectionné pour le traitement local.";}
   }
+  $("cachedWeb").checked=false;
+  $("cachedWeb").onchange=()=>{
+    document.documentElement.dataset.himeRemote=$("cachedWeb").checked?"on":"off";
+    connection()
+  };
   navigator.serviceWorker?.addEventListener("controllerchange",connection);
   connection();window.addEventListener("online",connection);window.addEventListener("offline",connection);
   new MutationObserver(()=>{if($("voiceDialog").open)connection()}).observe($("voiceDialog"),{attributes:true,attributeFilter:["open"]});
@@ -8321,7 +8328,7 @@ function configureOffline() {
   if(location.protocol==="file:"){
     $("offline").disabled=$("downloadKit").disabled=true;
     $("offlineStatus").textContent="Pour utiliser tous les modèles, ouvre le lanceur du dossier hors connexion.";
-  }else import("./offline-ui.js").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
+  }else import("./offline-ui.js?v=2").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
 }
 
 let dialogAction = null;
@@ -8975,6 +8982,9 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       return {status:"conflict"}
     }
     let found = null;
+    if(lookupOnly && !online && !keep && navigator.onLine && navigator.serviceWorker?.controller){
+      report("Mode local. Dans Projet puis Utiliser hors connexion, autorise les services en ligne pour cet onglet.");return {status:"offline"}
+    }
     if (!keep && online) {
       report("Recherche sur LRCLIB…");
       const timeout = new AbortController();
