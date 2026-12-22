@@ -8391,7 +8391,7 @@ function configureOffline() {
   if(location.protocol==="file:"){
     $("offline").disabled=$("downloadKit").disabled=true;
     $("offlineStatus").textContent="Pour utiliser tous les modèles, ouvre le lanceur du dossier hors connexion.";
-  }else import("./offline-ui.js?v=3").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
+  }else import("./offline-ui.js?v=4").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
 }
 
 let dialogAction = null;

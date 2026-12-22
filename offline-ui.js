@@ -84,6 +84,7 @@ export function initOfflineUI({
   }
   function ready(info) {
     if (info.state === 'missing') return emit('repair','Le cache local est absent. Relance la préparation.');
+    if (info.core) return emit('ready','Studio seul · '+info.total+' fichiers. Montage et export disponibles hors connexion. La démo vidéo, la page tout-en-un et les modèles nécessitent une connexion ou le ZIP complet.',info);
     if (info.compact) return emit('ready','Mode léger · '+info.total+' fichiers · '+Math.ceil(info.bytes/1048576)+' Mio. Montage et export disponibles hors connexion. Espace limité, les modèles de chant et de voix nécessitent une connexion ou le ZIP complet.',info);
     return emit('ready','Utilisable hors connexion · '+info.total+' fichiers · '+Math.ceil(info.bytes/1048576)+' Mio.',info);
   }
@@ -109,7 +110,20 @@ export function initOfflineUI({
     let r = await ownRegistration();
     if (kind === 'verify') {
       if (!r?.active) return emit('idle','Prépare d’abord le studio sur cet appareil.');
-      return ready(await rpc(r.active,'HIME_VERIFY',progress));
+      const local = await rpc(r.active,'HIME_VERIFY',progress);
+      if (navigator.onLine && !r.installing && !r.waiting) {
+        try { await r.update(); } catch { return ready(local); }
+      }
+      const update=r.waiting || r.installing;
+      if (update) {
+        try {
+          if (await waitForWorker(update,r,()=>failure)==='waiting')
+            return emit('waiting','Mise à jour vérifiée. Ferme les onglets Hime puis rouvre le studio.');
+        } catch (e) {
+          return emit('ready','Copie locale vérifiée. Mise à jour reportée. '+e.message,local);
+        }
+      }
+      return ready(local);
     }
     if (!r) r = await sw.register(script,{scope:base.href,updateViaCache:'none'});
     else if (!r.installing && !r.waiting) {

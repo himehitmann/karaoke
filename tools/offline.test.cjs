@@ -17,6 +17,11 @@ const noop=()=>{};
 function setup(quota={}){
   const assets={'index.html':'<p>Démo</p>','model.bin':'0123456789'};
   if (quota.extra) assets['voice-model/extra.bin']='abcdefghij';
+  if (quota.demo) {
+    assets['Hime-Lyrics-Studio.html']='studio autonome';
+    assets['exemples/Les-heures-bleues.hime']='démo';
+    assets['studio.js']='const a=1;'.repeat(1500);
+  }
   const files=Object.entries(assets).map(([path,data])=>({
     path,bytes:Buffer.byteLength(data),sha256:sha(data),mime:path==='index.html'?'text/html':'application/octet-stream'
   }));
@@ -33,7 +38,7 @@ function setup(quota={}){
       const rows=slots.get(name);
       return {
         put:(url,res)=>{
-          if (quota.fail && String(url).endsWith('extra.bin')) throw Object.assign(Error(),{name:'QuotaExceededError'});
+          if ((quota.fail && String(url).endsWith('extra.bin')) || (quota.core && String(url).endsWith('.hime')) || (quota.noRoom && String(url).endsWith('index.html'))) throw Object.assign(Error(),{name:'QuotaExceededError'});
           rows.set(String(url),res)
         },
         match:url=>rows.get(String(url))?.clone(),
@@ -50,7 +55,7 @@ function setup(quota={}){
   };
   const sw=vm.runInNewContext(script+'\n;({populate,status,cached,activeSlot})',{
     self:{registration:{scope},addEventListener:noop},fetch,caches,crypto:webcrypto,
-    TextDecoder,TextEncoder,URL,Response,Headers,ReadableStream,setTimeout,clearTimeout,AbortController,AbortSignal
+    TextDecoder,TextEncoder,URL,Response,Headers,ReadableStream,CompressionStream,DecompressionStream,setTimeout,clearTimeout,AbortController,AbortSignal
   });
   const read=(range,path='model.bin?v=123')=>{
     const url=new URL(path,scope);
@@ -139,4 +144,42 @@ test('Hors ligne · après un quota atteint, espace libéré et montage léger v
   assert.equal(await sw.activeSlot(),'a');
   assert.equal((await sw.status(true,noop)).total,3);
   assert.equal([...slots.keys()].some(k=>k.endsWith('|compact')),false);
+});
+
+test('Hors ligne · dernière option compacte, sources décompressées, plages, démo vérifiée et retour au pack complet',async()=>{
+  const quota={demo:true,core:true}, {sw,slots,read,assets,calls}=setup(quota);
+  await sw.populate(noop);
+  assert.equal(await sw.activeSlot(),'core');
+  assert.equal((await sw.status(true,noop)).core,true);
+  assert.equal((await sw.status(true,noop)).total,3);
+  assert.equal([...slots.keys()].some(k=>k.endsWith('|compact')),false);
+  const stored=[...slots].find(([name])=>name.endsWith('|core'))[1].get(scope+'studio.js');
+  assert.ok(+stored.headers.get('Content-Length')<15000);
+  calls.length=0;
+  const app=await read(null,'studio.js?v=42');
+  assert.equal(app.headers.get('X-Hime-Gzip'),null);
+  assert.equal(app.headers.get('Content-Length'),'15000');
+  assert.equal(await app.text(),assets['studio.js']);
+  const range=await read('bytes=4-10','studio.js');
+  assert.equal(await range.text(),assets['studio.js'].slice(4,11));
+  assert.equal(range.headers.get('Content-Range'),'bytes 4-10/15000');
+  assert.equal(calls.length,0);
+  assert.equal(await (await read(null,'Hime-Lyrics-Studio.html')).text(),'studio autonome');
+  const path='exemples/Les-heures-bleues.hime';
+  assert.equal(await (await read(null,path)).text(),'démo');
+  assets[path]='faux';
+  assert.equal((await read(null,path)).status,503);
+  assets[path]='démo';quota.core=false;
+  await sw.populate(noop);
+  assert.equal((await sw.status(true,noop)).total,5);
+  assert.equal([...slots.keys()].some(k=>k.endsWith('|core')),false);
+});
+test('Mise à jour · si même le studio seul est trop lourd, la précédente installation reste en place',async()=>{
+  const {sw,slots}=setup({demo:true,noRoom:true});
+  const old='hime-assets|'+encodeURIComponent(scope)+'|'+'0'.repeat(64)+'|';
+  slots.set(old+'compact',new Map());
+  slots.set(old+'meta',new Map([[scope+'offline-assets.json',new Response('compact')]]));
+  await assert.rejects(sw.populate(noop),/studio seul/);
+  assert.deepEqual([...slots.keys()],[old+'compact',old+'meta']);
+  assert.equal(await sw.activeSlot(),null)
 });

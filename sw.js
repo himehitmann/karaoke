@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "415f8e1eaf03b30fc24d1b7790b3b0b84a2b06f8dfeb5a560887400c533dc405";
+const RELEASE = "f3fd65ed9277dbe1d1931081e85272d002c04090ee95d2b5129d2b99863010b4";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';
@@ -55,7 +55,7 @@ function assetResponse(bytes, mime) {
 async function activeSlot() {
   const pointer = await caches.match(MANIFEST, {cacheName:META});
   const slot = pointer && await pointer.text();
-  return slot === 'a' || slot === 'b' || slot === 'compact' ? slot : null;
+  return slot === 'a' || slot === 'b' || isLight(slot) ? slot : null;
 }
 
 async function notify(progress) {
@@ -69,11 +69,33 @@ async function verified(bytes, file) {
   return bytes.byteLength === file.bytes && await digest(bytes) === file.sha256;
 }
 
-async function readAsset(cache,url,file) {
+// En dernier recours, compresser seulement les sources du studio dans le cache.
+// Le navigateur reçoit les octets d’origine, y compris pour les plages HTTP.
+async function packedResponse(data,file,pack) {
+  if (pack && data.byteLength>8192 && typeof CompressionStream==='function' && typeof DecompressionStream==='function') {
+    const compressed=await new Response(new Response(data).body.pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    if (compressed.byteLength<data.byteLength) {
+      const res=assetResponse(compressed,file.mime);
+      res.headers.set('X-Hime-Gzip',String(data.byteLength));
+      return res;
+    }
+  }
+  return assetResponse(data,file.mime);
+}
+function unpack(res) {
+  const size=res?.headers.get('X-Hime-Gzip');
+  if (!size) return res;
+  const headers=new Headers(res.headers);
+  headers.delete('X-Hime-Gzip');
+  headers.set('Content-Length',size);
+  return new Response(res.body.pipeThrough(new DecompressionStream('gzip')),{headers});
+}
+
+async function readAsset(cache,url,file,pack) {
   // A retry only reuses a complete, verified asset of this exact release.
   const part = await cache.match(url);
   if (part) {
-    try { if (await verified(await part.arrayBuffer(),file)) return; } catch {}
+    try { if (await verified(await unpack(part).arrayBuffer(),file)) return; } catch {}
   }
   let data;
   for (let attempt=0;attempt<3;attempt++) {
@@ -89,7 +111,7 @@ async function readAsset(cache,url,file) {
       await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
     }
   }
-  try { await cache.put(url,assetResponse(data,file.mime)); }
+  try { await cache.put(url,await packedResponse(data,file,pack)); }
   catch (error) {
     if (error.name==='QuotaExceededError') throw error;
     throw Error('Stockage de '+file.path+' impossible ('+error.name+' · '+error.message+').');
@@ -97,9 +119,11 @@ async function readAsset(cache,url,file) {
 }
 
 const modelFile=path=>path.startsWith('recognition/')||path.startsWith('voice-model/');
+const isLight=slot=>slot==='compact'||slot==='core';
+const optionalAsset=path=>path==='Hime-Lyrics-Studio.html'||path==='exemples/Les-heures-bleues.hime';
 function contentFor(m,slot) {
-  if (slot!=='compact') return m;
-  const files=m.files.filter(f=>!modelFile(f.path));
+  if (!isLight(slot)) return m;
+  const files=m.files.filter(f=>!modelFile(f.path) && !(slot==='core' && optionalAsset(f.path)));
   return {...m,files,bytes:files.reduce((sum,f)=>sum+f.bytes,0)};
 }
 
@@ -110,7 +134,7 @@ async function clearAbandoned() {
   for (const name of await caches.keys()) {
     if (!name.startsWith(PREFIX)||name.startsWith(FAMILY)) continue;
     const suffix=name.slice(PREFIX.length);
-    if (!/^[0-9a-f]{64}\|(a|b|compact)$/.test(suffix)) continue;
+    if (!/^[0-9a-f]{64}\|(a|b|compact|core)$/.test(suffix)) continue;
     const meta=name.slice(0,name.lastIndexOf('|')+1)+'meta';
     const pointer=await caches.match(MANIFEST,{cacheName:meta});
     if (!pointer) await caches.delete(name);
@@ -134,7 +158,7 @@ async function populate(report) {
     let loaded=0,count=0;
     try {
       for (const f of set.files) {
-        await readAsset(cache,urlFor(f.path),f);
+        await readAsset(cache,urlFor(f.path),f,slot==='core');
         loaded+=f.bytes;
         try { await report({count:++count,total:set.files.length,loaded,bytes:set.bytes}); } catch {}
       }
@@ -163,7 +187,11 @@ async function populate(report) {
     try { await stage('compact'); }
     catch (e) {
       if (e.name!=='QuotaExceededError') throw e;
-      throw Error('Espace insuffisant même pour le mode léger. Télécharge le ZIP ou libère de la place.');
+      try { await stage('core'); }
+      catch (last) {
+        if (last.name!=='QuotaExceededError') throw last;
+        throw Error('Espace insuffisant même pour le studio seul. Les installations précédentes sont conservées. Libère de la place ou télécharge le ZIP.');
+      }
     }
   }
   if (before) await caches.delete(FAMILY+before);
@@ -189,14 +217,14 @@ async function status(deep, report) {
     await validateWorker(await (await cache.match(SCRIPT)).arrayBuffer(),m.workerTemplate);
     let loaded = 0, count = 0;
     for (const f of m.files) {
-      const res = await cache.match(urlFor(f.path));
+      const res = unpack(await cache.match(urlFor(f.path)));
       const data = await res.arrayBuffer();
       if (data.byteLength !== f.bytes || await digest(data) !== f.sha256) throw Error('Empreinte incorrecte : '+f.path);
       loaded += f.bytes;
       await report({count:++count,total:m.files.length,loaded,bytes:m.bytes});
     }
   }
-  return {state:'ready',release:RELEASE,total:m.files.length,bytes:m.bytes,...(slot==='compact'?{compact:true}:{})};
+  return {state:'ready',release:RELEASE,total:m.files.length,bytes:m.bytes,...(isLight(slot)?{compact:true}:{}),...(slot==='core'?{core:true}:{})};
 }
 
 self.addEventListener('install', event => {
@@ -256,10 +284,10 @@ async function cached(request, url) {
     const current = await activeSlot();
     if (current && current !== slot) response = await caches.match(url,{cacheName:FAMILY+current});
   }
-  if (!response && slot==='compact') {
-    // When connected, retrieve only the pinned public model, never user media.
+  if (!response && isLight(slot)) {
+    // When connected, retrieve only the pinned public assets, never user media.
     const path=url.pathname.slice(ROOT.pathname.length);
-    if (modelFile(path)) {
+    if (modelFile(path) || (slot==='core' && optionalAsset(path))) {
       const inventory=await caches.match(MANIFEST,{cacheName:FAMILY+slot});
       const m=inventory&&await parseManifest(await inventory.arrayBuffer());
       const file=m?.files.find(f=>f.path===path);
@@ -278,6 +306,7 @@ async function cached(request, url) {
     if (!await caches.match(new URL('index.html',ROOT).href,{cacheName:FAMILY+slot})) return fetch(request);
     return new Response(null,{status:404});
   }
+  response=unpack(response);
   const headers = new Headers(response.headers);
   if (request.method === 'HEAD') return new Response(null,{headers});
   const value = request.headers.get('Range');
