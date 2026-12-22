@@ -21,13 +21,50 @@
 <div><div class="title-row"><h1 id="projectTitle">Ma playlist</h1><button id="renameProject" class="iconbtn quiet" aria-label="Renommer la playlist" title="Renommer la playlist"><i data-i="pencil"></i></button></div></div>
 <div class="project-meta"><span><i data-i="music"></i><span id="totalTracks">0 morceau</span></span><span class="meta-sep"></span><span><i data-i="clock"></i><span id="totalDuration">0:00</span></span></div>
 </section>
+<section id="quickBar" aria-label="Raccourcis de montage">
+  <button class="quick-primary" id="quickBuild" title="Créer un montage vertical pour le morceau sélectionné"><i data-i="wave"></i>Montage express</button>
+  <button id="quickClips" aria-expanded="false" aria-controls="cutPanel"><i data-i="layers"></i>Clips et rythme <span id="clipTotal" hidden></span></button>
+  <button id="quickLyrics"><i data-i="lyrics"></i>Paroles</button>
+  <button id="quickDesc"><i data-i="queue"></i>Description</button>
+  <span id="quickInfo" role="status"></span>
+</section>
+<section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
+  <div class="cut-title"><h2 id="cutHeading">Montage du morceau</h2><button class="iconbtn" id="closeCuts" aria-label="Fermer les réglages du montage"><i data-i="close"></i></button></div>
+  <div class="cut-grid">
+    <div>
+      <button id="clipDrop" class="cut-drop"><i data-i="layers"></i><strong>Dépose tes vidéos ou clique ici</strong><small>MP4, WebM, MOV · son des clips coupé</small></button>
+      <input id="clipFiles" type="file" accept="video/*,.webm,.mov,.mp4" multiple hidden>
+      <ol id="clipRows" aria-label="Ordre des clips"></ol>
+      <p class="hint" id="clipStatus" role="status"></p>
+      <label class="switch-label"><input type="checkbox" id="useClips"><span class="switch"></span>Utiliser ces clips comme fond</label>
+    </div>
+    <div>
+      <div class="two-fields">
+        <label class="field">Changer de plan<select id="clipMode"><option value="2">Tous les 2 temps</option><option value="4" selected>Tous les 4 temps</option><option value="8">Tous les 8 temps</option><option value="strong">Sur les impacts forts</option></select></label>
+        <label class="field">Zoom du fond<select id="pulseMode"><option value="off">Désactivé</option><option value="all">Chaque pulsation</option><option value="strong">Impacts forts</option></select></label>
+      </div>
+      <label class="field">Intensité du zoom<span class="inline-range"><input id="pulseAmount" type="range" min="0" max="12" step=".5"><output for="pulseAmount" id="pulseValue"></output></span></label>
+      <div class="cut-actions"><button class="btn small tint" id="scanBeat">Analyser le rythme</button><button class="textbtn" id="alignWords">Paroles et détection</button></div>
+      <p class="hint" id="beatStatus" role="status"></p>
+      <div class="cut-reel" id="cutReel" aria-label="Aller à un changement de plan"></div>
+    </div>
+    <div>
+      <div class="two-fields"><label class="field">Disque<select id="recordView"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label>
+      <label class="field">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label></div>
+      <label class="switch-label"><input id="safeGuides" type="checkbox"><span class="switch"></span>Repères de cadrage dans l’aperçu</label>
+      <label class="switch-label"><input id="quickLookup" type="checkbox"><span class="switch"></span>Compléter les paroles avec LRCLIB</label>
+      <p class="hint">Le montage express passe la playlist en 9:16, avec sous-titres et zoom sur les impacts. Si tu coches LRCLIB, le titre, l’artiste et la durée du morceau sélectionné servent à la recherche.</p>
+      <div class="cut-actions"><button id="applyQuick" class="btn small accent">Créer le montage</button><button id="undoQuick" class="textbtn" hidden>Annuler le style express</button></div>
+    </div>
+  </div>
+</section>
 <div class="workspace">
 <aside class="card library">
 <div class="panel-title"><span class="panelicon"><i data-i="library"></i></span><h2>Médiathèque</h2></div>
 <div class="media-tabs" aria-label="Médias à afficher"><button data-library="audio" aria-pressed="true">Sons</button><button data-library="images" aria-pressed="false">Images</button></div><div class="library-panes">
 <section id="audioPane">
 <h3 class="media-heading"><i data-i="music"></i>Sons <span id="audioCount" class="counter">0</span></h3>
-<div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Audio et paroles du même nom</small></button></div>
+<div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Sons + paroles · même nom</small></button></div>
 <button class="folderlink" id="pickAudioFolder"><i data-i="folderOpen"></i>Choisir un dossier de sons</button>
 <button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
 <div class="listhead"><h3>Ordre de lecture</h3><span id="trackCountDetail"></span></div>
@@ -160,12 +197,20 @@
 <div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
 <details class="voice-reference"><summary>Utiliser la voix Deep de Cartesia</summary><p class="hint">Les timbres de l’atelier sont des effets locaux. Pour travailler avec la voix James de Cartesia, importe dans la médiathèque un fichier déjà converti avec leur outil.</p><div class="toolrow"><a href="https://www.cartesia.ai/voice-changer/deep" target="_blank" rel="noopener noreferrer">Ouvrir Deep chez Cartesia</a><button type="button" class="btn small" id="importCartesia"><i data-i="upload"></i>Importer mes rendus Cartesia</button></div></details>
 </div></div></dialog>
+<dialog id="credits" aria-labelledby="creditsTitle"><div class="dialog-body">
+<div class="dialog-head"><h2 id="creditsTitle">Description et chapitres</h2><button class="iconbtn" id="closeCredits" aria-label="Fermer la description"><i data-i="close"></i></button></div>
+<div class="two-fields"><label class="field">Présentation<select id="creditsMode"><option value="youtube">YouTube · horodatages</option><option value="number">Liste numérotée</option><option value="plain">Titres et artistes</option></select></label>
+<label class="field">Introduction<input id="creditsIntro" maxlength="400" placeholder="Nom de la playlist"></label></div>
+<label class="field">Texte prêt à copier<textarea id="creditsText" rows="9" spellcheck="false"></textarea></label>
+<p class="hint" role="status" id="creditsHint"></p>
+<div class="cut-actions"><button class="btn accent" id="copyCredits">Copier le texte</button><button class="btn" id="saveCredits">Enregistrer .txt</button><button class="textbtn" id="saveSrt">Sous-titres .srt</button></div>
+</div></dialog>
 <dialog id="exportDialog"><div class="dialog-body"><div class="dialog-head"><span class="dialogicon"><i data-i="export"></i></span><button id="closeExport" class="iconbtn" aria-label="Fermer l’export"><i data-i="close"></i></button></div><h2>Exporter la vidéo</h2><p class="hint" id="exportSummary"></p>
-<div id="exportOptions"><div class="two-fields"><label class="field">Format de l’image<select id="exportFormat"></select></label><label class="field">Définition<select id="resolution"><option value="720">HD · 720p</option><option value="1080">Full HD · 1080p</option><option value="2160" selected>4K Ultra HD · 2160p (recommandé)</option></select></label></div>
+<div id="exportOptions"><div class="two-fields"><label class="field">Format de l’image<select id="exportFormat"></select></label><label class="field">Définition<select id="resolution"><option value="720">HD · 720p</option><option value="1080">Full HD · 1080p</option><option value="2160" selected>4K Ultra HD · 2160p</option></select></label></div>
 <div class="two-fields" id="exportCustom" hidden><label class="field">Largeur en pixels<input id="exportW" type="number" min="64" max="4096" step="2"></label><label class="field">Hauteur en pixels<input id="exportH" type="number" min="64" max="4096" step="2"></label></div>
 <div class="two-fields"><label class="field">Images par seconde<select id="fps"><option value="24">24 i/s</option><option value="30" selected>30 i/s</option><option value="60">60 i/s</option></select></label><label class="field">Qualité<select id="quality"><option value="high">Haute qualité</option><option value="max">Qualité maximale</option></select></label></div>
 <label class="field">Fichier vidéo<select id="container"><option value="mp4">MP4</option><option value="webm">WebM</option></select></label><label id="destinationField" class="field">Enregistrer dans<select id="destination"><option value="download">Téléchargements</option><option value="disk">Un fichier sur le disque</option></select></label></div>
-<p class="notice" id="exportInfo" role="status"></p><div id="exportProgress" hidden><progress id="progressBar" max="1" value="0"></progress><p id="progressText" role="status"></p></div>
+<button class="textbtn" id="exportCredits">Description YouTube et sous-titres</button><p class="notice" id="exportInfo" role="status"></p><div id="exportProgress" hidden><progress id="progressBar" max="1" value="0"></progress><p id="progressText" role="status"></p></div>
 <div class="dialog-actions"><button class="btn" id="cancelExport" hidden>Annuler l’export</button><button class="btn accent" id="startExport"><i data-i="download"></i>Créer la vidéo</button><a id="videoDownload" class="btn accent" download hidden><i data-i="download"></i>Télécharger la vidéo</a></div>
 </div></dialog>
 <dialog id="projectDialog"><form id="projectForm" class="dialog-body"><h2 id="projectDialogTitle"></h2><p class="hint" id="projectDialogText"></p><input id="projectNameInput" class="fullinput" maxlength="120"><div class="dialog-actions"><button type="button" class="btn" id="projectCancel">Annuler</button><button class="btn accent" id="projectConfirm">Enregistrer</button></div></form></dialog>
