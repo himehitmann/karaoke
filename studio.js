@@ -7776,7 +7776,7 @@ async function startExport() {
     notify(msg)
   } finally {
     if (ac && ac.state !== "closed") await ac.close().catch(() => {});
-    exporting = false;
+    exporting = false;motionExact=false;pauseMotion();
     controller = null;
     $("cancelExport").hidden = true;
     $("closeExport").disabled = false;
@@ -8517,6 +8517,7 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
   } finally {
     clearTimeout(timer);
     himeDetection.delete(tr);
+    if($("exportDialog")?.open && !exporting)probeExport();
     if (paused && !queued && project.tracks.includes(tr) && tr.lyrics===original[2] && tr.cues===original[3]) queueLyricSync(tr);
     if (tr === selected()) { himeDetectionUI(tr); refreshLyrics() }
   }
@@ -8761,6 +8762,7 @@ function himeMakeCuts(map, duration, clipDurations, mode) {
 }
 
 // EXPRESS-BEGIN
+const himeControl=id=>$(id);
 // A track keeps the original background and a reversible list of muted clips.
 function himeClips(track) {
   return Array.isArray(track?.clips) ? track.clips : [];
@@ -8847,40 +8849,40 @@ function himeSrt(seq){
 function himeRefreshCredits(){
   const seq=makeTimeline(),mode=$("creditsMode").value;
   const {valid,text}=himeDescription(seq,mode,$("creditsIntro").value);
-  $("creditsText").value=text;
+  himeControl("creditsText").value=text;
   const missing=seq.parts.filter(p=>!p.track.artist).length;
-  $("creditsHint").textContent=[
+  himeControl("creditsHint").textContent=[
     mode==="youtube" ? valid?"Les débuts tiennent compte des fondus.":"Les repères restent utilisables. YouTube demande au moins trois chapitres de dix secondes à partir de 00:00.":"",
     missing ? "Artistes à compléter dans Paroles · "+missing+".":"",
     text.length>5000?"Texte long, vérifie la limite de la plateforme.":""
   ].filter(Boolean).join(" ");
-  $("saveSrt").disabled=!seq.parts.some(p=>p.track.cues?.length)
+  himeControl("saveSrt").disabled=!seq.parts.some(p=>p.track.cues?.length)
 }
 function himeOpenCredits(){
   if(!project.tracks.length){notify("Ajoute un son pour générer la description.");return}
-  $("creditsIntro").value=project.title;
+  himeControl("creditsIntro").value=project.title;
   himeRefreshCredits();$("credits").showModal()
 }
 let himePending=false,himeUndo=null,himeScanId=0;
 function himeRefresh(){
   const tr=selected(),s=project.settings,clips=himeClips(tr);
   const can=!!tr && files.has(playbackFileId(tr));
-  $("quickInfo").textContent=!tr?"Commence par déposer un son":!can?"Son à réassocier":clips.length?clips.length+" clip"+(clips.length>1?"s":"")+" · "+tr.title.slice(0,28):"9:16 · sous-titres et zoom";
-  $("clipTotal").hidden=!clips.length;$("clipTotal").textContent=clips.length;
-  $("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute un morceau pour commencer";
-  $("recordView").value=s.discOn===false?"hide":s.spinOn===false?"still":"spin";
-  $("capPlace").value=s.capPlace||"auto";
-  $("pulseMode").value=s.pulseMode||"off";$("pulseAmount").value=s.pulseAmount??4;
-  $("pulseValue").textContent=$("pulseAmount").value+" %";
-  $("pulseAmount").disabled=$("pulseMode").value==="off";
-  $("useClips").checked=himeHasEdit(tr);
-  $("clipMode").value=himeCutMode(tr);
-  $("clipDrop").disabled=himePending || !tr;
-  $("clipMode").disabled=!tr;
-  $("useClips").disabled=!clips.length;
-  $("undoQuick").hidden=!himeUndo || himeUndo.p!==project;
-  $("quickBuild").disabled=$("applyQuick").disabled=himePending || (!!tr && !can);
-  $("scanBeat").disabled=!can;
+  himeControl("quickInfo").textContent=!tr?"Commence par déposer un son":!can?"Son à réassocier":clips.length?clips.length+" clip"+(clips.length>1?"s":"")+" · "+tr.title.slice(0,28):"9:16 · sous-titres et zoom";
+  himeControl("clipTotal").hidden=!clips.length;$("clipTotal").textContent=clips.length;
+  himeControl("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute un morceau pour commencer";
+  himeControl("recordView").value=s.discOn===false?"hide":s.spinOn===false?"still":"spin";
+  himeControl("capPlace").value=s.capPlace||"auto";
+  himeControl("pulseMode").value=s.pulseMode||"off";$("pulseAmount").value=s.pulseAmount??4;
+  himeControl("pulseValue").textContent=$("pulseAmount").value+" %";
+  himeControl("pulseAmount").disabled=$("pulseMode").value==="off";
+  himeControl("useClips").checked=himeHasEdit(tr);
+  himeControl("clipMode").value=himeCutMode(tr);
+  himeControl("clipDrop").disabled=himePending || !tr;
+  himeControl("clipMode").disabled=!tr;
+  himeControl("useClips").disabled=!clips.length;
+  himeControl("undoQuick").hidden=!himeUndo || himeUndo.p!==project;
+  himeControl("quickBuild").disabled=$("applyQuick").disabled=himePending || (!!tr && !can);
+  himeControl("scanBeat").disabled=!can;
   const list=$("clipRows");list.replaceChildren();
   for(const [i,clip] of clips.entries()){
     const row=el("li"),name=el("span","",(i+1)+". "+clip.name+" · "+clip.duration.toFixed(1)+" s");
@@ -8906,7 +8908,7 @@ function himeBeatStatus(tr){
   if(tr!==selected())return;
   const entry=tr && rhythmFiles.get(files.get(playbackFileId(tr))),map=entry?.map;
   const cuts=map?himePlan(tr):[],reel=$("cutReel");
-  $("beatStatus").textContent=entry?.error?"Analyse impossible. Vérifie le fichier audio.":!entry?"Analyse locale du morceau sélectionné.":!map?"Analyse du rythme…":
+  himeControl("beatStatus").textContent=entry?.error?"Analyse impossible. Vérifie le fichier audio.":!entry?"Analyse locale du morceau sélectionné.":!map?"Analyse du rythme…":
     [map.bpm?map.bpm+" BPM estimés":"Tempo incertain",map.beats.length+" attaques",cuts.length?cuts.length+" plans":"",!map.beats.length?"Coupes régulières sans pulsation":""].filter(Boolean).join(" · ");
   reel.replaceChildren();
   if($("cutPanel").hidden)return;
@@ -8918,7 +8920,7 @@ function himeBeatStatus(tr){
   if(cuts.length>120)reel.append(el("small","hint","120 premiers plans"))
 }
 function himePanel(open=true){
-  $("cutPanel").hidden=!open;$("quickClips").setAttribute("aria-expanded",String(open));himeRefresh()
+  himeControl("cutPanel").hidden=!open;$("quickClips").setAttribute("aria-expanded",String(open));himeRefresh()
 }
 async function himeAddClips(input){
   if(himePending || exporting)return;
@@ -8930,7 +8932,7 @@ async function himeAddClips(input){
   const staged=[],rejected=[];
   try{
     for(const [index,file] of filesIn.entries()){
-      $("clipStatus").textContent="Lecture des clips · "+(index+1)+" / "+filesIn.length;
+      himeControl("clipStatus").textContent="Lecture des clips · "+(index+1)+" / "+filesIn.length;
       const clip={kind:"video",name:file.name,id:uid()};
       files.set(clip.id,file);
       const e=motionEntry(clip);
@@ -8949,6 +8951,7 @@ async function himeAddClips(input){
     }
   }finally{
     himePending=false;
+    if($("exportDialog").open&&!exporting)probeExport();
     if(project===owner){releaseUnusedMedia();himeRefresh();previewFrame();
       if(rejected.length)$("clipStatus").textContent="Clips non lisibles · "+rejected.join(", ")}
   }
@@ -8969,18 +8972,20 @@ async function himeBuild(){
   if(!tr){$("pickAudio").click();return}
   if(himePending||exporting)return;
   const scan=++himeScanId,owner=project;stopPlay();
-  $("quickInfo").textContent="Analyse du rythme…";
+  himeControl("quickInfo").textContent="Analyse du rythme…";
   const map=await himeScan(tr);
+  if(!map && tr===selected()){himePanel();notify("Ce son n’a pas pu être analysé.");return}
   if(!map || owner!==project || selected()!==tr || scan!==himeScanId || exporting)return;
   const s=project.settings,prior={};
   for(const k of Object.keys(himeQuickChanges))prior[k]=s[k];
-  himeUndo={p:project,prior,tr,clipsOn:tr.clipsOn};
+  if(!himeUndo || himeUndo.p!==project)himeUndo={p:project,prior,tr,clipsOn:tr.clipsOn};
   Object.assign(s,himeQuickChanges);if(himeClips(tr).length)tr.clipsOn=true;
   dirty();updateUI();himePanel(true);
   if($("quickLookup").checked && !tr.lyrics.trim())himeDetect(tr);
   else if(tr.lyrics.trim())queueLyricSync(tr);
   else if(!tr.autoLyricsOff)queueLyricSync(tr);
-  $("quickInfo").textContent="Montage 9:16 prêt · "+(map.bpm?map.bpm+" BPM":"rythme libre");
+  if(position>=lineup.duration)selectTrack(tr.id);
+  himeControl("quickInfo").textContent="Montage 9:16 prêt · "+(map.bpm?map.bpm+" BPM":"rythme libre");
   notify("Style appliqué à la playlist. Vérifie le calage dans Paroles avant l’export.")
 }
 function himeGuide(c){
@@ -8991,45 +8996,46 @@ function himeGuide(c){
   g.strokeRect(w*.06,h*.10,w*(vertical?.80:.88),h*(vertical?.67:.82));g.restore()
 }
 function himeStudioUI(){
-  $("quickClips").onclick=()=>himePanel($("cutPanel").hidden);
-  $("closeCuts").onclick=()=>{himePanel(false);$("quickClips").focus()};
-
-  $("undoQuick").onclick=()=>{
+  himeControl("quickClips").onclick=()=>himePanel($("cutPanel").hidden);
+  himeControl("closeCuts").onclick=()=>{himePanel(false);$("quickClips").focus()};
+  himeControl("quickBuild").addEventListener("click",himeBuild);
+  himeControl("applyQuick").addEventListener("click",himeBuild);
+  himeControl("undoQuick").onclick=()=>{
     if(!himeUndo || himeUndo.p!==project)return;
     const {prior,tr,clipsOn}=himeUndo;
     for(const k of Object.keys(prior))if(project.settings[k]===himeQuickChanges[k])project.settings[k]=prior[k];
     if(project.tracks.includes(tr))tr.clipsOn=clipsOn;
     himeUndo=null;dirty();updateUI()
   };
-  $("quickLyrics").onclick=$("alignWords").onclick=()=>{
+  himeControl("quickLyrics").onclick=$("alignWords").onclick=()=>{
     panel("lyrics");$("panel-lyrics").scrollIntoView({block:"start"});if(selected())$("himeDetect").focus({preventScroll:true})
   };
-  $("quickDesc").onclick=$("exportCredits").onclick=himeOpenCredits;
-  $("creditsMode").onchange=$("creditsIntro").oninput=himeRefreshCredits;
-  $("closeCredits").onclick=()=>$("credits").close();
-  $("copyCredits").onclick=async()=>{
+  himeControl("quickDesc").onclick=$("exportCredits").onclick=himeOpenCredits;
+  himeControl("creditsMode").onchange=$("creditsIntro").oninput=himeRefreshCredits;
+  himeControl("closeCredits").onclick=()=>$("credits").close();
+  himeControl("copyCredits").onclick=async()=>{
     const field=$("creditsText");
     try{await navigator.clipboard.writeText(field.value);$("creditsHint").textContent="Description copiée."}
     catch{field.focus();field.select();$("creditsHint").textContent="Texte sélectionné. Copie-le avec Ctrl+C ou Cmd+C."}
   };
-  $("saveCredits").onclick=()=>downloadBlob(new Blob([$("creditsText").value],{type:"text/plain;charset=utf-8"}),safeName(project.title)+".txt");
-  $("saveSrt").onclick=()=>{
+  himeControl("saveCredits").onclick=()=>downloadBlob(new Blob([$("creditsText").value],{type:"text/plain;charset=utf-8"}),safeName(project.title)+".txt");
+  himeControl("saveSrt").onclick=()=>{
     const srt=himeSrt(makeTimeline());
     if(!srt){$("creditsHint").textContent="Aucune ligne horodatée à enregistrer.";return}
     downloadBlob(new Blob([srt],{type:"application/x-subrip;charset=utf-8"}),safeName(project.title)+".srt")
   };
-  $("scanBeat").onclick=()=>himeScan();
-  $("clipDrop").onclick=()=>$("clipFiles").click();
+  himeControl("scanBeat").onclick=()=>himeScan();
+  himeControl("clipDrop").onclick=()=>$("clipFiles").click();
   nativeFile("clipFiles",himeAddClips);
-  $("repairFiles").accept+=",video/*,.mov,.mkv";
+  himeControl("repairFiles").accept+=",video/*,.mov,.mkv";
   const refresh=()=>{dirty();himeRefresh();previewFrame()};
-  $("useClips").onchange=()=>{const tr=selected();if(tr){tr.clipsOn=$("useClips").checked;pauseMotion();refresh();refreshMotionBox();if(tr.clipsOn)himeScan(tr)}};
-  $("clipMode").onchange=()=>{const tr=selected();if(tr){tr.clipMode=$("clipMode").value;refresh();himeScan(tr)}};
-  $("pulseMode").onchange=()=>{project.settings.pulseMode=$("pulseMode").value;refresh();if(project.settings.pulseMode!=="off")himeScan()};
-  $("pulseAmount").oninput=e=>{project.settings.pulseAmount=Number(e.target.value);$("pulseValue").textContent=e.target.value+" %";dirty();previewFrame()};
-  $("capPlace").onchange=e=>{const s=project.settings;s.capPlace=e.target.value;s.layout="caption-film";s.lyricsOn=true;if(lyricFxOn(s))s.lyricMotion="fade";dirty();updateUI()};
-  $("safeGuides").onchange=()=>previewFrame();
-  $("recordView").onchange=e=>{
+  himeControl("useClips").onchange=()=>{const tr=selected();if(tr){tr.clipsOn=$("useClips").checked;pauseMotion();refresh();refreshMotionBox();if(tr.clipsOn)himeScan(tr)}};
+  himeControl("clipMode").onchange=()=>{const tr=selected();if(tr){tr.clipMode=$("clipMode").value;refresh();himeScan(tr)}};
+  himeControl("pulseMode").onchange=()=>{project.settings.pulseMode=$("pulseMode").value;refresh();if(project.settings.pulseMode!=="off")himeScan()};
+  himeControl("pulseAmount").oninput=e=>{project.settings.pulseAmount=Number(e.target.value);$("pulseValue").textContent=e.target.value+" %";dirty();previewFrame()};
+  himeControl("capPlace").onchange=e=>{const s=project.settings;s.capPlace=e.target.value;s.layout="caption-film";s.lyricsOn=true;if(lyricFxOn(s))s.lyricMotion="fade";dirty();updateUI()};
+  himeControl("safeGuides").onchange=()=>previewFrame();
+  himeControl("recordView").onchange=e=>{
     const s=project.settings;s.discOn=e.target.value!=="hide";s.spinOn=e.target.value==="spin";
     if(s.discOn){
       if(!["sleeve-player","vinyl","vinyl-crystal","vinyl-airy","cinema-disc"].includes(s.layout))s.layout="sleeve-player";
