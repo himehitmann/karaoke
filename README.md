@@ -23,6 +23,8 @@ Dans **Miniature**, prépare une image PNG. L’export vidéo peut aller jusqu�
 
 ## Styles de montage
 
+[Comparer les huit styles en vidéo](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4) · 32 secondes, quatre secondes par style. Le nom des styles et la jauge sont propres au comparatif. Le son et les décors sont ceux de la démonstration originale.
+
 Dans [le projet de démonstration](https://himehitmann.github.io/karaoke/?essai=clip), ouvre **Styles de montage** et clique sur une carte. Les huit styles règlent le cadrage vertical, la typographie, les couleurs, la transition et la cadence de chaque morceau. Les coupes manuelles et les plans verrouillés sont conservés. **Annuler le style** restaure les réglages précédents pendant la session, y compris les cadences restées intactes. Les réglages de transition et de couleur sont également accessibles sans changer de format.
 
 | Style | Image et paroles | Découpage |
@@ -63,7 +65,7 @@ Ouvre **Projet** puis **Utiliser hors connexion**. Le pack complet occupe enviro
 
 Pour utiliser un dossier autonome, télécharge et extrais `Hime-hors-ligne.zip`, puis ouvre `Lancer-Hime.cmd` sous Windows ou `Lancer-Hime.command` sous macOS. La page tout-en-un contient l’interface et les workers. Les modèles volumineux restent dans les dossiers du kit.
 
-Depuis la racine du dépôt, lance `HIME_LONG=1 node --test tools/*.test.cjs` avec Node 22 ou plus récent. La variable ajoute un contrôle de dix minutes. Le générateur du projet d’essai se lance avec `node tools/demo.cjs`. Pour activer les tests de rendu, installe `@napi-rs/canvas` et rends FFmpeg et ffprobe disponibles. Les tests utilisent des signaux synthétiques et des réponses de services simulées. Les MP4 de test utilisent FFmpeg. Vérifie aussi l’encodeur du navigateur et les modèles sur tes sources.
+Depuis la racine du dépôt, lance `HIME_LONG=1 node --test tools/*.test.cjs` avec Node 22 ou plus récent. La variable ajoute un contrôle de dix minutes. Pour inclure la vidéo comparative, utilise `HIME_LONG=1 HIME_STYLES=1 node --test tools/*.test.cjs`. Le MP4 est créé dans le sous-dossier de rendu sous le nom `Styles-Hime.mp4`. Le générateur du projet d’essai se lance avec `node tools/demo.cjs`. Pour activer les tests de rendu, installe `@napi-rs/canvas` et rends FFmpeg et ffprobe disponibles. Les tests utilisent des signaux synthétiques et des réponses de services simulées. Les MP4 de test utilisent FFmpeg. Vérifie aussi l’encodeur du navigateur et les modèles sur tes sources.
 
 ## Déploiement
 

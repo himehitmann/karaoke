@@ -792,6 +792,82 @@ for(const file of scripts){
     assert.equal(diff(pixels(frame(sample,1,[disabled])),pixels(frame(sample,1,[tracks[0]]))).count,0);
     t.diagnostic('Plans '+JSON.stringify(cuts));
   });
+  // Optional eight-style export. Render only original media from the bundled example.
+  if(process.env.HIME_STYLES==='1')test(scenario+' · huit styles en 32 secondes sur le vrai projet',async t=>{
+    const pack=fs.readFileSync(path.join(path.dirname(file),'exemples','Les-heures-bleues.hime'));
+    assert.equal(pack.subarray(0,8).toString(),'HIMEPK02');
+    let pos=12+pack.readUInt32LE(8);
+    const {project,assets}=JSON.parse(pack.subarray(12,pos)),videos=new Map(),layers=[];
+    const fps=24,n=32*fps,sr=44100,width=540,height=960;
+    const en=[['The city is still asleep','A sliver of light','And the sea rises'],['We leave the harbour behind','The wind turns','Everything turns blue'],['The quays light up','Daylight glides over the water','Until tomorrow']];
+    for(const a of assets){
+      const input=pack.subarray(pos,pos+a.size);pos+=a.size;
+      const decode=args=>execFileSync('ffmpeg',['-v','error','-i','pipe:0',...args,'pipe:1'],{input,maxBuffer:64000000});
+      api.files.set(a.id,a);
+      if(a.type==='audio/mpeg'){
+        const data=decode(['-vn','-ac','1','-ar',String(sr),'-f','f32le']);
+        const raw=new Float32Array(data.buffer,data.byteOffset,data.length/4),audio=raw.subarray(0,12*sr);
+        assert.equal(audio.length,12*sr);layers.push(audio);
+        api.rhythmFiles.set(a,{curve:api.measureRhythm(audio,sr),map:api.beat({length:audio.length,numberOfChannels:1,sampleRate:sr,getChannelData:()=>audio})})
+      }else{
+        if(!videos.has(a.name)){
+          const data=decode(['-an','-pix_fmt','rgba','-f','rawvideo']),size=360*640*4,frames=[];
+          assert.equal(data.length,60*size);
+          for(let j=0;j<60;j++){
+            const bitmap=createCanvas(360,640),rgba=new Uint8ClampedArray(data.buffer,data.byteOffset+j*size,size);
+            bitmap.getContext('2d').putImageData(new ImageData(rgba,360,640),0,0);
+            frames.push({bitmap,t:j/fps})
+          }
+          videos.set(a.name,frames)
+        }
+        api.motionMedia.set(a.id,{id:a.id,ready:true,duration:2.5,frames:videos.get(a.name)})
+      }
+    }
+    assert.equal(videos.size,4);assert.equal(layers.length,3);
+    const mix=Buffer.alloc(32*sr*2);
+    for(let i=0;i<32*sr;i++){
+      let sample=0;
+      for(const [j,l] of layers.entries()){
+        const k=i-j*sr*10;if(k<0||k>=l.length)continue;
+        sample+=l[k]*Math.min(1,j?k/(2*sr):1,j<2?(l.length-k)/(2*sr):1)
+      }
+      mix.writeInt16LE(Math.round(32767*Math.max(-1,Math.min(1,sample))),i*2)
+    }
+    const cv=createCanvas(width,height),c=cv.getContext('2d'),filename=path.join(dir,'Styles-Hime.mp4');
+    const renderer=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',width+'x'+height,'-r',String(fps),'-i','pipe:0','-f','s16le','-ar',String(sr),'-ac','1','-i','pipe:3','-c:v','libx264','-threads','3','-preset','fast','-crf','21','-pix_fmt','yuv420p','-movflags','+faststart','-c:a','aac','-b:a','112k',filename],{stdio:['pipe','ignore','pipe','pipe']});
+    const done=once(renderer,'close');let err='';renderer.stderr.on('data',d=>err+=d);
+    renderer.stdio[3].end(mix);
+    const sheet=gallery(8,4,198,352,save('showcase'));
+    try{
+      for(const [i,id] of Object.keys(api.looks).entries()){
+        const {title,note,pace}=api.looks[id],settings={...project.settings,...api.presets[id],resolution:height,fps};
+        const list=project.tracks.map((tr,j)=>({...tr,clipMode:pace,translation:{source:tr.cues.map(c=>c.text),lines:en[j]}}));
+        for(let k=0;k<4*fps;k++){
+          const j=i*4*fps+k;
+          frame(settings,j/fps,list,cv);
+          // Comparison labels belong to this sample, not the editor's video export.
+          c.save();c.textAlign='center';c.textBaseline='middle';c.shadowColor='#080514c9';c.shadowBlur=6;
+          c.fillStyle='#fffded';c.font='600 17px sans-serif';c.fillText('H I M E     /     0'+(i+1)+'   —   08',width*.5,78);
+          c.font='italic bold 42px serif';c.fillText(title,width*.5,128);
+          c.font='500 21px sans-serif';c.fillText(note,width*.5,841);
+          c.font='500 16px sans-serif';c.fillStyle='#f8f2edbd';c.fillText(({line:'Sur les phrases',flow:'Énergie adaptative',rise:'Montée vers les impacts'})[pace],width*.5,875);
+          for(let b=0;b<8;b++){
+            const x=73+b*50;c.fillStyle=b<i?'#fff9':'#fff4';c.fillRect(x,915,44,4);
+            if(i===b){c.fillStyle=settings.fxAccent;c.fillRect(x,915,44*(k+1)/(fps*4),4)}
+          }
+          c.restore();
+          if(k===35)sheet.add(i,title,cv);
+          if(!renderer.stdin.write(Buffer.from(pixels(cv))))await once(renderer.stdin,'drain')
+        }
+      }
+    }finally{renderer.stdin.end()}
+    const [exit]=await done;assert.equal(exit,0,err);sheet.save();
+    const meta=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_entries','stream=duration,nb_read_frames,codec_name','-of','json',filename]));
+    assert.equal(+meta.streams[0].nb_read_frames,n);
+    assert.deepEqual(meta.streams.map(s=>s.codec_name),['h264','aac']);
+    for(const stream of meta.streams)assert.ok(Math.abs(+stream.duration-32)<1/fps);
+    t.diagnostic(JSON.stringify(meta))
+  });
   for(const vertical of api.plan?[false,true]:[false])test(scenario+' · montage témoin MP4 '+(vertical?'vertical avec coupes':'horizontal')+' de 5 s à 24 i/s avec deux pistes et fondu',async t=>{
     if(['ffmpeg','ffprobe'].some(cmd=>spawnSync(cmd,['-version']).status!==0))return t.skip('ffmpeg et ffprobe nécessaires');
     const s=vertical?{...api.quick,resolution:360,transition:'fade'}:{layout:'sleeve-player',lyricMotion:'scroll',transition:'fade',discOn:true,spinOn:true};
