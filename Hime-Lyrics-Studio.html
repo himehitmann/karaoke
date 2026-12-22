@@ -6710,32 +6710,11 @@ function himeRepeats(tracks,media) {
 // Keep internal drags responsive between two rows and just past the last one.
 // Row handlers own direct drops. External files only go through the importer.
 function himeListEdge(e) {
-  if (!dragged || exporting || !e.dataTransfer?.types.includes("application/x-hime-item") ||
-      e.dataTransfer.types.includes("Files")) return false;
+  if (!dragged || exporting || !e.dataTransfer || e.dataTransfer.types.includes("Files")) return false;
   const box=$(dragged.kind==="audio"?"tracks":"images");
-  const rect=box.getBoundingClientRect();
-  if (!rect.width || !rect.height || e.clientX<rect.left || e.clientX>rect.right ||
-      e.clientY<rect.top-8 || e.clientY>rect.bottom+12) return false;
-  if (e.target!==box && (box.contains(e.target) || (e.clientY>=rect.top && e.clientY<=rect.bottom))) return false;
-  if (e.clientY<rect.top && box.scrollTop>0) return false;
-  if (e.clientY>rect.bottom && box.scrollTop+box.clientHeight+1<box.scrollHeight) return false;
-  const rows=box.children;
-  if (!rows.length) return false;
-  let to=0;
-  if (e.clientY>=rect.bottom) to=rows.length-1;
-  else if (e.clientY>rect.top) {
-    // First row whose lower edge is below the pointer. In the gap,
-    // use the adjacent row in the direction of movement.
-    let lo=0,hi=rows.length-1;
-    while(lo<hi){
-      const mid=(lo+hi)>>1;
-      if(rows[mid].getBoundingClientRect().bottom<e.clientY)lo=mid+1;
-      else hi=mid;
-    }
-    to=lo;
-    if(to>0 && rows[to].getBoundingClientRect().top>e.clientY &&
-        rows[to].dataset.id===dragged.id) to--;
-  }
+  if(e.target!==box && box.contains(e.target)) return false;
+  const to=himeListTarget(box,dragged.id,e.clientX,e.clientY);
+  if(to<0)return false;
   e.preventDefault();
   e.dataTransfer.dropEffect="move";
   if(e.type==="drop"){
@@ -6744,6 +6723,68 @@ function himeListEdge(e) {
     moveItem(kind,id,to);
   }
   return true;
+}
+function himeListTarget(box,id,x,y) {
+  const r=box.getBoundingClientRect(),rows=box.children;
+  if (!r.width || !r.height || !rows.length || x<r.left || x>r.right ||
+      y<r.top-8 || y>r.bottom+12) return -1;
+  if (y<r.top && box.scrollTop>0) return -1;
+  if (y>r.bottom && box.scrollTop+box.clientHeight+1<box.scrollHeight) return -1;
+  let lo=0,hi=rows.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(rows[mid].getBoundingClientRect().bottom<y)lo=mid+1;
+    else hi=mid;
+  }
+  if(lo>0 && rows[lo].getBoundingClientRect().top>y && rows[lo].dataset.id===id) lo--;
+  return lo;
+}
+// The handle and number also work on touch screens. A tap still opens the
+// position dialog. The body of a row accepts ordinary HTML drag and drop.
+function himeBindGrip(node,row,box,kind,id){
+  let swallow=false;
+  node.style.touchAction="none";
+  node.addEventListener("click",e=>{
+    if(swallow && e.detail){e.preventDefault();e.stopImmediatePropagation()}
+    swallow=false;
+  },true);
+  node.onpointerdown=start=>{
+    if(exporting || start.button!==0 || !start.isPrimary || !node.setPointerCapture)return;
+    swallow=false;
+    try{node.setPointerCapture(start.pointerId)}catch{return}
+    const owner=project;
+    row.draggable=false;
+    let active=false,over=null;
+    const moved=e=>Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>=6;
+    const escape=e=>{if(e.key==="Escape")finish()};
+    const finish=e=>{
+      if(e && e.pointerId!==start.pointerId)return;
+      const commit=e?.type==="pointerup" && (active||moved(e));
+      swallow=active||commit;
+      node.onpointermove=node.onpointerup=node.onpointercancel=node.onlostpointercapture=null;
+      window.removeEventListener("keydown",escape,true);
+      if(node.hasPointerCapture(start.pointerId))node.releasePointerCapture(start.pointerId);
+      row.draggable=true;
+      over?.classList.remove("over");
+      if(commit && owner===project && !exporting && row.isConnected) {
+        const to=himeListTarget(box,id,e.clientX,e.clientY);
+        if(to>=0)moveItem(kind,id,to);
+      }
+    };
+    node.onpointermove=e=>{
+      if(e.pointerId!==start.pointerId || (!active && !moved(e)))return;
+      active=true;
+      const r=box.getBoundingClientRect();
+      if(e.clientX>=r.left && e.clientX<=r.right && box.scrollHeight>box.clientHeight+1){
+        if(e.clientY<r.top+18)box.scrollTop-=12;
+        else if(e.clientY>r.bottom-18)box.scrollTop+=12;
+      }
+      const next=box.children[himeListTarget(box,id,e.clientX,e.clientY)];
+      if(over!==next){over?.classList.remove("over");next?.classList.add("over");over=next}
+    };
+    node.onpointerup=node.onpointercancel=node.onlostpointercapture=finish;
+    window.addEventListener("keydown",escape,true);
+  }
 }
 function drawMediaList(kind) {
   const audio = kind === "audio", box = $(audio ? "tracks" : "images"), arr = audio ? project.tracks : project.images.filter(i => i.kind === $("imageKind").value), frag = document.createDocumentFragment(), chosen = selected();
@@ -6798,6 +6839,7 @@ function drawMediaList(kind) {
       moveItem(kind, v.id, pos - 1)
     });
     row.append(num);
+    for (const grip of [handle,num]) himeBindGrip(grip,row,box,kind,v.id);
     const main = el("button", "media-main");
     main.title = audio ? "Sélectionner " + v.title : "Associer " + v.name;
     main.setAttribute("aria-label", main.title);

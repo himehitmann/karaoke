@@ -329,3 +329,26 @@ test('Fond animé · confirmation au singulier et copie indépendante pour les a
   assert.deepEqual(notes,['Fond animé appliqué au morceau.','Fond animé appliqué aux 2 morceaux.']);
   tracks[1].motionBg.start=0;assert.equal(tracks[0].motionBg.start,3.2);assert.equal(m.start,3.2)
 });
+test('Poignées souris et tactiles · clic, déplacement, Échap, annulation et changement de projet',()=>{
+  const moves=[],box={getBoundingClientRect:()=>({width:200,height:165,left:50,right:250,top:50,bottom:215}),
+    children:[0,1,2].map(n=>({dataset:{id:String(n)},classList:{add(){},remove(){}},getBoundingClientRect:()=>({top:50+n*57,bottom:101+n*57})})),
+    scrollTop:0,clientHeight:165,scrollHeight:165};
+  const row=box.children[0];row.draggable=true;row.isConnected=true;
+  let key,click,captured=false;
+  const node={style:{},addEventListener:(k,fn)=>click=fn,setPointerCapture(){captured=true},hasPointerCapture(){return captured},releasePointerCapture(){captured=false}};
+  const api=use([part('function himeListEdge','function drawMediaList')],{
+    project:{},window:{addEventListener:(k,fn)=>key=fn,removeEventListener:()=>key=null},
+    exporting:false,moveItem:(...args)=>moves.push(args)
+  });
+  const point=(type,clientY)=>({type,pointerId:22,button:0,isPrimary:true,clientX:104,clientY});
+  api.himeBindGrip(node,row,box,'audio','0');
+  function start(){node.onpointerdown(point('pointerdown',74));assert.ok(captured);assert.equal(row.draggable,false)}
+  let blocked=0;const hit={detail:1,preventDefault(){blocked++},stopImmediatePropagation(){}};
+  start();node.onpointerup(point('pointerup',76));click(hit);assert.equal(blocked,0);
+  start();node.onpointermove(point('pointermove',207));node.onpointerup(point('pointerup',222));click(hit);
+  assert.equal(blocked,1);assert.equal(captured,false);assert.equal(row.draggable,true);
+  start();node.onpointermove(point('pointermove',150));key({key:'Escape'});assert.equal(key,null);
+  start();node.onpointercancel(point('pointercancel',132));
+  start();api.project={};node.onpointerup(point('pointerup',134));
+  assert.deepEqual(moves,[['audio','0',2]]);assert.equal(row.draggable,true);
+});

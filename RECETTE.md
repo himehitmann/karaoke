@@ -11,7 +11,7 @@ Le point de départ est la [révision 5855377](https://github.com/himehitmann/ka
 
 ## Résultats et limites
 
-L’environnement de calcul était Debian 13, Node 24.24 et FFmpeg 7.1.6. Les 54 tests de départ ont réussi. La suite intégrée en compte désormais 126, tous réussis avec le test long activé. Les essais interactifs ont été réalisés dans Chrome sur les versions déployées. Les mesures ont été faites avec des médias de test, sans projet personnel. Le navigateur connecté ne pouvait pas accéder à la prévisualisation HTTP locale. Le numéro exact de version du navigateur n’a pas été relevé. La réduction de largeur ne reproduit ni un appareil tactile ni un navigateur mobile natif.
+L’environnement de calcul était Debian 13, Node 24.24 et FFmpeg 7.1.6. Les 54 tests de départ ont réussi. La suite intégrée en compte désormais 127, tous réussis avec le test long activé. Les essais interactifs ont été réalisés dans Chrome sur les versions déployées. Les mesures ont été faites avec des médias de test, sans projet personnel. Le navigateur connecté ne pouvait pas accéder à la prévisualisation HTTP locale. Le numéro exact de version du navigateur n’a pas été relevé. La réduction de largeur ne reproduit ni un appareil tactile ni un navigateur mobile natif.
 
 | Cas | Observation | Limite ou contrôle à poursuivre |
 |---|---|---|
@@ -65,7 +65,9 @@ Dans Chrome, la première tentative de remplacement du cache a atteint la limite
 
 Le même PNG sans extension a été accepté depuis **Images** et par le bouton de pochette. Un WAV de 12 s sans extension est entré depuis l’atelier vocal. Le MP4 sans extension exporté précédemment a été reconnu comme un fond de 32 s. Le découpage de 3,2 à 28,8 s a donné un extrait de 25,6 s. Après les essais, la sauvegarde antérieure à la mise à jour a été rouverte. Au rechargement suivant, la démo contenait ses trois titres et quatre clips pour 32 s.
 
-Le déplacement à la souris de « Retour à quai » au premier rang a produit les trois chapitres dans le nouvel ordre. Un dépôt près du bord inférieur de la dernière ligne est resté sans effet. Un dépôt sur la poignée de cette ligne a rétabli l’ordre. Le message d’application du fond à un seul morceau employait le pluriel. Le dernier correctif prend en charge les espaces entre lignes et jusqu’à douze pixels sous la liste lorsqu’elle est en bas. Le singulier et le pluriel sont gérés séparément. Ces deux corrections ont été contrôlées par tests automatisés. L’essai à la souris sur la page déployée est à répéter pour les bords de liste.
+Le déplacement à la souris de « Retour à quai » au premier rang a produit les trois chapitres dans le nouvel ordre. Un dépôt près du bord inférieur de la dernière ligne est resté sans effet. Un dépôt sur la poignée de cette ligne a rétabli l’ordre. Le message d’application du fond à un seul morceau employait le pluriel. Le singulier et le pluriel ont été corrigés avec un contrôle automatique de la copie du fond sur deux pistes.
+
+La première correction des espaces vides a réussi au test de calcul mais [l’essai Chrome sur la version 8b0f329](https://github.com/himehitmann/karaoke/commit/8b0f32900c2010b6956fd5882e7f5fafd89f6fba) a montré que le navigateur pouvait ignorer le dépôt entre les lignes ou à cinq pixels sous la liste. La poignée et le numéro suivent désormais le pointeur jusqu’au relâchement. La cible s’étend jusqu’à douze pixels sous la dernière piste lorsque la liste est en bas. Les tests simulent le clic simple, le déplacement, Échap, l’annulation par le navigateur et le changement de projet en cours de geste. La vérification sur un écran tactile physique reste à faire.
 
 ## Moteurs contrôlés dans les sources
 
