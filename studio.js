@@ -9776,10 +9776,29 @@ function himeTrimOpen(tr,clip){
   stopPlay();
   const dlg=$("trimClip"),v=$("trimPreview"),a=$("trimIn"),b=$("trimOut"),status=$("trimStatus"),d=clip.duration;
   const scan=$("findScenes"),choices=$("sceneChoices");
-  let job=null,previewing=false;
+  let job=null,previewing=false,frame=0,run=0;
+  function stopExcerpt(){
+    previewing=false;run++;
+    cancelAnimationFrame(frame);frame=0;
+    v.pause()
+  }
+  // Native timeupdate can arrive several frames late. Restore the exact
+  // requested out point before the user can reuse the playhead as a mark.
+  function checkEnd(){
+    if(!previewing)return;
+    const end=b.valueAsNumber;
+    if(!Number.isFinite(end)||v.currentTime>=end){
+      stopExcerpt();
+      if(Number.isFinite(end))v.currentTime=clamp(end,0,d)
+    }
+  }
+  function follow(){
+    checkEnd();
+    if(previewing&&!v.paused)frame=requestAnimationFrame(follow)
+  }
   const set=(start,end)=>{
     a.value=String(start);b.value=String(end);
-    v.pause();v.currentTime=start;previewing=false
+    stopExcerpt();v.currentTime=start;status.textContent=""
   };
   const range=()=>{
     const start=a.valueAsNumber,end=b.valueAsNumber;
@@ -9797,15 +9816,22 @@ function himeTrimOpen(tr,clip){
   $("trimName").textContent=clip.name+" · "+d.toFixed(2)+" s · son coupé dans le montage";
   v.muted=true;v.src=assetURL(clip.id);
   const win=himeWindow(clip);set(win.start,win.end);
-  v.ontimeupdate=()=>{if(previewing&&v.currentTime>=b.valueAsNumber){v.pause();previewing=false}};
+  v.ontimeupdate=checkEnd;
+  v.onplaying=()=>{cancelAnimationFrame(frame);if(previewing)follow()};
+  v.onpause=()=>{if(v.paused&&previewing){checkEnd();previewing=false;cancelAnimationFrame(frame)}};
   $("closeTrimClip").onclick=()=>dlg.close();
   $("setTrimIn").onclick=()=>{a.value=v.currentTime.toFixed(3)};
   $("setTrimOut").onclick=()=>{b.value=String(Math.min(d,+v.currentTime.toFixed(3)))};
   $("resetTrim").onclick=()=>set(0,d);
   $("previewTrim").onclick=()=>{
     const r=range();if(!r)return;
+    stopExcerpt();status.textContent="";
+    const token=run;
     previewing=true;v.currentTime=r.start;v.muted=true;
-    v.play().catch(()=>{status.textContent="Lecture indisponible."})
+    v.play().catch(()=>{
+      if(token!==run||!dlg.open)return;
+      stopExcerpt();status.textContent="Lecture indisponible."
+    })
   };
   $("saveTrim").onclick=()=>{
     const r=range();if(!r)return;
@@ -9820,7 +9846,7 @@ function himeTrimOpen(tr,clip){
   scan.onclick=async()=>{
     if(job){job.abort();return}
     if(v.readyState<2){status.textContent="Attends le chargement du clip.";return}
-    v.pause();previewing=false;choices.replaceChildren();busy(true);
+    stopExcerpt();choices.replaceChildren();busy(true);
     job=new AbortController();
     try{
       const scenes=await himeScanScenes(v,d,job.signal,(i,n)=>status.textContent="Examen local des images · "+i+" / "+n);
@@ -9834,7 +9860,7 @@ function himeTrimOpen(tr,clip){
     finally{job=null;if(dlg.open){busy(false);v.currentTime=+a.value||0}}
   };
   dlg.onclose=()=>{
-    job?.abort();v.pause();v.ontimeupdate=null;v.removeAttribute("src");v.load();
+    job?.abort();stopExcerpt();v.ontimeupdate=v.onpause=v.onplaying=null;v.removeAttribute("src");v.load();
     for(const btn of dlg.querySelectorAll("button"))btn.onclick=null;
     choices.replaceChildren();dlg.onclose=null
   };

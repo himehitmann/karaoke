@@ -175,3 +175,23 @@ test('Le message du fond vidéo correspond à l’état de la case et au nombre 
   assert.match(note(tr),/Fond d’origine actif/);
   assert.doesNotMatch(note(tr),/Décoche/)
 });
+test('La préécoute recale la tête sur la sortie demandée et arrête le suivi à la fermeture',()=>{
+  const clip={id:'a',duration:2.5,name:'Aurore'},tr={clips:[clip]},nodes={};
+  const $=k=>nodes[k]??={replaceChildren(){},get valueAsNumber(){return Number(this.value)}};
+  let id=0;const frames=new Map();
+  const api=use([express],{$,selected:()=>tr,files:new Map([['a',{}]]),assetURL:()=>'a',stopPlay(){},
+    requestAnimationFrame(fn){frames.set(++id,fn);return id},cancelAnimationFrame(id){frames.delete(id)}});
+  Object.assign($('trimClip'),{showModal(){this.open=true},close(){this.open=false;this.onclose()},querySelectorAll:()=>[]});
+  const v=Object.assign($('trimPreview'),{pause(){this.paused=true},play(){this.paused=false;this.onplaying();return Promise.resolve()},removeAttribute(){},load(){}});
+  api.himeTrimOpen(tr,clip);
+  $('trimOut').value='0.9';$('previewTrim').onclick();
+  assert.equal(v.paused,false);assert.equal(frames.size,1);
+  v.currentTime=1.0555;frames.get(id)();
+  assert.equal(v.currentTime,.9);assert.equal(v.paused,true);
+  $('setTrimOut').onclick();assert.equal($('trimOut').value,'0.9');
+  $('previewTrim').onclick();v.currentTime=1.14;v.ontimeupdate();
+  assert.equal(v.currentTime,.9);
+  $('previewTrim').onclick();$('closeTrimClip').onclick();
+  assert.equal(frames.size,0);assert.equal(v.paused,true);assert.equal(v.ontimeupdate,null);
+  assert.equal(clip.end,undefined);
+});
