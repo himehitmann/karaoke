@@ -131,3 +131,17 @@ test('Un décalage de 150 ms à 100 BPM ne produit pas de flash de 50 ms entre d
   assert.ok(shots.every(s=>s.duration>.18));assert.equal(shots[1].t,1.275);
   assert.equal(api.himePulse(map,.75,false,true),0);assert.ok(api.himePulse(map,.75,true)>.7);assert.equal(api.himePulse(map,.15,false,true),1)
 });
+test('L’annulation conserve son message et libère la sortie sans relancer la sonde',async()=>{
+  const ui={},noop=()=>{};let aborted=false,restarted=false;
+  const api=use([part('async function startExport()','async function cleanOldExports()')],{
+    exporting:false,exportPlan:{container:'mp4',mode:'fast'},project:{title:'Essai',settings:{lyricsOn:true},tracks:[]},
+    $:id=>ui[id]??={},importing:false,himePending:false,syncQueue:new Map(),activeSync:null,syncTimer:0,AbortController,
+    makeTimeline:()=>({parts:[],duration:12}),exportSettings:()=>({}),deepCopy:t=>t,safeName:t=>t,
+    motionExact:false,controller:null,performance,window:{},makeSink:async()=>({abort:async()=>{aborted=true}}),
+    aborted(){throw new DOMException('Annulé','AbortError')},notify:noop,pauseMotion:noop,
+    rebuildTimeline:noop,updateUI:noop,nextSync(){restarted=true}
+  });
+  await api.startExport();
+  assert.ok(aborted);assert.equal(restarted,false);assert.equal(api.exporting,false);
+  assert.match(ui.exportInfo.textContent,/annulé/);assert.equal(ui.startExport.disabled,false)
+});

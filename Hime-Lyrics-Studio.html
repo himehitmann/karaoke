@@ -10575,7 +10575,9 @@ async function startExport() {
     notify(msg)
   } finally {
     if (ac && ac.state !== "closed") await ac.close().catch(() => {});
-    exporting = false;motionExact=false;pauseMotion();nextSync();
+    exporting = false;motionExact=false;pauseMotion();
+    // Only resume suspended work. An empty queue would probe again and hide the export error.
+    if(syncQueue.size)nextSync();
     controller = null;
     $("cancelExport").hidden = true;
     $("closeExport").disabled = false;
