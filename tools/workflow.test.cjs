@@ -195,3 +195,68 @@ test('La préécoute recale la tête sur la sortie demandée et arrête le suivi
   assert.equal(frames.size,0);assert.equal(v.paused,true);assert.equal(v.ontimeupdate,null);
   assert.equal(clip.end,undefined);
 });
+const sinkSource=part('async function makeSink(','function himeVideoReview('),MiB=1024**2;
+test('Téléchargement court, sans OPFS, par fragments MP4 ou blobs MediaRecorder, avec remise à zéro',async()=>{
+  let opened=0;
+  const api=use([sinkSource],{navigator:{storage:{getDirectory(){opened++;throw new Error()}}}});
+  const sink=await api.makeSink(null,'essai.mp4','video/mp4',64*MiB-1);
+  assert.equal(opened,0);
+  await sink.write(Uint8Array.of(7,8));await sink.reset();
+  await sink.write(Uint8Array.of(65));await sink.write(new Blob(['B']));
+  const {blob}=await sink.finish();
+  assert.equal(blob.type,'video/mp4');assert.equal(await blob.text(),'AB');
+  // Simule la taille d'un fragment sans réserver 80 Mio dans le banc de tests.
+  await sink.write({byteLength:80*MiB});
+  await assert.rejects(sink.write(new Blob(['C'])),{name:'QuotaExceededError'});
+  await sink.abort();await sink.write(Uint8Array.of(68));assert.equal(await (await sink.finish()).blob.text(),'D')
+});
+test('À partir de 64 Mio, sortie OPFS et suppression du fichier temporaire si le flux ne peut pas être ouvert',async()=>{
+  const keys=[],removed=[];
+  const quota=new DOMException('Storage quota reached','QuotaExceededError');
+  const dir={getFileHandle:async key=>{
+    keys.push(key);
+    return {createWritable:async()=>{if(keys.length===1)throw quota;return {abort:async()=>{}}}}
+  },removeEntry:async k=>removed.push(k)};
+  const api=use([sinkSource],{navigator:{storage:{getDirectory:async()=>({getDirectoryHandle:async()=>dir})}}});
+  await assert.rejects(api.makeSink(null,'test.mp4','video/mp4',64*MiB),e=>e===quota);
+  assert.match(keys[0],/\.part$/);assert.deepEqual(removed,[keys[0]]);
+  const large=await api.makeSink(null,'grand.mp4','video/mp4',500*MiB);
+  await large.abort();assert.equal(keys.length,2);assert.deepEqual(removed,keys)
+});
+test('Écriture directe prioritaire pour une courte vidéo, annulation du sélecteur conservée',async()=>{
+  const calls=[];
+  const api=use([sinkSource]);
+  const handle={name:'court.mp4',createWritable:async()=>({write:async b=>calls.push(b),close:async()=>calls.push('fin')}),getFile:async()=>new Blob(['A'])};
+  const sink=await api.makeSink(Promise.resolve(handle),handle.name,'video/mp4',100);
+  await sink.write('A');const out=await sink.finish();
+  assert.deepEqual(calls,['A','fin']);assert.ok(out.saved);assert.equal(out.name,handle.name);assert.equal(out.review.size,1);
+  const cancel=new DOMException('Aborted','AbortError');
+  await assert.rejects(api.makeSink(Promise.reject(cancel),handle.name,'video/mp4',100),e=>e===cancel)
+});
+test('Un quota dépassé pendant le rendu préserve la playlist et propose une destination adaptée sans relancer l’encodage',async()=>{
+  for(const picker of [true,false]){
+    let abortedSink=false,estimate=0;
+    const ui={},noop=()=>{};
+    const api=use([part('async function startExport()','async function cleanOldExports()')],{
+      exporting:false,exportPlan:{container:'mp4',mode:'fast',bitrate:1800000,audio:{bitrate:320000}},
+      project:{title:'Essai',settings:{lyricsOn:true},tracks:[]},$:id=>ui[id]??={},importing:false,himePending:false,
+      syncQueue:new Map(),activeSync:null,syncTimer:0,AbortController,makeTimeline:()=>({parts:[],duration:20}),
+      exportSettings:()=>({}),deepCopy:t=>t,safeName:t=>t,motionExact:false,controller:null,performance,
+      window:picker?{showSaveFilePicker:noop}:{},makeSink:async(_picker,_file,_type,n)=>{estimate=n;return {abort:async()=>{abortedSink=true}}},
+      aborted:noop,notify:noop,pauseMotion:noop,rebuildTimeline:noop,updateUI:noop,prepareAssets:noop,usesRhythm:()=>false,dirty:noop,
+      renderFast:async()=>{throw new DOMException('Encoder storage limit','QuotaExceededError')}
+    });
+    await api.startExport();
+    assert.equal(estimate,5300000);assert.ok(abortedSink);assert.equal(api.exporting,false);
+    assert.equal(ui.startExport.disabled,false);assert.equal(ui.exportOptions.hidden,false);
+    assert.match(ui.exportInfo.textContent,/Espace insuffisant.*conservé.*définition/);
+    assert.equal(ui.exportInfo.textContent.includes('Un fichier sur le disque'),picker)
+  }
+});
+test('Sans OPFS, le plafond des petits téléchargements ne bloque pas une vidéo longue',async()=>{
+  const api=use([sinkSource],{navigator:{}});
+  const sink=await api.makeSink(null,'long.mp4','video/mp4',200*MiB);
+  await sink.write({byteLength:110*MiB});
+  await sink.reset();await sink.write(new Blob(['test']));
+  assert.equal(await (await sink.finish()).blob.text(),'test')
+});

@@ -703,7 +703,7 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 <div class="dialog-actions"><button class="btn" id="cancelExport" hidden>Annuler l’export</button><button class="btn accent" id="startExport"><i data-i="download"></i>Créer la vidéo</button><a id="videoDownload" class="btn accent" download hidden><i data-i="download"></i>Télécharger la vidéo</a></div>
 </div></dialog>
 <dialog id="projectDialog"><form id="projectForm" class="dialog-body"><h2 id="projectDialogTitle"></h2><p class="hint" id="projectDialogText"></p><input id="projectNameInput" class="fullinput" maxlength="120"><div class="dialog-actions"><button type="button" class="btn" id="projectCancel">Annuler</button><button class="btn accent" id="projectConfirm">Enregistrer</button></div></form></dialog>
-<dialog id="offlineDialog" aria-labelledby="offlineTitle"><div class="dialog-body"><div class="dialog-head"><h2 id="offlineTitle">Utiliser hors connexion</h2><button class="iconbtn" id="closeOffline" aria-label="Fermer"><i data-i="close"></i></button></div><h3>Dans ce navigateur</h3><p class="hint">Prépare le studio une fois avec une connexion. Tu pourras rouvrir cette adresse avec les modèles de voix et de paroles sur cet appareil.</p><button class="btn tint" type="button" id="offline"><i data-i="drive"></i><span data-offline-label>Préparer le hors connexion</span></button><p class="hint" id="offlineStatus" role="status"></p><div id="cachedWebOptions" hidden><label class="switch-label"><input id="cachedWeb" type="checkbox" autocomplete="off"><span class="switch"></span>Autoriser les services en ligne dans cet onglet</label><p class="hint">Désactivés à chaque ouverture en mode local. Si tu les autorises, la recherche automatique peut transmettre le titre et l’artiste à LRCLIB. Les envois audio à AudD et Seed-VC restent à ta demande.</p></div><h3>Dossier autonome</h3><p class="hint">Télécharge le studio complet pour l’ouvrir depuis un disque. Extrais le ZIP puis ouvre le lanceur Windows ou macOS. Sous Linux, lance python3 lancer.py.</p><div class="toolrow"><button id="downloadKit" type="button" class="btn"><i data-i="download"></i>Télécharger le ZIP complet</button><button type="button" id="kitCancel" class="textbtn" hidden>Annuler</button></div><p class="hint" id="kitStatus" role="status"></p></div></dialog>
+<dialog id="offlineDialog" aria-labelledby="offlineTitle"><div class="dialog-body"><div class="dialog-head"><h2 id="offlineTitle">Utiliser hors connexion</h2><button class="iconbtn" id="closeOffline" aria-label="Fermer"><i data-i="close"></i></button></div><h3>Dans ce navigateur</h3><p class="hint">Le pack complet occupe 152 Mio. Si l’espace manque, le mode léger conserve le montage et l’export hors connexion en 5 Mio.</p><button class="btn tint" type="button" id="offline"><i data-i="drive"></i><span data-offline-label>Préparer le hors connexion</span></button><p class="hint" id="offlineStatus" role="status"></p><button type="button" class="btn small" id="offlineUpgrade" hidden>Ajouter les modèles hors connexion</button><div id="cachedWebOptions" hidden><label class="switch-label"><input id="cachedWeb" type="checkbox" autocomplete="off"><span class="switch"></span>Autoriser les services en ligne dans cet onglet</label><p class="hint">Désactivés à chaque ouverture en mode local. Si tu les autorises, la recherche automatique peut transmettre le titre et l’artiste à LRCLIB. Les envois audio à AudD et Seed-VC restent à ta demande.</p></div><h3>Dossier autonome</h3><p class="hint">Télécharge le studio complet pour l’ouvrir depuis un disque. Extrais le ZIP puis ouvre le lanceur Windows ou macOS. Sous Linux, lance python3 lancer.py.</p><div class="toolrow"><button id="downloadKit" type="button" class="btn"><i data-i="download"></i>Télécharger le ZIP complet</button><button type="button" id="kitCancel" class="textbtn" hidden>Annuler</button></div><p class="hint" id="kitStatus" role="status"></p></div></dialog>
 <dialog id="helpDialog"><div class="dialog-body"><div class="dialog-head"><h2>Utiliser le studio</h2><button class="iconbtn" id="closeHelp" aria-label="Fermer l’aide"><i data-i="close"></i></button></div>
 <p><a class="btn small" href="?essai=1" target="_blank" rel="noopener">Paroles et voix</a> <a class="btn small" href="?essai=clip" target="_blank" rel="noopener">Montage avec quatre clips</a></p><ol class="guide"><li><strong>Choisis un style après le dépôt.</strong> Playlist, Karaoké ou Clip vertical modifient la présentation de toute la playlist. Annule le style pour retrouver tes réglages. Clique sur Clips et rythme pour monter les plans du morceau courant, et sur Description pour préparer les crédits.</li><li><strong>Compose la playlist.</strong> Ajoute plusieurs sons, ou un dossier entier. Déplace un morceau avec sa poignée, ses flèches ou son numéro de position.</li><li><strong>Associe les images.</strong> Choisis Pochettes ou Arrière-plans. Clique sur une image pour le morceau sélectionné, ou utilise « Associer dans l’ordre ». Dans Cadrage, déplace-la dans l’aperçu ou ajuste le zoom.</li><li><strong>Synchronise les paroles.</strong> Le studio écoute les mots à l’import et cale aussi les paroles que tu colles. Le modèle est inclus dans le dossier autonome. Tu peux aussi importer les paroles avec le son du même nom. Les fichiers horodatés gardent leurs repères.</li><li><strong>Change la voix.</strong> Dans Sons, ouvre Remplacer la voix. Importe ta référence, règle le début et la fin, puis choisis « Garder cet extrait ». Compare les voix à l’écoute avant d’appliquer la nouvelle aux morceaux sélectionnés.</li><li><strong>Choisis ton rendu.</strong> Active les paroles, le mouvement et ta signature selon tes envies. Le fondu mélange le son et l’image entre deux morceaux.</li><li><strong>Exporte.</strong> Choisis le cadrage et la qualité. Garde le studio ouvert jusqu’à la fin du calcul.</li></ol><p class="notice">Le montage est enregistré automatiquement sur cet appareil. Le menu Projet permet de conserver une copie avec les médias et de télécharger le dossier autonome avec son lanceur et tous les modèles.</p></div></dialog>
 <script id="acousticWorker" type="text/plain">/*
@@ -10366,7 +10366,7 @@ async function renderRealtime(seq, s, plan, sink, sig, onProgress, ctx) {
   }
 }
 
-async function makeSink(picker, name, type) {
+async function makeSink(picker, name, type, estimatedBytes) {
   let handle;
   if (picker) try {
     handle = await picker
@@ -10390,9 +10390,18 @@ async function makeSink(picker, name, type) {
       abort: () => writer.abort().catch(() => {})
     }
   }
-  if (navigator.storage?.getDirectory) {
+  // Short downloads do not need a second copy in the origin's storage quota.
+  const MiB = 1024 * 1024, small = estimatedBytes >= 0 && estimatedBytes < 64 * MiB;
+  if (!small && navigator.storage?.getDirectory) {
     try {
-      const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle("hime-exports", {create: true}), key = Date.now() + "-" + uid() + ".part", file = await dir.getFileHandle(key, {create: true}), writer = await file.createWritable();
+      const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle("hime-exports", {create: true});
+      const key = Date.now() + "-" + uid() + ".part", file = await dir.getFileHandle(key, {create: true});
+      let writer;
+      try { writer = await file.createWritable() }
+      catch (error) {
+        await dir.removeEntry(key).catch(() => {});
+        throw error
+      }
       return {
         write: b => writer.write(b),
         reset: async() => {
@@ -10409,24 +10418,28 @@ async function makeSink(picker, name, type) {
           await dir.removeEntry(key).catch(() => {})
         }
       }
-    } catch {}
+    } catch (error) {
+      if (error.name === "QuotaExceededError" || error.name === "AbortError") throw error
+    }
   }
-  let chunks = [];
+  // Bound only short exports. Browsers without OPFS keep the previous large-file fallback.
+  const limit = small ? 80 * MiB : Infinity;
+  const tooLarge = () => Object.assign(Error("La vidéo dépasse la limite de téléchargement en mémoire."), {name:"QuotaExceededError"});
+  let chunks = [], bytes = 0;
+  const clear = async() => { chunks = []; bytes = 0 };
   return {
     write: async b => {
+      bytes += b.byteLength ?? b.size;
+      if (bytes > limit) throw tooLarge();
       chunks.push(b)
     },
-    reset: async() => {
-      chunks = []
-    },
+    reset: clear,
     finish: async() => {
-      let blob = new Blob(chunks, {type});
-      chunks = [];
+      const blob = new Blob(chunks, {type});
+      await clear();
       return {blob}
     },
-    abort: async() => {
-      chunks = []
-    }
+    abort: clear
   }
 }
 
@@ -10528,7 +10541,8 @@ async function startExport() {
     $("progressText").textContent = Math.round(pct * 100) + " % · " + (part?.track.title || "") + (left > 2 ? " · reste environ " + timeLabel(left) : "")
   }
   try {
-    sink = await makeSink(picker, filename, type);
+    const estimatedBytes = (p.bitrate + (p.audio?.bitrate ?? 256000)) * seq.duration / 8;
+    sink = await makeSink(picker, filename, type, estimatedBytes);
     aborted(sig);
     if (usesRhythm(s)||seq.parts.some(p=>himeHasEdit(p.track))) { $("progressText").textContent="Analyse du rythme des morceaux…"; await prepareRhythm(seq,s,sig); }
     for(const {track} of seq.parts){
@@ -10543,6 +10557,7 @@ async function startExport() {
         await renderFast(seq, s, p, sink, sig, progress)
       } catch (err) {
         aborted(sig);
+        if (err.name === "QuotaExceededError") throw err;
         const mime = recordingType(p.container);
         if (!mime || !/(encod|codec|configur|h\.264|avc|audio data)/i.test(err.message)) throw err;
         await sink.reset();
@@ -10577,7 +10592,11 @@ async function startExport() {
     if (sink && !finished) await sink.abort().catch(() => {});
     $("exportOptions").hidden = false;
     $("exportProgress").hidden = true;
-    const msg = e.name === "AbortError" ? "Export annulé. Ton montage est conservé." : "L’export a été interrompu. " + e.message;
+    const msg = e.name === "AbortError" || sig.aborted ? "Export annulé. Ton montage est conservé." :
+      e.name === "QuotaExceededError" ? "Espace insuffisant pour l’export. Ton montage est conservé. " +
+        (typeof window.showSaveFilePicker === "function" && !picker ? "Choisis « Un fichier sur le disque » pour écrire directement la vidéo ou réduis sa définition ou sa durée." :
+          "Libère de l’espace ou réduis la définition ou la durée de la vidéo.") :
+        "L’export a été interrompu. " + e.message;
     $("exportInfo").textContent = msg;
     $("startExport").disabled = false;
     notify(msg)
@@ -10689,7 +10708,7 @@ function configureOffline() {
   if(location.protocol==="file:"){
     $("offline").disabled=$("downloadKit").disabled=true;
     $("offlineStatus").textContent="Pour utiliser tous les modèles, ouvre le lanceur du dossier hors connexion.";
-  }else import("./offline-ui.js?v=2").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
+  }else import("./offline-ui.js?v=3").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
 }
 
 let dialogAction = null;

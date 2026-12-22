@@ -8005,7 +8005,7 @@ async function renderRealtime(seq, s, plan, sink, sig, onProgress, ctx) {
   }
 }
 
-async function makeSink(picker, name, type) {
+async function makeSink(picker, name, type, estimatedBytes) {
   let handle;
   if (picker) try {
     handle = await picker
@@ -8029,9 +8029,18 @@ async function makeSink(picker, name, type) {
       abort: () => writer.abort().catch(() => {})
     }
   }
-  if (navigator.storage?.getDirectory) {
+  // Short downloads do not need a second copy in the origin's storage quota.
+  const MiB = 1024 * 1024, small = estimatedBytes >= 0 && estimatedBytes < 64 * MiB;
+  if (!small && navigator.storage?.getDirectory) {
     try {
-      const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle("hime-exports", {create: true}), key = Date.now() + "-" + uid() + ".part", file = await dir.getFileHandle(key, {create: true}), writer = await file.createWritable();
+      const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle("hime-exports", {create: true});
+      const key = Date.now() + "-" + uid() + ".part", file = await dir.getFileHandle(key, {create: true});
+      let writer;
+      try { writer = await file.createWritable() }
+      catch (error) {
+        await dir.removeEntry(key).catch(() => {});
+        throw error
+      }
       return {
         write: b => writer.write(b),
         reset: async() => {
@@ -8048,24 +8057,28 @@ async function makeSink(picker, name, type) {
           await dir.removeEntry(key).catch(() => {})
         }
       }
-    } catch {}
+    } catch (error) {
+      if (error.name === "QuotaExceededError" || error.name === "AbortError") throw error
+    }
   }
-  let chunks = [];
+  // Bound only short exports. Browsers without OPFS keep the previous large-file fallback.
+  const limit = small ? 80 * MiB : Infinity;
+  const tooLarge = () => Object.assign(Error("La vidéo dépasse la limite de téléchargement en mémoire."), {name:"QuotaExceededError"});
+  let chunks = [], bytes = 0;
+  const clear = async() => { chunks = []; bytes = 0 };
   return {
     write: async b => {
+      bytes += b.byteLength ?? b.size;
+      if (bytes > limit) throw tooLarge();
       chunks.push(b)
     },
-    reset: async() => {
-      chunks = []
-    },
+    reset: clear,
     finish: async() => {
-      let blob = new Blob(chunks, {type});
-      chunks = [];
+      const blob = new Blob(chunks, {type});
+      await clear();
       return {blob}
     },
-    abort: async() => {
-      chunks = []
-    }
+    abort: clear
   }
 }
 
@@ -8167,7 +8180,8 @@ async function startExport() {
     $("progressText").textContent = Math.round(pct * 100) + " % · " + (part?.track.title || "") + (left > 2 ? " · reste environ " + timeLabel(left) : "")
   }
   try {
-    sink = await makeSink(picker, filename, type);
+    const estimatedBytes = (p.bitrate + (p.audio?.bitrate ?? 256000)) * seq.duration / 8;
+    sink = await makeSink(picker, filename, type, estimatedBytes);
     aborted(sig);
     if (usesRhythm(s)||seq.parts.some(p=>himeHasEdit(p.track))) { $("progressText").textContent="Analyse du rythme des morceaux…"; await prepareRhythm(seq,s,sig); }
     for(const {track} of seq.parts){
@@ -8182,6 +8196,7 @@ async function startExport() {
         await renderFast(seq, s, p, sink, sig, progress)
       } catch (err) {
         aborted(sig);
+        if (err.name === "QuotaExceededError") throw err;
         const mime = recordingType(p.container);
         if (!mime || !/(encod|codec|configur|h\.264|avc|audio data)/i.test(err.message)) throw err;
         await sink.reset();
@@ -8216,7 +8231,11 @@ async function startExport() {
     if (sink && !finished) await sink.abort().catch(() => {});
     $("exportOptions").hidden = false;
     $("exportProgress").hidden = true;
-    const msg = e.name === "AbortError" ? "Export annulé. Ton montage est conservé." : "L’export a été interrompu. " + e.message;
+    const msg = e.name === "AbortError" || sig.aborted ? "Export annulé. Ton montage est conservé." :
+      e.name === "QuotaExceededError" ? "Espace insuffisant pour l’export. Ton montage est conservé. " +
+        (typeof window.showSaveFilePicker === "function" && !picker ? "Choisis « Un fichier sur le disque » pour écrire directement la vidéo ou réduis sa définition ou sa durée." :
+          "Libère de l’espace ou réduis la définition ou la durée de la vidéo.") :
+        "L’export a été interrompu. " + e.message;
     $("exportInfo").textContent = msg;
     $("startExport").disabled = false;
     notify(msg)
@@ -8328,7 +8347,7 @@ function configureOffline() {
   if(location.protocol==="file:"){
     $("offline").disabled=$("downloadKit").disabled=true;
     $("offlineStatus").textContent="Pour utiliser tous les modèles, ouvre le lanceur du dossier hors connexion.";
-  }else import("./offline-ui.js?v=2").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
+  }else import("./offline-ui.js?v=3").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});
 }
 
 let dialogAction = null;

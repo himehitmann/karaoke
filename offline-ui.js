@@ -59,6 +59,7 @@ export function initOfflineUI({
   const sw = navigator.serviceWorker;
   const supported = !!(isSecureContext && sw && globalThis.caches && crypto.subtle);
   let state = 'idle', busy, action = 'install', failure='';
+  const upgrade=document.getElementById('offlineUpgrade');
   const labels = {idle:'Préparer le hors connexion', working:'Préparation en cours…', verifying:'Vérification en cours…',
     ready:'Vérifier le hors connexion', repair:'Réparer le hors connexion', waiting:'Mise à jour prête', unsupported:'Hors connexion indisponible'};
   function emit(next,message,extra={}) {
@@ -67,6 +68,10 @@ export function initOfflineUI({
       const label = button.querySelector('[data-offline-label]') || button;
       label.textContent = labels[next];
       button.disabled = ['working','verifying','waiting','unsupported'].includes(next);
+    }
+    if (upgrade) {
+      if (extra.compact || next==='ready') upgrade.hidden=!extra.compact;
+      upgrade.disabled=['working','verifying','waiting','unsupported'].includes(next);
     }
     if (status) status.textContent = message;
     onStatus({state:next,message,...extra});
@@ -79,6 +84,7 @@ export function initOfflineUI({
   }
   function ready(info) {
     if (info.state === 'missing') return emit('repair','Le cache local est absent. Relance la préparation.');
+    if (info.compact) return emit('ready','Mode léger · '+info.total+' fichiers · '+Math.ceil(info.bytes/1048576)+' Mio. Montage et export disponibles hors connexion. Espace limité, les modèles de chant et de voix nécessitent une connexion ou le ZIP complet.',info);
     return emit('ready','Utilisable hors connexion · '+info.total+' fichiers · '+Math.ceil(info.bytes/1048576)+' Mio.',info);
   }
   async function ownRegistration() {
@@ -115,7 +121,7 @@ export function initOfflineUI({
     }
     const active = r.active;
     if (!active) throw Error('Installation incomplète. Réessaie depuis le lanceur ou le site.');
-    if (previous === 'repair' && !candidate) return ready(await rpc(active,'HIME_REPAIR',progress));
+    if ((kind==='upgrade'||previous === 'repair') && !candidate) return ready(await rpc(active,'HIME_REPAIR',progress));
     const info = await rpc(active,'HIME_STATUS',progress);
     if (info.state === 'missing') return ready(await rpc(active,'HIME_REPAIR',progress));
     return ready(info);
@@ -136,6 +142,7 @@ export function initOfflineUI({
       if (state==='repair'&&!busy) emit('repair',failure);
     } else if (busy) progress(data);
   });
+  if (upgrade) upgrade.addEventListener('click',()=>run('upgrade').catch(()=>{}));
   if (button) button.addEventListener('click',() => {
     (state === 'ready' ? api.verify() : api.install()).catch(() => {});
   });

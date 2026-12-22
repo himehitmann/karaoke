@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "8dd29c850458e136b32515b71f189454071d03dd88ec0ca8c1b48783f07e05ae";
+const RELEASE = "edbd6fa3f9a5047826a244519b8871688eb0467f03583ea2633de718bc0b3230";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';
@@ -55,7 +55,7 @@ function assetResponse(bytes, mime) {
 async function activeSlot() {
   const pointer = await caches.match(MANIFEST, {cacheName:META});
   const slot = pointer && await pointer.text();
-  return slot === 'a' || slot === 'b' ? slot : null;
+  return slot === 'a' || slot === 'b' || slot === 'compact' ? slot : null;
 }
 
 async function notify(progress) {
@@ -91,35 +91,80 @@ async function readAsset(cache,url,file) {
   }
   try { await cache.put(url,assetResponse(data,file.mime)); }
   catch (error) {
-    if (error.name==='QuotaExceededError') throw Error('Espace insuffisant pour '+file.path+'. Libère de la place ou télécharge le ZIP.');
+    if (error.name==='QuotaExceededError') throw error;
     throw Error('Stockage de '+file.path+' impossible ('+error.name+' · '+error.message+').');
   }
 }
 
+const modelFile=path=>path.startsWith('recognition/')||path.startsWith('voice-model/');
+function contentFor(m,slot) {
+  if (slot!=='compact') return m;
+  const files=m.files.filter(f=>!modelFile(f.path));
+  return {...m,files,bytes:files.reduce((sum,f)=>sum+f.bytes,0)};
+}
+
+async function clearAbandoned() {
+  // A worker that never activated may have staged files but no pointer.
+  // Never touch the active set, project databases or another application's cache.
+  let previousFull=false;
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(PREFIX)||name.startsWith(FAMILY)) continue;
+    const suffix=name.slice(PREFIX.length);
+    if (!/^[0-9a-f]{64}\|(a|b|compact)$/.test(suffix)) continue;
+    const meta=name.slice(0,name.lastIndexOf('|')+1)+'meta';
+    const pointer=await caches.match(MANIFEST,{cacheName:meta});
+    if (!pointer) await caches.delete(name);
+    else if (['a','b'].includes(await pointer.text())) previousFull=true;
+  }
+  return previousFull;
+}
+
 async function populate(report) {
-  const before = await activeSlot();
-  const next = before === 'a' ? 'b' : 'a';
-  const name = FAMILY+next;
-  // Never publish a partial set. Resume a first installation in the inactive slot.
-  if (before) await caches.delete(name);
-  const cache = await caches.open(name);
-  try {
-    const bytes = await (await download(MANIFEST)).arrayBuffer();
-    const m = await parseManifest(bytes);
-    const worker = await (await download(SCRIPT)).arrayBuffer();
-    await validateWorker(worker,m.workerTemplate);
-    let loaded = 0, count = 0;
-    for (const f of m.files) {
-      await readAsset(cache,urlFor(f.path),f);
-      loaded += f.bytes;
-      try { await report({count:++count,total:m.files.length,loaded,bytes:m.bytes}); } catch {}
-    }
-    await cache.put(SCRIPT,assetResponse(worker,'text/javascript'));
-    await cache.put(MANIFEST,assetResponse(bytes,'application/json'));
-    await (await caches.open(META)).put(MANIFEST,new Response(next));
-  } catch (error) {
+  const before=await activeSlot();
+  const previousFull=await clearAbandoned();
+  const next=before==='a'?'b':'a';
+  const bytes=await (await download(MANIFEST)).arrayBuffer();
+  const m=await parseManifest(bytes);
+  const worker=await (await download(SCRIPT)).arrayBuffer();
+  await validateWorker(worker,m.workerTemplate);
+  async function stage(slot) {
+    const name=FAMILY+slot;
     if (before) await caches.delete(name);
-    throw error;
+    const cache=await caches.open(name),set=contentFor(m,slot);
+    let loaded=0,count=0;
+    try {
+      for (const f of set.files) {
+        await readAsset(cache,urlFor(f.path),f);
+        loaded+=f.bytes;
+        try { await report({count:++count,total:set.files.length,loaded,bytes:set.bytes}); } catch {}
+      }
+      await cache.put(SCRIPT,assetResponse(worker,'text/javascript'));
+      await cache.put(MANIFEST,assetResponse(bytes,'application/json'));
+      await (await caches.open(META)).put(MANIFEST,new Response(slot));
+    } catch (error) {
+      // A network interruption can resume. A quota error must free space now.
+      if (before||error.name==='QuotaExceededError') await caches.delete(name);
+      throw error;
+    }
+  }
+  let estimate;
+  try { estimate=await self.navigator?.storage?.estimate(); } catch {}
+  const low=estimate && estimate.quota-estimate.usage<m.bytes+16*1048576;
+  try {
+    if (low) {
+      await caches.delete(FAMILY+next);
+      throw Object.assign(Error('Espace insuffisant'),{name:'QuotaExceededError'});
+    }
+    await stage(next);
+  } catch (error) {
+    if (error.name!=='QuotaExceededError') throw error;
+    // Do not replace a working installation by a smaller one on update.
+    if (before||previousFull) throw Error('Espace insuffisant pour le pack complet. La version installée est conservée. Libère de la place ou utilise le ZIP.');
+    try { await stage('compact'); }
+    catch (e) {
+      if (e.name!=='QuotaExceededError') throw e;
+      throw Error('Espace insuffisant même pour le mode léger. Télécharge le ZIP ou libère de la place.');
+    }
   }
   if (before) await caches.delete(FAMILY+before);
 }
@@ -135,7 +180,7 @@ async function status(deep, report) {
   const cache = await caches.open(FAMILY+slot);
   const entry = await cache.match(MANIFEST);
   if (!entry) throw Error('Manifeste absent du cache.');
-  const m = await parseManifest(await entry.arrayBuffer());
+  const m = contentFor(await parseManifest(await entry.arrayBuffer()),slot);
   const keys = new Set((await cache.keys()).map(k => k.url));
   if (keys.size !== m.files.length+2 || !keys.has(SCRIPT) || !m.files.every(f => keys.has(urlFor(f.path)))) {
     throw Error('Le cache est incomplet.');
@@ -151,7 +196,7 @@ async function status(deep, report) {
       await report({count:++count,total:m.files.length,loaded,bytes:m.bytes});
     }
   }
-  return {state:'ready',release:RELEASE,total:m.files.length,bytes:m.bytes};
+  return {state:'ready',release:RELEASE,total:m.files.length,bytes:m.bytes,...(slot==='compact'?{compact:true}:{})};
 }
 
 self.addEventListener('install', event => {
@@ -210,6 +255,22 @@ async function cached(request, url) {
   if (!response) {
     const current = await activeSlot();
     if (current && current !== slot) response = await caches.match(url,{cacheName:FAMILY+current});
+  }
+  if (!response && slot==='compact') {
+    // When connected, retrieve only the pinned public model, never user media.
+    const path=url.pathname.slice(ROOT.pathname.length);
+    if (modelFile(path)) {
+      const inventory=await caches.match(MANIFEST,{cacheName:FAMILY+slot});
+      const m=inventory&&await parseManifest(await inventory.arrayBuffer());
+      const file=m?.files.find(f=>f.path===path);
+      if (file) {
+        try {
+          const data=await (await download(url.href)).arrayBuffer();
+          if (await verified(data,file)) response=assetResponse(data,file.mime);
+        } catch {}
+        if (!response) return new Response(null,{status:503});
+      }
+    }
   }
   if (!response) {
     // Permit recovery online even if storage eviction removed the studio shell.

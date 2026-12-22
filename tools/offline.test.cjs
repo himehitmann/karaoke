@@ -14,8 +14,9 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const scope='https://hime.invalid/karaoke/';
 const noop=()=>{};
 
-function setup(){
+function setup(quota={}){
   const assets={'index.html':'<p>Démo</p>','model.bin':'0123456789'};
+  if (quota.extra) assets['voice-model/extra.bin']='abcdefghij';
   const files=Object.entries(assets).map(([path,data])=>({
     path,bytes:Buffer.byteLength(data),sha256:sha(data),mime:path==='index.html'?'text/html':'application/octet-stream'
   }));
@@ -25,13 +26,16 @@ function setup(){
   assets['sw.js']=script;assets['offline-assets.json']=manifest;
   const slots=new Map(),calls=[];
   const caches={
-    delete:name=>slots.delete(name),
+    keys:()=>[...slots.keys()],delete:name=>slots.delete(name),
     match:(url,{cacheName})=>slots.get(cacheName)?.get(String(url))?.clone(),
     open(name){
       if(!slots.has(name))slots.set(name,new Map());
       const rows=slots.get(name);
       return {
-        put:(url,res)=>rows.set(String(url),res),
+        put:(url,res)=>{
+          if (quota.fail && String(url).endsWith('extra.bin')) throw Object.assign(Error(),{name:'QuotaExceededError'});
+          rows.set(String(url),res)
+        },
         match:url=>rows.get(String(url))?.clone(),
         keys:()=>Array.from(rows.keys(),url=>({url}))
       }
@@ -116,4 +120,23 @@ test('Paroles · après installation locale, les appels en ligne exigent un choi
   nav.onLine=true;location.hostname='localhost';assert.equal(ready(),false);
   location.hostname='exemple.test';nav.serviceWorker.controller=null;dataset.himeRemote='off';
   assert.equal(ready(),true)
+});
+test('Hors ligne · après un quota atteint, espace libéré et montage léger vérifié, puis mise à niveau',async()=>{
+  const quota={extra:true,fail:true}, {sw,slots,read,assets}=setup(quota);
+  await sw.populate(noop);
+  assert.equal(await sw.activeSlot(),'compact');
+  assert.equal([...slots.keys()].some(k=>k.endsWith('|a')),false);
+  assert.equal((await sw.status(true,noop)).total,2);
+  assert.equal((await sw.status(true,noop)).compact,true);
+  assert.equal(await (await read(null,'?essai=clip')).text(),'<p>Démo</p>');
+  assert.equal(await (await read(null,'voice-model/extra.bin')).text(),'abcdefghij');
+  assets['voice-model/extra.bin']='abcdefghix';
+  assert.equal((await read(null,'voice-model/extra.bin')).status,503);
+  assets['voice-model/extra.bin']='abcdefghij';
+  await assert.rejects(sw.populate(noop),/conservée/);
+  assert.equal(await sw.activeSlot(),'compact');
+  quota.fail=false;await sw.populate(noop);
+  assert.equal(await sw.activeSlot(),'a');
+  assert.equal((await sw.status(true,noop)).total,3);
+  assert.equal([...slots.keys()].some(k=>k.endsWith('|compact')),false);
 });
