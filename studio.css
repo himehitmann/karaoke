@@ -271,3 +271,46 @@
 .edit-body .field>input[type=color]{width:58px;height:30px;flex:0 0 58px}
 .tint-row{align-items:center}
 .tint-row+.hint{margin:-4px 0 14px}
+
+/* Raccourcis et découpage */
+#quickBar,.cut-title,.cut-actions,.cut-drop,#clipRows li{display:flex;align-items:center;gap:8px}
+#quickBar{margin:0 0 16px;padding:6px;border-radius:14px;border:1px solid #383542;background:linear-gradient(112deg,#24232f,#1a1b22 70%);flex-wrap:wrap}
+#quickBar button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:7px 14px;cursor:pointer;background:transparent;border:0;border-radius:9px;color:#e5e2ef;font-weight:600;font-size:.88rem}
+#quickBar button:hover,#quickBar [aria-expanded=true]{background:#393442;color:white}
+#quickBar .quick-primary{background:#d2beff;color:#211832}
+#quickBar .quick-primary:hover{background:#e2d5ff;color:#151026}
+#quickBar button svg,#clipDrop svg{width:18px;height:18px;flex-shrink:0}
+#clipTotal{border-radius:8px;background:#423557;color:#e5d7fc;font-size:.75rem;padding:1px 6px}
+#quickInfo{margin-left:auto;font-size:.81rem;padding:0 12px;color:#c5bbd8;overflow-wrap:anywhere}
+#cutPanel{padding:16px 18px 18px;margin:0 0 16px;box-shadow:0 12px 30px #0001}
+.cut-title{justify-content:space-between;margin-bottom:12px}
+#cutHeading{font-size:1.04rem;overflow-wrap:anywhere}
+.cut-grid{display:grid;grid-template-columns:1fr 1.1fr 1.08fr;gap:22px}
+.cut-grid>div{min-width:0}
+.cut-grid .field,.cut-grid .switch-label{margin:0 0 11px;white-space:normal}
+.cut-grid .two-fields{gap:10px}
+.cut-actions{flex-wrap:wrap}
+.cut-drop{flex-direction:column;justify-content:center;gap:4px;text-align:center;border-radius:11px;background:#24222e;color:#efe9ff;width:100%;border:1px dashed #71648b;padding:15px 8px;cursor:pointer;font-size:.89rem}
+.cut-drop small{color:#c4b8d7}
+.cut-drop:hover,.cut-drop.over,#quickBar.over{border-color:var(--lav);background:#352f47}
+#clipRows{max-height:176px;overflow:auto;padding:0;margin:6px 0}
+#clipRows li{font-size:.8rem;margin:4px 0;background:#16151e;padding:3px 6px;border-radius:7px;gap:4px}
+#clipRows span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clipRows button,.cut-reel button{border:1px solid #444052;background:#2c2936;color:#e6dcfc;border-radius:6px;font-size:.78rem;min-height:32px;min-width:32px;cursor:pointer}
+#clipRows button:hover,.cut-reel button:hover{background:#51416a}
+.cut-reel{display:flex;gap:4px;overflow:auto;padding-bottom:7px}
+.cut-reel button{flex:none;padding:6px 9px;border-top:2px solid #c2aaff;font-variant-numeric:tabular-nums}
+.cut-reel button:nth-child(even){border-top-color:#80d2bb}
+#credits{width:min(94vw,640px)}
+#creditsText{line-height:1.7;font-size:.92rem;min-height:180px}
+#creditsHint,#beatStatus,#clipStatus{overflow-wrap:anywhere}
+#creditsHint{margin-bottom:14px}
+#exportCredits{margin-top:8px}
+#cutPanel .hint{line-height:1.5;margin:6px 0 10px}
+#quickInfo:empty,#clipStatus:empty,.cut-reel:empty{display:none}
+#quickBar :focus-visible,#cutPanel :focus-visible,#credits :focus-visible{outline:2px solid #d5bdff;outline-offset:2px}
+@media(min-width:1180px){.library{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-width:thin}}
+@media(max-width:1060px){.cut-grid{grid-template-columns:1fr 1fr}.cut-grid>div:last-child{grid-column:1/-1}.cut-grid>div:last-child .switch-label{display:inline-flex;margin-right:18px}#quickInfo{margin:0}}
+@media(max-width:740px){#quickBar{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px}#quickInfo{grid-column:1/-1;padding:3px 6px}#quickBar button{padding:6px 3px;gap:5px;font-size:.82rem}#quickBar button svg{width:15px}.cut-grid{grid-template-columns:1fr;gap:12px}#cutPanel{padding:12px}.cut-grid .two-fields{grid-template-columns:1fr 1fr;gap:8px}.cut-grid select{font-size:.85rem;padding-inline:5px}.cut-grid .field{min-width:0}.project-heading{gap:6px}}
+@media(max-width:385px){#quickBar button svg{display:none}.cut-grid .two-fields{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#quickBar *,#cutPanel *{transition:none!important}}
