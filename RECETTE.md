@@ -1,5 +1,18 @@
 # Recette du studio
 
+## Playlist, traduction et synchronisation
+
+Lancer `node --test tools/*33.test.cjs`. Les adaptateurs LRCLIB, MyMemory et les modèles linguistiques y sont simulés. Pour essayer les commandes dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip).
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Ouvrir Paroles avec au moins deux titres et choisir une langue | Toute la playlist indique le nombre de titres. La recherche et les traductions du morceau sélectionné restent disponibles plus bas. |
+| Lancer le traitement puis changer de morceau | L’avancement continue. Le morceau sélectionné reste affiché. Les paroles existantes et les corrections manuelles sont conservées. |
+| Arrêter, reprendre les titres à vérifier, puis annuler les traductions | Les titres terminés ne sont pas retraités. Le texte original et les pistes retouchées entre-temps restent en place. |
+| Modifier une chanson en attente pendant une traduction en ligne | Le nouveau texte ne part pas au service. Le bilan invite à vérifier ce titre. |
+| Passer à Synchro, avancer puis retarder de 50 ms | Sur les repères éloignés des bords, les temps de départ retrouvent leur valeur initiale. La boucle de correction cesse en quittant Synchro. |
+| Passer à Animation, puis revenir à Texte et langues | L’aperçu reste visible. Les poignées de positionnement et la galerie ne s’affichent plus. |
+
 ## Recherche et sous-titres en plusieurs langues
 
 Lancer `node --test tools/*32.test.cjs`. Les échanges avec LRCLIB, MyMemory et les traducteurs locaux sont simulés. Le rendu utilise Canvas.

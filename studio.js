@@ -6292,21 +6292,35 @@ function matchSpokenLines(lines, words, fallback, duration) {
     const pins=[{index:-1,t:start,e:start},...pairs.filter(p=>p.index>=0&&p.index<tokens.length).map(p=>({index:p.index,t:p.start,e:p.end})),{index:tokens.length,t:end,e:end}];
     for(let b=1;b<pins.length;b++){
       const left=pins[b-1],right=pins[b],gap=right.index-left.index-1;
+      if(gap<=0)continue;
+      // The decoder can skip a short word while extending its neighbour
+      // past the next onset. Fit the estimate inside the two known starts.
+      let from=left.e;
+      if(left.index>=0 && right.index<tokens.length && right.t>left.t && right.t-from<.025*gap){
+        from=right.t-gap*Math.min(.08,(right.t-left.t)/(gap+1));
+        out[left.index].e=from
+      }
       for(let j=1;j<=gap;j++){
-        const index=left.index+j,t=left.e+(right.t-left.e)*(j-1)/gap,next=left.e+(right.t-left.e)*j/gap;
+        const index=left.index+j,t=from+(right.t-from)*(j-1)/gap,next=from+(right.t-from)*j/gap;
         out[index]={text:tokens[index],estimated:true,t:clamp(t,start,end),e:clamp(Math.max(t+.025,next),t,end)}
       }
     }
     return out.map((word,index)=>word||{text:tokens[index],t:start+(end-start)*index/tokens.length,e:start+(end-start)*(index+1)/tokens.length})
   });
-  for(let i=0;i<cues.length;i++) {
-    let last=cues[i].t;
-    for(const word of wordCues[i]) {
-      word.t=clamp(word.t,last,cues[i].e);
-      last=word.e=clamp(word.e,word.t,cues[i].e)
-    }
-  }
+  for(let i=0;i<cues.length;i++)limitWordSpans(wordCues[i],cues[i].t,cues[i].e);
   return {cues,wordCues,matched:exactLines.size,total:lines.length,coverage:count/n,known:[...exactLines]}
+}
+
+// A decoder's long release must not delay the next measured attack and
+// collapse several fast words into one. Keep authored durations intact.
+function limitWordSpans(row,at,end){
+  for(let k=0;k<row.length;k++){
+    const word=row[k],next=row[k+1];
+    word.t=clamp(finite(word.t,at),at,end);
+    const cut=next?.t>word.t && !word.manual && !word.syllables?.length &&
+      (!next.estimated || word.estimated || next.manual || next.syllables?.length);
+    at=word.e=clamp(finite(word.e,word.t),word.t,cut?Math.min(next.t,end):end)
+  }
 }
 
 // Group timestamped words into short, singable phrases; ignore silence and common
@@ -6596,6 +6610,7 @@ function refreshLyrics() {
   $("lyricSelection").textContent = tr ? "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title : "Sélectionne un morceau dans la médiathèque.";
   $("lyricControls").hidden = !tr;
   himeDetectionUI(tr);himeSelectionNote(tr);himeTranslationUI(tr);refreshWordEditor(tr);
+  if(typeof HimeBatch!=="undefined")HimeBatch.refresh();
   if (!tr) return;
   for (const [key, val] of [["trackTitle", tr.title], ["trackArtist", tr.artist], ["lyricsText", tr.lyrics], ["language", tr.lang || "auto"]]) if ($(key).value !== val) $(key).value = val;
   $("syncStatus").textContent = himeSyncHold.has(tr) ? "Calage interrompu. Les repères disponibles sont conservés." : activeSync?.id === tr.id ? activeSync.status : syncQueue.has(tr.id) ? "Calage automatique en attente…" : statusFor(tr);
@@ -6750,7 +6765,9 @@ function rememberLookup(tr){
   rememberLyrics(tr);
   const before={title:tr.title,artist:tr.artist};
   const lookup={before,applied:before};
-  himePrevious.get(tr).lookup=lookup;
+  const entry=himePrevious.get(tr);
+  entry.lookup=lookup;
+  if (tr!==selected()) entry.tap=0;
   return ()=>{lookup.applied={title:tr.title,artist:tr.artist}}
 }
 function offerLyrics(tr, choices){
@@ -6760,6 +6777,9 @@ function offerLyrics(tr, choices){
 function validLyricOffer(tr,offer){
   return !!offer && tr.title===offer.title && tr.artist===offer.artist && tr.duration===offer.duration &&
     tr.fileId===offer.fileId && !!offer.choices[offer.index]
+}
+function hasLyricText(tr){
+  return !!tr.lyrics.trim() || !!tr.cues?.some(c=>c.text?.trim())
 }
 function fileLyricsChoice(name,text,parsed){
   return {name,raw:text,lines:parsed.cues.map(c=>c.text),cues:parsed.kind==="timed"?parsed.cues:[],wordCues:parsed.wordCues,notice:parsed.notice}
@@ -6951,7 +6971,7 @@ function lyricCandidate(tr,best,variant,wrongVersion,offset){
     track: String(best.trackName || "").slice(0, 120), artist: String(best.artistName || "").slice(0, 120)}
 }
 
-function applyOnlineLyrics(tr, found) {
+function applyOnlineLyrics(tr, found, deferRefresh=false) {
   // A raw file name ("Artist - Title (Official Video)") gives way to the clean published names.
   if (found.track && tr.title === (tr.fileName || "").replace(/\.[^.]+$/, "").replace(/_/g, " ")) tr.title = found.track;
   if (found.artist && !tr.artist) tr.artist = found.artist;
@@ -6968,15 +6988,18 @@ function applyOnlineLyrics(tr, found) {
     }
   }
   else { delete tr.onlineCues; const p = parseLyrics(tr.lyrics, tr.duration); tr.cues = p.cues; tr.cueKind = p.kind }
+  if (deferRefresh) return;
   tapIndex = 0;
   dirty(); drawMediaList("audio"); drawSequence(); refreshLyrics(); previewFrame()
 }
 
 async function lookupOnlineLyrics(tr, signal, report = () => {}) {
+  const protectedText=()=>hasLyricText(tr) || validLyricOffer(tr,himeOffers.get(tr));
+  if (protectedText()) return null;
   const blob = files.get(tr.fileId);
   const before = [tr.title,tr.artist];
   const tags = blob ? await audioTags(blob) : {};
-  if (signal.aborted || tr.title!==before[0] || tr.artist!==before[1] || !project.tracks.includes(tr)) return null;
+  if (signal.aborted || tr.title!==before[0] || tr.artist!==before[1] || !project.tracks.includes(tr) || protectedText()) return null;
   if (tags.artist && !tr.artist) tr.artist = tags.artist.slice(0, 120);
   if (tags.title && tr.title === (tr.fileName || "").replace(/\.[^.]+$/, "").replace(/_/g, " ")) tr.title = tags.title.slice(0, 120);
   if (!onlineLyricsReachable() || !onlineLyricsOn()) return null;
@@ -6986,7 +7009,7 @@ async function lookupOnlineLyrics(tr, signal, report = () => {}) {
   const title = tr.title, artist = tr.artist;
   try {
     const found = await findOnlineLyrics(tr, songQuery(tr,{album:tags.album}), both);
-    return tr.title===title && tr.artist===artist && !signal.aborted ? found : null
+    return tr.title===title && tr.artist===artist && !signal.aborted && !protectedText() ? found : null
   }
   catch (error) { if (signal.aborted) throw error; return null }
   finally { clearTimeout(stop) }
@@ -7179,33 +7202,35 @@ function limitLyricSpans(tr){
   for(let i=0;i<tr.cues.length;i++){
     const c=tr.cues[i],end=tr.cues[i+1]?.t??tr.duration;
     if(c.e!=null)c.e=clamp(c.e,c.t,end);
-    let at=c.t;
-    for(const word of tr.wordCues?.[i]||[]){
-      word.t=clamp(finite(word.t,at),at,c.e??end);
-      at=word.e=clamp(finite(word.e,word.t),word.t,c.e??end)
-    }
+    if(tr.wordCues?.[i])limitWordSpans(tr.wordCues[i],c.t,c.e??end)
   }
+}
+
+function lyricFrameLevels(vocal,hop){
+  const level=new Float32Array(Math.floor(vocal.length/hop));
+  for(let f=0;f<level.length;f++){
+    let sq=0;
+    for(let i=hop*f,to=i+hop;i<to;i++)sq+=vocal[i]*vocal[i];
+    level[f]=Math.sqrt(sq/hop)
+  }
+  return level
 }
 
 // When a run of estimated lines falls in a break, use a unique one-to-one
 // sequence of isolated phrases between its two neighbours, or leave it alone.
 // A sound onset cannot establish the words. These rows remain marked estimated.
 function placeEstimatedPhrases(tr,vocal) {
-  if(!vocal?.length || !tr.cues.some(c=>c.estimated))return;
-  const dt=.02,hop=320,frames=Math.floor(vocal.length/hop),level=new Float32Array(frames);
-  for(let i=0;i<frames;i++){
-    let sq=0;
-    for(let j=i*hop,to=j+hop;j<to;j++)sq+=vocal[j]*vocal[j];
-    level[i]=Math.sqrt(sq/hop)
-  }
+  const movable=(c,i)=>c.estimated && !tr.wordCues?.[i]?.some(w=>w.manual || w.syllables?.length);
+  if(!vocal?.length || tr.cueMode==="manual" || tr.cueKind==="timed" || !tr.cues.some(movable))return;
+  const dt=.02,level=lyricFrameLevels(vocal,320),frames=level.length;
   const sorted=level.slice().sort(),peak=sorted[Math.floor(frames*.98)],floor=sorted[Math.floor(frames*.15)];
   if(!peak || floor>peak*.1)return;
   const threshold=Math.max(.001,floor*2.7,peak*.035);
   const {cues}=tr;
   for(let first=0;first<cues.length;){
-    if(!cues[first].estimated){first++;continue}
+    if(!movable(cues[first],first)){first++;continue}
     let after=first+1;
-    while(after<cues.length && cues[after].estimated)after++;
+    while(after<cues.length && movable(cues[after],after))after++;
     const prior=cues[first-1],a=prior?.e??(prior?prior.t+.3:0),b=cues[after]?.t??tr.duration;
     const passages=[];
     const last=Math.min(frames,Math.floor(b/dt));
@@ -7284,15 +7309,15 @@ function fitWordBreaths(row,parts,dt,stop){
   for(let j=1;j<parts.length && k<row.length;j++){
     const release=parts[j-1].end*dt,attack=parts[j].start*dt;
     if(attack-release<.13 || attack>stop-.05)continue;
-    while(k<row.length && row[k].t<attack-.24)k++;
-    if(k===row.length)break;
+    while(k+1<row.length && Math.abs(row[k+1].t-attack)<Math.abs(row[k].t-attack))k++;
     const left=updated[k-1],right=row[k];
-    if(right.t>attack+.24 || release<left.t+.055 || attack>right.e-.055 ||
+    const distance=Math.abs(right.t-attack);
+    if(distance>.24 || release<left.t+.055 || attack>right.e-.055 ||
         left.manual || right.manual || left.syllables || right.syllables)continue;
     // Two plausible boundaries near this attack make the assignment
     // ambiguous. Keep the more precise word-level evidence in that case.
-    if(row[k+1]?.t<=attack+Math.abs(right.t-attack)+.025)continue;
-    const start=Math.abs(right.t-attack)>.035 ? attack : right.t;
+    if(Math.abs(row[k-1].t-attack)<=distance+.025 || Math.abs(row[k+1]?.t-attack)<=distance+.025)continue;
+    const start=distance>.035 ? attack : right.t;
     const end=Math.min(start,left.e>release+.075?release+.025:left.e);
     if(end===left.e && start===right.t)continue;
     if(updated===row)updated=row.slice();
@@ -7326,14 +7351,9 @@ function estimateBreathGroups(tokens,parts,dt,stop){
 // Anchor pauses and sustained final notes to the isolated voice, not to the
 // instrumental mix. Activity may refine a time but cannot prove a word.
 function fitSungPhrases(tr,vocal,guide=null){
-  if(!vocal?.length || !tr.cues?.length || tr.cueMode==="manual")return;
-  const dt=.01,hop=160,n=Math.floor(vocal.length/hop),rms=new Float32Array(n);
+  if(!vocal?.length || !tr.cues?.length || tr.cueMode==="manual" || tr.cueKind==="timed")return;
+  const dt=.01,hop=160,rms=lyricFrameLevels(vocal,hop),n=rms.length;
   if(n<12)return;
-  for(let f=0;f<n;f++){
-    let sq=0;
-    for(let i=hop*f,to=i+hop;i<to;i++)sq+=vocal[i]**2;
-    rms[f]=Math.sqrt(sq/hop)
-  }
   // Sparse tracks can have over 98.5% silence. Require a sustained signal
   // of at least 70 ms in that case so a single click cannot seed a phrase.
   const sorted=rms.slice().sort(),floor=sorted[Math.floor(.10*n)];
@@ -7367,7 +7387,10 @@ function fitSungPhrases(tr,vocal,guide=null){
     if(local<=.00075 && region.length>=7)local=region[region.length-7];
     if(!(local>.00075))continue;
     const on=Math.max(.0005,Math.min(local*.24,Math.max(local*.056,floor*2.7,peak*.012)));
-    const spans=[];
+    const tokens=sungTokens(c.text),spans=[];
+    // Keep a second, finer view of short rests during the same energy scan.
+    // A weak consonant or a single dip is not enough to split a held word.
+    const fast=!guide && tokens.length>=2 && tokens.length<=48 ? [] : null;
     for(let f=first;f<last;){
       if(rms[f]<on){f++;continue}
       const begin=f;
@@ -7375,9 +7398,14 @@ function fitSungPhrases(tr,vocal,guide=null){
       if(f-begin<4)continue;
       const prev=spans.at(-1);
       if(prev && begin-prev.end<13)prev.end=f;
-      else spans.push({start:begin,end:f})
+      else spans.push({start:begin,end:f});
+      if(fast && fast.length<=tokens.length && begin*dt<end-.018){
+        const prior=fast.at(-1);
+        if(prior && begin-prior.end<6)prior.end=f;
+        else fast.push({start:begin,end:f})
+      }
     }
-    const parts=spans.filter(s=>s.end-s.start>=7 && s.start*dt<end-.018);
+    let parts=spans.filter(s=>s.end-s.start>=7 && s.start*dt<end-.018);
     if(!parts.length)continue;
     const tail=parts.at(-1),release=tail.end*dt;
     let stop=end;
@@ -7395,12 +7423,18 @@ function fitSungPhrases(tr,vocal,guide=null){
     if(lastWord && release>wordStart+.055 && lastWord.e>=end-.25){
       if(stop!==end || (lastWord.e<release-.10 && release<=end))lastWord.e=Math.min(stop,release+.035)
     }
-    const tokens=sungTokens(c.text);
     if(!tokens.length)continue;
     // No ambiguous reassignment of syllables. Only align separate word
     // islands when each has a counterpart and known attacks are nearby.
     if(parts[0].start*dt>c.t+.28)continue;
-    if(!row?.length && !guide && stop-c.t>=.8){
+    // On rapid lines, use the short gaps only with exactly one sustained
+    // attack per word, the same phrase boundaries and no conflicting anchor.
+    if(parts.length<tokens.length && fast?.length===tokens.length &&
+       fast[0].start===parts[0].start && fast.at(-1).end===tail.end &&
+       (tail.end-fast[0].start)*dt<=tokens.length*.36 &&
+       fast.every((p,j)=>p.end-p.start>=7 &&
+         (!row?.[j] || row[j].estimated || Math.abs(row[j].t-p.start*dt)<=.12)))parts=fast;
+    if(parts!==fast && !row?.length && !guide && stop-c.t>=.8){
       const times=sungVowelGroups(rms,parts[0].start,Math.min(tail.end,Math.floor(stop/dt)),tokens,on);
       if(times){
         tr.wordCues??=[];tr.wordCues[i]=times;
@@ -7509,10 +7543,13 @@ function snapLineOnsets(tr, vocal) {
   if(tr.cueMode==="manual" || tr.cueKind==="timed")return;
   const cues = tr.cues, duration = tr.duration;
   for (let i = 0; i < cues.length; i++) {
-    const c = cues[i], first = tr.wordCues?.[i]?.[0];
+    const c = cues[i], words=tr.wordCues?.[i], first=words?.[0];
     if(first?.manual || first?.syllables?.length)continue;
     const floor = i ? Math.max(cues[i-1].t + .05, finite(cues[i-1].e, cues[i-1].t)) : 0;
-    const from = Math.max(floor, c.t - .12), limit = Math.min(cues[i+1]?.t ?? duration, Math.max(first?.e ?? c.t + .5, c.t + .25));
+    // A short, quiet opening word may be followed by a much louder one.
+    // Never use the next attack to set the threshold for this word.
+    const from = Math.max(floor, c.t - .12);
+    const limit = Math.min(cues[i+1]?.t ?? duration, c.e ?? duration, words?.[1]?.t ?? duration, first?.e ?? c.t + .5);
     if (limit - from < .14) continue;
     let t = refineWordOnsets([[c.text, from, limit]], vocal)[0][1];
     if(!(t>from+.005)){
@@ -7532,16 +7569,8 @@ function snapLineOnsets(tr, vocal) {
       t=early
     }
     if (t >= limit - .03 || Math.abs(t - c.t) < .015) continue;
-    const delta = t - c.t;
     c.t = t;
-    if (c.e != null) c.e = Math.max(c.e, t + .2);
-    const words = tr.wordCues?.[i];
-    if (words?.length) {
-      words[0].t = t;
-      if (words[0].e <= t) words[0].e = Math.min(limit, t + .12);
-      for (let k = 1; k < words.length && words[k].t < words[k-1].t; k++) words[k].t = words[k-1].t
-    }
-    if (delta < 0 && i) { const prev = cues[i-1]; if (prev.e > t) prev.e = t }
+    if(first)first.t=t
   }
 }
 
@@ -10335,6 +10364,9 @@ async function probeExport() {
     $("exportInfo").textContent = "Ajoute au moins un morceau, ou essaie la démo, pour créer une vidéo.";
     return
   }
+  if(typeof HimeBatch!=="undefined"&&HimeBatch.busy()){
+    $("exportInfo").textContent="Traitement de la playlist en cours. Termine-le ou arrête-le dans Paroles.";return
+  }
   if(settings.lyricsOn && typeof himeTranslationDrafts!=="undefined" && project.tracks.some(t=>himeTranslationDrafts.get(t)?.job)){
     $("exportInfo").textContent="Traduction en cours. L’export sera disponible à la fin du traitement.";return
   }
@@ -10792,7 +10824,7 @@ function releaseDownload() {
 
 async function startExport() {
   if (!exportPlan || exporting) return;
-  if(importing || himePending || (project.settings.lyricsOn && !$("skipWait").checked && (activeSync || syncTimer || syncQueue.size))){
+  if((typeof HimeBatch!=="undefined"&&HimeBatch.busy()) || importing || himePending || (project.settings.lyricsOn && !$("skipWait").checked && (activeSync || syncTimer || syncQueue.size))){
     probeExport();return
   }
   const p = exportPlan, s = exportSettings(), seq = makeTimeline(deepCopy(project.tracks), s);
@@ -10984,6 +11016,7 @@ function configureOffline() {
     const cached=navigator.serviceWorker?.controller?.scriptURL===new URL("sw.js",document.baseURI).href;
     $("cachedWebOptions").hidden=local||!cached;
     const available=!local && onlineLyricsReachable();
+    if(typeof HimeBatch!=="undefined")HimeBatch.connection();
     if(himeSubtitleOwner){
       const ui=himeSubtitleState(himeSubtitleOwner);
       if(!available && ui.engine==="mymemory"){
@@ -11084,6 +11117,7 @@ $("restore").onclick = () => $("projectFile").click();
 
 async function installProject(payload) {
   await importChain;
+  if(typeof HimeBatch!=="undefined")HimeBatch.reset();
   stopPlay();
   cancelSync();
   pcmCache = null;
@@ -11395,6 +11429,7 @@ function panel(name) {
   }
   $("screen").classList.toggle("framing", name === "framing" && !!selected());
   if (name === "framing") { refreshFraming();refreshQuality();previewFrame() }
+  if(name==="lyrics"&&typeof HimeBatch!=="undefined")HimeBatch.refresh();
   if(name==="lyrics" && $("sceneLyrics").open && typeof HimeStage!=="undefined"){HimeStage.refresh();previewFrame()}
   refreshVisualEditor()
 }
@@ -11582,8 +11617,8 @@ $("tapReset").onclick = () => {
     drawCues({line:0})
   }
 };
-$("earlier").onclick = () => shiftCues(-.25);
-$("later").onclick = () => shiftCues(.25);
+$("earlier").onclick = () => shiftCues(-Number($("timingStep").value));
+$("later").onclick = () => shiftCues(Number($("timingStep").value));
 $("cueDetails").ontoggle = () => {
   if ($("cueDetails").open) drawCues()
 };
@@ -12230,6 +12265,7 @@ async function practiceCompare(t,raw){
   const parsed=parseLyrics(raw,t.duration);
   offerLyrics(t,[fileLyricsChoice(t.title+" · repères d’essai",raw,parsed)]);
   panel("lyrics");
+  if(typeof HimeBatch!=="undefined")HimeBatch.show("words");
 }
 function practiceUI(){
   if(!practiceMode)return;
@@ -12365,7 +12401,7 @@ function himeDetectionUI(tr) {
   const show=validLyricOffer(tr,offer) && !busy;
   $("himeOfferBox").hidden=!show;
   if(!show)return;
-  const list=$("himeOfferList"), choice=offer.choices[offer.index],existing=!!tr.lyrics.trim() || !!tr.cues?.some(c=>c.text?.trim());
+  const list=$("himeOfferList"), choice=offer.choices[offer.index],existing=hasLyricText(tr);
   list.replaceChildren(...offer.choices.map((item,k)=>{
     const label=[item.name,item.duration?timeLabel(item.duration):"",item.wrongVersion?"autre version":item.trusted?"horodaté":item.cues.length?"avec repères":"texte",item.album].filter(Boolean).join(" · ");
     return new Option(label,String(k))
@@ -12417,34 +12453,59 @@ async function himeAudD(tr, token, signal) {
 function himeRawTitle(tr) {
   return !tr.title.trim() || tr.title === (tr.fileName || "").replace(/\.[^.]+$/, "").replace(/_/g," ")
 }
-async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=false} = {}) {
-  if (!tr || !project.tracks.includes(tr)) return {status:"error"};
-  const pending = himeDetection.get(tr);
-  if (pending) return {status:"busy"};
+async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=false, batch=false, signal:parentSignal} = {}) {
+  if (parentSignal?.aborted) return {status:"cancelled",message:"Recherche annulée."};
+  if (!tr || !project.tracks.includes(tr)) return {status:"error",reason:"invalid",message:"Morceau indisponible."};
+  if (himeDetection.has(tr)) return {status:"busy",message:"Recherche déjà en cours."};
+  const preserved=()=>hasLyricText(tr) ? {status:"existing",lyrics:true,message:"Paroles déjà présentes."} :
+    validLyricOffer(tr,himeOffers.get(tr)) ? {status:"choice",message:"Version à vérifier."} : null;
+  if (batch) {
+    // A playlist lookup is metadata-only, even if a single-song option leaked in.
+    token="";replace=false;lookupOnly=true;
+    const prior=preserved();
+    if (prior) return prior;
+    if (!onlineLyricsReachable()) return {status:"offline",message:"Recherche indisponible en mode local ou hors connexion."}
+  }
   const controller = new AbortController(), {signal} = controller, blob = files.get(tr.fileId);
-  const stamp=()=>[tr.title,tr.artist,tr.lyrics,tr.cues,tr.cueKind,tr.cueMode,tr.lang,tr.duration,tr.fileId,tr.wordCues];
-  const original=stamp();
-  const unchanged=()=>{
-    const now=stamp();
-    return !signal.aborted && project.tracks.includes(tr) && files.get(tr.fileId)===blob && original.every((v,i)=>v===now[i])
-  };
+  const {title,artist,lyrics,cues,cueKind,cueMode,lang,duration,fileId,wordCues}=tr;
+  const raw=himeRawTitle(tr);
   const report = msg => {
     himeMessages.set(tr,msg);
     if (tr === selected()) himeDetectionUI(tr)
   };
-  const cancel = () => { report("Détection interrompue. Modifications conservées."); return {status:"cancelled"} };
-  const existing=!!tr.lyrics.trim() || !!tr.cues?.some(c=>c.text?.trim());
+  const result=(status,message,extra={})=>{report(message);return {status,message,...extra}};
+  const cancel=()=>result("cancelled","Détection interrompue. Modifications conservées.");
+  // Only text present at the start is eligible for immediate translation.
+  // Later edits and automatic transcriptions require a fresh request.
+  const interrupted=tags=>{
+    if (signal.aborted || !project.tracks.includes(tr) || tr.fileId!==fileId ||
+        files.get(fileId)!==blob || tr.duration!==duration) return cancel();
+    if (batch) {
+      const prior=preserved();
+      if (prior?.status==="existing") return cancel();
+      if (prior) { report(prior.message); return prior }
+    }
+    // The automatic lookup may have filled in the very same ID3 fields.
+    if (tr.title!==title && !(batch && raw && tr.title===tags.title?.slice(0,120))) return cancel();
+    if (tr.artist!==artist && !(batch && !artist && tr.artist===tags.artist?.slice(0,120))) return cancel();
+    return tr.lyrics===lyrics && tr.cues===cues && tr.cueKind===cueKind && tr.cueMode===cueMode &&
+      tr.lang===lang && tr.wordCues===wordCues ? null : cancel()
+  };
+  const existing=hasLyricText(tr);
   const keep=existing && !replace && !lookupOnly;
-  const paused = !keep && (activeSync?.id === tr.id || syncQueue.has(tr.id));
+  const paused = !batch && !keep && (activeSync?.id === tr.id || syncQueue.has(tr.id));
   if (paused) cancelSync(tr.id);
   himeDetection.set(tr,controller);
+  const abort=()=>controller.abort();
+  parentSignal?.addEventListener("abort",abort,{once:true});
   let timer, queued = false;
   try {
     report("Lecture des informations du fichier…");
     timer=setTimeout(()=>controller.abort("timeout"),9000);
     const tags=blob?await awaitLyricSearch(audioTags(blob),signal):{};
     clearTimeout(timer);
-    if (!unchanged()) return cancel();
+    const stopped=interrupted(tags);
+    if (stopped) return stopped;
     const online = onlineLyricsReachable();
     let match = null;
     if (token) {
@@ -12453,10 +12514,10 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       timer = setTimeout(()=>controller.abort("timeout"),30000);
       match = await himeAudD(tr,token,signal);
       clearTimeout(timer);
-      if (!unchanged()) return cancel();
+      const changed=interrupted(tags);
+      if (changed) return changed;
       if (!match) { report("Aucun titre reconnu par AudD. Utilise le titre et l’artiste."); return {status:"error"} }
     }
-    const raw = himeRawTitle(tr);
     const query = songQuery(tr, match || {title:raw ? tags.title : "",artist:tr.artist || tags.artist,album:tags.album});
     query.manual=lookupOnly;
     const label = [query.artist,query.title].filter(Boolean).join(" — ");
@@ -12464,15 +12525,14 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       report("AudD propose « "+label+" ». Les informations actuelles sont conservées. Corrige-les si nécessaire.");
       return {status:"conflict"}
     }
-    let found=null,searchError="";
-    if(lookupOnly && !online && navigator.onLine && navigator.serviceWorker?.controller){
-      report("Mode local. Dans Projet puis Utiliser hors connexion, autorise les services en ligne pour cet onglet.");return {status:"offline"}
+    let found=null,searchError="",reason="missing";
+    if(lookupOnly && !online && (batch || (navigator.onLine && navigator.serviceWorker?.controller))){
+      return result("offline","Mode local. Dans Projet puis Utiliser hors connexion, autorise les services en ligne pour cet onglet.")
     }
     if (!keep && online) {
       if(lookupOnly && (!lyricKey(query.title) || (!query.artist && lyricKey(query.title).length<2))){
-        report("Renseigne un titre et, si possible, l’artiste.");
-        if(tr===selected())$("searchOptions").open=true;
-        return {status:"error"}
+        if(!batch && tr===selected())$("searchOptions").open=true;
+        return result("error","Renseigne un titre et, si possible, l’artiste.",{reason:"metadata"})
       }
       report("LRCLIB · "+label+"…");
       const timeout = new AbortController();
@@ -12480,9 +12540,13 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       signal.addEventListener("abort",stop,{once:true});
       timer = setTimeout(stop,12000);
       try { found = await findOnlineLyrics(tr,query,timeout.signal) }
-      catch { searchError=timeout.signal.aborted?"Recherche trop longue. Réessaie dans un instant.":"LRCLIB indisponible. Vérifie la connexion puis réessaie." }
-      finally { clearTimeout(timer); signal.removeEventListener("abort",stop) }
-      if (!unchanged()) return cancel();
+      catch {
+        reason=timeout.signal.aborted?"timeout":"network";
+        searchError=timeout.signal.aborted?"Recherche trop longue. Réessaie dans un instant.":"LRCLIB indisponible. Vérifie la connexion puis réessaie."
+      } finally { clearTimeout(timer); signal.removeEventListener("abort",stop) }
+      const changed=interrupted(tags);
+      if (changed) return changed;
+      if (batch && !onlineLyricsReachable()) return result("offline","Recherche indisponible en mode local ou hors connexion.");
     }
     if (found && (found.ambiguous || existing)) {
       if(match){
@@ -12491,20 +12555,22 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
         dirty();drawMediaList("audio");drawSequence();previewFrame()
       }
       offerLyrics(tr,found.choices);
-      report(existing?"Tes paroles sont conservées jusqu’à ton choix.":"Vérifie la version trouvée avant de l’utiliser.");
-      return {status:"choice"}
+      return result("choice",existing?"Tes paroles sont conservées jusqu’à ton choix.":"Vérifie la version trouvée avant de l’utiliser.")
     }
     if (lookupOnly && !found) {
-      if(online && !himeWaitMessage() && !searchError && tr===selected())$("searchOptions").open=true;
-      report(himeWaitMessage() || searchError || (online ? "Aucun résultat sûr. Vérifie le titre et l’artiste." : "Recherche indisponible hors connexion."));
-      return {status:"error"}
+      const wait=himeWaitMessage();
+      if (wait) return result("error",wait,{reason:"limited",retryAfterMs:Math.max(1,himeRetryLyrics-Date.now())});
+      if(!batch && online && !searchError && tr===selected())$("searchOptions").open=true;
+      return result("error",searchError || (online ? "Aucun résultat sûr. Vérifie le titre et l’artiste." : "Recherche indisponible hors connexion."),{reason})
     }
+    // Leave a running sync alone until a reliable, usable result is ready.
+    if (batch && found && (activeSync?.id===tr.id || syncQueue.has(tr.id))) cancelSync(tr.id);
     const finish=found?rememberLookup(tr):null;
     if (raw && query.title) tr.title = (match?.title || found?.track || query.title).slice(0,120);
     if (!tr.artist && (match?.artist || found?.artist || query.artist)) tr.artist = (match?.artist || found?.artist || query.artist).slice(0,120);
     if (found){
       himeOffers.delete(tr);
-      applyOnlineLyrics(tr,found);finish()
+      applyOnlineLyrics(tr,found,true);finish()
     }
     if (!keep) {
       tr.onlineTried = true;
@@ -12512,30 +12578,37 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       delete tr.alignVersion;
       attemptedSpeech.delete(tr)
     }
-    if (!keep)himeSyncHold.delete(tr);
+    if (!keep && !batch)himeSyncHold.delete(tr);
     const needsText=project.lightSync && !tr.lyrics.trim();
-    if (!needsText && blob && tr.cueKind!=="timed" && tr.cueMode!=="manual") {
+    if (!needsText && blob && !himeSyncHold.has(tr) && tr.cueKind!=="timed" && tr.cueMode!=="manual") {
       queueLyricSync(tr,150);
       queued = true
     }
-    dirty(); drawMediaList("audio"); drawSequence(); refreshLyrics(); previewFrame();
+    dirty(); drawMediaList("audio");
+    if (title!==tr.title) drawSequence();
+    if (tr===selected()) {
+      if (found) tapIndex=0;
+      previewFrame()
+    }
     const who = (match ? "AudD · " + label + ". " : tags.title && raw ? "Métadonnées du fichier. " : raw ? "Nom du fichier. " : "") + (!keep && !found && himeWaitMessage() ? himeWaitMessage()+" " : "");
     report(found ? "LRCLIB · "+found.lines.length+(found.lines.length>1?" lignes":" ligne")+
       (found.scaled?" · vitesse adaptée":found.cues.length?" · avec repères":" · texte seul") :
       who + (keep ? "Texte existant conservé." :
       needsText ? "Aucune parole trouvée. Colle le texte ou désactive le calage léger pour transcrire la voix." :
       !blob ? "Réassocie le son pour transcrire la voix." : "Pas de résultat sûr en ligne. Écoute locale du chant."));
-    return {status:"ok", source:match ? "AudD" : "metadata", lyrics:!!found, queued}
+    return {status:"ok",source:batch?"LRCLIB":match?"AudD":"metadata",lyrics:!!found,queued,message:himeMessages.get(tr)}
   } catch {
     if (signal.aborted && signal.reason!=="timeout") return cancel();
-    report(token ? "AudD indisponible. Vérifie ta clé, ton quota et la connexion." : "Impossible de lire ce morceau. Vérifie le fichier.");
-    return {status:"error"}
+    const reason=signal.reason==="timeout"?"timeout":"invalid";
+    return result("error",token ? "AudD indisponible. Vérifie ta clé, ton quota et la connexion." :
+      reason==="timeout" ? "Lecture du fichier trop longue." : "Impossible de lire ce morceau. Vérifie le fichier.",{reason})
   } finally {
+    parentSignal?.removeEventListener("abort",abort);
     clearTimeout(timer);
     himeDetection.delete(tr);
     if($("exportDialog")?.open && !exporting)probeExport();
-    if (paused && !queued && project.tracks.includes(tr) && tr.lyrics===original[2] && tr.cues===original[3] && files.get(tr.fileId)===blob)queueLyricSync(tr);
-    if (tr === selected()) { himeDetectionUI(tr); refreshLyrics() }
+    if (paused && !queued && project.tracks.includes(tr) && tr.lyrics===lyrics && tr.cues===cues && files.get(tr.fileId)===blob)queueLyricSync(tr);
+    if (tr === selected()) refreshLyrics()
   }
 }
 function himeBindDetection() {
@@ -13626,7 +13699,7 @@ function himeTranslationUI(tr) {
   $("trStop").hidden=$("trProgress").hidden=!busy;
   $("trUndo").hidden=!ui.undo||busy;
   $("trUndo").title="Annuler la dernière modification des traductions";
-  $("trStart").disabled=busy || !enabled || !source.length || to===extra;
+  $("trStart").disabled=busy || (typeof HimeBatch!=="undefined"&&HimeBatch.busy()) || !enabled || !source.length || to===extra;
   $("trStart").textContent=busy?"Traduction…":online?"Envoyer et traduire":extra?"Traduire en 2 langues":"Traduire en "+himeLanguages[to].toLocaleLowerCase("fr");
   const notice=$("trNotice");
   if(notice.dataset)notice.dataset.online=String(online);
@@ -13645,6 +13718,7 @@ function himeTranslationUI(tr) {
     !source.length?"Ajoute les paroles.":!valid?"Vérifie le nombre de lignes.":same?"Traduction enregistrée.":"Prête à appliquer.")
 }
 async function himeTranslateSong(tr){
+  if(typeof HimeBatch!=="undefined"&&HimeBatch.busy())return;
   if(!tr || typeof HimeTranslate==="undefined" || tr!==selected())return;
   const ui=himeSubtitleState(tr);
   if(ui.job || (typeof exporting!=="undefined" && exporting))return;
@@ -15218,6 +15292,7 @@ bindMotionPicker();
 if(typeof HimeStage!=="undefined")HimeStage.bind();
 bindWordEditor();
 bindVisualEditor();
+if(typeof HimeBatch!=="undefined")HimeBatch.bind();
 configureOffline();
 const studioReady = initialise();
 cleanOldExports();
