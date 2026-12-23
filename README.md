@@ -33,6 +33,11 @@ Dans **Apparence → Signature**, active la signature puis choisis du texte, un 
 Dans **Styles → Mes styles**, enregistre l’apparence de la playlist et la cadence du morceau sélectionné. Le rappel s’applique à tous les titres et laisse les médias, les paroles et la signature en place. Tu peux revenir en arrière avec **Annuler le style**. Les deux bibliothèques de modèles restent dans ce navigateur sur cet appareil. La sauvegarde du projet conserve les réglages appliqués.
 
 ## Écouter et relire
+
+Sur les longues chansons, **Paroles → Ajuster les repères** affiche 40 lignes à la fois. Utilise **Au curseur** pour revenir au passage que tu écoutes. La navigation fonctionne aussi avec le filtre des passages à vérifier.
+
+Le studio prépare le plan suivant pendant la lecture, même si les deux extraits viennent du même fichier vidéo. Pour comparer plusieurs styles de montage, garde tes vidéos dans le projet. Le studio réutilise les scènes déjà analysées tant que les mêmes fichiers sont disponibles.
+
 Sous l’aperçu, règle le volume de 0 à 100 % ou utilise le haut-parleur pour couper et rétablir le son. Le niveau et le mode muet sont mémorisés dans ce navigateur. **Boucle** rejoue la playlist. Pendant le calage d’un mot, la boucle de la phrase est prioritaire. Ces commandes ne modifient ni le volume ni la durée de l’export.
 
 Dans **Paroles → Ajuster les repères**, le filtre des lignes à vérifier signale les phrases très courtes, les chevauchements, les mots hors de leur ligne et les passages difficiles à lire. Les alertes de vitesse sont indicatives.

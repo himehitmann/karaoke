@@ -752,6 +752,10 @@ main{flex:1 1 0;min-height:0;display:flex}
 .cue-warning{display:block;font-size:.78rem}
 .cue-list.flagged-only .cue-line:not(.flagged){display:none}
 .cue-line>span{min-width:0}
+#cuePages:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+#cuePages #cuePageStatus{font-size:.82rem;font-variant-numeric:tabular-nums}
+#cuePages :is(#cuePrevious,#cueNext){font:1.28rem/1 system-ui;min-width:34px;padding:4px}
+#cuePages #cueHere{margin-left:auto}
 #panel-lyrics #fxControls{margin:6px 0}
 #inspectorScroll #fxControls>details>summary{min-height:28px}
 #speedStrip:has(#speedNormal[aria-pressed=true]) #speedHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

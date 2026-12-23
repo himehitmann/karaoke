@@ -35,9 +35,14 @@ def single_file():
         index = re.sub(r'\./' + re.escape(name) + r'(?:\?v=[0-9a-f]+)?(?=")', "./" + name + "?v=" + version, index)
     (ROOT / "index.html").write_text(index, encoding="utf-8")
     index = re.sub(r'(\./studio\.(?:js|css))\?v=[0-9a-f]+(?=")', r'\1', index)
+    index = index.replace('<link rel="preload" href="./studio.js" as="script">\n', '')
     head, rest = index.split('<link rel="stylesheet" href="./studio.css">')
     body, tail = rest.split('<script src="./studio.js"></script>')
-    scripts = ""
+    sounds = text("exemples/sons-demo.json")
+    json.loads(sounds)
+    if "</script" in sounds.lower():
+        raise SystemExit("Unsafe demo data")
+    scripts = '<script id="demoSounds" type="application/json">' + sounds + '</script>\n'
     for ident, name in WORKERS:
         source = text(name)
         if "</script" in source.lower():
@@ -60,6 +65,8 @@ def manifest(reuse_models=False):
     files = []
     if not any(item["path"] == "exemples/Les-heures-bleues.hime" for item in previous["files"]):
         previous["files"].append({"path": "exemples/Les-heures-bleues.hime", "mime": "application/octet-stream"})
+    if not any(item["path"] == "exemples/sons-demo.json" for item in previous["files"]):
+        previous["files"].append({"path": "exemples/sons-demo.json", "mime": "application/json"})
     for entry in previous["files"]:
         path = ROOT / entry["path"]
         # Only for a sparse checkout at the exact same model revision. Runtime
