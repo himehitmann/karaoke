@@ -206,6 +206,16 @@ function lightEditor(tracks,speech,matches){
   return {...api,report}
 }
 const plainTrack=id=>({id,fileId:id,duration:8,lyrics:'Locus iste\na…',cueKind:'draft',lang:'auto',cues:[]});
+test('Paroles · bilan des lignes calées et des lignes à vérifier',()=>{
+  const tr={...plainTrack('texte'),cueKind:'aligned',alignMode:'sequence',cues:[{},{},{}],forceCount:1};
+  const {statusFor}=lightEditor([tr]);
+  assert.equal(statusFor(tr),'1 ligne sur 3 calée sur la voix. Vérifie les 2 autres lignes à l’écoute.');
+  tr.forceCount=2;assert.match(statusFor(tr),/2 lignes sur 3 calées sur la voix. Vérifie l’autre ligne/);
+  tr.cueKind='recognized';tr.recognitionCount=1;
+  assert.match(statusFor(tr),/^1 ligne sur 3 calée sur les mots reconnus/);
+  tr.cues.length=1;assert.match(statusFor(tr),/^1 ligne calée sur les mots reconnus. Vérifie les mots/);
+  tr.recognitionCount=0;assert.match(statusFor(tr),/^Aucune ligne confirmée/)
+});
 test('Calage complet · une phrase ne doit pas démarrer 2,77 s trop tôt après une pause',async()=>{
   const sample=Buffer.from(JSON.parse(read('exemples/sons-demo.json')).speech,'base64');
   const data=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-ac','1','-ar','16000','-f','f32le','pipe:1'],{input:sample});
