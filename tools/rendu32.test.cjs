@@ -24,7 +24,7 @@ const api=vm.runInContext([
   part('function sungTokens','function lyricLanguage'),
   part('const himeFiller =','function himeMoveWords('),
   part('// EXPRESS-BEGIN','// EXPRESS-END').replace(/^himeBindDetection\(\);?$/gm,''),
-  '({defaults,project,drawScene,trackRecord,studioLayouts,lyricFxModes,drawLyricFx,himeCaptionLines})'
+  '({defaults,project,drawScene,trackRecord,studioLayouts,lyricFxModes,drawLyricFx,himeCaptionLines,himeSrt})'
 ].join('\n;\n'),context);
 function sample(text='Le matin',first='Morning',second='Mañana'){
   return Object.assign(api.trackRecord({name:'Voyage.wav'},8),{
@@ -248,4 +248,63 @@ test('Défilement · les longues phrases et leurs traductions se lisent dans le 
       assert.deepEqual(at(.05),early,label)
     }
   }
+});
+
+test('Langue affichée · le groupe sortant se fond sans saut quand la phrase suivante entre en avance',()=>{
+  const tr=song(3);
+  for(const [w,h] of formats)for(const [layout] of api.studioLayouts){
+    for(const [view,kept,hidden] of [['translation','Dawn','Alba'],['translation2','Alba','Dawn']]){
+      tr.translationView=view;
+      const label=[layout,w,view].join(' ');
+      const at=t=>frame(tr,t,'scroll',{layout,karaokeOn:false},w,h);
+      const before=at(3.74999),after=at(3.75001),fading=at(3.81),gone=at(3.95);
+      for(const text of ['Aube',kept]){
+        const a=before.get(text),b=after.get(text),c=fading.get(text);
+        assert.ok(a && b && c,label+' '+text);
+        assert.ok(Math.abs(a.y-b.y)<.05 && Math.abs(a.alpha-b.alpha)<.01,label);
+        assert.ok(c.y<b.y && c.alpha>0 && c.alpha<b.alpha,label);
+        assert.equal(gone.get(text),undefined,label)
+      }
+      for(const shot of [before,after,fading,gone])assert.equal(shot.get(hidden),undefined,label)
+    }
+  }
+});
+test('Langue affichée · l’anticipation ne saute pas à la dernière page du texte en cours',()=>{
+  const tr=song(3);
+  tr.translationView='translation2';
+  const long='Les yeux ouverts nous marchons sous la lune dans les rues sombres avec quelques mots oubliés au bord de la mer';
+  tr.cues[1].text=tr.translation.source[1]=tr.translation2.source[1]=long;
+  for(const layout of ['mist-player','winter-player','sky-deck','caption-film']){
+    const at=t=>frame(tr,t,'scroll',{layout});
+    const page=shot=>shot.out.find(row=>row.text.length>2 && long.includes(row.text));
+    const before=at(3.74999),after=at(3.75001);
+    assert.ok(page(before) && page(after),layout);
+    assert.equal(page(after).text,page(before).text,layout);
+    checkStack([page(after),after.get('Noche')],512,layout)
+  }
+});
+test('SRT · respecter la fin automatique avant le silence et le choix de langue propre à l’export',()=>{
+  const tr=sample();
+  tr.translationView='translation2';
+  tr.cueKind='recognized';tr.cueMode='auto';tr.cues=[{t:0,text:'Le matin'}];
+  tr.wordCues=[[{text:'Le',t:0,e:.4},{text:'matin',t:.4,e:.85}]];
+  const seq={parts:[{track:tr,start:0,end:8}],duration:8,speed:2};
+  const srt=mode=>api.himeSrt(seq,mode).replaceAll('\r','');
+  for(const layout of ['mist-player','caption-film']){
+    const live=frame(tr,.8,'scroll',{layout});
+    assert.ok(live.get('Mañana')&&!live.get('Morning'),layout);
+    assert.equal(frame(tr,2,'scroll',{layout}).get('Mañana'),undefined,layout)
+  }
+  assert.equal(srt('all'),'1\n00:00:00,000 --> 00:00:00,425\nLe matin\nMorning\nMañana\n');
+  assert.equal(srt('translation'),'1\n00:00:00,000 --> 00:00:00,425\nMorning\n');
+  tr.cues[0].e=2;
+  assert.match(srt('translation2'),/--> 00:00:01,000\nMañana/);
+  delete tr.cues[0].e;tr.cueMode='manual';
+  assert.match(srt('original'),/--> 00:00:04,000\nLe matin/)
+});
+test('SRT multilingue · les accents composés et décomposés ne doublent pas les sous-titres',()=>{
+  const tr=sample('Lumière','LUMIÈRE'.normalize('NFD'),'Brume');
+  const seq={parts:[{track:tr,start:0,end:8}],duration:8};
+  assert.deepEqual(Array.from(api.himeCaptionLines(tr,0)),['Brume']);
+  assert.equal(api.himeSrt(seq,'all').replaceAll('\r',''),'1\n00:00:00,000 --> 00:00:04,000\nLumière\nBrume\n')
 });

@@ -119,7 +119,7 @@ if(process.env.HIME_VOICE_REAL==="1")test("Modèles embarqués · isoler l’alt
   const ops=Function("self","fetch","ort",worker+`
     runtime=ort;
     return {separateSingerChannels,loadModels,targetPrint,sourcePrint,revoice,voiceColourDistance,voiceColourProfile,
-      referenceColour,colourSinging,medianPitch,close:async()=>{for(const session of [stemSession,converter,encoder])await session?.release()}}
+      referenceColour,colourSinging,finishClone,singingPitchReview,medianPitch,close:async()=>{for(const session of [stemSession,converter,encoder])await session?.release()}}
   `)({postMessage(){}},local,ort);
   const read=(name,r)=>{
     const a=execFileSync("ffmpeg",["-v","error","-i",path.join(root,"exemples","chant",name+".wav"),"-ac","1","-ar",String(r),"-f","f32le","pipe:1"],{maxBuffer:4000000});
@@ -141,9 +141,16 @@ if(process.env.HIME_VOICE_REAL==="1")test("Modèles embarqués · isoler l’alt
     ref=await ops.targetPrint(target2,kept);sp=await ops.sourcePrint(src);
     const colour=ops.referenceColour(kept);
     const output=await ops.revoice(src,null,ref.data,{sourcePrint:sp.data,strength:1.2});
-    const final=ops.colourSinging(output,r,colour,1.2);
+    const previous=ops.colourSinging(output,r,colour,1.2);
+    const final=ops.finishClone(output,r,colour,1.2,src,0);
+    const pitch=ops.singingPitchReview(src,final,r),prior=ops.singingPitchReview(src,previous,r);
+    const oldPrint=await ops.sourcePrint(previous);
+    const oldDistance=dist(ref.data,oldPrint.data);oldPrint.dispose();
+    t.diagnostic("Ancienne distance de référence · "+oldDistance.toFixed(3)+" · couverture du chant "+(prior.coverage*100).toFixed(1)+" % → "+(pitch.coverage*100).toFixed(1)+" % · écart P90 "+pitch.p90?.toFixed(2)+" cents");
+    assert(pitch.coverage>.90&&pitch.median<10&&pitch.p90<75);
     const compare=s=>ops.voiceColourDistance(ops.voiceColourProfile(s,r),colour);
     wetPrint=await ops.sourcePrint(final);
+    assert(dist(ref.data,wetPrint.data)<Math.min(oldDistance,dist(ref.data,sp.data)));
     t.diagnostic("Écart spectral avec la prise cible · "+compare(src).toFixed(2)+" → "+compare(final).toFixed(2)+" dB");
     t.diagnostic("Distance entre empreintes du modèle · "+dist(ref.data,sp.data).toFixed(3)+" → "+dist(ref.data,wetPrint.data).toFixed(3));
     assert.equal(final.length,src.length);assert(final.every(Number.isFinite));

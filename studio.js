@@ -711,7 +711,12 @@ function normalize(p) {
   // Keep the old appearance on projects where background drift used to stop the disc.
   if(p.settings?.independentSpin!==true && s.motion===false)s.spinOn=false;
   s.independentSpin=true;
-  s.voiceRefs=Array.isArray(s.voiceRefs) ? s.voiceRefs.filter(r=>r && typeof r.id==="string").map(r=>({id:r.id,sourceId:typeof r.sourceId==="string" ? r.sourceId : null,sourceName:String(r.sourceName||"").slice(0,200),start:Math.max(0,finite(r.start)),end:Math.max(0,finite(r.end)),isolated:r.isolated===true,example:!!r.example,name:String(r.name||"Référence").slice(0,100),source:optionalWebURL(r.source),credit:String(r.credit||"").slice(0,280)})) : [];
+  s.voiceRefs=Array.isArray(s.voiceRefs) ? s.voiceRefs.filter(r=>r && typeof r.id==="string" && r.id).map(r=>({
+    id:r.id,replaces:Array.isArray(r.replaces)?r.replaces.filter(id=>typeof id==="string"&&id):[],
+    sourceId:typeof r.sourceId==="string" ? r.sourceId : null,sourceName:String(r.sourceName||"").slice(0,200),
+    start:Math.max(0,finite(r.start)),end:Math.max(0,finite(r.end)),isolated:r.isolated===true,example:!!r.example,
+    name:String(r.name||"Référence").slice(0,100),source:optionalWebURL(r.source),credit:String(r.credit||"").slice(0,280)
+  })) : [];
   if (!particleKinds.includes(s.particleKind)) s.particleKind = "none";
   // Keep the resolution chosen by the author, including pre-migration projects.
   s.uhdDefault=true;
@@ -3983,7 +3988,7 @@ function scrollLanguages(tr){
 // Treat a translated cue as one moving block. A subtitle must never cross
 // its source or borrow the next cue's text when the focus changes.
 function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
-  const {i,current,end}=win,cues=tr.cues;
+  const {i,current}=win,cues=tr.cues;
   const linked=k=>!!cues[k]?.text && !!cues[k+1]?.text &&
     (cues[k].e==null || cues[k+1].t-cues[k].e<=lyricLead+lyricTail);
   const past=win.previousVisible && linked(i-1),future=win.nextVisible && linked(i);
@@ -4007,6 +4012,13 @@ function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
   }
   const phase=(past?travel(i)-1:0)+(future?travel(i+1):0);
   const fade=(past?1:win.progress)*(future?1:win.exit);
+  // The next cue can be selected 250 ms before it is sung. Its predecessor
+  // is still on the clock, and the block above it may still be fading out.
+  const live=past && t<current.t ? lyricWindow(tr,t,{lyricMotion:"still"}) : null;
+  const fadeRange=.14;
+  if(1+phase<fadeRange && live?.i===i-1 && live.previousVisible && linked(i-2)){
+    groups.push({index:i-2,lines:himeCaptionLines(tr,i-2)})
+  }
   c.save();
   c.beginPath();c.rect(area.x,area.y,area.w,area.h);c.clip();
   c.textBaseline="middle";c.textAlign=opt.left?"left":"center";
@@ -4015,24 +4027,24 @@ function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
   if(opt.outline){c.strokeStyle="#181321b0";c.lineWidth=px*.094;c.lineJoin="round"}
   for(const {index,lines} of groups){
     const dist=index-i-phase,a=Math.abs(dist),old=dist<0;
-    if(a>=1.14)continue;
+    if(a>=1+fadeRange)continue;
     const k=smoothStep(a),scale=1-(old?.46:.30)*k,opacity=1-(old?.60:.38)*k;
-    const active=index===i,cue=cues[index];
+    const active=index===i,cue=cues[index],timing=active?win:live?.i===index?live:null;
     const rows=wrapped(c,cue.text,width,Infinity);
     if(!rows.length)continue;
-    const words=active?karaokeTimes(tr,i,current.t,end):null;
-    const starts=active&&rows.length>1?scrollLineStarts(rows,words):null;
-    let page=index<i?rows.length-1:0;
+    const words=timing && (rows.length>1 || active&&s.karaokeOn) ? karaokeTimes(tr,index,cue.t,timing.end) : null;
+    const starts=timing&&rows.length>1?scrollLineStarts(rows,words):null;
+    let page=index<i&&!timing?rows.length-1:0;
     // Keep a wrapped original on the page containing the sung word.
     if(starts)for(let j=1;j<rows.length;j++){
       const {n,part}=starts[j],w=words[n];
       const at=w?w.t+(w.e-w.t)*(part||0)/Math.max(1,sungTokens(w.text||"").join("").length)
-        :cue.t+(end-cue.t)*j/rows.length;
+        :cue.t+(timing.end-cue.t)*j/rows.length;
       if(t<at)break;
       page=j
     }
     const row=rows[page],top=-px*.48*lines.length;
-    c.save();c.globalAlpha*=fade*opacity*smoothStep((1.14-a)/.14);
+    c.save();c.globalAlpha*=fade*opacity*smoothStep((1+fadeRange-a)/fadeRange);
     c.translate(x,cy+pitch*px*dist);c.scale(scale,scale);
     c.fillStyle=opt.ink;
     if(opt.outline)c.strokeText(row,0,top);
@@ -4044,7 +4056,7 @@ function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
     if(lines.length){
       const baseline=top+px*(1.06+(lines.length-1)*.48);
       himeTranslationDraw(c,tr,index,s,0,baseline,width,px*.75,
-        {captions:lines,t,win:active?win:undefined,left:opt.left,ink:opt.ink,family:opt.family,style:opt.style})
+        {captions:lines,t,win:timing,left:opt.left,ink:opt.ink,family:opt.family,style:opt.style})
     }
     c.restore()
   }
@@ -4372,10 +4384,14 @@ const fxCjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Ha
 function fxWords(track, i, t0, t1) {
   let lines = fxLines.get(track);
   if (!lines) { lines = new Map(); fxLines.set(track, lines) }
-  const cue = track.cues[i], timed = track.wordCues?.[i];
-  const id = cue.text + "|" + t0.toFixed(3) + "|" + t1.toFixed(3) + "|" + (Array.isArray(timed) ? timed.length + ":" + timed[0]?.t : "");
+  const cue = track.cues[i], timed = Array.isArray(track.wordCues?.[i]) ? track.wordCues[i] : null;
+  const id = cue.text + "|" + t0 + "|" + t1;
   const hit = lines.get(i);
-  if (hit?.id === id && hit.title===track.title && hit.timed===timed && hit.cues===track.cues) return hit.words;
+  // The vocal pass can shorten a release or move a later word in place
+  // after the first preview. Effects must use the same timings as the wipe.
+  if (hit?.id === id && hit.title===track.title && hit.timed===timed && hit.cues===track.cues &&
+      (!timed || (hit.bounds.length===timed.length*2 &&
+        timed.every((w,j)=>hit.bounds[2*j]===w?.t && hit.bounds[2*j+1]===w?.e)))) return hit.words;
   const times = karaokeTimes(track, i, t0, t1), words = [];
   let n = 0, prefix = "";
   for (const raw of String(cue.text || "").split(/\s+/).filter(Boolean)) {
@@ -4406,7 +4422,8 @@ function fxWords(track, i, t0, t1) {
   himeRankWords(words,track);
   const forced=track.lyricKeys?.[i];
   if(forced && forced.text===cue.text)words.forEach((word,index)=>{word.key=index===forced.index});
-  lines.set(i, {id, words, title:track.title, timed, cues:track.cues});
+  const bounds=timed?.flatMap(w=>[w?.t,w?.e]);
+  lines.set(i, {id, words, title:track.title, timed, bounds, cues:track.cues});
   return words
 }
 function fxState(track, t) {
@@ -8551,8 +8568,8 @@ function estimateBreathGroups(tokens,parts,dt,stop){
 
 // Anchor pauses and sustained final notes to the isolated voice, not to the
 // instrumental mix. Activity may refine a time but cannot prove a word.
-function fitSungPhrases(tr,vocal,guide=null){
-  if(!vocal?.length || !tr.cues?.length || tr.cueMode==="manual" || tr.cueKind==="timed")return;
+function fitSungPhrases(tr,vocal,guide=null,mixed=false){
+  if(!vocal?.length || !tr.cues?.length || tr.cueMode==="manual" || tr.cueKind==="manual" || tr.cueKind==="timed")return;
   const dt=.01,hop=160,rms=lyricFrameLevels(vocal,hop),n=rms.length;
   if(n<12)return;
   // Sparse tracks can have over 98.5% silence. Require a sustained signal
@@ -8579,7 +8596,9 @@ function fitSungPhrases(tr,vocal,guide=null){
     const c=tr.cues[i],row=tr.wordCues?.[i],next=tr.cues[i+1]?.t??tr.duration;
     // Rebuilding a phrase from voice islands would discard authored anchors.
     if(row?.some(word=>word?.manual || word?.syllables?.length))continue;
-    const end=Math.min(c.e??next,next),limit=Math.min(next,end+5,n*dt);
+    // On the full mix a piano or a bass note can outlast the singer. Only
+    // the isolated voice can justify extending a phrase beyond its estimate.
+    const end=Math.min(c.e??next,next),limit=Math.min(next,mixed?end:end+5,n*dt);
     if(!c.text || !(end>c.t+.1) || !Number.isFinite(end))continue;
     const first=Math.max(0,Math.floor(c.t/dt)),last=Math.min(n,Math.floor(limit/dt));
     if(last-first<12 || last-first>6000)continue;
@@ -8740,36 +8759,58 @@ async function pcmFor(tr) {
 
 // Speech models stretch the first word of a phrase back over the preceding rest. On the
 // isolated voice that rest is true silence, so the first sung attack is easy to find.
-function snapLineOnsets(tr, vocal) {
-  if(tr.cueMode==="manual" || tr.cueKind==="timed")return;
+function snapLineOnsets(tr, vocal, guide=null) {
+  if(!vocal?.length || tr.cueMode==="manual" || tr.cueKind==="manual" || tr.cueKind==="timed")return;
   const cues = tr.cues, duration = tr.duration;
+  // When the marker falls inside a note, the normal forward search starts
+  // too late to see a quiet floor. Walk backwards through that same note,
+  // never past another attack. Require a longer rest to revise a decoder
+  // release that was clipped to the start of the following line.
+  const attackBefore=(at,earliest,floor)=>{
+    const stop=Math.round(at*16000),hop=160;
+    if(stop>vocal.length || at-earliest<.05)return null;
+    let ref=0;
+    for(let k=stop-3*hop;k<stop;k++)ref+=vocal[k]*vocal[k];
+    if(ref<3*hop*.0008**2)return null;
+    // Breathing and room noise may sit only 16 dB below a soft vowel.
+    const gate=Math.max(hop*.0005**2,ref/3*.17**2);
+    let voiced=0,quiet=0;
+    const low=Math.max(Math.ceil(earliest*16000),stop-50*hop);
+    for(let j=stop-hop;j>=low;j-=hop){
+      let sum=0;
+      for(let k=j;k<j+hop;k++)sum+=vocal[k]*vocal[k];
+      if(sum>=gate){
+        if(quiet || ++voiced>36)return null;
+      }else{
+        if(voiced<5)return null;
+        const onset=at-voiced*.01;
+        if(++quiet>=(onset<floor?13:6))return onset
+      }
+    }
+    return null
+  };
   for (let i = 0; i < cues.length; i++) {
     const c = cues[i], words=tr.wordCues?.[i], first=words?.[0];
-    if(first?.manual || first?.syllables?.length)continue;
+    if(!c.text || words?.some(w=>w?.manual || w?.syllables?.length))continue;
     const floor = i ? Math.max(cues[i-1].t + .05, finite(cues[i-1].e, cues[i-1].t)) : 0;
     // A short, quiet opening word may be followed by a much louder one.
     // Never use the next attack to set the threshold for this word.
     const from = Math.max(floor, c.t - .12);
     const limit = Math.min(cues[i+1]?.t ?? duration, c.e ?? duration, words?.[1]?.t ?? duration, first?.e ?? c.t + .5);
-    if (limit - from < .14) continue;
-    let t = refineWordOnsets([[c.text, from, limit]], vocal)[0][1];
+    let t=limit-from>=.14 ? refineWordOnsets([[c.text,from,limit]],vocal)[0][1] : from;
     if(!(t>from+.005)){
-      // The decoder may land in the middle of a vowel. Look further
-      // back only if a real rest precedes that same sustained attack.
-      const start=Math.max(floor,c.t-.40);
-      if(from-start<.08)continue;
-      const early=refineWordOnsets([[c.text,start,Math.min(limit,c.t+.12)]],vocal)[0][1];
-      if(early<start+.055 || early>from+.015)continue;
-      let quietest=Infinity,loudest=0;
-      for(let j=Math.ceil((early+.025)*16000);j+640<=c.t*16000;j+=320){
-        let power=0;
-        for(let k=j;k<j+640;k++)power+=vocal[k]*vocal[k];
-        quietest=Math.min(quietest,power);loudest=Math.max(loudest,power)
-      }
-      if(!(loudest>.00064 && quietest>loudest*.003))continue;
-      t=early
+      const prev=cues[i-1],prior=tr.wordCues?.[i-1];
+      const movable=prev?.text && !guide && !prior?.some(w=>w?.manual || w?.syllables?.length);
+      const earliest=movable ? Math.max(prev.t,prior?.at(-1)?.t??0)+.05 : floor;
+      t=attackBefore(c.t,earliest,floor);
+      if(t==null)continue
     }
     if (t >= limit - .03 || Math.abs(t - c.t) < .015) continue;
+    if(i && t<floor){
+      cues[i-1].e=t;
+      const last=tr.wordCues?.[i-1]?.at(-1);
+      if(last && last.e>t)last.e=t
+    }
     c.t = t;
     if(first)first.t=t
   }
@@ -8919,7 +8960,7 @@ async function alignTrack(tr=selected(),forceListen=false) {
           tr.cueKind=result.confidence==="medium" ? "estimated" : "uncertain";
           // One isolated passage per supplied phrase. Show acoustic word
           // estimates immediately, even when the optional models are offline.
-          if(result.method==="activity" && lines.length>=2)fitSungPhrases(tr,speech);
+          if(result.method==="activity" && lines.length>=2)fitSungPhrases(tr,speech,null,true);
           if(!light && (result.method==="activity" || result.confidence==="medium"))pauseGuide=local;
           previewFrame()
         }
@@ -8928,7 +8969,7 @@ async function alignTrack(tr=selected(),forceListen=false) {
       if(light && result.reason!=="silence"){
         tr.alignMode="light";tr.alignVersion=alignmentVersion;tr.speechRetry=false;
         delete tr.speechError;
-        if(tr.cueKind!=="silent" && !tr.wordCues?.some(row=>row?.length))fitSungPhrases(tr,speech);
+        if(tr.cueKind!=="silent" && !tr.wordCues?.some(row=>row?.length))fitSungPhrases(tr,speech,null,true);
         dirty();previewFrame();return
       }
       if(result.reason==="silence"){
@@ -8970,7 +9011,7 @@ async function alignTrack(tr=selected(),forceListen=false) {
         if(aligned.count>=Math.max(1,Math.ceil(lines.length*.5)) || (trusted && aligned.count)){
           tr.cues=aligned.cues;tr.wordCues=lines.map((_,i)=>aligned.wordCues[i]);
           tr.cueKind="aligned";tr.alignMode="sequence";tr.recognitionCount=0;tr.forceCount=aligned.count;tr.cueMode="auto";
-          if(vocal)snapLineOnsets(tr,vocal);
+          if(vocal)snapLineOnsets(tr,vocal,supplied);
           const clock=supplied && !trusted && lyricClock(tr.cues,supplied,aligned.heard);
           if(trusted || clock?.calibrated || (clock && lyricSections(tr.cues,supplied,aligned.heard,clock)))tr.forceCount=keepOnlineTimes(tr,supplied,aligned.heard,guideWords);
           else if(vocal)placeEstimatedPhrases(tr,vocal);
@@ -9058,7 +9099,7 @@ async function alignTrack(tr=selected(),forceListen=false) {
           }catch(error){if(activeSync!==job || error.name==="AbortError")return}
         }
         if(vocal && tr.cueMode==="auto" && (result || tr.cueKind==="aligned")){
-          snapLineOnsets(tr,vocal);placeEstimatedPhrases(tr,vocal);limitLyricSpans(tr);fitSungPhrases(tr,vocal,supplied)
+          snapLineOnsets(tr,vocal,supplied);placeEstimatedPhrases(tr,vocal);limitLyricSpans(tr);fitSungPhrases(tr,vocal,supplied)
         }else if(vocal && !keepManual && local?.length && !supplied && tr.cues?.length===lines.length && !tr.wordCues?.some(row=>row?.length)){
           // A weak decoder must not leave the karaoke wipe running through a
           // long silence. Keep acoustic estimates visibly marked as such.
@@ -9074,7 +9115,10 @@ async function alignTrack(tr=selected(),forceListen=false) {
           delete tr.speechWords
         }else delete tr.lyricNotice;
         if(typeof himeMessages!=="undefined")himeMessages.delete(tr);
-        if(vocal && result.length)fitSungPhrases(tr,vocal)
+        if(vocal && result.length){
+          snapLineOnsets(tr,vocal);
+          fitSungPhrases(tr,vocal)
+        }
       }
       tr.speechRetry=false;delete tr.speechError
     } catch (error) {
@@ -9358,31 +9402,67 @@ function runVoiceModel(inputs,signal,report=()=>{}) {
   })
 }
 function cloneWorkerURL() {
-  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=11',document.baseURI).href}
+  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=12',document.baseURI).href}
   return cloneURL
 }
 // Extra voice engines: each runs on its own processor core (the runtime itself stays
 // single-threaded on a static host), so a song is converted several passages at a time.
 const clonePool=[];let clonePoolTimer;
-function releaseClonePool() {clearTimeout(clonePoolTimer);for(const worker of clonePool.splice(0))worker?.terminate()}
+function releaseClonePool() {
+  clearTimeout(clonePoolTimer);
+  for(const slot of clonePool.splice(0)){
+    if(!slot)continue;
+    slot.closed=true;
+    // Terminating a worker does not reject the pending message in the UI.
+    // Settle all owners before freeing the pool, including queued jobs.
+    for(const job of slot.jobs.slice())job.cancel();
+    slot.worker?.terminate()
+  }
+}
 function clonePoolSize() {return Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1))}
-function poolDispatch(index,inputs,signal,report) {
+function poolDispatch(index,inputs,signal,report=()=>{}) {
   voiceAborted(signal);clearTimeout(clonePoolTimer);
-  const worker=clonePool[index]||(clonePool[index]=new Worker(cloneWorkerURL()));
+  const slot=clonePool[index]??={jobs:[],worker:null};
   return new Promise((resolve,reject)=>{
-    const cleanup=()=>{signal.removeEventListener('abort',cancel);worker.onmessage=worker.onerror=null};
-    const fail=e=>{cleanup();releaseClonePool();reject(e)};
-    const cancel=()=>fail(new DOMException('Traitement annulé','AbortError'));
+    function finish(error,result){
+      const position=slot.jobs.indexOf(job);
+      if(position<0)return;
+      slot.jobs.splice(position,1);
+      signal.removeEventListener('abort',cancel);
+      if(!position && slot.worker){
+        slot.worker.onmessage=slot.worker.onerror=slot.worker.onmessageerror=null;
+        if(error){slot.worker.terminate();slot.worker=null}
+      }
+      if(error)reject(error);else resolve(result);
+      if(position || slot.closed)return;
+      // One idle timer for the entire pool. A short silent passage can
+      // finish minutes before another worker has completed the vocal.
+      if(slot.jobs.length)queueMicrotask(slot.jobs[0].start);
+      else if(!clonePool.some(s=>s?.jobs.length))clonePoolTimer=setTimeout(releaseClonePool,90000)
+    }
+    function cancel(){finish(new DOMException('Traitement annulé','AbortError'))}
+    function start(){
+      if(slot.closed||slot.jobs[0]!==job)return;
+      if(signal.aborted){cancel();return}
+      try{
+        const worker=slot.worker??=new Worker(cloneWorkerURL());
+        worker.onerror=worker.onmessageerror=e=>finish(Error(e.message||'Le moteur vocal a été interrompu.'));
+        worker.onmessage=({data})=>{
+          if(slot.jobs[0]!==job)return;
+          if(data?.type==='progress')report(data.text,data.progress);
+          else if(data?.type==='result')finish(null,data.stems??data.changed);
+          else finish(Error(data?.message||'Conversion vocale interrompue.'))
+        };
+        const base=/^https?:$/.test(location.protocol)?new URL('.',document.baseURI).href:null;
+        const owned=[inputs.source,inputs.left,inputs.right].filter(Boolean).map(a=>a.buffer);
+        worker.postMessage({base,...inputs},owned)
+      }catch(e){finish(e)}
+    }
+    // A second request on this slot must not take over a running worker.
+    const job={start,cancel};
+    slot.jobs.push(job);
     signal.addEventListener('abort',cancel,{once:true});
-    worker.onerror=e=>fail(Error(e.message||'Le moteur vocal a été interrompu.'));
-    worker.onmessage=({data})=>{
-      if(data.type==='progress')report(data.text,data.progress);
-      else if(data.type==='result'){cleanup();clonePoolTimer=setTimeout(releaseClonePool,90000);resolve(data.stems??data.changed)}
-      else fail(Error(data.message||'Conversion vocale interrompue.'))
-    };
-    const base=/^https?:$/.test(location.protocol)?new URL('.',document.baseURI).href:null;
-    const owned=[inputs.source,inputs.left,inputs.right].filter(Boolean).map(a=>a.buffer);
-    try{worker.postMessage({base,...inputs},owned)}catch(e){fail(e)}
+    if(slot.jobs.length===1)start()
   })
 }
 // Song-length separation shared by several engines, one per core. Each engine synthesises whole
@@ -9419,21 +9499,33 @@ async function parallelSeparate(inputs,signal,report=()=>{}) {
   }
 }
 async function parallelRevoice(source,inputs,signal,report) {
-  // Avoid loading a full OpenVoice model per core for eight seconds of preview.
-  const parts=source.length<=22050*10 ? 1 : clonePoolSize(),progress=new Float32Array(parts);
-  const tell=()=>report(parts>1 ? 'Remplacement de la voix · '+parts+' moteurs en parallèle' : 'Remplacement de la voix',progress.reduce((a,b)=>a+b,0)/parts);
+  // Adjacent workers share just enough context to make the same silence
+  // decisions and complementary fades. All coordinates are in global frames.
+  const hop=256,core=280,overlap=6,frames=Math.ceil(source.length/hop),blocks=Math.ceil(frames/core);
+  const parts=source.length<=22050*10 ? 1 : Math.min(clonePoolSize(),blocks);
   if(parts>1){
+    const progress=new Float32Array(parts);
+    let peak=0;for(let i=0;i<source.length;i+=4)peak=Math.max(peak,Math.abs(source[i]));
     try{
-      const outs=await Promise.all(Array.from({length:parts},(_,part)=>{
-        const job={...inputs,source:source.slice(),part,parts},onReport=(text,p)=>{progress[part]=p;tell()};
-        return part ? poolDispatch(part-1,job,signal,onReport) : runVoiceModel(job,signal,onReport)
-      }));
       const out=new Float32Array(source.length);
-      for(const part of outs)for(let i=0;i<out.length;i++)out[i]+=part[i];
+      await Promise.all(Array.from({length:parts},async(_,part)=>{
+        const start=Math.round(blocks*part/parts)*core,stop=Math.min(frames,Math.round(blocks*(part+1)/parts)*core);
+        const origin=Math.max(0,start-core-overlap),end=Math.min(frames,stop+core+overlap);
+        const range={origin,start,stop,length:source.length,peak};
+        const job={...inputs,source:source.slice(origin*hop,end*hop),range};
+        const onReport=(text,p)=>{
+          progress[part]=p;
+          report("Remplacement de la voix · "+parts+" moteurs en parallèle",progress.reduce((a,b)=>a+b,0)/parts)
+        };
+        const piece=await (part ? poolDispatch(part-1,job,signal,onReport) : runVoiceModel(job,signal,onReport));
+        const first=Math.max(0,start-overlap)*hop,last=Math.min(source.length,(stop+overlap)*hop);
+        if(piece.length!==last-first)throw Error("Passage vocal incomplet.");
+        for(let i=0;i<piece.length;i++)out[first+i]+=piece[i]
+      }));
       return out
     }catch(error){
-      if(error.name==='AbortError')throw error;
-      releaseClonePool();progress.fill(0)
+      if(error.name==='AbortError'||signal.aborted)throw error;
+      releaseClonePool()
     }
   }
   return runVoiceModel({...inputs,source:source.slice()},signal,(text,p)=>report(text,p))
@@ -9502,13 +9594,28 @@ async function singerReferenceProfile(ref,rate,engine,signal,report) {
 const seedOrigin="https://plachta-seed-vc.hf.space", seedPath=seedOrigin+"/gradio_api";
 let layerURL, referenceBusy=false, refSearchController, refImportId=0;
 function referenceItems() {return project.settings.voiceRefs || (project.settings.voiceRefs=[])}
-function activeReference() {return referenceItems().find(item=>item.id===$("refChoice").value)}
+function activeReference() {return referenceItems().find(item=>item.id===$("refChoice").value && files.has(item.id))}
+function releaseReferenceAnalysis(id){
+  const blob=files.get(id);
+  for(let i=singerProfiles.length-1;i>=0;i--)if(singerProfiles[i].ref===blob)singerProfiles.splice(i,1);
+  voicePitches.delete(blob);
+  if(voicePreviewCache?.settings.referenceId===id)voicePreviewCache=null
+}
 function refreshReferences(preferred) {
-  const box=$("refChoice"), previous=preferred || box.value || project.settings.lastReference;
-  const items=referenceItems().filter(item=>files.has(item.id));
-  box.replaceChildren(...items.map(item=>new Option(item.name+(item.isolated?" · voix isolée":""),item.id)));
-  if(items.some(item=>item.id===previous))box.value=previous;
-  if(!items.length)box.add(new Option("Ajoute un extrait vocal",""));
+  const box=$("refChoice"), previous=preferred??project.settings.lastReference;
+  const refs=referenceItems(),items=refs.filter(item=>files.has(item.id));
+  // Only an explicit edit can replace an older take. A missing file, or
+  // two conflicting histories, must never select another singer by default.
+  const exact=refs.find(item=>item.id===previous);
+  const candidates=exact?[exact]:refs.filter(item=>item.replaces?.includes(previous));
+  const chosen=candidates.length===1 && items.includes(candidates[0]) ? candidates[0] : null;
+  const options=items.map(item=>new Option(item.name+(item.isolated?" · voix isolée":""),item.id));
+  if(!items.length || (previous!==undefined && !chosen)){
+    const empty=new Option(items.length?"Extrait indisponible · choisis une voix":"Ajoute un extrait vocal","");
+    empty.disabled=true;options.unshift(empty)
+  }
+  box.replaceChildren(...options);
+  box.value=chosen?.id??options[0].value;
   box.disabled=!items.length;
   const ref=activeReference(),player=$("refPlayer");player.hidden=!ref;
   if(ref) {const url=assetURL(ref.id);if(player.getAttribute("src")!==url)player.src=url}
@@ -9757,7 +9864,10 @@ async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
   const sourcePrint=await runVoiceModel({engine:"clone-source",source:voice.slice()},signal);
   const converted=await parallelRevoice(voice,{profile:profile.embedding||profile,shift,strength,sourcePrint},signal,(msg,p)=>report(msg,.15+.75*p));
   // One colour pass after summing all workers, never one EQ per overlapping chunk.
-  const final=profile.colour ? await runVoiceModel({engine:"clone-colour",source:converted,profile:profile.colour,strength},signal,(msg,p)=>report(msg,.90+.10*p)) : converted;
+  // A no-op resample may alias the source needed for mixing and audition.
+  // Never transfer that backing buffer to the worker.
+  const reference=shift||!profile.colour ? null : voice.buffer===vocal.buffer ? voice.slice() : voice;
+  const final=profile.colour ? await runVoiceModel({engine:"clone-colour",source:converted,profile:profile.colour,strength,reference,shift},signal,(msg,p)=>report(msg,.90+.10*p)) : converted;
   settings.onColour?.(profile.colour);
   return resampleVoice(final,modelRate,rate,vocal.length)
 }
@@ -9837,7 +9947,7 @@ async function voiceBacking(buffer,start,length,stems,erase,signal){
   voiceAborted(signal);
   $("voiceStatus").textContent="Atténuation de la voix d’origine dans l’accompagnement…";
   const mix=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c).slice(start,start+length));
-  const result=await runVoiceModel({engine:"erase",channels:mix,stems:stems.map(stem=>stem.slice()),amount:erase},signal);
+  const result=await runVoiceModel({engine:"erase",channels:mix,stems:stems.map(stem=>stem.slice()),amount:erase,rate:buffer.sampleRate},signal);
   voiceAborted(signal);
   return result
 }
@@ -10084,9 +10194,10 @@ $("refQuery").oninput=()=>{
   $("refStatus").textContent=""
 };
 $("removeRef").onclick=()=>{
-  discardReferenceDraft();const id=$("refChoice").value;project.settings.voiceRefs=referenceItems().filter(item=>item.id!==id);
+  discardReferenceDraft();const id=$("refChoice").value;releaseReferenceAnalysis(id);
+  project.settings.voiceRefs=referenceItems().filter(item=>item.id!==id);
   if(project.settings.lastReference===id)delete project.settings.lastReference;
-  releaseUnusedMedia();dirty();refreshReferences();editVoiceSettings()
+  releaseUnusedMedia();dirty();refreshReferences(id);editVoiceSettings()
 };
 
 const maxReferenceSeconds=25, minReferenceSeconds=.5;
@@ -10358,18 +10469,30 @@ async function addReference(file, info={}, previous=null) {
     }
     const duration=samples.length/buffer.sampleRate;
     const start=clamp(previous?.start??referenceStart(samples,buffer.sampleRate),0,duration-minReferenceSeconds);
-    const end=clamp(previous?.end || (start+Math.min(12,duration)),start+minReferenceSeconds,Math.min(duration,start+maxReferenceSeconds));
+    const end=clamp(previous?.end || (previous?duration:start+12),start+minReferenceSeconds,Math.min(duration,start+maxReferenceSeconds));
     const name=String(info.name || file.name?.replace(/\.[^.]+$/,'') || 'Extrait vocal').slice(0,100);
     const survey=voiceSurvey(samples,buffer.sampleRate,stereo);
     const best=!previous && duration>4 ? suggestedVoiceRange(survey) : null;
+    let restored=null;
+    if(previous?.isolated && previous.sourceId){
+      // The waveform belongs to the source file but playback and saving
+      // must use the exact retained vocal take until the bounds change.
+      const saved=monoSamples(await decodeBlob(files.get(previous.id),buffer.sampleRate));
+      if(owner!==project||id!==refImportId)return;
+      const from=Math.round(start*buffer.sampleRate),to=Math.round(end*buffer.sampleRate);
+      if(saved.length!==to-from)throw Error("La durée du chant isolé ne correspond plus à la sélection enregistrée.");
+      const stats=voiceSelectionStats(voiceSurvey(saved,buffer.sampleRate),0,saved.length/buffer.sampleRate);
+      restored={from,to,active:true,retained:true,samples:saved,stats}
+    }
     trimDraft={owner,file,previous,name,info,samples,stereo,rate:buffer.sampleRate,duration,start,end,peaks:referencePeaks(samples),survey};
+    if(restored)trimDraft.clean=restored;
     if(best && (Math.abs(best.start-start)>.15 || Math.abs(best.end-end)>.15)){
       trimDraft.lastRange={start,end};Object.assign(trimDraft,best)
     }
     keepRef.checked=!!previous?.sourceId;
     $('refTrimName').textContent=name+' · '+referenceTime(duration)+' s au total';
     $('refStatus').textContent=trimDraft.lastRange?'Passage proposé selon les notes, les pauses et le fond sonore. Vérifie à l’écoute.':'';
-    $('refIsolateNote').textContent='Pour un extrait avec musique. Séparation locale, sans envoi du son.';
+    $('refIsolateNote').textContent=restored?'Voix isolée enregistrée. Compare-la à l’original avant de modifier la sélection.':'Pour un extrait avec musique. Séparation locale, sans envoi du son.';
     $('refTrim').hidden=false;showTrimBounds();
     $('refStart').focus({preventScroll:true});$('refTrim').scrollIntoView({block:'nearest'});
   } catch(error) {
@@ -10476,7 +10599,17 @@ $('refTrimSave').onclick=()=>{
   const {from,to,samples:slice,clean}=referenceSlice(d);if(clean?.controller)return;
   let power=0;for(const sample of slice)power+=sample*sample;
   if(Math.sqrt(power/Math.max(1,slice.length))<.00015){$('refStatus').textContent='Ce passage est silencieux. Déplace la sélection vers la voix.';return}
-  if(!clean?.active && keepRef.checked && d.previous?.sourceId && !d.previous.isolated && Math.abs(d.previous.start-d.start)<.00001 && Math.abs(d.previous.end-d.end)<.00001){discardReferenceDraft();refreshReferences(d.previous.id);$('refStatus').textContent='Extrait conservé.';return}
+  const previous=d.previous;
+  const sameSlice=previous?.sourceId
+    ? from===Math.round(previous.start*d.rate) && to===Math.round(previous.end*d.rate)
+    : from===0 && to===d.samples.length && previous && files.get(previous.id)===d.file;
+  const sameTake=clean?.active ? clean.retained : !previous?.sourceId || !previous.isolated;
+  if(sameSlice && sameTake){
+    if(previous.sourceId && !keepRef.checked){
+      previous.sourceId=null;previous.sourceName="";releaseUnusedMedia();dirty()
+    }
+    discardReferenceDraft();refreshReferences(previous.id);$('refStatus').textContent='Extrait conservé.';return
+  }
   const file=new File([sampleWav(slice,d.rate)],safeName(d.name)+'.wav',{type:'audio/wav'});
   let sourceId=null;
   if(keepRef.checked){
@@ -10487,14 +10620,21 @@ $('refTrimSave').onclick=()=>{
   if(clean?.active || (d.previous?.isolated && !d.previous.sourceId))item.isolated=true;
   files.set(key,file);dirtyBlobs.add(key);
   const list=referenceItems(),index=d.previous ? list.findIndex(r=>r.id===d.previous.id) : -1;
-  if(index>=0)list[index]=item;else list.push(item);
+  if(index>=0){
+    // Keep only IDs needed by existing renders. Their input ID must stay
+    // unchanged so applying the edited take really rebuilds the audio.
+    const history=new Set([previous.id,...(previous.replaces||[])]);
+    item.replaces=[...new Set(project.tracks.map(t=>t.voice?.referenceId).filter(id=>history.has(id)))];
+    releaseReferenceAnalysis(previous.id);
+    list[index]=item
+  }else list.push(item);
   project.settings.lastReference=key;releaseUnusedMedia();dirty();discardReferenceDraft();refreshReferences(key);editVoiceSettings();
   $('refStatus').textContent='Extrait retenu de '+referenceTime(item.start)+' à '+referenceTime(item.end)+' s.'
 };
 $('refTrimCancel').onclick=()=>{discardReferenceDraft();$('refStatus').textContent='Découpe annulée.'};
 $('refEdit').onclick=()=>{
   const item=activeReference();if(!item)return;
-  const source=files.get(item.sourceId);addReference(source||files.get(item.id),item,source?item:{...item,start:0,end:0,sourceId:null})
+  const source=files.get(item.sourceId);return addReference(source||files.get(item.id),item,source?item:{...item,start:0,end:0,sourceId:null})
 };
 $('refFromTrack').onclick=()=>{
   const picker=$('refTrackPicker');if(!picker.hidden){picker.hidden=true;return}
@@ -10533,7 +10673,7 @@ function voiceSettings() {
   if(["quick","clone","neural","color"].includes(mode)) {
     const ref=activeReference();
     const neural=mode==="clone" || mode==="neural";
-    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:mode==="clone"?11:neural?10:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:mode==="clone"?12:neural?11:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
       pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100,erase:neural && $("refMix").value!=="isolated" ? $("refErase").value : "off"}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
@@ -10743,7 +10883,7 @@ function showVoiceSettings() {
   const reference=!!s.mode && s.mode!=="external";
   $("voiceExternal").hidden=s.mode!=="external";
   $("voiceMixTools").hidden=!["clone","neural","external"].includes(s.mode);
-  $("voicePolishRow").hidden=!["clone","neural"].includes(s.mode);
+  $("voicePolishRow").hidden=$("voiceLoopRow").hidden=!["clone","neural"].includes(s.mode);
   for(const [id,unit] of [["voiceGain","dB"],["voiceDelay","ms"]]){
     const value=Number($(id).value);
     const label=(value>0?"+":"")+value.toLocaleString("fr-FR")+" "+unit;
@@ -10782,6 +10922,11 @@ function stopVoiceAudition() {
   const audition = voiceAudition;
   voiceAudition = null;
   audition?.controller.abort();
+  $("voiceAB").hidden=true;
+  if(audition?.before){
+    try{audition.before.stop()}catch{}
+    audition.before.disconnect();audition.beforeGain?.disconnect()
+  }
   if (audition?.source) {
     audition.source.onended = null;
     try { audition.source.stop() } catch {}
@@ -10824,6 +10969,46 @@ function voiceCompareGain(dry,wet,start,length){
     }
   }
   return peak>0 && a>0 && b>0 ? Math.min(.95/peak,clamp(Math.sqrt(a/b),.35,2.5)) : 1
+}
+// Both buffers have the same duration, run on the same clock and stay in
+// memory for this audition only. Switching A/B changes gains, not position.
+function prepareVoiceComparison(audition,buffer,start,length,layers){
+  const solo=audition.mode==="solo",ctx=voiceContext;
+  const before=ctx.createBuffer(solo?1:buffer.numberOfChannels,length,buffer.sampleRate);
+  if(solo)before.copyToChannel(layers.vocal,0);
+  else for(let c=0;c<buffer.numberOfChannels;c++){
+    before.copyToChannel(buffer.getChannelData(c).subarray(start,start+length),c)
+  }
+  const a=audition.before=ctx.createBufferSource(),b=audition.source;
+  a.buffer=before;
+  const left=audition.beforeGain=ctx.createGain(),right=audition.gain=ctx.createGain();
+  left.gain.value=0;
+  audition.level=$("voiceMatch").checked?voiceCompareGain(before,b.buffer,0,length):1;
+  right.gain.value=audition.level;
+  a.connect(left);left.connect(ctx.destination);
+  b.connect(right);right.connect(ctx.destination);
+  $("voiceAB").hidden=false;
+  $("voiceA").textContent=solo?"A · Chant initial":"A · Original";
+  $("voiceB").textContent=solo?"B · Chant converti":"B · Nouveau mix";
+  $("voiceA").setAttribute("aria-pressed","false");
+  $("voiceB").setAttribute("aria-pressed","true");
+  loopVoiceComparison($("voiceABLoop").checked);
+  const when=ctx.currentTime+.025;
+  a.start(when,0);
+  return when
+}
+function selectVoiceComparison(original){
+  const trial=voiceAudition;
+  if(!trial?.before)return;
+  const time=voiceContext.currentTime;
+  trial.beforeGain.gain.setTargetAtTime(original?1:0,time,.005);
+  trial.gain.gain.setTargetAtTime(original?0:trial.level,time,.005);
+  $("voiceA").setAttribute("aria-pressed",String(original));
+  $("voiceB").setAttribute("aria-pressed",String(!original))
+}
+function loopVoiceComparison(loop){
+  if(!voiceAudition?.before)return;
+  voiceAudition.before.loop=voiceAudition.source.loop=loop
 }
 async function listenToVoice(mode) {
   const track = project.tracks.find(t => t.id === $("voiceListenTrack").value);
@@ -10882,18 +11067,20 @@ async function listenToVoice(mode) {
     }
     const source=voiceContext.createBufferSource();
     audition.source=source;source.buffer=output;
-    if(mode==="wet" && $("voiceMatch").checked){
+    const compare=(mode==="wet"||mode==="solo") && ["clone","neural"].includes(settings.mode) && voicePreviewCache?.layers?.vocal;
+    const when=compare?prepareVoiceComparison(audition,buffer,start,length,voicePreviewCache.layers):0;
+    if(!compare && mode==="wet" && $("voiceMatch").checked){
       const gain=voiceContext.createGain();
       gain.gain.value=voiceCompareGain(buffer,output,start,length);
       audition.gain=gain;source.connect(gain);gain.connect(voiceContext.destination)
-    }else source.connect(voiceContext.destination);
+    }else if(!compare)source.connect(voiceContext.destination);
     source.onended = () => {
       if (voiceAudition === audition) {
         stopVoiceAudition();
         if(!notice)$("voiceStatus").textContent = polishSummary(recipe)
       }
     };
-    source.start(0, offset, length / buffer.sampleRate);
+    if(compare)source.start(when,0);else source.start(0, offset, length / buffer.sampleRate);
     const label=mode==="solo"?"Chant seul · ":mode==="band"?"Instrumental · ":"";
     $("voiceStatus").textContent = label+((mode === "wet" || mode==="solo") ? (engine==="clone" && settings.mode==="neural" ? notice+" · conversion locale OpenVoice" : settings.mode ? voiceName(settings) : "Avec l’effet") : mode==="band" ? "Séparation locale" : "Original") + " · " + track.title + " · " + timeLabel(start / buffer.sampleRate) + " – " + timeLabel((start + length) / buffer.sampleRate)+(recipe?" · "+polishSummary(recipe):"")
   } catch (error) {
@@ -11028,7 +11215,7 @@ $("openVoice").onclick = async () => {
   $("voicePolish").checked=previous?.polish??true;
   $("voiceGain").value=previous?.gainDb??0;$("voiceDelay").value=previous?.delayMs??0;
   $("externalBase").value=previous?.focus==="backing"?"backing":"mix";
-  refreshReferences(previous?.referenceId);
+  refreshReferences(previous?.referenceId??(previous?.mode && previous.mode!=="external"?"":undefined));
   $("refStatus").textContent="Un extrait avec une seule voix bien audible donne un timbre plus fidèle.";
   $("refMix").value=previous?.focus==="isolated" ? "isolated" : "mix";$("refAmount").value=previous?.mode==="color" ? previous.warmth : 80;
   $("refPitch").value=["auto","0","12","-12"].includes(String(previous?.pitch)) ? String(previous.pitch) : "0";
@@ -11100,6 +11287,9 @@ $("refMix").onchange=$("refAmount").oninput=$("refPitch").onchange=$("refStrengt
 $("voiceDepth").oninput = $("voiceWarmth").oninput = $("voiceFocus").onchange = editVoiceSettings;
 $("voiceListenTrack").onchange = () => { voicePreviewCache=null;$("voiceStart").value="";stopVoiceAudition();$("voiceStatus").textContent = "" };
 $("voiceLength").onchange=$("voiceStart").oninput=$("voiceMatch").onchange=()=>{stopVoiceAudition();$("voiceStatus").textContent=""};
+$("voiceA").onclick=()=>selectVoiceComparison(true);
+$("voiceB").onclick=()=>selectVoiceComparison(false);
+$("voiceABLoop").onchange=event=>loopVoiceComparison(event.target.checked);
 $("voiceListenBand").onclick=()=>listenToVoice("band");
 $("voiceListenSolo").onclick=()=>listenToVoice("solo");
 $("voiceListenDry").onclick = () => listenToVoice("dry");
@@ -14725,7 +14915,7 @@ function himeSceneState(clip){
     if(Number.isFinite(s.peak) && s.peak>s.start && s.peak<s.end)scene.peak=s.peak;
     scenes.push(scene)
   }
-  return scenes.length?{scenes,...(clip.sceneVersion===2?{sceneVersion:2}:{})}:{}
+  return scenes.length?{scenes,...([2,3].includes(clip.sceneVersion)?{sceneVersion:clip.sceneVersion}:{})}:{}
 }
 function himeVariants(track){
   const clips=himeClips(track);
@@ -14764,9 +14954,12 @@ function himeBurstMarks(beats,period,duration,lines,words,add){
     else if(!i || word.t-words[i-1].t>Math.max(.5,.95*period))propose(word.t,5,"mot")
   }
   const spacing=clamp(period*5,2.4,3.8);
-  if(!candidates.length){
+  if(!candidates.length||!beats.length){
     // Weak pulses or no grid at all. Never invent a detected drop.
+    // Sparse dialogue alone must not leave the rest of a film unedited.
+    const anchors=candidates.slice().sort((a,b)=>a.t-b.t);
     for(let t=spacing;t<duration;t+=spacing){
+      if(anchors.length&&Math.abs(himeNearest(anchors,t).t-t)<spacing)continue;
       const near=himeNearest(beats,t);
       propose(near && Math.abs(near.t-t)<.25?near.t:t,2,"rythme")
     }
@@ -14821,9 +15014,14 @@ function himePacedMarks(beats,period,duration,mode,lines,add){
   }
   const drops=beats.filter(b=>b.drop);
   let last=0;
-  if(beats.length<2 && !phrases){
+  if(beats.length<2){
     const step=period*(profile?.stride[1]||4);
-    for(let t=step;t<duration;t+=step)add(t,1,"régulier");
+    // A long video may have timed lyrics but no decoded beat map. Keep
+    // phrasing intact, filling only wide instrumental gaps at a steady pace.
+    for(let t=step;t<duration;t+=step){
+      if(phrases && Math.abs(himeNearest(lines,t).t-t)<step*.72)continue;
+      add(t,1,"régulier")
+    }
   }
   for(const [i,b] of beats.entries()){
     if(b.t<0 || b.t>=duration)continue;
@@ -14897,7 +15095,29 @@ function himeStorySplits(marks,beats,sources,clips,pins){
     const m=marks[i],a=m.t,b=marks[i+1].t,span=b-a;
     const wasForced=out.length && occupied(out.at(-1).t,a);
     out.push(m);
-    if(pins.has(a) || span<.64-1e-7 || !beats.length || longest<.32-1e-7)continue;
+    if(pins.has(a) || span<.64-1e-7 || longest<.32-1e-7)continue;
+    if(!beats.length){
+      // Equal subdivision can force every shot onto the longest source.
+      // Allocate the smallest alternating sequence that covers the interval,
+      // reserving at least 320 ms per shot and preserving both endpoints.
+      if(span>longest+1e-7 && other>=.32 && other<longest-1e-7){
+        const pair=longest+other,pairs=Math.floor(span/pair),tail=span-pairs*pair;
+        const count=pairs*2+(tail>longest+1e-7?2:tail>1e-7?1:0);
+        const shortFirst=!!wasForced && (!(count%2)||tail<=other+1e-7);
+        const capacity=Math.floor(count/2)*pair+(count%2?(shortFirst?other:longest):0);
+        const floor=count*.32;
+        if(span>=floor && capacity>floor){
+          const scale=(span-floor)/(capacity-floor);
+          let cursor=a;
+          for(let j=1;j<count;j++){
+            const length=j%2===(shortFirst?0:1)?longest:other;
+            cursor+=.32+(length-.32)*scale;
+            out.push({t:cursor,reason:"durée du clip"})
+          }
+        }
+      }
+      continue
+    }
     const nextPin=pins.get(b)?.id===clips[primary].id;
     if(span<=longest+1e-7 && (other<.32-1e-7 || span<=other+1e-7 || !(wasForced||nextPin)))continue;
     const points=[m];
@@ -14965,13 +15185,14 @@ function himeWordMarks(cues,words,kind){
 }
 // Look for a sung onset or musical accent inside the shot. Use the same
 // time curve for choosing a source offset and for sampling during playback.
-function himeActionTarget(beats,words,t,end,mode,impact){
+function himeActionTarget(beats,words,t,end,mode,impact,canUse){
   if(impact)return t;
   const mid=(t+end)*.5;
   let score=-Infinity,target;
-  for(const list of [beats,words]){
+  for(const list of canUse?[words]:[beats,words]){
     for(let i=himeLower(list,t);i<list.length && list[i].t<end-.04;i++){
       const point=list[i],word=list===words;
+      if(canUse && !canUse(point.t))continue;
       const weight=word?(mode==="lyrics"?1.5:.7):point.drop?2:point.strong?1.15:.45;
       const pair=himeNearest(word?beats:words,point.t);
       const value=weight+(pair && Math.abs(pair.t-point.t)<.1 ? .45 : 0)-.5*Math.abs(point.t-mid)/(end-t);
@@ -14980,6 +15201,30 @@ function himeActionTarget(beats,words,t,end,mode,impact){
   }
   return target
 }
+// Keep a small history in source time. An offset near the end of a scene
+// (e.g. after aligning a peak) must not send every subsequent shot back to
+// the same first second. Look for an unused interval before repeating.
+function himeFreshOffset(scene,span,wanted){
+  const recent=scene.recent;
+  if(!recent?.length || scene.length<=span+1e-7)return wanted;
+  const free=recent.every(r=>wanted+span<=r.a+1e-7 || wanted>=r.b-1e-7);
+  if(free)return wanted;
+  let best=wanted,nearest=Infinity,cursor=0;
+  const gap=end=>{
+    if(end-cursor<span-1e-7)return;
+    const start=Math.max(cursor,Math.min(wanted,end-span)),distance=Math.abs(start-wanted);
+    if(distance<nearest){best=start;nearest=distance}
+  };
+  for(const r of recent.slice().sort((x,y)=>x.a-y.a)){
+    gap(r.a);cursor=Math.max(cursor,r.b)
+  }
+  gap(scene.length);
+  if(nearest<Infinity)return best;
+  // The scene is full. Prefer an older take over the most recent one.
+  const last=recent.at(-1),room=scene.length-span;
+  if(wanted<last.b && wanted+span>last.a)return last.a>room/2?0:room;
+  return wanted
+}
 // Score distinct passages by movement and recency. A stable rotation
 // breaks ties, so a saved edit is identical after a seek or reload.
 function himeChooseScene(sources,penalty,prev,avoid,wanted,weight,offset,span,index){
@@ -14987,7 +15232,7 @@ function himeChooseScene(sources,penalty,prev,avoid,wanted,weight,offset,span,in
   for(let i=0;i<sources.length;i++){
     const s=sources[i];
     if(s.length+1e-7<span)continue;
-    const base=(s.clip===prev?8:0)+(s.clip===avoid?6:0)+penalty[s.clip]+Math.abs(wanted-s.motion)*weight;
+    const base=(s.clip===prev?8:0)+(s.clip===avoid?6:0)+penalty[s.clip]+Math.abs(wanted-s.motion)*weight+(s.fatigue||0);
     // Only a previously unused peak can reduce this lower bound. Keep
     // ties in original source order, including for seeded variations.
     const bonus=offset!==null && s.peak!==null && !s.usedPeak && s.peak>=offset && s.peak-offset+span<=s.length ? .85 : 0;
@@ -15063,7 +15308,8 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
         ramp=profile.ramp*(mode==="amv"&&!drop&&energy<.45 ? .5 : 1)
       }
       const hit=drop || mode==="burst" && ["mot","paroles","accent"].includes(meta.reason);
-      const target=profile?himeActionTarget(beats,words,t,finish,mode,hit):undefined;
+      let target=profile?himeActionTarget(beats,words,t,finish,mode,hit):undefined;
+      if(profile && target==null && meta.reason==="paroles")target=t;
       const offset=target==null?null:himeRampTime(target-t,span,ramp,settle);
       const movement=mode==="portrait" ? .12+energy*.26 : (rapid || hit&&profile) ? 1 : energy;
       const chosen=himeChooseScene(sources,penalty,cuts.at(-1)?.clip,finish===end?reserved:-1,
@@ -15077,8 +15323,20 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
       }
       if(ramp)meta.ramp=ramp;
       if(settle)meta.settle=true;
-      if(offset!==null && chosen.peak!==null && !chosen.usedPeak && chosen.peak>=offset && chosen.peak-offset+span<=chosen.length){
-        chosen.cursor=chosen.peak-offset;chosen.usedPeak=true;meta.syncAt=target
+      let synced=null;
+      if(offset!==null && chosen.peak!==null && !chosen.usedPeak){
+        const fits=delta=>chosen.peak>=delta && chosen.peak-delta+span<=chosen.length;
+        if(fits(offset))synced=offset;
+        else if(words.length&&!hit){
+          // A stronger word may be too early to align without crossing a
+          // scene boundary. Try another confirmed word inside this shot.
+          const delta=at=>himeRampTime(at-t,span,ramp,settle);
+          target=himeActionTarget(beats,words,t,finish,mode,false,at=>fits(delta(at)));
+          if(target!=null)synced=delta(target)
+        }
+      }
+      if(synced!==null){
+        chosen.cursor=chosen.peak-synced;chosen.usedPeak=true;meta.syncAt=target
       }else if(profile && chosen.last>=0 && chosen.length>span && (!chosen.cursor || chosen.last===cuts.length-1)){
         // A single continuous take still needs real jump cuts. Prefer a
         // non-overlapping excerpt, then a different part of a very short take.
@@ -15087,6 +15345,16 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
         const before=previous.indexInClip-chosen.offset;
         if(chosen.last!==cuts.length-1 || candidate+span<=before || candidate>=before+previous.duration+.08)chosen.cursor=candidate;
         else chosen.cursor=before>room/2?0:room
+      }
+      if(profile){
+        if(synced===null)chosen.cursor=himeFreshOffset(chosen,span,chosen.cursor);
+        const recent=chosen.recent??=[];
+        recent.push({a:chosen.cursor,b:chosen.cursor+span});
+        if(recent.length>8)recent.shift();
+        // A 2 s reaction shot runs out of fresh footage sooner than a long
+        // travelling shot, even when both were chosen the same number of times.
+        chosen.spent=(chosen.spent||0)+span;
+        chosen.fatigue=Math.min(3,.32+2.45*chosen.spent/chosen.length)
       }
       cuts.push({t,duration:span,clip:chosen.clip,indexInClip:chosen.offset+chosen.cursor,...meta});
       chosen.cursor+=span;chosen.last=cuts.length-1;used(chosen.clip);t=finish
@@ -15655,18 +15923,24 @@ function himeDescription(seq,mode,intro) {
 }
 function himeSrt(seq,mode="original"){
   const events=[],speed=seq.speed||1;
+  const keyOf=line=>line.normalize("NFC").toLowerCase();
   for(const [i,p] of seq.parts.entries()){
     const cues=p.track.cues||[],limit=seq.parts[i+1]?.start??seq.duration;
     for(const [j,c] of cues.entries()){
       const text=String(c.text||"").replace(/\s+/gu," ").trim();
-      const a=Math.max(0,p.start+Math.max(0,c.t)),b=Math.min(limit,p.end,p.start+Math.min(c.e??Infinity,cues[j+1]?.t??Infinity));
+      // Older recognised cues can have a measured final word but no line
+      // end. Match the video's release, without its lead-in or fade-out.
+      const timed=c.e==null && p.track.wordCues?.[j]?.length && typeof lyricWindow==="function" ?
+        lyricWindow(p.track,c.t,{lyricMotion:"still"}) : null;
+      const stop=timed?.i===j?timed.end:c.e??Infinity;
+      const a=Math.max(0,p.start+Math.max(0,c.t)),b=Math.min(limit,p.end,p.start+Math.min(stop,cues[j+1]?.t??Infinity));
       if(!text||!(b-a>=.001*speed))continue;
       const lines=mode==="all"||mode==="original"?[text]:[];
       if(mode!=="original"){
         for(const key of ["translation","translation2"]){
           if(mode!=="all" && key!==mode)continue;
           const line=himeTranslation(p.track,j,key,true).replace(/\s+/gu," ").trim();
-          if(line&&!lines.some(s=>s.toLowerCase()===line.toLowerCase()))lines.push(line)
+          if(line&&!lines.some(s=>keyOf(s)===keyOf(line)))lines.push(line)
         }
       }
       if(lines.length)events.push([events.length+1,himeStamp(a/speed,true)+" --> "+himeStamp(b/speed,true),...lines].join("\r\n"))
@@ -15961,7 +16235,7 @@ function himeFrameStats(rgba,prev){
     lum+=l;if(l>35)bright++;
     if(prev)change+=Math.abs(rgba[i]-prev[i])+Math.abs(rgba[i+1]-prev[i+1])+Math.abs(rgba[i+2]-prev[i+2])
   }
-  return {black:lum/n<10&&bright/n<.015,change:change/(3*n)}
+  return {black:lum/n<10&&bright/n<.015,change:change/(3*n),luma:lum/n}
 }
 function himeScenes(samples,duration){
   const first=samples.findIndex(x=>!x.black),last=samples.findLastIndex(x=>!x.black);
@@ -15999,9 +16273,18 @@ async function himeScanScenes(video,duration,signal,report,forMontage=false,file
   const canvas=document.createElement("canvas");canvas.width=32;canvas.height=18;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   const stop=duration-.01,n=forMontage?clamp(Math.ceil(duration/.125),3,160):clamp(Math.ceil(duration/.2),3,80),times=new Set();
-  for(let i=0;i<=n;i++)times.add(Math.round(stop*i/n*1000)/1000);
+  // Comparing frames minutes apart confuses ordinary action with a cut.
+  // For a long source spend the same seek budget on neighbouring frames
+  // in short windows distributed from the opening through the final shot.
+  const windows=forMontage && duration>80 ? 16 : 0;
+  if(windows){
+    for(let i=0;i<windows;i++){
+      const start=(stop-3.6)*i/(windows-1);
+      for(let j=0;j<=8;j++)times.add(Math.round((start+j*.45)*1000)/1000)
+    }
+  }else for(let i=0;i<=n;i++)times.add(Math.round(stop*i/n*1000)/1000);
   for(const t of [.1,.25,.5,1,1.5,2])if(t<stop){times.add(t);times.add(stop-t)}
-  const samples=[];let prev,lastPaint=-Infinity;
+  const samples=[];let prev,older,lastPaint=-Infinity;
   for(const t of [...times].sort((a,b)=>a-b)){
     if(signal.aborted)throw new Error("Analyse arrêtée.");
     const seek=video.seeking||video.readyState<2||Math.abs(video.currentTime-t)>.002;
@@ -16023,7 +16306,13 @@ async function himeScanScenes(video,duration,signal,report,forMontage=false,file
     if(seek || !prev){
       ctx.drawImage(video,0,0,32,18);
       const rgba=ctx.getImageData(0,0,32,18).data;
-      samples.push({t,...himeFrameStats(rgba,prev)});prev=rgba
+      const sample={t,...himeFrameStats(rgba,prev)},last=samples.at(-1),before=samples.at(-2);
+      // Suppress a single white flash only when the image returns to the
+      // same content. A white transition into a different shot remains a cut.
+      if(older && last.change>48 && sample.change>48 && t-before.t<=.52 &&
+         last.luma>190 && last.luma>Math.max(sample.luma,before.luma)+65 &&
+         himeFrameStats(rgba,older).change<12)last.change=sample.change=0;
+      samples.push(sample);older=prev;prev=rgba
     }else{
       // Nearby edge and grid samples sometimes refer to the same paused
       // frame. Preserve its timestamp without a second canvas readback.
@@ -16036,7 +16325,27 @@ async function himeScanScenes(video,duration,signal,report,forMontage=false,file
   }
   if(signal.aborted)throw new Error("Analyse arrêtée.");
   const overview=himeScenes(samples,duration);
-  const scenes=forMontage?himeSceneRanges(samples,duration,overview):null;
+  let scenes=null;
+  if(windows){
+    const passages=[];
+    let start=0;
+    for(let i=1;i<=samples.length;i++){
+      if(i<samples.length&&samples[i].t-samples[i-1].t<.6)continue;
+      const base=samples[start].t,length=(i===samples.length?duration:samples[i-1].t)-base;
+      const local=samples.slice(start,i).map(s=>({...s,t:s.t-base}));
+      for(const scene of himeSceneRanges(local,length)){
+        // Retain the intervening footage when neither sampled edge was
+        // black. The neighbouring window starts a new range, but no peak
+        // is inferred in the unobserved gap between the two windows.
+        const extend=i<samples.length && scene.end===length && !local.at(-1).black && !samples[i].black;
+        scene.start+=base;scene.end=extend?samples[i].t:Math.min(duration,scene.end+base);
+        if(scene.peak!=null)scene.peak+=base;
+        passages.push(scene)
+      }
+      start=i
+    }
+    scenes=passages.length<=30?passages:Array.from({length:30},(_,i)=>passages[Math.round(i*(passages.length-1)/29)])
+  }else if(forMontage)scenes=himeSceneRanges(samples,duration,overview);
   if(file)himeSceneCache.set(file,{duration,overview,scenes});
   return forMontage?scenes:overview
 }
@@ -16099,7 +16408,7 @@ async function himeInspectClips(auto=null){
         const msg="Scènes · clip "+(i+1)+" / "+clips.length;
         let scenes;
         try{
-          if(auto && c.sceneVersion===2 && c.scenes?.length)scenes=c.scenes;
+          if(auto && c.sceneVersion===3 && c.scenes?.length)scenes=c.scenes;
           else if(file){
             // A single video may be used for several trimmed excerpts.
             let scan=scans.get(file);
@@ -16119,7 +16428,7 @@ async function himeInspectClips(auto=null){
           }
         }catch{ /* Un clip illisible conserve sa fenêtre et ses réglages. */ }
         if(stale())return;
-        if(scenes?.length){staged[i]={...c,scenes,sceneVersion:2};done++;count+=scenes.length}
+        if(scenes?.length){staged[i]={...c,scenes,sceneVersion:3};done++;count+=scenes.length}
         else staged[i]=c;
         finished++;progress[slot]=0
       }
@@ -16141,7 +16450,8 @@ async function himeInspectClips(auto=null){
         finally{ctl.signal.removeEventListener("abort",cancel)}
       }
       if(stale())return;
-      if(!rhythm?.map){summary="Rythme indisponible. Le montage est conservé.";return}
+      const streaming=!!audio&&!rhythm && typeof himeStreamSource==="function"&&himeStreamSource(tr);
+      if(!rhythm?.map && !tr.cutBpm && !streaming){summary="Rythme indisponible. Le montage est conservé.";return}
       const patch={clips:staged,clipsOn:true,clipMode:auto.mode};
       const cuts=himePlan({...tr,...patch},tr);
       if(!cuts.length){summary="Aucun plan utilisable. Le montage est conservé.";return}
@@ -16159,6 +16469,7 @@ async function himeInspectClips(auto=null){
       dirty();updateUI();
       const synced=cuts.filter(c=>c.syncAt!=null).length;
       summary=himeAutoProfiles[auto.mode].title+" · "+cuts.length+" plans · "+count+" passages détectés"+
+        (tr.cutBpm?" · tempo manuel":streaming?" · cadence régulière sans analyse du son":"")+
         (synced && !project.settings.calmCuts?" · "+synced+" pics de mouvement calés":"")+
         (done<clips.length?" · "+(clips.length-done)+" vidéo(s) sans scène détectée, utilisées telles quelles.":"")+
         (!himePhrase(tr.cues,tr.cueKind).length?" Sans paroles calées.":"");
@@ -16325,23 +16636,37 @@ async function himeAddClips(input,inspect=false){
     const filesIn=(await himeReadTypes(input,signal)).filter(f=>f.type.startsWith("video/")||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
     if(stale())return;
     if(!filesIn.length){notify("Sélectionne une vidéo compatible avec ce navigateur.");return}
-    for(const [index,file] of filesIn.entries()){
-      himeControl("clipStatus").textContent="Lecture des clips · "+(index+1)+" / "+filesIn.length;
-      const clip={kind:"video",name:file.name,id:uid()};
-      const e=await himeProbeClip(file,signal,(v,duration)=>{
-        if(stale() || !(inspect || (duration>=6 && himeSmart(tr?.clipMode))))return;
-        return himeScanScenes(v,duration,signal,(n,total)=>{
-          if(stale())himeClipImport?.abort();
-          else $("clipStatus").textContent="Plan "+(index+1)+" / "+filesIn.length+" · détection des scènes "+n+" / "+total
-        },true,file)
-      });
-      if(stale())return;
-      if(!e.ready||!Number.isFinite(e.duration)||e.duration<.12){
-        rejected.push(file.name);dropMotion(clip.id);continue
+    // Keep the first input as soundtrack even if another decoder finishes
+    // earlier. Share the probe for repeated references to the very same File.
+    const device=globalThis.navigator;
+    const parallel=filesIn.length>1 && device?.hardwareConcurrency>=4 && (device.deviceMemory??8)>4;
+    const results=[],pending=new Map();
+    let next=0,finished=0;
+    async function probeNext(){
+      while(next<filesIn.length&&!stale()){
+        const index=next++,file=filesIn[index];
+        himeControl("clipStatus").textContent="Lecture des clips · "+(finished+1)+" / "+filesIn.length;
+        if(!pending.has(file)){
+          pending.set(file,himeProbeClip(file,signal,(v,duration)=>{
+            if(stale() || !(inspect || (duration>=6 && himeSmart(tr?.clipMode))))return;
+            return himeScanScenes(v,duration,signal,(n,total)=>{
+              if(stale())himeClipImport?.abort();
+              else if(!parallel)$("clipStatus").textContent="Plan "+(index+1)+" / "+filesIn.length+" · détection des scènes "+n+" / "+total
+            },true,file)
+          }))
+        }
+        results[index]=await pending.get(file);
+        finished++
       }
-      const item={...clip,duration:e.duration,file};
-      if(e.scenes){item.scenes=e.scenes;item.sceneVersion=2}
-      staged.push(item);
+    }
+    if(parallel)await Promise.all([probeNext(),probeNext()]);else await probeNext();
+    if(stale())return;
+    for(const [index,e] of results.entries()){
+      const file=filesIn[index];
+      if(!e.ready||!Number.isFinite(e.duration)||e.duration<.12){rejected.push(file.name);continue}
+      const item={kind:"video",name:file.name,id:uid(),duration:e.duration,file};
+      if(e.scenes){item.scenes=e.scenes;item.sceneVersion=3}
+      staged.push(item)
     }
     if(staged.length){
       if(!tr){
