@@ -1145,7 +1145,7 @@ function rhythmFor(track) {
       worker.onerror=e=>{worker.terminate();no(Error(e.message||"Analyse audio interrompue."))};
       worker.postMessage({pcm:mono,rate:buffer.sampleRate},[mono.buffer]);
     });
-  }).catch(e=>{entry.error=e}).finally(()=>{if(track===selected())himeBeatStatus(track);if(!playing && !exporting) previewFrame()});
+  }).catch(e=>{entry.error=e}).finally(()=>{if(typeof scheduleEnergy==="function")scheduleEnergy();if(track===selected())himeBeatStatus(track);if(!playing && !exporting) previewFrame()});
   rhythmQueue=entry.ready;
   return entry;
 }
@@ -6141,7 +6141,7 @@ function refreshVisualEditor() {
   $("thumbnailFrameField").hidden=s.thumbSource!=="frame";
   $("thumbTimeLabel").textContent=timeLabel((s.thumbTime||0)/(s.playbackSpeed||1));
   $("thumbFileName").textContent=s.thumbImageId ? files.get(s.thumbImageId)?.name||"Image à réassocier" : "Choisis une image.";
-  refreshGallery(s);refreshPinEditor();himeRefresh();
+  refreshGallery(s);if(typeof scheduleSamples==="function")scheduleSamples();refreshPinEditor();himeRefresh();
   if(!$("panel-thumbnail").hidden) drawThumbnailPreview();
 }
 function bindVisualEditor() {
@@ -7066,6 +7066,7 @@ function paintSeek() {
   if(clock.textContent!==stamp)clock.textContent=stamp;
   if(seek.getAttribute("aria-valuetext")!==stamp)seek.setAttribute("aria-valuetext",stamp);
   seek.style.setProperty("--p", clamp(position / end * 100, 0, 100).toFixed(2) + "%");
+  if(typeof scheduleEnergy==="function")$("energyView").style.setProperty("--played",seek.style.getPropertyValue("--p"));
 }
 function updatePosition() {
   paintSeek();
@@ -14259,6 +14260,7 @@ function drawSequence() {
     frag.append(b)
   }
   $("sequence").replaceChildren(frag);
+  if(typeof scheduleEnergy==="function")scheduleEnergy();
   highlightSequence()
 }
 
@@ -17775,3 +17777,74 @@ function bindSettingFinder(){
   })
 }
 bindSettingFinder();
+
+// Both arrows use the same path as the native select and the full gallery.
+for(const [id,delta] of [["prevLayout",-1],["nextLayout",1]]){
+  $(id).onclick=()=>{
+    const menu=$("layout");
+    menu.selectedIndex=(menu.selectedIndex+delta+menu.length)%menu.length;
+    menu.dispatchEvent(new Event("change"))
+  }
+}
+var scheduleSamples=(()=>{
+  let frame,key;
+  const samples=[...document.querySelectorAll(".layout-samples canvas")];
+  return ()=>{
+    if($("panel-style").hidden)return;
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(()=>{
+      const index=$("layout").selectedIndex;
+      if(index===key||index<0)return;
+      key=index;
+      const sample={...emptyTrack,title:"Luna",artist:"Hime Studio",duration:180,cues:[]};
+      samples.forEach((canvas,i)=>{
+        const [layout,name]=studioLayouts[index-index%3+i];
+        const tile=canvas.parentElement;
+        tile.title=name;tile.lastElementChild.textContent=name;
+        tile.setAttribute("aria-pressed",String(layout===$("layout").value));
+        tile.onclick=()=>{
+          $("layout").value=layout;
+          $("layout").dispatchEvent(new Event("change"))
+        };
+        drawScene(canvas.getContext("2d"),canvas,sample,62,{...defaults,layout},false)
+      })
+    })
+  }
+})();
+scheduleSamples();
+
+// Use the existing spectrum cache only. Never decode a file for the transport.
+var scheduleEnergy=(()=>{
+  const view=$("energyView"),seek=$("seek"),layers=[...view.children];
+  let frame;
+  function paint(){
+    const width=seek.clientWidth;
+    view.hidden=true;
+    if(!width||!lineup.duration)return;
+    const curves=lineup.parts.map(p=>rhythmFiles.get(files.get(playbackFileId(p.track)))?.curve);
+    if(!curves.length||!curves.every(Boolean))return;
+    const count=Math.floor(width/4),bars=new Float32Array(count);
+    for(let i=0;i<count;i++){
+      const time=(i+.5)*lineup.duration/count,part=atTime(time).now,curve=curves[part.index];
+      if(!curve)continue;
+      const [a]=rhythmSample(curve,time-part.start);
+      let energy=0;
+      for(let j=0;j<curve.bands;j++)energy+=curve.spectrum[a*curve.bands+j]**2;
+      bars[i]=Math.sqrt(energy/curve.bands)/255
+    }
+    layers.forEach((canvas,i)=>{
+      canvas.width=width*2;canvas.height=80;
+      const ctx=canvas.getContext("2d");
+      ctx.fillStyle=i?"#ff9977":"#727986";
+      bars.forEach((value,j)=>{
+        if(!value)return;
+        const h=Math.min(76,4+Math.round(value*94));
+        ctx.fillRect(j*8,40-h/2,5,h)
+      })
+    });
+    view.hidden=false
+  }
+  function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(paint)}
+  new ResizeObserver(schedule).observe(seek);
+  return schedule
+})();

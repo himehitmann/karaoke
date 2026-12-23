@@ -19,13 +19,13 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=e8e595ffd248" as="script">
-<link rel="stylesheet" href="./studio.css?v=bbb05ea6fb3e">
+<link rel="preload" href="./studio.js?v=ed2379bb0c3e" as="script">
+<link rel="stylesheet" href="./studio.css?v=637f6a27b032">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
 <header class="topbar"><div class="topinner">
-<div class="brand"><span class="brandmark" aria-hidden="true">h</span><span class="wordmark">hime<span>.</span></span><i class="brandrule"></i><span class="branddesc">Lyrics Studio</span></div>
+<div class="brand"><svg class="soundmark" aria-hidden="true" viewBox="0 0 40 40"><g fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round"><path d="M5 18v6M12 6v26M19 16v11M26 11v23M33 18v8"/></g></svg><span class="wordmark">hime<span>.</span></span><i class="brandrule"></i><span class="branddesc">Lyrics Studio</span></div>
 <section class="project-heading">
 <div><div class="title-row"><h1 id="projectTitle">Ma playlist</h1><button id="renameProject" class="iconbtn quiet" aria-label="Renommer la playlist" title="Renommer la playlist"><i data-i="pencil"></i></button></div></div>
 <div class="project-meta"><span><i data-i="music"></i><span id="totalTracks">0 morceau</span></span><span class="meta-sep"></span><span><i data-i="clock"></i><span id="totalDuration">0:00</span></span></div>
@@ -123,7 +123,7 @@
 <div class="format-wrap"><i data-i="frame"></i><select id="format" aria-label="Format de la vidéo"><option value="wide">YouTube · 16:9</option><option value="tall">TikTok / Shorts · 9:16</option><option value="square">Carré · 1:1</option><option value="portrait">Portrait · 4:5</option><option value="custom">Personnalisé</option></select></div></div>
 <div id="customBox" class="custom-box" hidden><label>Largeur <input id="customW" type="number" min="64" max="4096" step="2" value="1920"></label><span>×</span><label>Hauteur <input id="customH" type="number" min="64" max="4096" step="2" value="1080"></label><span>px</span><button class="btn small" id="applySize">Appliquer</button></div>
 <div class="screen" id="screen"><canvas id="previewCanvas" width="1280" height="720" aria-label="Aperçu du montage vidéo"></canvas></div>
-<div class="scrubber"><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div>
+<div class="scrubber"><div id="energyView" aria-hidden="true" hidden><canvas></canvas><canvas></canvas></div><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div>
 <div class="transport" role="group" aria-label="Lecture de l’aperçu">
   <div class="transport-buttons">
     <button id="prev" class="iconbtn" aria-label="Morceau précédent" title="Morceau précédent"><i data-i="prev"></i></button>
@@ -573,7 +573,9 @@
 </div></details>
 </div>
 </div>
-<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold" id="compositionList"><summary><span class="fold-title">Galerie des modèles</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><div class="model-display"><h3>Éléments visibles</h3>
+<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><button id="prevLayout" type="button" aria-label="Modèle précédent">‹</button><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label><button id="nextLayout" type="button" aria-label="Modèle suivant">›</button></div>
+<div class="layout-samples" role="group" aria-label="Modèles voisins"><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button></div>
+<details class="fold" id="compositionList"><summary><span class="fold-title">Galerie des modèles</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><div class="model-display"><h3>Éléments visibles</h3>
   <div class="model-items">
     <label class="switch-label"><input id="showTemplateTitle" type="checkbox" checked><span class="switch"></span>Titre du morceau</label>
     <label class="switch-label"><input id="showTemplateArtist" type="checkbox" checked><span class="switch"></span>Artiste</label>
@@ -937,5 +939,5 @@
 <script src="./publish.js?v=8dee09fd4404"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=e8e595ffd248"></script>
+<script src="./studio.js?v=ed2379bb0c3e"></script>
 </body></html>
