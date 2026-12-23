@@ -6,7 +6,8 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="./studio.css?v=d488f19e7695">
+<link rel="preload" href="./studio.js?v=4b57eefee4cb" as="script">
+<link rel="stylesheet" href="./studio.css?v=aebb8833f776">
 </head>
 <body>
 <header class="topbar"><div class="topinner">
@@ -262,6 +263,12 @@
 </div></details>
 <details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p>
 <button type="button" class="btn small" id="cueReview" aria-pressed="false" aria-controls="cueList" title="Isoler les lignes sans durée, les chevauchements et les passages rapides au tempo d’origine" hidden>Vérifier les lignes</button>
+<div id="cuePages" role="group" aria-label="Pages des repères" hidden>
+  <button type="button" class="btn small" id="cuePrevious" aria-controls="cueList" aria-label="Page de repères précédente" title="Page précédente">‹</button>
+  <span id="cuePageStatus" role="status" aria-atomic="true"></span>
+  <button type="button" class="btn small" id="cueNext" aria-controls="cueList" aria-label="Page de repères suivante" title="Page suivante">›</button>
+  <button type="button" class="btn small" id="cueHere" aria-controls="cueList" title="Afficher la ligne à la position de lecture">Au curseur</button>
+</div>
 <div id="cueList" class="cue-list"></div></details>
 <details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
 <div class="fold-body">
@@ -473,5 +480,5 @@
 
 
 
-<script src="./studio.js?v=ebed4c63ab39"></script>
+<script src="./studio.js?v=4b57eefee4cb"></script>
 </body></html>

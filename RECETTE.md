@@ -1,5 +1,31 @@
 # Recette du studio
 
+## Fluidité et chargement du 23 décembre 2026
+
+**339 tests distincts réussis, aucun échec ni test ignoré.** La suite étendue a exécuté 333 tests. Les 6 contrôles de chargement, de sauvegarde et de médiathèque ont été exécutés séparément sur le même code. Les cinq MP4 de comparaison sont identiques octet pour octet à ceux de la version précédente. L’export de dix minutes reste sans dérive mesurée sur les 600 marqueurs. Les 2 000 simulations du site et de la page autonome ont de nouveau validé 53 084 plans et 5 148 pics calés.
+
+Comparaison avec la version `9de2edc`. Les valeurs ci-dessous comptent des octets et des opérations dans des scénarios reproductibles. Le temps de chargement réel dépend du réseau, du navigateur, de l’appareil et des médias.
+
+| Parcours | Résultat |
+|---|---|
+| Première ouverture | Les trois fichiers initiaux HTML, CSS et JS passent de 1 508 124 à 1 173 466 octets. Avec les fichiers compressés séparément en gzip niveau 9, le total passe de 656 576 à 505 581 octets, soit 23 % de moins. |
+| Démonstrations | Les deux chansons et l’extrait parlé sont identiques aux originaux. Chargement à la demande sur le site, données intégrées dans le HTML autonome. Les 59 éléments du manifeste hors connexion ont été vérifiés. |
+| Lecture | Sur les lecteurs simulés, 60 sauts rapides avec un lecteur en attente passent de 61 lecteurs retenus à 6. Une rafale de 50 réglages passe de 52 rendus à un seul dans le scénario de test. |
+| Analyse | Sur les 10 entrées vidéo de la démo décodées par FFmpeg avec positions de lecture simulées, deux analyses successives passent de 580 à 290 recherches de position et de 660 à 300 lectures de pixels. Les scènes et les pics détectés restent identiques. |
+| Paroles | Sur 240 images d’une phrase de huit mots, les mesures des préfixes passent de 1 920 à 8. Sur une piste bilingue de 2 000 repères, le nombre de lectures de texte passe de 1 200 000 à 2 240. |
+| Navigation | Sur 100 titres, 50 changements de sélection sans reconstruction des lignes. Sur 2 000 repères, 40 champs à la fois avec navigation par page et retour à la ligne du curseur. |
+| Enregistrement | Une seule écriture du journal pour 120 changements en 480 ms suivis d’une fermeture. Neuf fragments de média relus à l’identique après trois lectures du fichier source. |
+
+Les nouveaux tests ciblés s’exécutent depuis la racine du dépôt.
+
+```sh
+python3 tools/build.py
+node --check studio.js
+node --test tools/*27.test.cjs
+```
+
+Le navigateur peut interrompre une page sans prévenir. Les réglages sont regroupés pendant la saisie et le journal est écrit dès que la page devient masquée. Pour un projet volumineux, attendre **Enregistré sur cet appareil** avant de fermer l’onglet et conserver une copie `.hime`.
+
 ## Montage automatique, signatures et aperçu du 23 décembre 2026
 
 **314 tests réussis, aucun échec ni test ignoré.** La suite complète inclut la bibliothèque de styles et le recalage manuel des mots dans les lignes estimées. Les simulations de montage sont rejouées séparément sur les deux versions du studio.

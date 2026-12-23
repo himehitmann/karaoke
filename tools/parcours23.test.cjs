@@ -43,7 +43,8 @@ function app(extra,body){
   const selected=()=>project.tracks.find(t=>t.id===project.selected)||project.tracks[0];
   const base={$,el,project,files,dirtyBlobs,selected,notify:m=>notes.push(m),dirty:noop,previewFrame:noop,updateUI:noop,
     rebuildTimeline:noop,queueProjectLyrics:noop,refreshLyrics:noop,cancelSync:noop,queueLyricSync:noop,
-    drawMediaList:noop,drawSequence:noop,document:{createElement:el},Option:class extends Element{
+    drawMediaList:noop,drawSequence:noop,document:{createElement:el,
+      getElementById:id=>id==='demoSounds'?{textContent:fs.readFileSync(path.join(__dirname,'..','exemples','sons-demo.json'),'utf8')}:null},Option:class extends Element{
       constructor(label,value){super('option','',label);this.value=value}
     },fetch:async()=>{throw Error('Network disabled for this test')},...extra};
   const api=Function(...Object.keys(base),'"use strict";\n'+part('const clamp =','const tick =')+'\n'+body)(...Object.values(base));
@@ -132,7 +133,7 @@ function importApp(probe=async()=>({ready:true,duration:3})){
   const engine=app({readMedia:async(f,k)=>k==='audio'?12:true,himeProbeClip:probe,
     himePanel(){},stopPlay(){},himeRefresh(){},himeScan(){},dropMotion(){},releaseUnusedMedia(){},himeRemember(){}},
   [lyrics,'let importing=false,exporting=false,himePending=false,himeClipImport=null;const himeControl=$;',
-    line('const DEMO_AUDIO='),part('function makeWavDemo(', '// Store portable'),
+    part('function makeWavDemo(', '// Store portable'),part('function unpackBytes(', 'function discardParts('),
     line('const tick ='),part('const audioPattern =','function readMedia('),
     part('let importChain =','let dragged ='),part('function bindDrops(','const decodeContexts'),
     part('bindDrops("audioDrop",','document.addEventListener("dragover"'),

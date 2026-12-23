@@ -22,16 +22,16 @@ function link(text){
   assert.equal(candidates.length,1,text);return new URL(candidates[0][1],base)
 }
 async function boot(url,{saved=false,unavailable=false}={}){
-  const req=[],imports=[],notes=[],document={body:{dataset:{}}};
+  const req=[],imports=[],notes=[],document={body:{dataset:{}},getElementById:()=>null};
   const source={tracks:[],images:[],settings:{},savedAt:saved?1:0};
   const state=app([
-    part('const himeExample =','function blankProject('),line('const DEMO_AUDIO='),line('const DEMO_SPEECH='),line('const magic ='),
+    part('const himeExample =','function blankProject('),line('const magic ='),
     part('function makeWavDemo(', '// Store portable'),part('function unpackBytes(', 'function discardParts('),
     part('async function readProject(', '// Positions use playlist time'),
     'let loading,position,project=source,files=new Map();const dirtyBlobs=new Set();',
     part('async function initialise()','// Identification is optional.'),
     'return {initialise,storageSuffix,read:()=>({files,project,dirtyBlobs})}'
-  ],{source,location:url,document,loadStored:noop,studioFonts:noop,
+  ],{source,location:url,document,loadStored:noop,studioFonts:noop,importing:false,
     // Settings migrations and browser decoding are exercised in the dedicated suites.
     normalize:v=>v,rebuildTimeline:noop,lineup:{parts:[],duration:0},clamp:v=>v,updateUI:noop,
     storageLabel:m=>notes.push(m),notify:m=>notes.push(m),dirty:noop,queueProjectLyrics:noop,
@@ -39,6 +39,7 @@ async function boot(url,{saved=false,unavailable=false}={}){
     fetch:async(relative,options)=>{
       const u=new URL(relative,url);req.push({u,options});
       if(unavailable)return {ok:false};
+      if(u.href===base+'exemples/sons-demo.json')return new Response(fs.readFileSync(path.join(root,'exemples','sons-demo.json')));
       assert.equal(u.href,base+'exemples/Les-heures-bleues.hime');
       return new Response(fs.readFileSync(path.join(root,'exemples','Les-heures-bleues.hime')))
     }
@@ -73,7 +74,9 @@ test('a3 et a21 · chaque lien ouvre le vrai projet avec les trois sons et quatr
 });
 test('a20 · l’exemple paroles et voix prépare localement deux MP3 avec TXT et LRC et respecte les sauvegardes',async()=>{
   const url=link('Paroles et voix'),state=await boot(url);
-  assert.equal(state.suffix,'-essai');assert.equal(state.req.length,0);assert.equal(state.imports.length,1);
+  assert.equal(state.suffix,'-essai');assert.equal(state.req.length,1);assert.equal(state.imports.length,1);
+  assert.equal(state.req[0].u.href,base+'exemples/sons-demo.json');
+  assert.equal(state.req[0].options.credentials,'omit');
   const {items,kind}=state.imports[0];
   assert.equal(kind,'audio');assert.deepEqual(items.map(f=>path.extname(f.name)),['.mp3','.txt','.mp3','.lrc']);
   for(const i of [0,2]){
@@ -81,7 +84,10 @@ test('a20 · l’exemple paroles et voix prépare localement deux MP3 avec TXT e
     assert.equal(path.parse(items[i].name).name,path.parse(items[i+1].name).name)
   }
   assert.match(await items[3].text(),/^\[\d+:\d+\.\d+\]/);
-  assert.equal((await boot(url,{saved:true})).imports.length,0);
+  const saved=await boot(url,{saved:true});
+  assert.equal(saved.imports.length+saved.req.length,0);
+  const failed=await boot(url,{unavailable:true});
+  assert.equal(failed.imports.length,0);assert.match(failed.notes[0],/Exemple indisponible/);
   const normal=await boot(new URL(base));assert.equal(normal.suffix,'');assert.equal(normal.req.length+normal.imports.length,0)
 });
 test('a16 · le lien ne transmet aucune donnée et le timbre grave fonctionne en local',()=>{
