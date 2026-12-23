@@ -49,10 +49,10 @@ function draw(track,t,mode,opt={},w=400,h=240){
 const sample=(text,translation='Night follows day')=>({
   duration:4,cues:[{text,t:0,e:4}],translation:{source:[text],lines:[translation]}
 });
-test('Quinze animations · la traduction reste unique, visible et liée au vers courant',()=>{
+test('Dix-huit animations · la traduction reste unique, visible et liée au vers courant',()=>{
   const lyric='Une pluie de lumière',tr=sample(lyric);
-  const sheet=createCanvas(1200,1200),c=sheet.getContext('2d');
-  assert.equal(modes.length,15);
+  const sheet=createCanvas(1200,240*Math.ceil(modes.length/3)),c=sheet.getContext('2d');
+  assert.equal(modes.length,18);
   for(const [j,mode] of modes.entries()){
     const {cv,words}=draw(tr,1.9,mode);
     const lines=words.filter(r=>r.text==='Night follows day');

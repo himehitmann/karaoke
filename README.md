@@ -27,8 +27,17 @@ Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable,
 
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
+## Améliorer l’image et animer les bandes
+Dans **Image → Netteté et agrandissement**, les nouveaux projets démarrent en **Auto**. Le studio adapte le traitement des images, GIF et vidéos à leur définition, à leur grain et à l’agrandissement demandé. Une source déjà nette peut rester intacte.
+
+Pour régler toi-même le rendu, essaie **Douceur** pour atténuer le bruit, **Relief** pour préciser les détails ou **Anime** pour renforcer les contours. Ajuste **Intensité** et compare avec **Avant**. La comparaison change seulement l’aperçu. L’export conserve le traitement choisi. Tout se fait sur ton appareil, sans IA générative. Les détails absents de la source ne peuvent pas être récupérés et une intensité excessive peut accentuer les traces de compression.
+
+Dans **Apparence → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Règle l’épaisseur au repos et l’intensité du mouvement séparément. À zéro, le mouvement s’arrête.
+
 ## Réutiliser une signature et un style
-Dans **Apparence → Signature**, active la signature puis choisis du texte, un logo ou les deux. Règle la police, la couleur, le rendu, l’emplacement, la taille et l’opacité. Choisis **Aucune** pour une signature fixe, ou essaie **Flottement**, **Respiration** ou **Sur les basses**. **Enregistrer comme modèle** conserve aussi le logo. Dans un autre projet, choisis le modèle et clique sur **Appliquer**.
+Dans l’onglet **Signature**, active la signature puis choisis du texte, un logo ou les deux. Règle la police, la couleur, le rendu, l’emplacement, la taille et l’opacité. Choisis **Aucune** pour une signature fixe, ou essaie **Flottement**, **Respiration** ou **Sur les basses**. **Enregistrer comme modèle** conserve aussi le logo. Dans un autre projet, choisis le modèle et clique sur **Appliquer**.
+
+Les paroles et la signature proposent cinq nouvelles polices locales, **Manrope**, **Bebas Neue**, **Bodoni Moda**, **Caveat** et **Barlow Condensed**. Tu peux choisir une police différente dans chaque onglet.
 
 Dans **Styles → Mes styles**, enregistre l’apparence de la playlist et la cadence du morceau sélectionné. Le rappel s’applique à tous les titres et laisse les médias, les paroles et la signature en place. Tu peux revenir en arrière avec **Annuler le style**. Les deux bibliothèques de modèles restent dans ce navigateur sur cet appareil. La sauvegarde du projet conserve les réglages appliqués.
 
@@ -52,11 +61,16 @@ Dans **Paroles → Ajuster les repères**, le filtre des lignes à vérifier sig
 
 ## Choisir une animation
 
-Dans **Paroles**, ouvre la carte **Animation des paroles**. Les 18 vignettes montrent les effets sur un court texte sans changer la vidéo. Active **Mon texte** pour les comparer sur la phrase en cours. Les intervalles entre les mots sont ramenés à la durée de la vignette. **Pause** fige la galerie. Un clic applique le choix à la playlist. Pour fermer sans modifier le projet, appuie sur Échap.
+Dans **Paroles → Animation des paroles**, la galerie de 21 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+
+Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes passées rétrécissent au-dessus de la phrase chantée. Le mouvement suit aussi les mots quand une phrase occupe plusieurs lignes. **Capsule** déplace un fond coloré sous le mot chanté, **Prisme** dessine un contour irisé et **Volet** révèle le texte verticalement.
+
 **Négatif** inverse les couleurs à l’intérieur des lettres et souligne le mot en cours. **Encre** fait apparaître des capitales avec un trait dessiné. Pour surligner progressivement le chant, choisis **Défilement**, **Fondu** ou **Direct**, puis active **Surlignage karaoké**. Les animations plein écran gèrent leur propre mise en avant.
 Les repères internes LRC et VTT peuvent placer une syllabe au milieu d’un mot. Sans repères fournis, vérifie le calage à l’écoute dans **Ajuster les repères**. Les corrections restent possibles à la main.
 
 ## Recaler une phrase à l’oreille
+Le calage automatique suit mieux les entrées rapides et ajuste la fin du surlignage quand le chant s’interrompt. Pour en profiter sur un ancien projet, garde une copie de tes corrections, désactive **Calage léger** puis choisis **Paroles → Ajuster les repères → Relancer le calage automatique**. Vérifie à l’écoute les notes tenues et les reprises après un silence.
+
 Dans **Paroles → Ajuster les repères**, le départ d’une ligne accepte trois décimales en secondes. Avec **Annuler la dernière modification des paroles**, tu peux revenir sur plusieurs corrections du même morceau. Après une annulation, le marquage reprend à la ligne concernée. Le bouton **Ici** confirme aussi un mot estimé quand son départ est déjà juste.
 
 L’historique des repères dure le temps de la session et conserve jusqu’à 32 corrections par titre, dans la limite de 512 lignes sauvegardées. Une action plus large conserve une seule annulation. Saisir ou remplacer le texte ouvre un nouvel historique.
@@ -64,13 +78,15 @@ L’historique des repères dure le temps de la session et conserve jusqu’à 3
 Dans **Paroles → Caler un mot**, choisis une ligne et clique sur le mot à déplacer. Le lecteur se positionne à son départ. **Écouter en boucle** rejoue uniquement la phrase. Le trait doré indique ce que tu entends, le fond violet désigne le mot à corriger. Décale-le avec **−50 ms** et **+50 ms**, saisis le temps du morceau en secondes ou utilise **Ici** pendant la lecture. La correction est limitée par les repères voisins. Pour déplacer toute la phrase, utilise **Ajuster les repères**.
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
-## Comparer les 16 styles verticaux
-Chaque vidéo montre huit styles en 32 secondes.
+## Comparer les 22 styles verticaux
+Dans **Styles**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
+
+Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
 - [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4)
 - [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4)
 
-Pour un vinyle, choisis **Playlist → Apparence → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Dans **Miniature**, enregistre l’image de ton choix en PNG.
+Pour un vinyle, choisis **Playlist → Apparence → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Image → Cadrage du morceau**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×) et le curseur de 0,70× à 1,50× modifient localement la vitesse et la hauteur du son. Les repères restent en temps d’origine. La vidéo, les paroles, les chapitres et le SRT suivent la vitesse choisie.
 ## Essayer une autre voix
 Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).

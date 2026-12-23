@@ -1,5 +1,18 @@
 # Recette du studio
 
+## Paroles, bandes cinéma et image du 23 décembre 2026
+
+Après reconstruction, lance `node --test tools/*29.test.cjs`. Complète les contrôles automatiques par ces essais dans le navigateur, en paysage et en portrait.
+
+| Action | Résultat attendu |
+|---|---|
+| Ouvrir **Paroles → Animation des paroles** pendant la lecture. | La galerie intégrée laisse l’aperçu visible. Les 21 animations sont accessibles. Dans **Styles**, les 22 modèles comprennent les six nouveautés de Cascade à Alizé. |
+| Essayer **Défilement** avec une phrase longue, une reprise rapide et un silence. | Les lignes à venir montent, les anciennes rétrécissent au-dessus du chant. Le passage à la ligne suit les mots. Le surlignage s’arrête pendant le silence. |
+| Sur une copie d’un ancien projet, relancer le calage automatique et écouter les passages rapides puis les notes tenues. | Les entrées et les fins de surlignage suivent le chant. Contrôler à l’oreille les passages couverts par la musique. |
+| Passer de **Droites** à **Ondulées** sous **Apparence → Bandes cinéma**, puis réduire l’intensité à zéro. | En **Auto · coupes et musique**, le mouvement accompagne les coupes et les accents. À zéro, les bandes restent fixes. |
+| Créer un projet avec une petite image, un GIF et une vidéo compressée. Comparer **Auto**, **Douceur**, **Relief** et **Anime** dans **Image**. | **Auto** est actif à la création. Le bouton **Avant** permet de comparer avec l’original sans modifier l’export. Vérifier les contours et le grain sur la vidéo exportée. |
+| Changer de police dans **Paroles** puis dans **Signature** et ouvrir **Projet → Créer une miniature**. | Les cinq nouvelles polices locales sont disponibles indépendamment. La miniature peut être enregistrée en PNG. |
+
 ## Cadence de l’aperçu et montage du 23 décembre 2026
 
 Comparaison avec `3251ce3`. Les mesures de temps sont locales sous Node. Les tests de cadence utilisent une horloge et des lecteurs simulés. Ils vérifient le nombre de dessins demandés et les horodatages. La fluidité sur un téléphone dépend aussi du décodage vidéo et de l’écran.

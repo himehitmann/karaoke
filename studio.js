@@ -117,8 +117,9 @@ const defaults = {
   textSize: 100,
   lyricsOn: true,
   cutFx:"none",grade:"raw",cutPower:75,calmCuts:false,filmTitles:true,
+  lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
   lyricMotion: "scroll", fxAccent: "", fxInk: "", fxSize: 100, fxPlace: "center",
-  barsOn: false, barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
+  barsOn: false, barsWave: false, barsSync: "auto", barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
   karaokeOn: false,
   motion: true,
   particleKind: "none",
@@ -158,7 +159,7 @@ const practiceMode=["chant","atelier","reprise"].includes(himeExample);
 const storageSuffix=practiceMode?"-practice-"+himeExample:clipExample?"-clip-1":studioDemo?"-essai":"";
 
 function blankProject() {
-  return {v: 2, title: "Ma playlist", tracks: [], images: [], selected: null, settings: {...defaults}}
+  return {v: 2, title: "Ma playlist", tracks: [], images: [], selected: null, settings: {...defaults,enhanceMode:"auto"}}
 }
 let project = blankProject(), files = new Map(), urls = new Map(), imageCache = new Map(), lineup = {parts: [], duration: 0};
 let wordView=null,wordLoop=null;
@@ -726,16 +727,23 @@ function normalize(p) {
   s.customH = clamp(Math.round(finite(s.customH, 1080) / 2) * 2, 64, 4096);
   s.textSize = clamp(finite(s.textSize, 100), 65, 150);
   cleanSignature(s);
+  if (!["auto","serif","sans","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.lyricFace)) s.lyricFace="auto";
+  if (!["off","auto","clean","anime","detail"].includes(s.enhanceMode)) s.enhanceMode="off";
+  s.enhanceAmount=clamp(finite(s.enhanceAmount,70),0,100);
   s.glowPower = clamp(finite(s.glowPower,defaults.glowPower),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
   himeStyleDefaults(s);
-  if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
+  if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
   for (const key of ["fxAccent","fxInk"]) if (!/^#[0-9a-f]{6}$/i.test(s[key] || "")) s[key] = "";
   if (!/^#[0-9a-f]{6}$/i.test(s.barsColor || "")) s.barsColor = "#000000";
   if (!["center","low","high"].includes(s.fxPlace)) s.fxPlace = "center";
   if (!["tb","lr","all"].includes(s.barsSides)) s.barsSides = "tb";
   s.fxSize = clamp(finite(s.fxSize,100),50,170); s.barsSize = clamp(finite(s.barsSize,8),0,30); s.barsBeat = clamp(finite(s.barsBeat,50),0,100);
   s.barsOn = !!s.barsOn;
+  s.barsWave = s.barsWave===true;
+  // Projects with existing cinema bars retain their original bass response.
+  if(s.barsOn && p.settings?.barsSync==null)s.barsSync="bass";
+  if(!["auto","strong","bass"].includes(s.barsSync))s.barsSync="auto";
   if (!["sleeve","fade","cut"].includes(s.transition)) s.transition = defaults.transition;
   if (!themes[s.theme]) s.theme = "lavender";
   if (!["wide", "tall", "square", "portrait", "custom"].includes(s.format)) s.format = "wide";
@@ -774,7 +782,7 @@ function cleanSignature(s) {
   if (!["text","image","both"].includes(s.signKind)) s.signKind = "text";
   if (!["tl","tr","bl","br","free","center","disc"].includes(s.signPos)) s.signPos = "br";
   if (!["plain","glass","glow"].includes(s.signStyle)) s.signStyle = "plain";
-  if (!["italic","serif","sans","bold","mono"].includes(s.signFont)) s.signFont = "italic";
+  if (!["italic","serif","sans","bold","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.signFont)) s.signFont = "italic";
   if (!["still","float","breathe","beat"].includes(s.signMotion)) s.signMotion = "still";
   if (typeof s.signColor !== "string" || !/^#[0-9a-f]{6}$/i.test(s.signColor)) s.signColor = "#ffffff";
   s.signSize = clamp(finite(s.signSize,100),50,200);
@@ -1314,7 +1322,7 @@ function filmGrain(ctx,w,h,seconds,amount) {
   ctx.translate(-ox,-oy);ctx.fillRect(ox,oy,w,h);ctx.restore();
 }
 // One colour filter shared by every layout: it tints each picture (cover, background, disc) the same way.
-let paintTint=null;
+let paintTint=null,mediaPass=null,compareSource=false;
 // Where this frame's disc was drawn, in canvas pixels, so a signature can sit on it.
 let discSpot=null;
 function mixHex(a,b,w) {
@@ -1505,7 +1513,9 @@ function motionFrame(track, local) {
     const list = e.frames;
     let lo = 0, hi = list.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (list[mid].t <= want) lo = mid; else hi = mid - 1 }
-    return list[lo].bitmap
+    const frame=list[lo].bitmap;
+    if(typeof HimeEnhance!=="undefined")HimeEnhance.animation(frame,e);
+    return frame
   }
   const v = e.video;
   if (!(exporting && motionExact)) {
@@ -1624,7 +1634,7 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   const img=live ? liveBlur(live,s.backBlur) : deformImage(blurredPhoto(bg,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
   ctx.save();
   ctx.translate(sx,sy);
-  himeCutDraw(ctx,w,h,track,t,s,()=>coverDraw(ctx,img,-margin,-margin,w+2*margin,h+2*margin,frame,drift ? .5+.10*Math.sin(clock/19):.5,drift ? .5+.065*Math.sin(clock/23):.5,zoom*himeZoom(track,t,s)));
+  himeCutDraw(ctx,w,h,track,t,s,()=>coverDraw(ctx,img,-margin,-margin,w+2*margin,h+2*margin,frame,drift ? .5+.10*Math.sin(clock/19):.5,drift ? .5+.065*Math.sin(clock/23):.5,zoom*himeZoom(track,t,s),live||bg));
   ctx.restore();
 }
 
@@ -1842,7 +1852,7 @@ var drawMusicTemplate = (() => {
       const win = lyricWindow(track, t, s), text = clean(win?.current?.text);
       if (!text || t >= win.until || win.view < win.current.t) return null;
       const still = s.lyricMotion === "still";
-      return {text, index: win.i, start: win.current.t, end: win.end,
+      return {text, index: win.i, start: win.current.t, end: win.end, win,
         alpha: still ? 1 : win.progress * win.exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - win.progress : 0};
     }
     const cue = cues[i], text = clean(cue?.text);
@@ -2301,20 +2311,24 @@ var drawMusicTemplate = (() => {
 
   function activeText(c, d, area, kind) {
     const cue = d.lyric;
-    if (!cue || cue.alpha <= 0 || area.h <= 0) return;
+    const scroll=cue?.win && d.s.lyricMotion==="scroll";
+    if (!cue || (!scroll && cue.alpha <= 0) || area.h <= 0) return;
     const book = kind === "book", p = d.palette, u = d.u;
     const size = u * (book ? .048 : .042) * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
     const indent = book ? u * .023 : u * .027, barH = Math.min(area.h * .6, size * 1.4);
-    c.save(); c.globalAlpha *= cue.alpha;
+    c.save(); if(!scroll)c.globalAlpha *= cue.alpha;
     if (book) {
       c.fillStyle = mix(p.sheet, p.accent, .30) + "b8";
       c.fillRect(area.x, area.y, area.w, area.h);
     }
     const mid = area.y + area.h / 2;
     line(c, area.x + u * .003, mid - barH / 2, area.x + u * .003, mid + barH / 2, p.mark, u * .004);
-    write(c, cue.text, box(area.x + indent, area.y, area.w - indent * 1.2, area.h),
+    const field=box(area.x + indent, area.y, area.w - indent * 1.2, area.h);
+    if(scroll)drawLyricScroll(c,d.track,d.t,d.s,cue.win,field,{size,family:d.family,
+      style:d.type==="serif"?"italic 400":"500",left:true,ink:p.ink,sung:p.lightInk?p.accent:p.mark});
+    else write(c, cue.text, field,
       {size, min: size * .63, lines: book || d.tall ? 4 : 3, leading: 1.18, family: d.family,
-        style: d.type === "serif" ? "italic 400" : "400", color: p.ink, centerY: true, offsetY: cue.shift * size * .32,
+        style: d.type === "serif" ? "italic 400" : "400", ...studioFace(d.s.lyricFace), color: p.ink, centerY: true, offsetY: cue.shift * size * .32,
         karaoke: lyricKaraoke(d, cue, p.lightInk ? p.accent : p.mark)});
     c.restore();
   }
@@ -2674,8 +2688,14 @@ var drawMusicTemplate = (() => {
   }
 
   function streamLyrics(c, d, area, tint, family, big) {
-    const cue = d.lyric, next = upcomingText(d), u = d.u;
+    const cue = d.lyric, u = d.u;
     const size = big * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
+    if(d.s.lyricMotion==="scroll"){
+      if(cue?.win)drawLyricScroll(c,d.track,d.t,d.s,cue.win,area,{size,family,style:"700",left:true,
+        ink:d.ui.ink,sung:hex(d.s.templateAccent)||d.palette.accent});
+      return u
+    }
+    const next=upcomingText(d);
     const custom = hex(d.s.templateBack) || hex(d.s.templateInk);
     const dim = custom ? mix(d.ui.ink, d.ui.top || tint, .58) : mix(tint, "#000000", .55);
     let used = 0;
@@ -2683,14 +2703,14 @@ var drawMusicTemplate = (() => {
       c.save(); c.globalAlpha *= cue.alpha;
       const karaoke = lyricKaraoke(d, cue, d.ui.ink);
       used = write(c, cue.text, box(area.x, area.y + cue.shift * size * .3, area.w, area.h * (next ? .68 : 1)),
-        {size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", color: karaoke ? dim : d.ui.ink,
+        {size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", ...studioFace(d.s.lyricFace), color: karaoke ? dim : d.ui.ink,
           glow: karaoke ? null : alpha(d.ui.ink, .25), karaoke});
       c.restore();
     }
     if (next) {
       const gap = used ? size * .3 : 0;
       write(c, next, box(area.x, area.y + used + gap, area.w, area.h - used - gap),
-        {size: size * (used ? .82 : 1), min: size * .5, lines: used ? 2 : 3, leading: 1.14, family, style: "700", color: alpha(dim, .9)});
+        {size: size * (used ? .82 : 1), min: size * .5, lines: used ? 2 : 3, leading: 1.14, family, style: "700", ...studioFace(d.s.lyricFace), color: alpha(dim, .9)});
     }
     return u;
   }
@@ -2717,7 +2737,7 @@ var drawMusicTemplate = (() => {
     if (backdrop && typeof coverDraw === "function") {
       // A chosen background shows through the player's colour, as much as the veil allows.
       c.fillStyle = bottom; c.fillRect(0, 0, w, h);
-      coverDraw(c, backdrop, 0, 0, w, h, d.backFrame, .5, .5, 1);
+      coverDraw(c, backdrop, 0, 0, w, h, d.backFrame, .5, .5, 1, d.back);
       c.save(); c.globalAlpha = clampTo(.35 + number(d.s.backVeil, 30) / 100 * .6, .3, .96);
       c.fillStyle = sky; c.fillRect(0, 0, w, h); c.restore();
     } else { c.fillStyle = sky; c.fillRect(0, 0, w, h) }
@@ -2771,7 +2791,7 @@ var drawMusicTemplate = (() => {
     const image = softBack(d) || d.cover;
     c.save();
     c.globalAlpha = chosen ? .42 : crystal ? .6 : .78;
-    if (image && typeof coverDraw === "function") coverDraw(c, image, 0, 0, w, h, d.backFrame, .5, .5, 1);
+    if (image && typeof coverDraw === "function") coverDraw(c, image, 0, 0, w, h, d.backFrame, .5, .5, 1, d.back);
     else { c.globalAlpha = .34; artwork(c, d, box(w * .2, 0, w * .8, h)); }
     c.restore();
     const [r, g, b] = rgbOf(base), wash = a => `rgba(${r},${g},${b},${chosen ? Math.max(a, .38) : a})`;
@@ -2837,23 +2857,28 @@ var drawMusicTemplate = (() => {
 
   function airyLyrics(c, d, area, ink, sung) {
     const halo = luminance(ink) > .5 ? "#00000099" : "#ffffffcc";
-    const cue = d.lyric, next = upcomingText(d), u = d.u;
+    const cue = d.lyric, u = d.u;
     const size = u * .056 * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
     const style = d.type === "serif" ? "italic 400" : d.type === "sans" ? "500" : "400";
+    if(d.s.lyricMotion==="scroll"){
+      if(cue?.win)drawLyricScroll(c,d.track,d.t,d.s,cue.win,area,{size,family:d.family,style,ink,sung,halo});
+      return
+    }
+    const next=upcomingText(d);
     let used = 0;
     if (cue && cue.alpha > 0) {
-      const run = typeset(c, cue.text, box(0, 0, area.w, area.h * .7), {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style});
+      const run = typeset(c, cue.text, box(0, 0, area.w, area.h * .7), {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, ...studioFace(d.s.lyricFace)});
       const y = area.y + (area.h * .62 - run.height) / 2;
       c.save(); c.globalAlpha *= cue.alpha;
       used = write(c, cue.text, box(area.x, y + cue.shift * size * .3, area.w, area.h * .7),
-        {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, align: "center", color: ink, glow: halo,
+        {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: ink, glow: halo,
           karaoke: lyricKaraoke(d, cue, sung)});
       c.restore();
       if (next) write(c, next, box(area.x, y + used + size * .35, area.w, size * 1.2),
-        {size: size * .62, min: size * .4, lines: 1, family: d.family, style, align: "center", color: alpha(ink, .42), glow: halo});
+        {size: size * .62, min: size * .4, lines: 1, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: alpha(ink, .42), glow: halo});
     } else if (next) {
       write(c, next, box(area.x, area.y + area.h * .25, area.w, size * 1.3),
-        {size: size * .7, min: size * .45, lines: 1, family: d.family, style, align: "center", color: alpha(ink, .4), glow: halo});
+        {size: size * .7, min: size * .45, lines: 1, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: alpha(ink, .4), glow: halo});
     }
   }
 
@@ -2981,14 +3006,25 @@ function imagePlacement(iw, ih, w, h, frame, zoom=1) {
   return {width, height, travelX:Math.max(w,Math.abs(w-width))/2, travelY:Math.max(h,Math.abs(h-height))/2}
 }
 
-function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1) {
+function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1, backSource=null) {
   if (!canDraw(img)) return;
   const p = imagePlacement(img.naturalWidth || img.videoWidth || img.width, img.naturalHeight || img.videoHeight || img.height, w, h, frame, zoom);
   c.save();
   c.beginPath(); c.rect(x,y,w,h); c.clip();
   const dx=x+(w-p.width)*pan+p.travelX*frame.x/100, dy=y+(h-p.height)*tilt+p.travelY*frame.y/100;
   c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";
-  c.drawImage(img, dx, dy, p.width,p.height);
+  // Keep the crop in original image coordinates, even for an upscaled surface.
+  let surface=img;
+  const source=backSource||img;
+  if(typeof mediaPass!=="undefined" && mediaPass && source!==defaultArt){
+    const pass=mediaPass,soft=backSource && pass.s.backBlur>0;
+    // Do not sharpen intentionally blurred backgrounds or measure their reduced scratch surface.
+    if(pass.report && (!pass.label || (backSource?"back":"cover")===pass.target)){
+      pass.label=(backSource?"Fond · ":"Pochette · ")+HimeEnhance.describe(source,soft?null:pass.s,pass.long)+(soft?" · Flou conservé":"")
+    }
+    if(pass.apply && !soft)surface=HimeEnhance.enhance(img,pass.s,pass.long,pass.live,pass.workLong,pass.realtime)
+  }
+  c.drawImage(surface,dx,dy,p.width,p.height);
   if(paintTint) colorFilter(c,Math.max(x,dx),Math.max(y,dy),Math.min(x+w,dx+p.width)-Math.max(x,dx),Math.min(y+h,dy+p.height)-Math.max(y,dy));
   c.restore()
 }
@@ -3043,6 +3079,21 @@ function drawDiscTitle(c, title, cx, cy, radius) {
   c.restore()
 }
 const lineCache = new Map();
+// Use the same family and weight for line wrapping, karaoke and final painting.
+const studioFaces=Object.freeze({
+  manrope:{family:'"Manrope", "DM Sans", sans-serif',style:"700"},
+  bebas:{family:'"Bebas Neue", "DM Sans", sans-serif',style:"400"},
+  bodoni:{family:'"Bodoni Moda", Georgia, serif',style:"italic 700"},
+  caveat:{family:'"Caveat", cursive',style:"700"},
+  barlow:{family:'"Barlow Condensed", "DM Sans", sans-serif',style:"italic 700"},
+  sans:{family:'"DM Sans", sans-serif',style:"700"},
+  serif:{family:'"Instrument Serif", Georgia, serif',style:"400"},
+  mono:{family:'"IBM Plex Mono", monospace',style:"400"}
+});
+function studioFace(key){
+  return Object.hasOwn(studioFaces,key)?studioFaces[key]:null
+}
+function faceAt(face,size){return face.style+" "+size+"px "+face.family}
 
 function wrapped(c, str, width, maxLines) {
   const key = c.font + "|" + width + "|" + maxLines + "|" + str;
@@ -3122,16 +3173,29 @@ function lyricWindow(track, t, settings) {
   const current = cues[i];
   if (!current) return null;
   const before = cues[i-1], after = cues[i+1], duration = finite(track.duration, Infinity);
-  const end = Math.min(current.e ?? duration, after?.t ?? duration);
-  const until = direct ? Math.min(duration,end) : Math.min(duration, Math.max(end, Math.min(end + lyricTail, (after?.t ?? Infinity) - lyricLead)));
+  const automatic=track.cueMode!=="manual" && (track.cueKind==="aligned" || track.cueKind==="recognized" ||
+    track.cueKind==="transcribed" || track.cueKind==="estimated" || track.cueKind==="uncertain");
+  // An older automatic line may have a measured final word but no line end.
+  // Never run the whole line across an instrumental or shorten a supplied end.
+  const release=index=>{
+    const word=track.wordCues?.[index]?.at(-1);
+    return automatic && word && !word.estimated && word.e>word.t && word.t>=cues[index].t ? word.e : undefined
+  };
+  const end = Math.min(current.e ?? release(i) ?? duration, after?.t ?? duration);
+  // Keep the full connecting animation between neighbouring phrases. Before
+  // a real rest, a fast automatic line clears promptly once the voice stops.
+  const tail=automatic && (after?.t??duration)-end>lyricLead+lyricTail+.06 ?
+    clamp((end-current.t)*.16,.11,.21) : lyricTail;
+  const until = direct ? Math.min(duration,end) : Math.min(duration, Math.max(end, Math.min(end + tail, (after?.t ?? Infinity) - lyricLead)));
   const seconds = Math.max(.001, until - current.t + lyricLead);
   const lead=direct || (before && !before.text)?0:Math.min(lyricLead,Math.max(0,current.t-sungEnd(i-1)));
   const enter = Math.min(lead,seconds*.44);
-  const previousVisible = !!before?.text && (before.e == null || before.e + lyricTail >= current.t - lyricLead - .06);
+  const previousVisible = !!before?.text && (before.e ?? release(i-1) ?? Infinity) + lyricTail >= current.t - lyricLead - .06;
   const nextVisible = !!after?.text && until >= after.t - lyricLead - .06;
+  const finish=sungEnd(i);
   return {i, current, before, after, end, until, view, seconds, enter, previousVisible, nextVisible,
     progress: enter>0?smoothStep((t-current.t+lead)/enter):1,
-    exit: direct || sungEnd(i)>t ? 1 : smoothStep((until - t) / Math.min(.22, seconds * .3))}
+    exit: direct || finish>t ? 1 : smoothStep((until - t) / Math.min(.22, seconds * .3,Math.max(.001,until-finish)))}
 }
 
 // Karaoke wipe: how far the sung colour has travelled through one wrapped row, in pixels.
@@ -3243,26 +3307,128 @@ function karaokeColor(s) {
   return tint ? mixHex(base, tint.color, Math.min(1, tint.k*1.3)) : base
 }
 
+// Wrap each phrase at the active size only once. The same row can then
+// move from the waiting list through the focus to the history without
+// changing its line breaks. Store glyph offsets, never editable timestamps.
+const scrollOffsets=new WeakMap();
+function scrollLineStarts(rows,words){
+  const cached=scrollOffsets.get(rows);
+  if(cached?.words===words)return cached.starts;
+  const cursor={n:0,part:0};
+  const starts=rows.map(row=>{
+    const start={...cursor};
+    karaokeReach(null,row,words,cursor,Infinity);
+    return start
+  });
+  scrollOffsets.set(rows,{words,starts});
+  return starts
+}
+function drawLyricScroll(c,tr,t,s,win,area,opt){
+  if(!win?.current?.text || t>=win.until || !(area.w>0 && area.h>0))return;
+  const {i,current,end}=win,cues=tr.cues;
+  const chosen=studioFace(s.lyricFace);
+  if(chosen)opt={...opt,...chosen};
+  const px=Math.min(opt.size,area.h/3.38),pitch=px*1.16;
+  const count=area.h>=px*5.4?2:1,cy=area.y+area.h/2;
+  const x=area.x+(opt.left?0:area.w/2);
+  c.save();
+  c.font=(opt.style||"500")+" "+px+"px "+opt.family;
+  c.textBaseline="middle";c.textAlign=opt.left?"left":"center";
+  if(opt.halo){c.shadowColor=opt.halo;c.shadowBlur=px*.15}
+  if(opt.outline){c.strokeStyle="#181321b0";c.lineWidth=px*.094;c.lineJoin="round"}
+  const rowsAt=k=>wrapped(c,cues[k].text,area.w*.975,Infinity);
+  const rows=rowsAt(i);
+  if(!rows.length){c.restore();return}
+  const words=karaokeTimes(tr,i,current.t,end);
+  const starts=rows.length>1?scrollLineStarts(rows,words):[{n:0,part:0}];
+  function startAt(j){
+    if(j===0)return current.t;
+    if(j===rows.length)return win.after?.t??end;
+    const {n,part}=starts[j],w=words[n];
+    if(!w)return current.t+(end-current.t)*j/rows.length;
+    return w.t+(part?(w.e-w.t)*part/Math.max(1,sungTokens(w.text||"").join("").length):0)
+  }
+  let r=0,limit=rows.length;
+  while(r+1<limit){
+    const mid=(r+limit)>>>1;
+    if(startAt(mid)<=t)r=mid;else limit=mid
+  }
+  // Silence and explicit empty lines are hard boundaries. Do not fetch
+  // context from beyond a rest or let it linger during an instrumental.
+  const linked=k=>!!cues[k]?.text && !!cues[k+1]?.text &&
+    (cues[k].e==null || cues[k+1].t-cues[k].e<=lyricLead+lyricTail);
+  const past=win.previousVisible && linked(i-1),future=win.nextVisible && linked(i);
+  const enter=past?1:win.progress,exit=future?1:win.exit;
+  const leading=startAt(r),trailing=startAt(r+1);
+  // A short line gets its own (shorter) transition. Use the same point on
+  // the curve at the exact boundary, even when a wipe lasts to the last frame.
+  const slide=(boundary,duration)=>smoothStep(.64+.36*(t-boundary)/Math.max(.001,duration));
+  const before=r>0 || past,after=r+1<rows.length || future;
+  const pace=s.calmCuts?.21:.15;
+  let phase=0;
+  if(before && t<leading){
+    const span=i?(leading-win.before.t)/Math.max(1,rowsAt(i-1).length):.5;
+    phase=slide(leading,Math.min(pace,span*.26))-1
+  }else{
+    const span=Math.max(.001,trailing-leading);
+    if(before && t-leading<Math.min(pace,span*.42))phase=slide(leading,Math.min(pace,span*.42))-1;
+    else if(after)phase=slide(trailing,Math.min(pace,span*.26))
+  }
+  const visible=[],range=count+1;
+  for(let j=Math.max(0,r-range);j<=Math.min(rows.length-1,r+range);j++){
+    visible.push({text:rows[j],offset:j-r,active:r===j})
+  }
+  // At most the two neighbouring rows and one arriving row on either side.
+  for(const dir of [-1,1]){
+    if(!(dir<0?past:future))continue;
+    let offset=dir<0?r+1:rows.length-r;
+    for(let k=i+dir;offset<=range && linked(dir<0?k:k-1);k+=dir){
+      const near=rowsAt(k);
+      for(let j=0;j<near.length && offset<=range;j++,offset++)
+        visible.push({text:near[dir<0?near.length-1-j:j],offset:dir*offset})
+    }
+  }
+  for(const row of visible){
+    const dist=row.offset-phase,a=Math.abs(dist),old=dist<0;
+    const near=old?.51:.71,far=old?.39:.53;
+    const scale=a<=1?1+(near-1)*a:near+(far-near)*Math.min(1,a-1);
+    const opacity=a<=1?1-a*(old?.60:.40):(old?.40:.60)*(1-.5*Math.min(1,a-1));
+    const edge=smoothStep((count+.46-a)/.46);
+    if(!(edge*opacity*enter*exit>0))continue;
+    c.save();c.globalAlpha*=opacity*edge*enter*exit;
+    c.translate(x,cy+pitch*dist);c.scale(scale,scale);
+    if(opt.outline)c.strokeText(row.text,0,0);
+    c.fillStyle=opt.ink;c.fillText(row.text,0,0);
+    if(row.active && s.karaokeOn){
+      const reach=karaokeReach(c,row.text,words,{...starts[r]},t);
+      if(reach>0)karaokePaint(c,row.text,0,0,px,reach,opt.sung)
+    }
+    c.restore()
+  }
+  c.restore()
+}
+
 function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
-  const cues = track.cues, win = lyricWindow(track, t, s);
+  const win = lyricWindow(track, t, s);
   if (!win || !win.current.text || bottom-top < 12) return;
-  const {i, current, before, after, end, until} = win;
+  const {i, current, end, until} = win;
   if (t >= until) return;
-  const seconds = win.seconds, size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/1.2);
+  const size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/1.2);
   const motion = s.lyricMotion;
-  const previousVisible = win.previousVisible;
-  const nextVisible = win.nextVisible;
-  const progress = win.progress;
-  const intro = previousVisible && motion === "scroll" ? 1 : progress;
-  const outro = nextVisible && motion === "scroll" ? 1 : win.exit;
+  const lyricInk = /^#[0-9a-f]{6}$/i.test(s.templateInk) ? s.templateInk : "#fff8fc";
+  if(motion==="scroll"){
+    const area={x:left?x:x-maxWidth/2,y:top,w:maxWidth,h:bottom-top};
+    return drawLyricScroll(c,track,t,s,win,area,{size,family,left,style:s.font==="serif"?"italic 400":"500",
+      ink:lyricInk,sung:karaokeColor(s)})
+  }
   const maxLines = Math.max(1,Math.min(4,Math.floor((bottom-top)/(size*1.17))));
-  const font = (s.font === "serif" ? "italic " : "") + size + "px " + family;
+  const chosen=studioFace(s.lyricFace);
+  const font=chosen?faceAt(chosen,size):(s.font==="serif"?"italic ":"")+size+"px "+family;
   c.save();
   c.font = font;
   if(!s.karaokeOn){
     c.beginPath(); c.rect(left ? x-4 : x-maxWidth/2-4,top-2,maxWidth+8,bottom-top+2); c.clip()
   }
-  const lyricInk = /^#[0-9a-f]{6}$/i.test(s.templateInk) ? s.templateInk : "#fff8fc";
   c.fillStyle = lyricInk;
   const rows = cue => cue?.text ? wrapped(c,cue.text,maxWidth,maxLines) : [];
   const paint = (lines, y, scale, opacity, cueNumber = -1) => {
@@ -3281,50 +3447,29 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
     c.restore()
   };
   const active = rows(current);
-  if (motion === "scroll") {
-    const gap=size*.28, small=.74, lineHeight=size*1.17, contextHeight=lineHeight*small;
-    function arrangement(index) {
-      const currentCue=cues[index], past=cues[index-1], future=cues[index+1], out=new Map();
-      const main=rows(currentCue), mainHeight=main.length*lineHeight;
-      const room=bottom-top-mainHeight, both=room>=2*(contextHeight+gap);
-      const showPast=both || (!future && room>=contextHeight+gap);
-      const showFuture=both || (!!future && room>=contextHeight+gap);
-      const activeY=top+(showPast ? contextHeight+gap : 0);
-      if (showPast && past?.text) {
-        out.set(index-1,{lines:wrapped(c,past.text,maxWidth/small,1),y:top,scale:small,alpha:.40})
-      }
-      out.set(index,{lines:main,y:activeY,scale:1,alpha:1});
-      if (showFuture && future?.text) {
-        out.set(index+1,{lines:wrapped(c,future.text,maxWidth/small,1),y:activeY+mainHeight+gap,scale:small,alpha:.48})
-      }
-      return out
-    }
-    const now=arrangement(i), old=previousVisible && progress<1 ? arrangement(i-1) : new Map();
-    const u=old.size ? progress : 1, opacity=intro*outro;
-    for (const n of new Set([...old.keys(),...now.keys()])) {
-      const a=old.get(n), b=now.get(n);
-      if (!a) { paint(b.lines,b.y,b.scale,b.alpha*u*opacity,n); continue }
-      if (!b) { paint(a.lines,a.y,a.scale,a.alpha*(1-u)*opacity,n); continue }
-      const y=a.y+(b.y-a.y)*u, scale=a.scale+(b.scale-a.scale)*u, alpha=(a.alpha+(b.alpha-a.alpha)*u)*opacity;
-      if (a.lines.join("\n")===b.lines.join("\n")) paint(b.lines,y,scale,alpha,n);
-      else {
-        // A wrapped line and its one-line abbreviation never occupy the same
-        // pixels simultaneously. The old version leaves before the new one.
-        if(u<.5)paint(a.lines,a.y,a.scale,a.alpha*(1-smoothStep(2*u))*opacity,n);
-        else paint(b.lines,b.y,b.scale,b.alpha*smoothStep(2*u-1)*opacity,n)
-      }
-    }
-  } else {
-    paint(active,top,1,motion === "still" ? 1 : intro*outro,i)
-  }
+  paint(active,top,1,motion==="still"?1:win.progress*win.exit,i)
   c.restore()
 }
 
 const templateLayouts=["sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
-  const before=paintTint;paintTint=tintFrom(s);
+  const before=paintTint,previousPass=mediaPass;paintTint=tintFrom(s);
+  mediaPass=null;
   try {
+    if(!placeholder && typeof HimeEnhance!=="undefined"){
+      const live=!exporting,report=live && track.id===project.selected && !$("panel-framing").hidden;
+      const apply=s.enhanceMode && s.enhanceMode!=="off" && s.enhanceAmount>0 && !(live && compareSource);
+      if(apply || report){
+        const workLong=Math.max(canvas.width,canvas.height),long=live?Math.max(...dimensions(s)):workLong;
+        mediaPass={s,long,live,workLong,apply,realtime:live||!motionExact,
+          report:report?$("enhanceReport"):null,target:report?$("frameTarget").value:null}
+      }
+    }
     drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal);
+    if(mediaPass?.report){
+      const label=mediaPass.label||"Ajoute une image ou une vidéo.";
+      if(mediaPass.report.textContent!==label)mediaPass.report.textContent=label
+    }
     // Film grain goes over the whole picture, templates included.
     if (s.backGrain > 0) {
       const k = Math.min(canvas.width, canvas.height) / 720;
@@ -3332,7 +3477,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
       filmGrain(ctx, canvas.width / k, canvas.height / k, t, s.backGrain);
       ctx.restore();
     }
-  } finally { paintTint=before }
+  } finally { paintTint=before;mediaPass=previousPass }
 }
 function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   const scale = Math.min(canvas.width, canvas.height) / 720, w = canvas.width / scale, h = canvas.height / scale, wide = w / h > 1.3, vertical = h > w * 1.1;
@@ -3431,7 +3576,7 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
 }
 // ---- Edit-style lyric animations: full-frame kinetic type over any layout ----
 // Each mode reads the line's word timings, so words land exactly when they are sung.
-const lyricFxModes = ["kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink"];
+const lyricFxModes = ["kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter"];
 const fxStopWords = new Set(("a an the and or but of to in on at for with is are was be been am i im you he she it its we they me my your our their his her this that " +
   "so oh ah ooh yeah na la le les l un une des de du d et ou mais a à au aux en dans sur pour par avec est es suis je j tu il elle on nous vous ils elles " +
   "me m te t se s ma ta sa mon ton son mes tes ses ce c cet cette qui que qu quoi ne n pas plus y el los las lo una no").split(" "));
@@ -3507,9 +3652,10 @@ function fxState(track, t) {
 }
 const fxEase = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3;
 const fxBack = p => { if (p <= 0) return 0; if (p >= 1) return 1; const k = 1.9; return 1 + (k + 1) * (p - 1) ** 3 + k * (p - 1) ** 2 };
-const fxHeavy = px => "900 " + px + "px \"DM Sans\", Arial, sans-serif";
-const fxBold = px => "700 " + px + "px \"DM Sans\", Arial, sans-serif";
-const fxSerif = px => "italic 400 " + px + "px \"Instrument Serif\", Georgia, serif";
+let fxFace=null;
+const fxHeavy = px => fxFace?faceAt(fxFace,px):"900 " + px + "px \"DM Sans\", Arial, sans-serif";
+const fxBold = px => fxFace?faceAt(fxFace,px):"700 " + px + "px \"DM Sans\", Arial, sans-serif";
+const fxSerif = px => fxFace?faceAt(fxFace,px):"italic 400 " + px + "px \"Instrument Serif\", Georgia, serif";
 const fxUpper = text => fxCjk.test(text) ? text : text.toLocaleUpperCase();
 function fxFit(c, text, font, maxW, maxPx) {
   c.font = font(100);
@@ -3538,6 +3684,47 @@ function fxRows(c, words, font, maxW, gap, upper) {
   return rows
 }
 
+// One moving mask for the whole line keeps the type stable. Inside it,
+// use the contrasting ink even when the pill is between two words.
+function fxCapsuleRow(c,row,t,px,alpha,ink,key,contrast,calm){
+  c.save();
+  c.font=fxBold(px);c.fillStyle=ink;c.shadowColor="#150d1cdd";c.shadowBlur=px*.15;
+  for(const item of row.items){
+    c.globalAlpha=alpha*(t<item.word.t?.74:1);
+    c.fillText(item.text,item.x,0)
+  }
+  const index=row.items.findIndex(({word})=>t>=word.t && t<word.e);
+  if(index>=0){
+    const now=row.items[index],before=row.items[index-1],sung=now.word;
+    const ease=calm?1:fxEase((t-sung.t)/Math.min(.125,(sung.e-sung.t)*.45));
+    const from=before && sung.t-before.word.e<.12?before:now;
+    const x=from.x+(now.x-from.x)*ease,width=from.w+(now.w-from.w)*ease;
+    const sy=calm?1:1-.12*(1-ease);
+    c.globalAlpha=alpha;c.fillStyle=key;c.shadowBlur=px*.17;c.shadowColor=key+"60";
+    c.beginPath();c.roundRect(x-px*.19,-px*.573*sy,width+px*.38,px*1.12*sy,px*.56);c.fill();
+    c.clip();c.shadowBlur=0;c.fillStyle=contrast;
+    for(const item of row.items)if(item.x+item.w>=x-px*.19 && item.x<=x+width+px*.19)c.fillText(item.text,item.x,0)
+  }
+  c.restore()
+}
+
+// Iridescent, hollow capitals fill at the vocal attack and then return
+// to an outline. No animation clock survives a seek or a paused export.
+function fxPrismWord(c,text,word,t,width,px,alpha,ink,key,calm){
+  const on=t>=word.t && t<word.e;
+  c.globalAlpha=alpha*(on?1:t<word.t?.72:.58);
+  c.lineWidth=px*.087;c.strokeStyle="#0a091a9f";c.strokeText(text,0,0);
+  c.lineWidth=px*.031;c.strokeStyle=on?key:ink;c.strokeText(text,0,0);
+  if(!on)return;
+  const p=calm?.5:clamp((t-word.t)/(word.e-word.t),0,1);
+  const x=(width+px*1.6)*p;
+  const shine=c.createLinearGradient(x-px*1.6,-px*.5,x,px*.5);
+  shine.addColorStop(0,key);shine.addColorStop(.24,"#a4eaff");
+  shine.addColorStop(.48,ink);shine.addColorStop(.78,"#eeadff");shine.addColorStop(1,key);
+  c.fillStyle=shine;c.shadowColor=key+"a8";c.shadowBlur=px*.21;
+  c.fillText(text,0,0)
+}
+
 // Time pagination by sung words, never by the length of the entire track.
 function fxPhrase(c,w,h,u,fx,s,col,track){
   const {words,t,i}=fx,mode=s.lyricMotion;
@@ -3546,9 +3733,10 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
   const cx=w*.06+boxW/2,top=.10*h,lower=top+boxH;
   const marker=mode==="marker",verse=mode==="verse",echo=mode==="echo",comic=mode==="comic";
   const ribbon=mode==="label",typewriter=mode==="type";
-  const font=verse?fxSerif:marker||typewriter?fxBold:fxHeavy;
-  const px=Math.min(u*(verse?.073:echo?.099:.078),boxH*.185,boxW*.17);
-  const rows=fxRows(c,words,font(px),boxW*.91,px*(marker?.40:.29),echo||comic||ribbon);
+  const capsule=mode==="capsule",prism=mode==="prism",shutter=mode==="shutter";
+  const font=verse||shutter?fxSerif:marker||typewriter||capsule?fxBold:fxHeavy;
+  const px=Math.min(u*(verse?.073:echo?.099:prism?.096:shutter?.102:.078),boxH*.185,boxW*.17);
+  const rows=fxRows(c,words,font(px),boxW*.91,px*(capsule?.49:marker?.40:.29),echo||comic||ribbon||prism);
   const active=Math.max(0,words.findLastIndex(word=>word.t<=t));
   const page=2*Math.floor(rows.findIndex(row=>row.items.some(it=>it.word===words[active]))/2);
   const lines=rows.slice(page,page+2),lead=px*1.36;
@@ -3593,6 +3781,9 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
   }
   for(const [j,row] of lines.entries()){
     c.save();c.translate(cx,y+lead*j);const k=Math.min(1,boxW*.91/Math.max(1,row.width));c.scale(k,k);
+    if(capsule){
+      fxCapsuleRow(c,row,t,px,alpha,ink,key,contrast,s.calmCuts);c.restore();continue
+    }
     if(comic && !s.calmCuts)c.rotate((j%2?1:-1)*.025);
     if(ribbon){
       c.globalAlpha=alpha;
@@ -3607,7 +3798,28 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
       const accent=word.key && t>=word.t;
       const p=fxEase((t-word.t)/.16),lift=s.calmCuts?0:1-p;
       const release=on?fxEase((word.e-t)/.08):0;
-      c.save();c.translate(x,on?-px*lift*.115*release:0);
+      c.save();c.translate(x,on && !shutter?-px*lift*.115*release:0);
+      if(prism){
+        fxPrismWord(c,text,word,t,ww,px,alpha,ink,key,s.calmCuts);c.restore();continue
+      }
+      if(shutter){
+        // A narrow rising or falling mask reveals the next word. An
+        // unaccented ghost gives a cue to the singer before its onset.
+        const reveal=s.calmCuts?1:fxEase((t-word.t+.08)/Math.min(.15,(word.e-word.t)*.65+.08));
+        const sign=j%2?-1:1;
+        c.beginPath();c.rect(-px*.20,-px*.58,ww+px*.40,px*1.18);c.clip();
+        c.shadowBlur=px*.11;c.shadowColor="#110a12ef";
+        if(reveal<1){
+          c.fillStyle=ink;c.globalAlpha=alpha*.27*(1-reveal);c.fillText(text,0,0)
+        }
+        c.fillStyle=on?key:ink;c.globalAlpha=alpha*(on?1:t>=word.t?.76:.27);
+        if(reveal>0)c.fillText(text,0,sign*px*1.25*(1-reveal));
+        if(on){
+          const progress=s.calmCuts?1:clamp((t-word.t)/(word.e-word.t),0,1);
+          c.fillRect(0,px*.485,ww*progress,px*.034)
+        }
+        c.restore();continue
+      }
       if(ribbon){
         c.globalAlpha=alpha*(word.t<=t?1:.72);
         c.fillStyle=j%2?contrast:accent?key:ink;
@@ -3761,6 +3973,7 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0) {
   c.textBaseline = "middle"; c.textAlign = "left"; c.lineJoin = "round";
   if ("letterSpacing" in c) c.letterSpacing = "0px";
   const col = fxColors(s), u = Math.min(w, h) * clamp(finite(s.fxSize, 100), 50, 170) / 100;
+  const prevFace=fxFace;fxFace=studioFace(s.lyricFace);
   try {
     const mode = s.lyricMotion;
     if (mode === "kinetic" || mode === "negative") fxEditorial(c,w,h,u,fx,s,col,track);
@@ -3770,7 +3983,7 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0) {
     else if (mode === "glitch") fxGlitch(c, w, h, u, fx, s, col, beat);
     else if (mode === "ink") fxInkCaps(c,w,h,u,fx,s,col,beat,track);
     else fxPhrase(c,w,h,u,fx,s,col,track);
-  } finally { c.restore() }
+  } finally { fxFace=prevFace;c.restore() }
 }
 
 // A single typeset phrase, fixed for the duration of a page. An accent
@@ -3842,7 +4055,7 @@ let fxPlane = null;
 const fxNeonLines = new Map();
 let fxNeonPixels=0;
 function fxNeonLine(text, size, W, lineH, color, glow) {
-  const key = [text, size.toFixed(1), W, lineH, color, glow].join("|");
+  const key = [text, fxSerif(size), W, lineH, color, glow].join("|");
   let cv = fxNeonLines.get(key);
   if (cv) return cv;
   cv = document.createElement("canvas"); cv.width = W; cv.height = Math.ceil(lineH * 2.1);
@@ -4055,17 +4268,101 @@ function beatEnvelope(track, t) {
   for (let k = 0; k < 10; k++) env = Math.max(env, bassAt(track, t - k * .035) * Math.exp(-k * .035 / .2));
   return env
 }
-function drawBeatBars(c, canvas, track, t, s) {
-  if (!s.barsOn) return;
-  const w = canvas.width, h = canvas.height, base = clamp(finite(s.barsSize, 8), 0, 30) / 100;
-  const amp = clamp(finite(s.barsBeat, 50), 0, 100) / 100, env = track ? beatEnvelope(track, t) : 0;
-  const color = /^#[0-9a-f]{6}$/i.test(s.barsColor || "") ? s.barsColor : "#000000";
-  const k = base + amp * .09 * smoothStep(env);
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = color;
-  const sides = s.barsSides || "tb";
-  if (sides === "tb" || sides === "all") { const b = Math.round(h * k * .5); c.fillRect(0, 0, w, b); c.fillRect(0, h - b, w, b) }
-  if (sides === "lr" || sides === "all") { const b = Math.round(w * k * .5 * (sides === "all" ? h / w : 1)); c.fillRect(0, 0, b, h); c.fillRect(w - b, 0, b, h) }
-  c.restore();
+// Look ahead by a few frames so the crest, not the beginning of the motion,
+// lands on the cut. Use absolute song time for reversible, frame-exact seeks.
+function cinemaPulse(map,cuts,t) {
+  const beats=map?.beats||[],period=map?.bpm>0?60/map.bpm:.5;
+  const release=clamp(period*.58,.16,.34);
+  let peak=0;
+  function hit(at,weight,major=false) {
+    const age=t-at,span=major?release*1.5:release;
+    if(age<-.075 || age>span)return;
+    const level=age<0?smoothStep(1+age/.075):1-smoothStep(age/span);
+    // A cut on an accent is a single pulse. Never sum adjacent events.
+    peak=Math.max(peak,weight*level)
+  }
+  for(let i=himeLower(beats,t-.52);i<beats.length && beats[i].t<=t+.075;i++){
+    const b=beats[i];
+    if(!b.strong && !b.drop)continue;
+    const restart=i>0 && b.t-beats[i-1].t>Math.max(1.3,period*2.6);
+    const energy=clamp(finite(b.energy,.5),0,1),strength=clamp(finite(b.strength,1),0,1);
+    if(b.drop || restart)hit(b.t,1,true);
+    else hit(b.t,(.36+.36*energy)*strength)
+  }
+  // The cut containing the start of the window may be long and have a
+  // synchronised movement peak inside it. Inspect that cut as well.
+  if(cuts?.length)for(let i=Math.max(0,himeLower(cuts,t-.52)-1);i<cuts.length && cuts[i].t<=t+.075;i++){
+    const cut=cuts[i];
+    if(cut.t>0){
+      const major=cut.drop || cut.reason==="reprise";
+      const weight=major?1:cut.reason==="accent"?.88:cut.reason==="paroles"?.72:.46;
+      hit(cut.t,major?weight:weight*clamp(cut.duration/.36,.45,1),major)
+    }
+    if(Number.isFinite(cut.syncAt))hit(cut.syncAt,.76)
+  }
+  return peak
+}
+function cinemaEnergy(track,t,sync){
+  if(!track)return 0;
+  if(sync==="bass")return smoothStep(beatEnvelope(track,t));
+  const entry=rhythmFor(track),map=himeGrid(track,entry?.map);
+  const cuts=sync!=="strong" && himeHasEdit(track)?himePlan(track):null;
+  const level=cinemaPulse(map,cuts,t);
+  // If the beat tracker found no clear transients, follow the measured
+  // low frequencies instead of inventing a metronome for a quiet passage.
+  return !map?.beats?.length && entry?.curve && sync!=="strong" ?
+    Math.max(level,.62*smoothStep(beatEnvelope(track,t))) : level
+}
+function cinemaWave(c,length,depth,motion,phase){
+  // Two travelling waves on a shallow stationary curve. Cubic tangents
+  // keep both UHD and preview edges smooth with a fixed amount of work.
+  const n=12,step=length/n,turn=Math.PI*2;
+  c.beginPath();c.moveTo(0,0);
+  let last=0,slope=0;
+  for(let i=0;i<=n;i++){
+    const u=i/n*turn,a=u*1.5+.32,b=u*1.5-phase,d=u*2.5+phase*.6;
+    const y=depth*(1+.14*Math.sin(a)+motion*(.24*Math.sin(b)+.10*Math.sin(d)));
+    const dy=depth*turn/(3*n)*(.21*Math.cos(a)+motion*(.36*Math.cos(b)+.25*Math.cos(d)));
+    if(i===0)c.lineTo(0,y);
+    else c.bezierCurveTo((i-2/3)*step,last+slope,(i-1/3)*step,y-dy,i*step,y);
+    last=y;slope=dy
+  }
+  c.lineTo(length,0);c.closePath();c.fill()
+}
+function drawBeatBars(c,canvas,track,t,s,transition) {
+  if(!s.barsOn)return;
+  const w=canvas.width,h=canvas.height,base=clamp(finite(s.barsSize,8),0,30)/100;
+  const amp=clamp(finite(s.barsBeat,50),0,100)/100;
+  const sync=s.barsSync||"bass";
+  let energy=amp?cinemaEnergy(track,t,sync):0;
+  if(amp && transition?.prev && sync!=="bass"){
+    const outgoing=transition.prev;
+    const previous=cinemaEnergy(outgoing.track,t+transition.now.start-outgoing.start,sync);
+    energy=previous+(energy-previous)*smoothStep(transition.blend)
+  }
+  const motion=amp*energy*(s.calmCuts?.28:1),k=(base+motion*.09)*.5;
+  if(!(k>0))return;
+  c.save();c.setTransform(1,0,0,1,0,0);
+  c.fillStyle=/^#[0-9a-f]{6}$/i.test(s.barsColor||"")?s.barsColor:"#000000";
+  const sides=s.barsSides||"tb",all=sides==="all";
+  const short=sync==="bass" && !s.barsWave?h:Math.min(w,h);
+  const phase=s.calmCuts?0:(t+(transition?.now?.start||0))*7;
+  function pair(vertical){
+    const length=vertical?h:w,across=vertical?w:h;
+    const depth=(all?short:across)*k;
+    if(vertical)c.setTransform(0,1,1,0,0,0);
+    if(!s.barsWave){
+      const b=Math.round(depth);
+      c.fillRect(0,0,length,b);c.fillRect(0,across-b,length,b);
+      return
+    }
+    cinemaWave(c,length,depth,motion,phase);
+    c.translate(length,across);c.scale(-1,-1);
+    cinemaWave(c,length,depth,motion,phase)
+  }
+  if(sides==="tb" || all)pair(false);
+  if(sides==="lr" || all)pair(true);
+  c.restore()
 }
 
 const blendCanvas = document.createElement("canvas");
@@ -4113,7 +4410,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   if (fx && a) drawLyricFx(c, canvas, a.now.track, local, s, beatEnvelope(a.now.track, local));
   const beat = s.particleBeat && a && s.particleKind !== "none" ? bassAt(a.now.track, local) : 0;
   drawParticles(c, canvas, t, s, beat);
-  if (s.barsOn) drawBeatBars(c, canvas, a?.now.track, local, s);
+  if (s.barsOn) drawBeatBars(c, canvas, a?.now.track, local, s, a);
   if (s.signOn && !(s.signPos === "disc" && discSpot?.signed)) {
     const signature = s.signPos === "disc" && !discSpot ? {...s,signPos:"br"} : s;
     // Keep continuous motion across track changes. The bass curve uses track time.
@@ -4124,6 +4421,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
 // The same embedded face is used to measure, paint and bevel the signature.
 function signatureFont(face, size) {
   switch (face) {
+    case "manrope":case "bebas":case "bodoni":case "caveat":case "barlow": return faceAt(studioFace(face),size);
     case "sans": return '500 ' + size + 'px "DM Sans", sans-serif';
     case "bold": return '900 ' + size + 'px "DM Sans", sans-serif';
     case "mono": return '400 ' + size + 'px "IBM Plex Mono", monospace';
@@ -4504,18 +4802,36 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
     const win=lyricWindow(tr,t,s),cue=win?.current;
     if(cue?.text && t<win.until) {
       const px=unit*.047*s.textSize/100;
-      c.font="600 "+px+"px "+family;
-      const {lines,x,base,words,skip,part,translationY,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
-      c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
-      if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
-      if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68);
-      lines.forEach((v,i)=>{c.strokeText(v,x,base+i*px*1.18);c.fillText(v,x,base+i*px*1.18);});
-      if(s.karaokeOn){
-        const cursor={n:skip,part},sung=karaokeColor(s);
-        lines.forEach((v,i)=>{
-          const reach=karaokeReach(c,v,words,cursor,t);if(reach<=0)return;
-          karaokePaint(c,v,x,base+i*px*1.18,px,reach,sung)
-        })
+      if(s.lyricMotion==="scroll"){
+        const {bottom,right}=himeBounds(s,h>w*1.1),limit=h*(1-bottom/100);
+        const width=w*(.94-right/100),head=h*(s.filmTitles===false?.10:.27);
+        const extra=tr.translation?.lines?.length?px*.92:0;
+        const height=Math.min(px*5.55,limit-head-extra);
+        const ideal=s.capPlace==="high"?head:s.capPlace==="middle"?(h-height-extra)/2:limit-height-extra;
+        const y=clamp(ideal,head,limit-height-extra);
+        c.save();c.beginPath();c.rect(w*.06,head,width,limit-head);c.clip();
+        drawLyricScroll(c,tr,t,s,win,{x:w*.06,y,w:width,h:height},
+          {size:px,family,style:"600",ink,sung:karaokeColor(s),outline:true});
+        if(extra){
+          c.globalAlpha*=win.progress*win.exit;
+          himeTranslationDraw(c,tr,win.i,s,w*.06+width/2,y+height+extra*.48,width*.97,px*.62)
+        }
+        c.restore()
+      }else{
+        const chosen=studioFace(s.lyricFace);
+        c.font=chosen?faceAt(chosen,px):"600 "+px+"px "+family;
+        const {lines,x,base,words,skip,part,translationY,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
+        c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
+        if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
+        if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68);
+        lines.forEach((v,i)=>{c.strokeText(v,x,base+i*px*1.18);c.fillText(v,x,base+i*px*1.18);});
+        if(s.karaokeOn){
+          const cursor={n:skip,part},sung=karaokeColor(s);
+          lines.forEach((v,i)=>{
+            const reach=karaokeReach(c,v,words,cursor,t);if(reach<=0)return;
+            karaokePaint(c,v,x,base+i*px*1.18,px,reach,sung)
+          })
+        }
       }
     }
   }
@@ -5938,7 +6254,7 @@ let speechWorker, speechIdle, speechWorkerURL, speechCooldown=0;
 function speechRecognizer() {
   if (!speechWorker) {
     const inline=$("speechWorker");
-    if (!speechWorkerURL) speechWorkerURL=inline ? URL.createObjectURL(new Blob([inline.textContent],{type:"text/javascript"})) : new URL("./speech-worker.js?v=9",document.baseURI).href;
+    if (!speechWorkerURL) speechWorkerURL=inline ? URL.createObjectURL(new Blob([inline.textContent],{type:"text/javascript"})) : new URL("./speech-worker.js?v=10",document.baseURI).href;
     speechWorker=new Worker(speechWorkerURL,{type:"module"})
   }
   return speechWorker
@@ -6084,6 +6400,7 @@ function statusFor(track) {
 
 function refreshLyrics() {
   const tr = selected();
+  if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("sourcechange"));
   $("lightSync").checked=project.lightSync===true;
   $("lyricSelection").textContent = tr ? "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title : "Sélectionne un morceau dans la médiathèque.";
   $("lyricControls").hidden = !tr;
@@ -6687,6 +7004,54 @@ function sungVowelGroups(rms,first,last,tokens,on){
   })
 }
 
+// A sung passage can contain several connected words. Match only a nearby
+// word boundary to a clear breath, leaving all other syllables alone. The
+// monotonic scan visits each word at most once, even on very long lines.
+function fitWordBreaths(row,parts,dt,stop){
+  if(!(row?.length>1) || parts.length<2)return row;
+  let k=1,updated=row;
+  for(let j=1;j<parts.length && k<row.length;j++){
+    const release=parts[j-1].end*dt,attack=parts[j].start*dt;
+    if(attack-release<.13 || attack>stop-.05)continue;
+    while(k<row.length && row[k].t<attack-.24)k++;
+    if(k===row.length)break;
+    const left=updated[k-1],right=row[k];
+    if(right.t>attack+.24 || release<left.t+.055 || attack>right.e-.055 ||
+        left.manual || right.manual || left.syllables || right.syllables)continue;
+    // Two plausible boundaries near this attack make the assignment
+    // ambiguous. Keep the more precise word-level evidence in that case.
+    if(row[k+1]?.t<=attack+Math.abs(right.t-attack)+.025)continue;
+    const start=Math.abs(right.t-attack)>.035 ? attack : right.t;
+    const end=Math.min(start,left.e>release+.075?release+.025:left.e);
+    if(end===left.e && start===right.t)continue;
+    if(updated===row)updated=row.slice();
+    updated[k-1]={...left,e:end};
+    updated[k]={...right,t:start,...(Math.abs(start-right.t)>.12?{estimated:true}:{})};
+    k++
+  }
+  return updated
+}
+
+// Without a word-level match, split the estimate only where a substantial
+// rest separates groups and their voiced durations support an unambiguous
+// whole-word split. Never turn this timing estimate into a recognition.
+function estimateBreathGroups(tokens,parts,dt,stop){
+  if(parts.length<2 || parts.length>=tokens.length || tokens.length>48)return null;
+  const total=parts.reduce((sum,p)=>sum+p.end-p.start,0),words=[];
+  if(total*dt<tokens.length*.09)return null;
+  let voiced=0;
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i],start=p.start*dt,end=Math.min(stop,p.end*dt+.025);
+    if(i && (p.start-parts[i-1].end)*dt<.25)return null;
+    voiced+=p.end-p.start;
+    const split=voiced*tokens.length/total,n=Math.round(split),first=words.length;
+    if(n<=first || Math.abs(n-split)>.22 || end-start<(n-first)*.08)return null;
+    const step=(end-start)/(n-first);
+    for(let k=first;k<n;k++)words.push({text:tokens[k],t:start+(k-first)*step,e:start+(k-first+1)*step,estimated:true})
+  }
+  return words
+}
+
 // Anchor pauses and sustained final notes to the isolated voice, not to the
 // instrumental mix. Activity may refine a time but cannot prove a word.
 function fitSungPhrases(tr,vocal,guide=null){
@@ -6698,7 +7063,11 @@ function fitSungPhrases(tr,vocal,guide=null){
     for(let i=hop*f,to=i+hop;i<to;i++)sq+=vocal[i]**2;
     rms[f]=Math.sqrt(sq/hop)
   }
-  const sorted=rms.slice().sort(),peak=sorted[Math.floor(.985*n)],floor=sorted[Math.floor(.10*n)];
+  // Sparse tracks can have over 98.5% silence. Require a sustained signal
+  // of at least 70 ms in that case so a single click cannot seed a phrase.
+  const sorted=rms.slice().sort(),floor=sorted[Math.floor(.10*n)];
+  let peak=sorted[Math.floor(.985*n)];
+  if(peak<=.00075)peak=sorted[n-7];
   if(!(peak>.00075))return;
   // Accept an extension only if voiced frames really continue over the
   // predicted end. Normalised periodicity is scale independent and tolerates
@@ -6721,7 +7090,8 @@ function fitSungPhrases(tr,vocal,guide=null){
     const first=Math.max(0,Math.floor(c.t/dt)),last=Math.min(n,Math.floor(limit/dt));
     if(last-first<12 || last-first>6000)continue;
     const region=rms.slice(first,Math.min(last,Math.ceil(end/dt))).sort();
-    const local=region[Math.floor(.92*region.length)];
+    let local=region[Math.floor(.92*region.length)];
+    if(local<=.00075 && region.length>=7)local=region[region.length-7];
     if(!(local>.00075))continue;
     const on=Math.max(.0005,Math.min(local*.24,Math.max(local*.056,floor*2.7,peak*.012)));
     const spans=[];
@@ -6744,7 +7114,7 @@ function fitSungPhrases(tr,vocal,guide=null){
       if(release>end+.12 && release<end+4.96){
         const probes=[end+.04,(release+end)*.5,release-.045];
         if(probes.every(t=>sustained(Math.round(t/dt))))stop=Math.min(next,release+.04)
-      }else if(release<end-.18 && end-release<5){
+      }else if(release<end-.18){
         stop=Math.min(end,release+.06)
       }
     }
@@ -6764,7 +7134,14 @@ function fitSungPhrases(tr,vocal,guide=null){
         continue
       }
     }
-    if(parts.length!==tokens.length)continue;
+    if(parts.length!==tokens.length){
+      if(!guide && row?.length===tokens.length)tr.wordCues[i]=fitWordBreaths(row,parts,dt,stop);
+      else if(!guide && !row?.length && parts[0].start*dt>=c.t){
+        const estimate=estimateBreathGroups(tokens,parts,dt,stop);
+        if(estimate){tr.wordCues??=[];tr.wordCues[i]=estimate}
+      }
+      continue
+    }
     if(row?.length && (row.length!==tokens.length || row.some((w,j)=>
       !w.estimated && Math.abs(w.t-parts[j].start*dt)>.48)))continue;
     const refined=parts.map((p,j)=>{
@@ -6856,14 +7233,31 @@ async function pcmFor(tr) {
 // Speech models stretch the first word of a phrase back over the preceding rest. On the
 // isolated voice that rest is true silence, so the first sung attack is easy to find.
 function snapLineOnsets(tr, vocal) {
+  if(tr.cueMode==="manual" || tr.cueKind==="timed")return;
   const cues = tr.cues, duration = tr.duration;
   for (let i = 0; i < cues.length; i++) {
     const c = cues[i], first = tr.wordCues?.[i]?.[0];
     const floor = i ? Math.max(cues[i-1].t + .05, finite(cues[i-1].e, cues[i-1].t)) : 0;
     const from = Math.max(floor, c.t - .12), limit = Math.min(cues[i+1]?.t ?? duration, Math.max(first?.e ?? c.t + .5, c.t + .25));
     if (limit - from < .14) continue;
-    const t = refineWordOnsets([[c.text, from, limit]], vocal)[0][1];
-    if (!(t > from + .005) || t >= limit - .03 || Math.abs(t - c.t) < .015) continue;
+    let t = refineWordOnsets([[c.text, from, limit]], vocal)[0][1];
+    if(!(t>from+.005)){
+      // The decoder may land in the middle of a vowel. Look further
+      // back only if a real rest precedes that same sustained attack.
+      const start=Math.max(floor,c.t-.40);
+      if(from-start<.08 || first?.manual || first?.syllables)continue;
+      const early=refineWordOnsets([[c.text,start,Math.min(limit,c.t+.12)]],vocal)[0][1];
+      if(early<start+.055 || early>from+.015)continue;
+      let quietest=Infinity,loudest=0;
+      for(let j=Math.ceil((early+.025)*16000);j+640<=c.t*16000;j+=320){
+        let power=0;
+        for(let k=j;k<j+640;k++)power+=vocal[k]*vocal[k];
+        quietest=Math.min(quietest,power);loudest=Math.max(loudest,power)
+      }
+      if(!(loudest>.00064 && quietest>loudest*.003))continue;
+      t=early
+    }
+    if (t >= limit - .03 || Math.abs(t - c.t) < .015) continue;
     const delta = t - c.t;
     c.t = t;
     if (c.e != null) c.e = Math.max(c.e, t + .2);
@@ -9181,9 +9575,6 @@ async function saveSignaturePreset(name, preset, replace=false) {
   $("signPresetHint").textContent = "Modèle enregistré dans ce navigateur pour tes prochains projets.";
   notify("Signature enregistrée sous « " + name + " ».")
 }
-$("signDetails").ontoggle = () => {
-  if ($("signDetails").open) signatureAction(() => listSignaturePresets())
-};
 $("saveSignPreset").onclick = () => {
   const s = project.settings;
   const label = s.signKind !== "image" && s.signText.trim() || s.signImageName || "Ma signature";
@@ -9252,7 +9643,7 @@ $("openFraming").onclick = () => {
   panel("framing");
   
 };
-$("frameTarget").onchange = refreshFraming;
+$("frameTarget").onchange = () => {refreshFraming();previewFrame()};
 $("frameFit").onchange = e => setFrame({fit:e.target.value});
 $("frameZoom").oninput = e => setFrame({zoom:Number(e.target.value)});
 $("frameX").oninput = e => setFrame({x:Number(e.target.value)});
@@ -9729,6 +10120,7 @@ function aborted(sig) {
 }
 
 async function prepareAssets(seq, from=0, to=2) {
+  await loadSelectedFaces(project.settings);
   if (!canDraw(defaultArt)) await defaultArt.decode();
   const ids = new Set(seq.parts.filter(p => p.start <= to && p.end >= from).flatMap(p => [p.track.coverId, p.track.backId]).filter(Boolean));
   if (project.settings.signOn && project.settings.signKind !== "text" && files.has(project.settings.signImageId)) ids.add(project.settings.signImageId);
@@ -10684,7 +11076,11 @@ document.addEventListener("keydown", e => {
 });
 
 function showMedia(isMedia) {
-  if(isMedia)endWordLoop(true);
+  if(isMedia){
+    endWordLoop(true);
+    if(compareSource){compareSource=false;refreshQuality();previewFrame()}
+    if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("dismiss"))
+  }
   if(isMedia && typeof pinAnim!=="undefined" && pinAnim)stopPinPreview();
   $("workspace").classList.toggle("show-media",isMedia);
   $("screen").classList.toggle("framing",!isMedia && !$("panel-framing").hidden && !!selected());
@@ -10696,7 +11092,13 @@ const compactStudio=window.matchMedia("(max-width: 1039px)");
 compactStudio.addEventListener?.("change",()=>showMedia(false));
 if(compactStudio.matches)showMedia(true);
 function panel(name) {
-  if(name!=='lyrics')endWordLoop(true);
+  if(name!=="lyrics"){
+    endWordLoop(true);
+    if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("dismiss"))
+  }
+  $("panel-thumbnail").hidden=name!=="thumbnail";
+  if(name==="signature")signatureAction(()=>listSignaturePresets());
+  if(compareSource){compareSource=false;refreshQuality();previewFrame()}
   showMedia(false);
   $("cutPanel").hidden=name!=="clips";
   $("inspectorScroll").scrollTop=0;
@@ -10706,10 +11108,34 @@ function panel(name) {
     $("panel-" + b.dataset.panel).hidden = !yes
   }
   $("screen").classList.toggle("framing", name === "framing" && !!selected());
-  if (name === "framing") refreshFraming();
+  if (name === "framing") { refreshFraming();refreshQuality();previewFrame() }
   refreshVisualEditor()
 }
 for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => panel(b.dataset.panel);
+$("editThumbnail").onclick=()=>panel("thumbnail");
+function refreshQuality(s=project.settings){
+  const off=s.enhanceMode==="off";
+  if(off || !s.enhanceAmount || !selected())compareSource=false;
+  for(const button of document.querySelectorAll("[data-repair]"))
+    button.setAttribute("aria-pressed",String(s.enhanceMode===button.dataset.repair));
+  $("enhanceStrength").hidden=off;
+  $("enhanceValue").value=s.enhanceAmount+" %";
+  $("repairOff").hidden=off;
+  $("compareImage").disabled=off || !s.enhanceAmount || !selected();
+  $("compareImage").setAttribute("aria-pressed",String(compareSource));
+  $("compareImage").textContent=compareSource?"Après":"Avant";
+  if($("enhanceReport").dataset.track!==(project.selected||"") || !$("enhanceReport").textContent){
+    $("enhanceReport").dataset.track=project.selected||"";
+    $("enhanceReport").textContent="Ajoute une image ou une vidéo."
+  }
+}
+function chooseRepair(mode){
+  $("enhanceMode").value=mode;
+  $("enhanceMode").dispatchEvent(new Event("change"))
+}
+for(const button of document.querySelectorAll("[data-repair]"))button.onclick=()=>chooseRepair(button.dataset.repair);
+$("repairOff").onclick=()=>chooseRepair("off");
+$("compareImage").onclick=()=>{compareSource=!compareSource;refreshQuality();previewFrame()};
 $("format").onchange = () => {
   project.settings.format = $("format").value;
   dirty();
@@ -10729,12 +11155,19 @@ $("applySize").onclick = () => {
   notify("Dimensions appliquées.")
 };
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","fxAccent","fxInk","fxSize","fxPlace","barsOn","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signX","signY","signAlpha"];
+const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricFace","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","barsSync","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signX","signY","signAlpha"];
+for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
+  if(!$(id).checked)return;
+  const s=project.settings;
+  s.barsOn=id!=="barsOff";s.barsWave=id==="barsWave";
+  dirty();updateSettings();previewFrame()
+};
 for (const id of montageInputs) {
   const node = $(id);
   node.addEventListener(["range","text","color"].includes(node.type) ? "input" : "change", () => {
     const value = node.type === "checkbox" ? node.checked : node.type === "range" ? Number(node.value) : node.value;
     project.settings[id] = value;
+    if(id==="enhanceMode" || id==="enhanceAmount")compareSource=false;
     if((id==="lyricMotion" || id==="lyricsOn") && $("cueDetails").open)drawCues();
     if (id === "signText" && value.trim()) project.settings.signOn = true;
     if (id === "glowColor" || id === "glowPower") project.settings.glowOn = true;
@@ -11081,7 +11514,7 @@ function bindWordEditor(){
 }
 
 // The picker uses the same Canvas renderers as playback. It never seeks or mutates a project.
-const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre"};
+const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre",capsule:"Capsule",prism:"Prisme",shutter:"Volet"};
 const motionSample={
   title:"Lyrics",duration:4.2,
   cues:[{t:0,e:1.28,text:"Lyrics"},{t:1.28,e:2.86,text:"Tes Lyrics"},{t:2.86,e:4.2,text:"Lyrics"}],
@@ -11110,7 +11543,7 @@ function drawMotionVerse(c,s,sample,t,w,h){
   // Limit each thumbnail to a readable four-line page, following the sung word.
   let px=34,lines;
   do{
-    c.font=px+"px "+family;
+    const chosen=studioFace(s.lyricFace);c.font=chosen?faceAt(chosen,px):px+"px "+family;
     lines=wrapped(c,sample.cues[0].text,width,Infinity);
     if((lines.length<=4&&lines.length*px*1.17<h*.88)||px<=18)break;
     px-=2
@@ -11143,7 +11576,7 @@ function drawMotionVerse(c,s,sample,t,w,h){
 }
 function drawMotionSample(canvas,mode,time,sample=motionSample){
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
-  const s={...defaults,lyricMotion:mode,fxSize:160,fxPlace:"center",lyricsOn:true,karaokeOn:false,
+  const s={...defaults,lyricFace:project.settings.lyricFace,lyricMotion:mode,fxSize:160,fxPlace:"center",lyricsOn:true,karaokeOn:false,
     subRight:8,subBottom:8,textSize:118,fxAccent:"#ffda85",fxInk:"#fffafd",templateInk:"#fffafd"};
   const own=sample!==motionSample,loop=own?sample.duration:2.86;
   const t=(time+loop)%loop;
@@ -11175,30 +11608,57 @@ function drawMotionSample(canvas,mode,time,sample=motionSample){
 }
 function motionPickerState(mode){
   const title=motionNames[mode]||mode;
-  if($("motionTitle").textContent===title && $("motionCurrent").dataset.mode===mode)return;
+  if(!$("motionPicker").hidden)for(const button of $("motionList").children)
+    button.setAttribute("aria-pressed",String(button.dataset.motion===mode));
+  const face=project.settings.lyricFace||"auto";
+  if($("motionTitle").textContent===title && $("motionCurrent").dataset.mode===mode && $("motionCurrent").dataset.face===face)return;
   $("motionTitle").textContent=title;
   $("openMotions").setAttribute("aria-label","Choisir une animation des paroles · "+title);
   const c=$("motionCurrent");
-  if(c.dataset.mode!==mode){
-    c.dataset.mode=mode;drawMotionSample(c,mode,.66)
+  if(c.dataset.mode!==mode || c.dataset.face!==face){
+    c.dataset.mode=mode;c.dataset.face=face;drawMotionSample(c,mode,.66)
   }
 }
 function bindMotionPicker(){
   const picker=$("motionPicker"),select=$("lyricMotion"),list=$("motionList");
-  const tiles=[],visible=new Set();
+  const tiles=[],visible=new Set(),trigger=$("openMotions");
+  picker.hidden=true;
+  const family=mode=>["scroll","fade","still","verse","blur","shutter","type"].includes(mode)?"clean":
+    ["neon3d","prism","glitch","echo","negative","ink"].includes(mode)?"light":"beat";
+  function filter(group){
+    for(const b of $("motionFilters").children)b.setAttribute("aria-pressed",String(b.dataset.family===group));
+    for(const b of tiles)b.hidden=group!=="all" && family(b.dataset.motion)!==group;
+    list.scrollTop=0
+  }
+  $("motionFilters").onclick=e=>{
+    const button=e.target.closest("[data-family]");
+    if(button)filter(button.dataset.family)
+  };
   const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
     for(const entry of entries){
       if(entry.isIntersecting)visible.add(entry.target);else visible.delete(entry.target)
     }
   },{root:list}):null;
   const own=$("motionOwn");
-  let frame=0,last=0,start=0,elapsed=0,personal=null,sample=motionSample;
+  let frame=0,last=0,start=0,elapsed=0,personal=null,sample=motionSample,source=null;
+  function refreshSource(){
+    const tr=selected();
+    source=tr;
+    personal=tr?ownMotionSample(tr,wordPreviewRow(tr)):null;
+    sample=motionSample;elapsed=.66;
+    own.hidden=!personal;
+    own.setAttribute("aria-pressed","false");
+    own.title=personal?"Tester cette ligne · "+personal.cues[0].text:""
+  }
+  picker.addEventListener("sourcechange",()=>{
+    if(!picker.hidden && source!==selected()){refreshSource();refreshTiles()}
+  });
   function refreshTiles(){
     for(const b of tiles)drawMotionSample(b.firstChild,b.dataset.motion,elapsed,sample)
   }
   function animate(now){
-    if(!picker.open || $("motionPause").getAttribute("aria-pressed")==="true")return;
-    if(!document.hidden && now-last>=80){
+    if(picker.hidden || $("motionPause").getAttribute("aria-pressed")==="true")return;
+    if(!document.hidden && !playing && now-last>=100){
       last=now;
       elapsed=(now-start)/1000;
       for(const canvas of visible)drawMotionSample(canvas,canvas.dataset.mode,elapsed,sample)
@@ -11221,16 +11681,19 @@ function bindMotionPicker(){
     refreshTiles()
   };
   $("motionPause").onclick=()=>pause($("motionPause").getAttribute("aria-pressed")!=="true");
-  $("motionClose").onclick=()=>picker.close();
-  picker.addEventListener("close",()=>{cancelAnimationFrame(frame);observer?.disconnect();visible.clear();personal=null;sample=motionSample});
-  picker.addEventListener("click",e=>{if(e.target===picker)picker.close()});
-  $("openMotions").onclick=()=>{
-    const tr=selected();
-    personal=tr?ownMotionSample(tr,wordPreviewRow(tr)):null;
-    sample=motionSample;elapsed=.66;
-    own.hidden=!personal;
-    own.setAttribute("aria-pressed","false");
-    own.title=personal?"Tester cette ligne · "+personal.cues[0].text:"";
+  function dismiss(){
+    picker.hidden=true;trigger.setAttribute("aria-expanded","false");
+    cancelAnimationFrame(frame);observer?.disconnect();visible.clear();personal=null;source=null;sample=motionSample
+  }
+  $("motionClose").onclick=()=>{dismiss();trigger.focus({preventScroll:true})};
+  picker.addEventListener("dismiss",dismiss);
+  picker.addEventListener("repaint",refreshTiles);
+  picker.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();$("motionClose").onclick()}
+  });
+  trigger.onclick=()=>{
+    if(!picker.hidden)return dismiss();
+    refreshSource();
     if(!tiles.length){
       for(const o of select.options){
         const mode=o.value,b=el("button","motion-option"),canvas=el("canvas");
@@ -11238,16 +11701,23 @@ function bindMotionPicker(){
         b.type="button";b.title=o.textContent;b.dataset.motion=mode;
         b.append(canvas,el("span","",motionNames[mode]||o.textContent));
         b.onclick=()=>{
-          picker.close();
           if(!$("lyricsOn").checked){
             $("lyricsOn").checked=true;$("lyricsOn").dispatchEvent(new Event("change"))
           }
           select.value=mode;select.dispatchEvent(new Event("change"));
+          for(const tile of tiles)tile.setAttribute("aria-pressed",String(tile===b));
+          const current=selected();
+          if(!playing && !exporting && current?.cues?.length && !lyricWindow(current,localCursor(current),project.settings)){
+            const cue=current.cues[wordPreviewRow(current)],part=lineup.parts.find(p=>p.track===current);
+            if(cue && part)seekTo(part.start+cue.t+Math.min(.25,Math.max(0,((cue.e||cue.t+.6)-cue.t)*.45)),false)
+          }
         };
         tiles.push(b);list.append(b)
       }
     }
-    picker.showModal();
+    picker.hidden=false;
+    trigger.setAttribute("aria-expanded","true");
+    filter("all");
     for(const b of tiles){
       const canvas=b.firstChild;
       b.setAttribute("aria-pressed",String(b.dataset.motion===select.value));
@@ -11255,7 +11725,8 @@ function bindMotionPicker(){
       if(observer)observer.observe(canvas);else visible.add(canvas)
     }
     const active=tiles.find(b=>b.dataset.motion===select.value);
-    active?.focus({preventScroll:true});active?.scrollIntoView({block:"nearest"});
+    if(active)list.scrollTop=Math.max(0,active.offsetTop-4);
+    picker.scrollIntoView({block:"nearest"});
     pause(window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   }
 }
@@ -11266,6 +11737,7 @@ function updateSettings() {
     const n = $(id);
     if (n.type === "checkbox") n.checked = !!s[id]; else if (String(n.value) !== String(s[id])) n.value = s[id]
   }
+  refreshQuality(s);
   $("fadeValue").value = String(s.fade).replace(".", ",") + " s";
   $("fade").disabled = s.transition === "cut";
   $("alphaValue").value = s.signAlpha + " %";
@@ -11275,11 +11747,20 @@ function updateSettings() {
   $("fxControls").hidden = !lyricFxModes.includes(s.lyricMotion);
   $("karaokeToggle").hidden = !$("fxControls").hidden;
   $("classicPosition").hidden = !$("fxControls").hidden;
+  loadSelectedFaces(s);
+  for(const key of ["signFont","lyricFace"]){
+    const face=studioFace(s[key]);
+    $(key).style.font=face?faceAt(face,face===studioFaces.caveat?20:16):""
+  }
   motionPickerState(s.lyricMotion);
   $("fxAccent").value = s.fxAccent || karaokeColor(s);
   $("fxInk").value = s.fxInk || s.templateInk || "#ffffff";
   $("fxSizeValue").value = s.fxSize + " %";
+  $(!s.barsOn?"barsOff":s.barsWave?"barsWave":"barsOn").checked=true;
   $("barsControls").hidden = !s.barsOn;
+  $("barsState").textContent=!s.barsOn?"Droites ou ondulées sur la musique":
+    (s.barsWave?"Ondulées":"Droites")+" · "+(!s.barsBeat?"Fixes":s.barsSync==="bass"?"Basses":s.barsSync==="strong"?"Temps forts":"Coupes et musique");
+  $("barsSync").disabled=!s.barsBeat;
   $("barsSizeValue").value = s.barsSize + " %"; $("barsBeatValue").value = s.barsBeat + " %";
   for (const id of particleRanges) $(id+"Value").value = s[id]+" %";
   $("glowValue").value = s.glowPower + " %";
@@ -11353,6 +11834,25 @@ window.addEventListener("beforeunload", e => {
 });
 defaultArt.onload = () => { galleryKey=""; previewFrame();refreshVisualEditor() };
 
+const loadedFaces=new Map();
+async function loadSelectedFaces(s){
+  if(!document.fonts)return;
+  const keys=[s.lyricFace,s.signFont].filter(key=>["manrope","bebas","bodoni","caveat","barlow"].includes(key));
+  for(const key of keys){
+    if(!loadedFaces.has(key)){
+      const face=studioFace(key);
+      const ready=document.fonts.load(faceAt(face,32)).then(()=>{
+        lineCache.clear();karaokeRows=new WeakMap();signMaskKey="";glassCache=null;galleryKey="";
+        fxNeonLines.clear();fxNeonPixels=0;fxBlurWords.clear();fxBlurPixels=0;
+        $("motionCurrent").dataset.mode="";motionPickerState(project.settings.lyricMotion);
+        if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("repaint"));
+        previewFrame()
+      }).catch(()=>{loadedFaces.delete(key);notify("Police indisponible. Une police de remplacement est utilisée.")});
+      loadedFaces.set(key,ready)
+    }
+    await loadedFaces.get(key)
+  }
+}
 async function studioFonts() {
   if(!document.fonts) return;
   await Promise.all(['400 16px "DM Sans"','400 16px "Instrument Serif"','italic 400 16px "Instrument Serif"','400 16px "IBM Plex Mono"'].map(f=>document.fonts.load(f).catch(()=>{})));
@@ -13626,7 +14126,7 @@ function himeCutDraw(c,w,h,track,t,s,paint){
 
 const himeQuickChanges={filmTitles:true,cutFx:"none",grade:"raw",format:"tall",layout:"caption-film",font:"sans",resolution:1080,lyricsOn:true,karaokeOn:true,
   lyricMotion:"fade",capPlace:"auto",pulseMode:"strong",pulseAmount:4,shakeOn:false,backBlur:0,backVeil:14,
-  showTemplateProgress:false,discOn:false,templateBack:"",templateInk:"#fffaf7",barsOn:false};
+  showTemplateProgress:false,discOn:false,templateBack:"",templateInk:"#fffaf7"};
 const himePresets={
   list:{cutFx:"none",grade:"raw",layout:"vinyl-airy",format:"wide",resolution:1080,discOn:true,spinOn:true,discSpeed:25,motion:true,
     lyricsOn:false,karaokeOn:false,pulseMode:"off",shakeOn:false,showTemplateProgress:true,templateInk:"",templateBack:""},
@@ -13655,13 +14155,23 @@ const himeLookData=[
   ["aperture","Iris","Ouverture circulaire","flow","aperture","plum","focus","#ffb5eb","center","major",3],
   ["scope","Scope","Volets cinéma","line","scope","ash","type","#ffdc97","center","major",2],
   ["booth","Cabine","Diptyque · arrêt image","flow","booth","peach","label","#ffd4bc","low","strong",2],
-  ["tape","Cassette","Bande analogique","rise","tape","iris","label","#ffe685","center","strong",4]
+  ["tape","Cassette","Bande analogique","rise","tape","iris","label","#ffe685","center","strong",4],
+  ["cascade","Cascade","Filé vertical · défilement","line","vertical","blue","scroll","#a1efff","center","major",2,26],
+  ["spectrum","Spectre","Filé latéral · contour irisé","rise","whip","iris","prism","#86f5ff","center","strong",5,24],
+  ["bolt","Éclair","Zoom · mot en lumière","rise","crash","ember","capsule","#ffdf7b","center","major",6,20],
+  ["oblique","Oblique","Rideau · texte masqué","flow","shutter","plum","shutter","#ffb5d7","center","strong",3,22],
+  ["midnight","Minuit","Fondu · lignes en bas","line","dip","night","scroll","#ffe1a3","low","off",0,34],
+  ["breeze","Alizé","Travelling · mot guidé","flow","pan","mint","capsule","#a7ffcf","low","major",2,22]
 ];
 const himeLooks={};
-for(const [id,title,note,pace,cutFx,grade,lyricMotion,fxAccent,fxPlace,pulseMode,pulseAmount] of himeLookData){
+for(const [id,title,note,pace,cutFx,grade,lyricMotion,fxAccent,fxPlace,pulseMode,pulseAmount,backVeil=8] of himeLookData){
   himeLooks[id]={title,note,pace};
   himePresets[id]={...himePresets.short,cutFx,grade,lyricMotion,fxAccent,fxPlace,pulseMode,pulseAmount,
-    fxInk:"#ffffff",filmTitles:false,backVeil:8,fxSize:100,motion:true,particleKind:"none",tintAmount:0}
+    fxInk:"#ffffff",filmTitles:false,backVeil,fxSize:100,motion:true,particleKind:"none",tintAmount:0};
+  // The scrolling film layout reads the caption position and karaoke tint.
+  if(lyricMotion==="scroll")Object.assign(himePresets[id],{
+    capPlace:fxPlace==="center"?"middle":"low",templateAccent:fxAccent
+  })
 }
 function himeApplyPace(undo,mode,tracks,next=himeLooks[mode]?.pace){
   if(!next)return;
@@ -13699,10 +14209,10 @@ function himeLookUI(s){
 function himePersonalStyle(settings,pace){
   const patch={};
   const keys=[
-    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","lyricMotion","fxAccent","fxInk","fxSize","fxPlace","capPlace",
+    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","lyricMotion","lyricFace","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","capPlace",
     "cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
     "templateAccent","templateInk","templateBack","showTemplateMeter","showTemplateProgress","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
-    "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsOn","barsColor","barsSides","barsSize","barsBeat",
+    "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat",
     "particleKind","particleColor","particleCustom","particleBeat","particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"
   ];
   for(const key of keys){
@@ -13713,7 +14223,7 @@ function himePersonalStyle(settings,pace){
     if(node.type==="checkbox" && typeof value==="boolean")patch[key]=value;
     if(node.type==="color" && typeof value==="string" && (/^#[0-9a-f]{6}$/i.test(value) || (value==="" && defaults[key]==="")))patch[key]=value
   }
-  for(const key of ["spinOn","discOn"])if(typeof settings?.[key]==="boolean")patch[key]=settings[key];
+  for(const key of ["spinOn","discOn","barsOn","barsWave"])if(typeof settings?.[key]==="boolean")patch[key]=settings[key];
   if(typeof settings?.theme==="string" && Object.hasOwn(themes,settings.theme))patch.theme=settings.theme;
   return {patch,pace:typeof pace==="string" && himeCutMode({clipMode:pace})===pace?pace:null}
 }
