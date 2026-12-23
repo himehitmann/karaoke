@@ -18,7 +18,7 @@ function api(){
     const calls=[],previewAudio={set:(...args)=>calls.push(args)},previewCtx={currentTime:8},lineup={duration:45,speed:1.25};
     let wordView=null,playing=true,anchorTime=0,position=0,wordLoop={start:7.5,end:10},raf;
     const atTime=()=>null,paintSeek=noop,outputDelay=()=>0,$=()=>({}),timeLabel=noop,requestAnimationFrame=noop;
-    return {parseLyrics,wordRow,wordBounds,moveWordBoundary,wordInterval,wordPreviewRow,syncedLrc,storeText,
+    return {parseLyrics,wordSolo,jumpInsideWord,wordRow,wordBounds,moveWordBoundary,wordInterval,wordPreviewRow,syncedLrc,storeText,
       go:t=>{previewCtx.currentTime=t;playLoop();return {position,anchorTime,calls}}}`
   ].join('\n'))()
 }
@@ -55,10 +55,14 @@ test("Les pas de 50 ms ne croisent jamais les mots même à débit très rapide"
     assert.ok(row.every((w,k)=>w.t>=0&&w.t<w.e&&w.e<=(row[k+1]?.t??.15)+1e-8))
   }
 });
-test("La boucle revient au début de la ligne à vitesse 1,25 sans franchir le fondu",()=>{
+test("La boucle revient au début de la ligne à vitesse 1,25 et auditionne la piste seule pendant un fondu",()=>{
   const tr=track("[00:02.50]Les étoiles\n[00:09.00]La nuit");
-  assert.deepEqual(a.wordInterval([{track:tr,start:5},{track:{id:'b'},start:10}],tr,0),{offset:5,start:7.5,end:10});
-  assert.equal(a.wordInterval([{track:tr,start:5},{track:{id:'b'},start:10}],tr,1),null);
+  assert.deepEqual(a.wordInterval([{track:tr,start:5},{track:{id:'b'},start:10}],tr,0),{offset:5,start:7.5,end:14});
+  assert.equal(a.wordInterval([{track:{id:'b'},start:10}],tr,1),null);
+  const seq={speed:1.25,parts:[{track:{id:"intro"},start:0},{track:tr,start:5,index:1,fade:2},{track:{id:'b'},start:10}]};
+  const solo=a.wordSolo(seq,tr);
+  assert.equal(solo.parts.length,1);assert.equal(solo.parts[0].track,tr);assert.equal(solo.parts[0].fade,0);
+  assert.equal(seq.parts[1].fade,2);assert.equal(solo.speed,1.25)
   const state=a.go(8);assert.equal(state.position,7.5);assert.equal(state.anchorTime,2);
   assert.deepEqual(state.calls[0],[7.5,true,true]);assert.equal(a.go(9).position,8.75)
 });
@@ -76,5 +80,12 @@ test("Un changement de casse ou d’orthographe préserve les corrections, un no
       a.storeText(tr,text.replace('00:06','00:07'),true,true);
       assert.equal(tr.cues[1].t,7)
     }
+  }
+})
+
+test("Un saut sélectionne le bon mot après 40 secondes ou plusieurs heures de playlist",()=>{
+  for(const off of [40,3000,21600.003])for(const w of [{t:5.175,e:6.037},{t:1.2125,e:1.975},{t:3.006,e:3.0061}]){
+    const t=a.jumpInsideWord(off,w)-off;
+    assert.ok(t>=w.t && t<w.e && t-w.t<=.00011)
   }
 })

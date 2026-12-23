@@ -4090,7 +4090,7 @@ function drawPreview(t=position) {
     c.height = H
   }
   const started = performance.now();
-  renderFrame(c, t);
+  renderFrame(c, t, wordLoop?.solo??lineup);
   himeGuide(c);
   if (playing) {
     previewCost = previewCost * .88 + (performance.now() - started) * .12;
@@ -5139,6 +5139,7 @@ class AudioTransport {
 let previewCtx, previewAudio, monitor, anchorTime = 0, raf = 0, startingPlay = false;
 
 function rebuildTimeline(keep=true) {
+  if(typeof wordLoop!=="undefined" && wordLoop)endWordLoop(true);
   lineup = makeTimeline();
   position = clamp(keep ? position : 0, 0, lineup.duration);
   $("seek").max = String(lineup.duration || 1);
@@ -5172,7 +5173,7 @@ function seekTo(t, follow=true) {
   position = clamp(finite(t), 0, lineup.duration);
   if (playing) anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
   if (previewAudio) previewAudio.set(position, playing, true);
-  const a = atTime(position);
+  const a = atTime(position,wordLoop?.solo??lineup);
   if (follow && a && project.selected !== a.now.track.id) {
     project.selected = a.now.track.id;
     drawMediaList("audio");
@@ -5221,13 +5222,14 @@ function playLoop() {
   if (!playing) return;
   const speed=lineup.speed||1;
   position = Math.max(0, (previewCtx.currentTime - anchorTime)*speed);
-  if(typeof wordLoop!=="undefined" && wordLoop && position>=wordLoop.end){
+  const repeat=typeof wordLoop==="undefined"?null:wordLoop;
+  if(repeat && position>=repeat.end){
     position=wordLoop.start;
     anchorTime=previewCtx.currentTime-position/speed;
     previewAudio.set(position,true,true)
   }
   // Follow the media element softly so the picture never drifts away from the song.
-  const live = atTime(position);
+  const live = atTime(position,previewAudio.seq);
   if (live && !live.prev) {
     const media = previewAudio.mediaTime(live.now.track.id);
     if (media != null) {
@@ -5242,7 +5244,7 @@ function playLoop() {
     return
   }
   previewAudio.set(position, true);
-  const a = atTime(position);
+  const a = atTime(position,previewAudio.seq);
   if (a && project.selected !== a.now.track.id) {
     project.selected = a.now.track.id;
     tapIndex = 0;
@@ -5255,7 +5257,7 @@ function playLoop() {
   }
   paintSeek();
   $("playtime").textContent = timeLabel(position/(lineup.speed||1));
-  previewFrame(Math.max(0, position - outputDelay()*speed));
+  previewFrame(Math.max(repeat?.start??0, position - outputDelay()*speed));
   raf = requestAnimationFrame(playLoop)
 }
 
@@ -5289,7 +5291,7 @@ async function playPlaylist() {
     await previewCtx.resume();
     if (!startingPlay) return;
     if (position >= lineup.duration - .02) position = 0;
-    previewAudio.seq = lineup;
+    previewAudio.seq = wordLoop?.solo??lineup;
     previewAudio.set(position, true, true);
     anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
     playing = true;
@@ -9947,7 +9949,9 @@ function changePlaybackSpeed(value,commit=true){
     lineup=makeTimeline();
     if(playing && previewCtx)anchorTime=previewCtx.currentTime-position/speed;
     if(previewAudio){
-      previewAudio.seq=lineup;
+      if(typeof wordLoop!=="undefined" && wordLoop?.solo){
+        wordLoop.solo.speed=speed;previewAudio.seq=wordLoop.solo
+      }else previewAudio.seq=lineup;
       if(lineup.parts.length)previewAudio.set(position,playing)
     }
     $("totalDuration").textContent=timeLabel(lineup.outputDuration);
@@ -10241,13 +10245,23 @@ function wordPreviewRow(tr){
 function wordInterval(parts,tr,i){
   const p=parts.findIndex(p=>p.track.id===tr.id);
   if(p<0)return null;
-  const offset=parts[p].start,end=Math.min(offset+wordRowEnd(tr,i),parts[p+1]?.start??Infinity);
+  const offset=parts[p].start,end=offset+wordRowEnd(tr,i);
   const start=offset+tr.cues[i].t;
   return end-start>=.08?{start,end,offset}:null
+}
+function wordSolo(seq,tr){
+  // The neighbouring song must not cover the first or last syllables of a loop.
+  const part=seq.parts.find(p=>p.track.id===tr.id);
+  return part?{...seq,parts:[{...part,index:0,fade:0}]}:null
+}
+function jumpInsideWord(offset,w){
+  // Adding a large playlist offset can round a start to the preceding word.
+  return offset+w.t+Math.min(.0001,(w.e-w.t)/2)
 }
 function endWordLoop(pause=false){
   if(!wordLoop)return;
   wordLoop=null;
+  if(previewAudio)previewAudio.seq=lineup;
   $("wordRepeat").setAttribute("aria-pressed","false");
   $("wordRepeat").textContent="Écouter en boucle";
   if(pause && (playing||startingPlay))stopPlay()
@@ -10255,7 +10269,7 @@ function endWordLoop(pause=false){
 function paintWordCursor(){
   const view=wordView;
   if(!view||!view.interval)return;
-  const t=position-view.interval.offset-(playing?outputDelay()*(lineup.speed||1):0);
+  const t=Math.max(wordLoop?.start??0,position-(playing?outputDelay()*(lineup.speed||1):0))-view.interval.offset;
   const k=view.row.findIndex(w=>w.t<=t&&t<w.e);
   if(view.lit===k)return;
   view.chips[view.lit]?.classList.remove("singing");
@@ -10274,7 +10288,7 @@ function chooseWord(k,jump=false){
   $("wordRepeat").disabled=!v.interval;
   $("wordNow").disabled=!v.interval;
   $("wordLabel").textContent="Départ de « "+w.text+" » en secondes"+(w.estimated?" · estimé":"");
-  if(jump && v.interval && v.interval.offset+w.t<v.interval.end)seekTo(v.interval.offset+w.t,false);
+  if(jump && v.interval && v.interval.offset+w.t<v.interval.end)seekTo(jumpInsideWord(v.interval.offset,w),false);
   paintWordCursor()
 }
 function refreshWordEditor(tr,requested){
@@ -10333,7 +10347,7 @@ function bindWordEditor(){
   $("wordBefore").onclick=()=>adjust(wordView.row[wordView.k].t-.05);
   $("wordAfter").onclick=()=>adjust(wordView.row[wordView.k].t+.05);
   $("wordNow").onclick=()=>{
-    const v=wordView,t=localCursor(v.tr),[lo,hi]=wordBounds(v.row,v.k,v.tr.cues[v.i].t);
+    const v=wordView,t=localCursor(v.tr)-(playing?outputDelay()*(lineup.speed||1):0),[lo,hi]=wordBounds(v.row,v.k,v.tr.cues[v.i].t);
     if(t<lo||t>hi){notify("Place le curseur entre "+lo.toFixed(3)+" et "+hi.toFixed(3)+" s du morceau.");return}
     adjust(t)
   };
@@ -10341,7 +10355,10 @@ function bindWordEditor(){
   $("wordRepeat").onclick=async()=>{
     if(wordLoop){endWordLoop(true);return}
     if(!wordView?.interval || startingPlay || exporting)return;
-    wordLoop=wordView.interval;
+    const solo=wordSolo(lineup,wordView.tr);
+    if(!solo)return;
+    wordLoop={...wordView.interval,solo};
+    if(previewAudio)previewAudio.seq=solo;
     $("wordRepeat").textContent="Arrêter la boucle";$("wordRepeat").setAttribute("aria-pressed","true");
     seekTo(wordLoop.start,false);
     if(!playing)await playPlaylist();
