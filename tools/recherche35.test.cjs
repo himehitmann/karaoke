@@ -133,3 +133,21 @@ test("Un homonyme reste visible derrière cinq rééditions du même artiste",as
   const r=await a.run("Addicted");
   assert.equal(r.ambiguous,true);assert.ok(r.choices.some(c=>c.id===50));assert.ok(r.choices.length<=5)
 });
+test("Démo 12 s · écarter une fiche fictive de 1 s et regrouper les textes identiques du single",async()=>{
+  const text=Array.from({length:47},(_,i)=>"Couplet inventé "+i).join("\n");
+  const single={...item,id:11,albumName:"Single",plainLyrics:text};
+  const rows=[
+    {...item,id:10,duration:1,syncedLyrics:null,plainLyrics:text},
+    single,{...single,id:12,duration:180,albumName:"Compilation",plainLyrics:text.replaceAll("\n"," ")},
+    {...single,id:13,duration:180,plainLyrics:"Une autre édition du texte"}
+  ];
+  const a=fixture(()=>rows);
+  const r=await a.run("JISOO (지수) Addicted","",{},{duration:12});
+  assert.equal(r.ambiguous,true);assert.equal(r.duration,179);assert.equal(r.id,11);
+  assert.deepEqual(r.choices.map(c=>c.id),[11,13]);assert.deepEqual(r.cues,[]);
+});
+test("Un vrai texte court d’une seconde reste disponible",async()=>{
+  const a=fixture(()=>[{...item,duration:1,syncedLyrics:null,plainLyrics:"Hey"}]);
+  const r=await a.run("JISOO (지수) Addicted","",{},{duration:1});
+  assert.deepEqual(r.lines,["Hey"])
+});
