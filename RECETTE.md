@@ -1,6 +1,31 @@
 # Recette du studio
 
-## Interface et animations du 23 décembre 2026
+## Calage au mot près, montage et chant du 23 décembre 2026
+[Essai clip](https://himehitmann.github.io/karaoke/?essai=clip) · [Dépôt de fichiers](https://himehitmann.github.io/karaoke/?essai=atelier) · [Chant réel](https://himehitmann.github.io/karaoke/?essai=chant) · [Journal cumulatif des commandes](recette-commandes.csv)
+
+**282 tests réussis, aucun échec ni test ignoré.** La suite inclut deux exports de 32 s avec les 16 styles, un export de 600 s en définition réduite et 36 nouveaux tests. La couverture des commandes dans Chrome est distincte.
+
+```sh
+HIME_LONG=1 HIME_STYLES=1 node --test --test-concurrency=2 --test-reporter=tap tools/*.test.cjs
+```
+
+| Vérification | Observation |
+|---|---|
+| Paroles | Aller-retour LRC avec accents, japonais, ponctuation, silence et repères internes. Sur une phrase de 150 ms, les ajustements successifs maintiennent des durées positives. La boucle isole la piste et respecte la vitesse. Contrôle du mot actif après des décalages de 40 s, 50 min et 6 h. |
+| Animations | Les 15 effets plein écran laissent la traduction visible. Contrôle de 270 rendus sur des phrases longues et de la fin des lignes rapides. Les 18 vignettes fonctionnent sur le texte choisi et sur le texte de démonstration. |
+| Montage | Sur le cas de 16 s à 120 BPM avec deux scènes très courtes, les répétitions de plan consécutives passent de 11 à zéro et les coupes hors temps de 4 à zéro. Un battement manquant ne décale plus toute la grille. Les plans verrouillés sont conservés. |
+| Import | Dossiers et fichiers seuls, lots successifs, même lot réimporté, changement de projet pendant la lecture des médias, audio WebM et MP4, dépôt hors cible et conservation des cinq zones spécialisées. |
+| Traitement vocal | Après une crête isolée, les phrases très douces de la soprano et de l’alto traversent le traitement à −52,08 et −48,53 dBFS. Sur le dernier raccord des extraits coupés, la variation de niveau est inférieure à 0,01 dB. Vérifications sur de vrais enregistrements avec une sortie de conversion contrôlée pour isoler le traitement des fragments. |
+| Hauteur | Sur les deux prises de Locus iste, le mode rapide donne des écarts médians de 2,78 et 1,42 cents par rapport aux notes chantées à l’origine. Ces mesures renseignent sur la mélodie. La ressemblance du timbre reste à juger à l’écoute. |
+
+### Contrôles sur le site en ligne
+Les tests ont utilisé les ateliers séparés du projet personnel. Dans Chrome, le lot de sept fichiers a été déposé sur l’espace libre de l’en-tête. Le premier geste court n’a pas déclenché l’import. Un geste plus lent a ajouté une seule piste, trois lignes et quatre clips. Le montage a produit six plans et la description a repris les six morceaux dans l’ordre avec les départs à 00:00, 00:05, 00:10, 00:20, 00:30 et 00:40.
+OpenVoice a traité huit secondes dans chaque sens sur les pistes de Dagstuhl ChoirSet. L’écart médian rapporté est de trois cents. La comparaison couvre 92 % du chant détecté de l’alto vers la soprano et 71 % dans l’autre sens. L’écart spectral passe de 8,1 à 3,3 dB et de 8,0 à 3,4 dB. La conversion a été appliquée à la seule piste soprano. Le MP4 Full HD de 16,02 s a été relu dans Chrome jusqu’à 16,004 s. L’original a ensuite été rétabli. Aucun test perceptif en aveugle n’a été réalisé.
+La sélection de phrase, le pas dans les deux sens, l’annulation, la saisie directe et le calage à la lecture ont été actionnés. La commande de téléchargement du LRC a été déclenchée. La réimportation du texte généré a été vérifiée séparément par test automatisé. À 390 × 844 dans Chrome sur ordinateur, la vidéo est restée à 95 px du haut sur 253 px de hauteur pendant le défilement, et la galerie est passée à deux colonnes.
+
+Après la mise à jour 9872b0e, les trois corrections à 4,571 s, 5,175 s et 6,100 s étaient présentes après rechargement. Le mot visé est souligné même à la limite du précédent. Le passage de 1,25× à 1× puis à 1,25× a conservé la phrase en boucle. Le montage des six titres en Négatif a été exporté en MP4 H.264 + Opus à 1920 × 1080 et 30 i/s. La durée lue est de 41,92 s. Le lecteur a contrôlé le début, le premier raccord, le milieu et la fin. La compatibilité avec tous les lecteurs externes n’est pas établie.
+
+## Version précédente du 23 décembre 2026 · Interface et animations
 
 [Studio](https://himehitmann.github.io/karaoke/) · [Démonstration](https://himehitmann.github.io/karaoke/?essai=clip) · [Chant réel](https://himehitmann.github.io/karaoke/?essai=chant) · [Journal cumulatif des commandes](recette-commandes.csv)
 
