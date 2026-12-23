@@ -37,6 +37,7 @@ const assert=require("node:assert/strict");
     await p.fill("#settingQuery","zzzzzz");
     assert.equal(await p.locator("#settingResults button").count(),0);
     await p.keyboard.press("Escape");
+    assert.ok(!await p.isVisible("#settingsFinder"));
     assert.deepEqual(errors,[]);
     console.log("Navigation OK");
   }finally{await browser.close()}
