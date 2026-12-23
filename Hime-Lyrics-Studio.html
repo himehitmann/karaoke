@@ -9365,13 +9365,18 @@ function statusFor(track) {
   if(project.lightSync && !track.lyrics.trim())return "Colle ou importe les paroles. La transcription automatique est désactivée.";
   if(project.lightSync && track.alignMode==="light" && ["estimated","uncertain"].includes(track.cueKind))
     return "Repères estimés sur le son. Vérifie les départs à l’écoute ou désactive le calage léger pour affiner sur la voix.";
-  if(track.cueKind==="aligned"){
-    const direct=track.recognitionCount || 0,forced=track.forceCount || 0,rest=Math.max(0,track.cues.length-direct-forced);
+  if(track.cueKind==="aligned" || track.cueKind==="recognized"){
+    const direct=track.recognitionCount||0,forced=track.cueKind==="aligned" ? track.forceCount||0 : 0;
+    const total=track.cues.length,count=Math.min(total,direct+forced),rest=total-count;
     const source=track.lyricsSource ? "Paroles trouvées en ligne. " : "";
-    if(track.alignMode==="sequence")return source+forced+" lignes sur "+track.cues.length+" alignées sur la voix. Vérifie les mots à l’écoute."+(rest ? " "+rest+" à vérifier avec les repères disponibles." : "");
-    return (direct+forced)+" lignes sur "+track.cues.length+" calées sur le chant · "+direct+" par mots reconnus, "+forced+" par comparaison du texte."+(rest ? " "+rest+" repères acoustiques complémentaires." : "")
+    if(!count)return source+"Aucune ligne confirmée par la voix. Vérifie les repères à l’écoute.";
+    const plural=count>1?"s":"";
+    const label=count+" ligne"+plural+(rest?" sur "+total:"")+" calée"+plural;
+    const method=track.cueKind==="recognized"?" sur les mots reconnus":" sur la voix";
+    const detail=direct && forced?" · "+direct+" par mots reconnus, "+forced+" par comparaison du texte":"";
+    const check=rest>1?"les "+rest+" autres lignes":rest?"l’autre ligne":"les mots";
+    return source+label+method+detail+". Vérifie "+check+" à l’écoute."
   }
-  if (track.cueKind==="recognized") return track.recognitionCount+" lignes sur "+track.cues.length+" calées sur les mots reconnus."+(track.recognitionCount<track.cues.length ? " Les autres suivent les repères acoustiques." : "");
   if (track.cueKind==="transcribed") return "Paroles reconnues à l’oreille sur cet appareil. Pour un texte exact, vérifie le titre et l’artiste puis « Chercher sur LRCLIB », ou colle les paroles.";
   if (track.cueKind==="noWords") return "Aucune parole suffisamment distincte détectée. Tu peux aussi coller le texte.";
   if (track.speechRetry && !track.lyrics.trim()) return "Reconnaissance vocale indisponible pour le moment. Tu peux coller le texte pour lancer le calage acoustique.";

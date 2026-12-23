@@ -10,7 +10,9 @@ La préparation de l’audio se fait par blocs de 262 144 échantillons. Le test
 
 Sur cinq essais locaux sans export concurrent sous Node 24, la durée médiane de préparation de 180 secondes de stéréo synthétique passe de 164 à 56 ms par rapport à `8986dc7`. La médiane du plus long bloc ininterrompu passe de 164 à 11 ms. Les quatre tableaux de sortie sont identiques à chaque essai. Ces mesures excluent le décodage initial du fichier et les modèles vocaux. Les performances dans le navigateur varient selon le matériel.
 
-Le total HTML, CSS et JS de cette version est de 1 179 036 octets, soit 507 098 octets en gzip niveau 9, contre 656 576 avant les deux séries d’optimisations. Les 59 fichiers du manifeste local ont été vérifiés par taille et par empreinte SHA-256.
+Contre-vérification de la version publiée `2e252f0` dans Chrome sur Moonlight. Après rechargement, le calage léger reste coché et conserve 1,54 s, 5,54 s et 9,16 s. Sa désactivation relance le calage vocal. Les départs finaux sont 1,52 s, 5,54 s et 9,32 s, dont un seul confirmé par la voix. Le bilan distingue les lignes à vérifier à l’écoute.
+
+Après correction du bilan, le total HTML, CSS et JS est de 1 179 043 octets, soit 507 159 octets en gzip niveau 9, contre 656 576 avant les deux séries d’optimisations. Les 59 fichiers du manifeste local ont été vérifiés par taille et par empreinte SHA-256.
 
 ## Fluidité et chargement du 23 décembre 2026
 
