@@ -34,6 +34,10 @@ Dans **Styles → Mes styles**, enregistre l’apparence de la playlist et la ca
 
 ## Écouter et relire
 
+Dans **Projet → Qualité de l’aperçu**, choisis la cadence maximale adaptée à ton appareil. **Automatique** vise 30 images par seconde. **Léger** vise 24 images par seconde et limite le grand côté à 720 pixels pendant la lecture. **Haute cadence** vise 60 images par seconde pour examiner les mouvements rapides. Ce choix reste dans ton navigateur. La vitesse du morceau, la définition et la cadence de l’export ne changent pas.
+
+Quand tu déplaces le curseur, le studio allège temporairement l’image. Relâche-le en pause pour retrouver le détail. Lors d’un fondu entre deux titres qui utilisent la même vidéo, les deux extraits continuent chacun à leur propre position.
+
 Pour monter une longue playlist ou travailler sur un appareil moins puissant, active **Paroles → Calage léger** avant d’ajouter les sons. Le studio laisse les morceaux sans texte tranquilles. Pour les paroles collées, il estime les départs sur le son sans charger les modèles vocaux. Les repères importés et les corrections manuelles sont conservés.
 
 Le choix s’applique à toute la playlist et reste enregistré dans le fichier `.hime`. Désactive l’option pour affiner les estimations avec la reconnaissance vocale, activée par défaut. Vérifie les entrées à l’écoute, surtout quand l’accompagnement couvre la voix.
@@ -53,6 +57,10 @@ Dans **Paroles**, ouvre la carte **Animation des paroles**. Les 18 vignettes mon
 Les repères internes LRC et VTT peuvent placer une syllabe au milieu d’un mot. Sans repères fournis, vérifie le calage à l’écoute dans **Ajuster les repères**. Les corrections restent possibles à la main.
 
 ## Recaler une phrase à l’oreille
+Dans **Paroles → Ajuster les repères**, le départ d’une ligne accepte trois décimales en secondes. Avec **Annuler la dernière modification des paroles**, tu peux revenir sur plusieurs corrections du même morceau. Après une annulation, le marquage reprend à la ligne concernée. Le bouton **Ici** confirme aussi un mot estimé quand son départ est déjà juste.
+
+L’historique des repères dure le temps de la session et conserve jusqu’à 32 corrections par titre, dans la limite de 512 lignes sauvegardées. Une action plus large conserve une seule annulation. Saisir ou remplacer le texte ouvre un nouvel historique.
+
 Dans **Paroles → Caler un mot**, choisis une ligne et clique sur le mot à déplacer. Le lecteur se positionne à son départ. **Écouter en boucle** rejoue uniquement la phrase. Le trait doré indique ce que tu entends, le fond violet désigne le mot à corriger. Décale-le avec **−50 ms** et **+50 ms**, saisis le temps du morceau en secondes ou utilise **Ici** pendant la lecture. La correction est limitée par les repères voisins. Pour déplacer toute la phrase, utilise **Ajuster les repères**.
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
