@@ -97,6 +97,9 @@ test('Menu automatique · six choix identiques, application verticale des deux n
   assert.equal(names.length,6);
   $('autoStyles').querySelectorAll=()=>buttons;$('autoBuild').querySelector=()=>({});
   e.himeAutoUI(tr,tr.clips,true);
+  assert.equal($('autoLook').checked,false);
+  $('autoLook').checked=true;
+  $('autoLook').onchange();
   for(const [mode,lyricMotion,subjectBehind] of [['portrait','poster',true],['burst','match',false]]){
     const b=buttons.find(b=>b.dataset.edit===mode);
     $('autoStyles').onclick({target:{closest:()=>b}});

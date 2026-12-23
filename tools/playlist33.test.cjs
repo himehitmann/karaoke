@@ -156,10 +156,10 @@ test("Le choix Traduire seul reste local hors ligne et signale les langues indé
   await p.run();assert.deepEqual(p.events,[["ja","fr","local","Day"],"close"]);assert.match(p.status(),/2 à vérifier/);
   p.ui(a).from="de";await p.click("batchRetry");assert.equal(a.translation.from,"de")
 });
-test("Les vues restent exclusives, vider la playlist efface le bilan et le choix en ligne",async()=>{
+test("Les trois sections restent visibles, vider la playlist efface le bilan et le choix en ligne",async()=>{
   const a=song("A"),b=song("B");
-  const p=screen([a,b]);p.click("lyricsTiming");assert.ok(p.$("lyricsTextPanel").hidden&&!p.$("lyricsTimingPanel").hidden);
-  p.click("lyricsLook");assert.ok(p.$("lyricsTimingPanel").hidden&&!p.$("lyricsLookPanel").hidden);
+  const p=screen([a,b]);p.click("lyricsTiming");assert.ok(!p.$("lyricsTextPanel").hidden&&!p.$("lyricsTimingPanel").hidden);
+  p.click("lyricsLook");assert.ok(!p.$("lyricsTimingPanel").hidden&&!p.$("lyricsLookPanel").hidden);
   p.click("lyricsWords");p.change("batchEngine","mymemory");await p.run();
   p.project.tracks.length=0;p.batch.refresh();assert.equal(p.$("batchEngine").value,"local");
   assert.ok(p.$("batchLyrics").hidden&&p.$("batchResults").hidden)

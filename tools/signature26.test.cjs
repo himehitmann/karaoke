@@ -147,12 +147,12 @@ test('Signatures animées · cadence, maintien final et modèles texte ou logo, 
     ${part("function signatureFont(","// The preview is drawn")}
     return drawSignature
   `)({createElement:()=>canvas.createCanvas(2,2)},logo);
-  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova"]){
+  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword"]){
     const params={...a.project.settings,signMotion,signPeriod:4,signOnce:true,signText:"Hime",signPos:"center"};
     const style=a.signatureSettings(params);
     assert.equal(style.signMotion,signMotion);
     assert.equal(style.signPeriod,4);assert.equal(style.signOnce,true);
-    for(const signStyle of ["plain","glow","glass"]){
+    for(const signStyle of ["plain","glow","glass","negative"]){
       const cv=canvas.createCanvas(540,230),ctx=cv.getContext("2d");
       function snap(t){
         ctx.fillStyle="#17355b";ctx.fillRect(0,0,540,230);
@@ -166,4 +166,24 @@ test('Signatures animées · cadence, maintien final et modèles texte ou logo, 
       assert.equal(early,snap(.28),signMotion)
     }
   }
+});
+test('Drapeau et négatif · inversion RVB, mouvement du lettrage et retour au même instant',{skip:!canvas},()=>{
+  const draw=Function("document",`
+    const files=new Map(),canDraw=()=>false;
+    ${part("function signatureFont(","// The preview is drawn")}
+    return drawSignature
+  `)({createElement:()=>canvas.createCanvas(2,2)});
+  const cv=canvas.createCanvas(640,360),g=cv.getContext("2d");
+  const settings={...app().project.settings,signPos:"center",signText:"Hime",signAlpha:100,
+    signStyle:"negative",signKind:"text",signMotion:"still",signDrift:"flag"};
+  function at(t){
+    g.fillStyle="#204060";g.fillRect(0,0,640,360);
+    draw(g,cv,settings,t);
+    return Buffer.from(g.getImageData(0,0,640,360).data)
+  }
+  const start=at(.2);
+  assert.ok(start.includes(Buffer.from([223,191,159,255])));
+  assert.ok(!start.equals(at(.95)));
+  assert.ok(start.equals(at(.2)));
+  assert.equal(g.globalCompositeOperation,"source-over")
 });

@@ -5,12 +5,12 @@ Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/k
 
 Écris directement dans **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
 
-**Modèles** organise le lecteur et ses éléments. **Styles** applique un montage vertical ou uniquement la couleur. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
+**Modèles** organise le lecteur et ses éléments. **Styles** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
 
 ## Créer ta vidéo
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
-2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
+2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
 3. **Monte les clips.** Sélectionne un morceau et dépose une ou plusieurs vidéos sur l’aperçu. Dans **Montage**, choisis un style puis **Créer le montage**. Dans un projet vide, tu peux aussi commencer avec une vidéo dont le son est lisible. Pour des vidéos muettes, dépose le morceau et les clips ensemble.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
@@ -43,7 +43,7 @@ Pour une vidéo de plus de 80 secondes, le studio observe 16 courts passages ré
 
 Si le navigateur peut lire la vidéo mais manque de mémoire pour analyser toute la bande-son, le montage reste disponible. Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
 
-**Style vertical 9:16 pour la playlist** applique aussi les couleurs, les transitions et une animation du texte à tous les titres. Décoche cette option pour conserver ta présentation. Les coupes restent propres au morceau. Dans **Styles**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou impose un effet. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
+**Passer la playlist en 9:16 et appliquer le montage vertical** applique aussi les couleurs, les transitions et une animation du texte à tous les titres. Cette option est désactivée par défaut. Les coupes restent propres au morceau. Dans **Styles**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou impose un effet. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
 
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
@@ -80,6 +80,8 @@ Dans l’onglet **Signature**, active la signature puis choisis du texte, un log
 Dans **Position**, choisis **Sur la pochette · en haut à droite**. Le texte ou le logo suit le coin de la pochette, même inclinée. Sans pochette, il se place dans le coin supérieur droit de la vidéo.
 
 **Reflet de lumière**, **Tracé lumineux**, **Cascade**, **Écho de mouvement**, **Orbite étoilée**, **Comète dorée**, **Ailes de lumière**, **Constellation** et **Prisme RVB** fonctionnent sur le texte et les logos. Clique sur la vignette pour revoir l’effet sans déplacer la vidéo. Ajuste la durée du cycle de 2 à 12 secondes ou choisis **Une seule fois, puis signature fixe**. Le modèle garde ces réglages.
+
+Avec le rendu **Négatif**, la signature inverse les couleurs sous ses lettres ou son logo. **Drapeau léger** fait onduler le tracé. **Épée sur le i** remplace le premier i ou I et place la lame à droite si le nom ne contient aucun i.
 
 Dans **Mouvement**, ajoute une ondulation douce, un balancement ou un souffle à l’effet choisi. Pour signer uniquement les dernières secondes, choisis **Présence → À la fin**, puis règle la durée et le fondu, le glissement ou le zoom. La durée correspond au temps de la vidéo exportée, même en mode Nightcore. Si les deux apparitions se chevauchent sur un clip court, la signature reste visible entre elles.
 
@@ -160,7 +162,7 @@ Les traductions appliquées sont conservées dans le projet et s’affichent à 
 ## Choisir une animation
 
 ### Faire suivre les paroles à un mouvement
-Dans **Paroles → Animation → Mouvement et profondeur**, les flèches passent d’une phrase chantée à la suivante. Le curseur sous la phrase permet de retrouver un instant précis, au centième de seconde. La vidéo reste visible pendant les réglages.
+Dans **Paroles → Suivi**, les flèches passent d’une phrase chantée à la suivante. Le curseur sous la phrase permet de retrouver un instant précis, au centième de seconde. La vidéo reste visible pendant les réglages.
 1. Pour suivre un mouvement, mets la lecture en pause, clique sur **Suivre un point**, puis sur un détail contrasté de la vidéo ou du GIF, par exemple le bord d’une veste. Le studio analyse les images dans les deux sens et garde le trajet avec le projet. Le suivi se limite à la phrase, au plan courant et à dix secondes de trajet au total. **Placer le texte** fixe la phrase à un endroit précis, même sur une photo.
 2. Ajuste **Gauche / droite** et **Haut / bas** pour décaler le texte par rapport au point. Le repère sélectionné change avec la lecture. Si le détail est perdu, le cercle devient orange. Mets la lecture en pause à cet endroit, choisis **Corriger ici**, puis clique sur le détail. Le studio ajuste le trajet autour de cet instant en conservant les autres points manuels.
 3. **Annuler la modification** rétablit le dernier placement, décalage, retrait ou trajet avant correction, tant que tu restes sur le même morceau. Les repères et le tracé d’aide disparaissent en lecture et à l’export.
@@ -169,6 +171,8 @@ Dans **Paroles → Animation → Mouvement et profondeur**, les flèches passent
 Le détourage estime le premier plan à partir des contours et des couleurs sur une image réduite. Un sujet flou ou très proche du décor peut rester difficile à isoler. Sans contour fiable, le texte reste visible. Une disparition brève du point peut être compensée si le mouvement reste régulier. Si le détail reste invisible, le studio conserve sa dernière position fiable. Refais le suivi après un recadrage ou un changement du plan. Le suivi d’un GIF, WebP animé ou APNG nécessite un navigateur doté d’ImageDecoder.
 
 ### Comparer les animations
+
+Le panneau **Paroles** regroupe le texte, les langues, la synchronisation et les animations. Les raccourcis en haut font défiler le panneau. Le lecteur réserve sa zone de paroles à l’animation. Pour choisir une autre position, ouvre **Taille et position** et coche **Sortir de la zone du modèle**. Le modèle Film et les placements manuels ou suivis utilisent directement la scène.
 
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
 Dans **Paroles → Animation → Animation des paroles**, la galerie de 26 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
@@ -201,7 +205,7 @@ Dans **Paroles → Synchro → Caler un mot**, choisis une ligne et clique sur l
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
 ## Comparer les 22 styles verticaux
-Par défaut, un style règle le format vertical, la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Couleur seule · garder le format** avant de choisir une vignette. Dans **Modèles → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
+Un style conserve le format et le modèle. Il règle la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Appliquer seulement le filtre couleur** avant de choisir une vignette. Dans **Modèles → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
 
 Dans **Styles**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
 

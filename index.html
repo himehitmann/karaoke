@@ -12,15 +12,15 @@
 <link rel="preload" href="./follow.js?v=2dd0e2835f54" as="script">
 <link rel="preload" href="./staging.js?v=0dfdebc6f4ad" as="script">
 <link rel="preload" href="./translation.js?v=ee293a024830" as="script">
-<link rel="preload" href="./playlist-lyrics.js?v=8c8338ee6cfd" as="script">
+<link rel="preload" href="./playlist-lyrics.js?v=8989b00273e9" as="script">
 <link rel="preload" href="./highlights.js?v=0a152e08af6f" as="script">
 <link rel="preload" href="./shorts.js?v=f8ae2c3371f1" as="script">
 <link rel="preload" href="./youtube-upload.js?v=89677953e86a" as="script">
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=933d50f8448b" as="script">
-<link rel="stylesheet" href="./studio.css?v=7783ea337be3">
+<link rel="preload" href="./studio.js?v=1157bc55a5fd" as="script">
+<link rel="stylesheet" href="./studio.css?v=a2b8fd507e8f">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -200,10 +200,10 @@
     <p class="hint" id="stylePresetHint" role="status">Conserve ici l’apparence, les effets et la cadence du morceau sélectionné. Un style s’applique à toute la playlist.</p>
   </div>
 </details>
-<section id="looks"><div class="styleTitle"><h2>Styles de montage</h2><span id="lookName"></span></div>
+<section id="looks"><div class="styleTitle"><h2>Styles de la playlist</h2><span id="lookName"></span></div>
   <div class="look-scope">
-    <label class="switch-label"><input id="onlyGrade" type="checkbox"><span class="switch"></span>Couleur seule · garder le format</label>
-    <p id="lookScope" class="hint">Un style passe la vidéo en 9:16 et modifie les coupes, les couleurs et les paroles.</p>
+    <label class="switch-label"><input id="onlyGrade" type="checkbox"><span class="switch"></span>Appliquer seulement le filtre couleur</label>
+    <p id="lookScope" class="hint">Couleur, transitions, rythme des coupes et animation des paroles. Le modèle et le format restent en place.</p>
   </div>
   <div class="look-browser">
     <label for="lookFilter">Filtrer par cadence</label>
@@ -239,7 +239,7 @@
   </div>
   </details>
   <p id="lookInfo" class="hint" role="status"></p>
-  <div id="lookGrid" role="group" aria-label="Styles verticaux de la playlist"></div>
+  <div id="lookGrid" role="group" aria-label="Styles de la playlist"></div>
 </section></div>
 <div id="panel-clips" class="edit-body" hidden>
 <section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
@@ -260,7 +260,7 @@
           <button type="button" data-edit="burst" aria-pressed="false"><strong>Rafale</strong><small>Coupes rapides</small></button>
         </div>
         <p id="autoNote" class="hint"></p>
-        <label class="switch-label"><input id="autoLook" type="checkbox" checked><span class="switch"></span>Style vertical 9:16 pour la playlist</label>
+        <label class="switch-label"><input id="autoLook" type="checkbox"><span class="switch"></span>Passer la playlist en 9:16 et appliquer le montage vertical</label>
         <button id="autoBuild" class="btn accent" type="button" aria-describedby="autoNote"><i data-i="wave"></i><span>Créer le montage</span></button>
       </section>
       <div class="cut-actions"><button class="textbtn" id="undoCuts" hidden>Annuler la dernière modification</button><button class="textbtn" id="cancelClips" hidden>Annuler l’import des clips</button></div>
@@ -303,10 +303,11 @@
 </section>
 </div>
 <div class="edit-body" id="panel-lyrics" hidden>
-<div id="lyricNav" role="group" aria-label="Outils des paroles">
-  <button type="button" id="lyricsWords" aria-controls="lyricsTextPanel" aria-pressed="true">Texte et langues</button>
+<div id="lyricNav" role="group" aria-label="Aller à une section">
+  <button type="button" id="lyricsWords" aria-controls="lyricsTextPanel" aria-pressed="true">Texte</button>
   <button type="button" id="lyricsTiming" aria-controls="lyricsTimingPanel" aria-pressed="false">Synchro</button>
   <button type="button" id="lyricsLook" aria-controls="lyricsLookPanel" aria-pressed="false">Animation</button>
+  <button type="button" id="lyricsScene" aria-pressed="false" aria-controls="sceneLyrics">Suivi</button>
 </div>
 <section id="batchLyrics" aria-labelledby="batchTitle" hidden>
   <div class="batch-head">
@@ -353,7 +354,49 @@
   </div>
 </section>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
-<div id="lyricsTextPanel">
+<details id="sceneLyrics" class="fold">
+<summary><span class="fold-title">Derrière le sujet et suivi</span><span id="sceneBadge">Fixe</span></summary>
+<div class="scene-controls">
+  <p class="hint">Sur une image, place la phrase puis règle le masquage. Sur un GIF ou une vidéo, choisis « Suivre un point » et clique sur un détail contrasté du visage, par exemple un sourcil. Le suivi vaut pour la phrase.</p>
+  <div id="stagePhrase" hidden>
+    <div class="stage-row">
+      <button id="stagePrev" class="iconbtn" type="button" aria-label="Phrase précédente" title="Phrase précédente"><i data-i="prev"></i></button>
+      <span id="stageLine" dir="auto"></span>
+      <button id="stageNext" class="iconbtn" type="button" aria-label="Phrase suivante" title="Phrase suivante"><i data-i="next"></i></button>
+    </div>
+    <label class="stage-row"><input id="stageTime" type="range" min="0" max="1" step="1" value="0" aria-label="Position dans la phrase"><output id="stageClock" for="stageTime"></output></label>
+  </div>
+  <div class="scene-buttons">
+    <button id="stagePick" class="btn small tint" type="button" aria-pressed="false" aria-controls="previewCanvas">Suivre un point</button>
+    <button id="stagePlace" class="btn small" type="button" aria-pressed="false" aria-controls="previewCanvas">Placer le texte</button>
+    <button id="stageUndo" type="button" class="textbtn" hidden>Annuler</button>
+  </div>
+  <p id="stageStatus" class="hint" role="status">Choisis une phrase, puis un point dans l’aperçu.</p>
+  <div id="stagePosition" hidden>
+    <div class="stage-row" id="stageFollowTools" hidden>
+      <span id="stageConfidence"></span>
+      <button id="stageFix" type="button" class="btn small" aria-pressed="false" aria-controls="previewCanvas">Corriger ici</button>
+    </div>
+    <label class="stage-axis">Gauche / droite<input id="stageAcross" aria-label="Décalage horizontal" type="range" min="-60" max="60" step="1" value="0"><output id="stageX" for="stageAcross"></output></label>
+    <label class="stage-axis">Haut / bas<input id="stageOffset" aria-label="Décalage vertical" type="range" min="-40" max="40" step="1" value="-10"><output id="stageShift" for="stageOffset"></output></label>
+  </div>
+  <div id="stageNav" hidden>
+    <select id="stageMarks" aria-label="Placements enregistrés"></select>
+    <button id="stageClear" class="textbtn" type="button">Retirer</button>
+    <button id="stageRevert" type="button" class="textbtn" hidden>Annuler la modification</button>
+  </div>
+  <div class="stage-depth">
+    <div class="stage-row">
+      <label class="switch-label"><input type="checkbox" id="subjectBehind"><span class="switch"></span>Paroles derrière le sujet</label>
+      <button type="button" id="stageMask" hidden class="btn small" aria-pressed="false" title="Colorer en turquoise le sujet détecté dans l’aperçu">Voir le masque</button>
+    </div>
+    <label id="stageDepth" class="stage-axis" hidden>Masquage<input id="subjectAmount" type="range" min="0" max="100" step="5" value="100"><output id="stageStrength" for="subjectAmount"></output></label>
+    <label class="field scene-mode">Matière du texte<select id="sceneInk">
+      <option value="solid">Normale</option><option value="glass">Reflet de la scène</option><option value="trail">Ombre décalée</option>
+    </select></label>
+  </div>
+</div></details>
+<div id="lyricsTextPanel"><h2>Texte et langues</h2>
 <div id="songLookup" hidden>
   <div id="lyricActions">
     <button id="findLyrics" class="btn small tint" type="button" aria-describedby="lookupPrivacy" aria-controls="himeOfferBox lyricsText" title="Rechercher sur LRCLIB à partir du titre et de l’artiste"><i data-i="wave"></i>Trouver les paroles</button>
@@ -452,7 +495,7 @@
 </div></div>
 <div id="lyricStatusBlock"><p id="syncStatus" role="status" class="hint"></p>
 </div>
-<div id="lyricsTimingPanel" hidden>
+<div id="lyricsTimingPanel"><h2>Synchronisation</h2>
 <p class="hint" id="timingEmpty" hidden>Ajoute des paroles dans Texte et langues pour ajuster leur synchronisation.</p>
 <div id="timingTools"><div class="batch-head"><strong>Décaler les paroles</strong><select id="timingStep" aria-label="Pas du décalage"><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.25">250 ms</option></select></div><div class="batch-command"><button type="button" id="earlier" class="btn small" title="Avancer toutes les paroles">− Avancer</button><button type="button" id="later" class="btn small" title="Retarder toutes les paroles">+ Retarder</button></div></div>
 <details class="fold" id="wordEditor" hidden><summary><span class="fold-title">Caler un mot</span></summary>
@@ -484,7 +527,7 @@
   <p class="hint" id="lightSyncHint">Pour toute la playlist, estime le rythme du texte fourni sans charger les modèles vocaux.</p>
 </div>
 </div>
-<div id="lyricsLookPanel" hidden>
+<div id="lyricsLookPanel"><h2>Animation et couleurs</h2>
 <button type="button" class="textbtn" id="titleOptions">Afficher ou masquer le titre et l’artiste →</button>
 <button type="button" id="openMotions" aria-expanded="false" aria-controls="motionPicker"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
 <div hidden id="motionPicker" role="region" aria-labelledby="motionHeading">
@@ -522,48 +565,8 @@
     <input type="color" id="fxLine" aria-label="Couleur du soulignement">
   </div>
 </div>
-<div id="fxControls" class="fx-controls" hidden><details><summary>Taille et position</summary><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
-<details id="sceneLyrics" class="fold">
-<summary><span class="fold-title">Mouvement et profondeur</span><span id="sceneBadge">Fixe</span></summary>
-<div class="scene-controls">
-  <div id="stagePhrase" hidden>
-    <div class="stage-row">
-      <button id="stagePrev" class="iconbtn" type="button" aria-label="Phrase précédente" title="Phrase précédente"><i data-i="prev"></i></button>
-      <span id="stageLine" dir="auto"></span>
-      <button id="stageNext" class="iconbtn" type="button" aria-label="Phrase suivante" title="Phrase suivante"><i data-i="next"></i></button>
-    </div>
-    <label class="stage-row"><input id="stageTime" type="range" min="0" max="1" step="1" value="0" aria-label="Position dans la phrase"><output id="stageClock" for="stageTime"></output></label>
-  </div>
-  <div class="scene-buttons">
-    <button id="stagePick" class="btn small tint" type="button" aria-pressed="false" aria-controls="previewCanvas">Suivre un point</button>
-    <button id="stagePlace" class="btn small" type="button" aria-pressed="false" aria-controls="previewCanvas">Placer le texte</button>
-    <button id="stageUndo" type="button" class="textbtn" hidden>Annuler</button>
-  </div>
-  <p id="stageStatus" class="hint" role="status">Choisis une phrase, puis un point dans l’aperçu.</p>
-  <div id="stagePosition" hidden>
-    <div class="stage-row" id="stageFollowTools" hidden>
-      <span id="stageConfidence"></span>
-      <button id="stageFix" type="button" class="btn small" aria-pressed="false" aria-controls="previewCanvas">Corriger ici</button>
-    </div>
-    <label class="stage-axis">Gauche / droite<input id="stageAcross" aria-label="Décalage horizontal" type="range" min="-60" max="60" step="1" value="0"><output id="stageX" for="stageAcross"></output></label>
-    <label class="stage-axis">Haut / bas<input id="stageOffset" aria-label="Décalage vertical" type="range" min="-40" max="40" step="1" value="-10"><output id="stageShift" for="stageOffset"></output></label>
-  </div>
-  <div id="stageNav" hidden>
-    <select id="stageMarks" aria-label="Placements enregistrés"></select>
-    <button id="stageClear" class="textbtn" type="button">Retirer</button>
-    <button id="stageRevert" type="button" class="textbtn" hidden>Annuler la modification</button>
-  </div>
-  <div class="stage-depth">
-    <div class="stage-row">
-      <label class="switch-label"><input type="checkbox" id="subjectBehind"><span class="switch"></span>Paroles derrière le sujet</label>
-      <button type="button" id="stageMask" hidden class="btn small" aria-pressed="false" title="Colorer en turquoise le sujet détecté dans l’aperçu">Voir le masque</button>
-    </div>
-    <label id="stageDepth" class="stage-axis" hidden>Masquage<input id="subjectAmount" type="range" min="0" max="100" step="5" value="100"><output id="stageStrength" for="subjectAmount"></output></label>
-    <label class="field scene-mode">Matière du texte<select id="sceneInk">
-      <option value="solid">Normale</option><option value="glass">Reflet de la scène</option><option value="trail">Ombre décalée</option>
-    </select></label>
-  </div>
-</div></details>
+<div id="fxControls" class="fx-controls" hidden><details><summary>Taille et position</summary><label class="switch-label" id="fxFreeRow"><input id="fxFree" type="checkbox"><span class="switch"></span>Sortir de la zone du modèle</label><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
+
 <details class="fold"><summary><span class="fold-title">Cadrage des paroles</span></summary><div class="fold-body">      <label class="switch-label"><input type="checkbox" id="filmTitles"><span class="switch"></span>Titre et artiste sur le film</label>
       <label class="field" id="classicPosition">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label>
       <label class="switch-label"><input id="safeGuides" type="checkbox"><span class="switch"></span>Repères de cadrage dans l’aperçu</label>
@@ -652,11 +655,11 @@
 <label class="field">Police<select id="signFont"><option value="manrope">Manrope · moderne</option><option value="bebas">Bebas Neue · affiche</option><option value="bodoni">Bodoni Moda · italique</option><option value="caveat">Caveat · manuscrite</option><option value="barlow">Barlow Condensed · sport</option><option value="italic">Serif italique</option><option value="serif">Instrument Serif</option><option value="sans">DM Sans</option><option value="bold">DM Sans gras</option><option value="mono">IBM Plex Mono</option></select></label>
 </div>
 <div class="two-fields">
-<label class="field">Rendu<select id="signStyle"><option value="plain">Classique</option><option value="glow">Halo lumineux</option><option value="glass">Verre 3D</option></select></label>
-<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="comet">Comète dorée</option><option value="wings">Ailes de lumière</option><option value="nova">Constellation</option><option value="iris">Iris de lumière</option><option value="silk">Vague de soie</option><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
+<label class="field">Rendu<select id="signStyle"><option value="plain">Classique</option><option value="glow">Halo lumineux</option><option value="negative">Négatif</option><option value="glass">Verre 3D</option></select></label>
+<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="sword">Épée sur le i</option><option value="comet">Comète dorée</option><option value="wings">Ailes de lumière</option><option value="nova">Constellation</option><option value="iris">Iris de lumière</option><option value="silk">Vague de soie</option><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
 </div>
 <div class="two-fields">
-<label class="field">Mouvement<select id="signDrift"><option value="off">Fixe</option><option value="wave">Ondulation douce</option><option value="sway">Balancement</option><option value="pulse">Souffle</option></select></label>
+<label class="field">Mouvement<select id="signDrift"><option value="off">Fixe</option><option value="flag">Drapeau léger</option><option value="wave">Ondulation douce</option><option value="sway">Balancement</option><option value="pulse">Souffle</option></select></label>
 <label class="field">Présence<select id="signWindow"><option value="all">Toute la vidéo</option><option value="intro">Au début</option><option value="outro">À la fin</option><option value="both">Début et fin</option></select></label>
 </div>
 <div class="two-fields" id="signEdges" hidden>
@@ -937,12 +940,12 @@
 <script src="./follow.js?v=2dd0e2835f54"></script>
 <script src="./staging.js?v=0dfdebc6f4ad"></script>
 <script src="./translation.js?v=ee293a024830"></script>
-<script src="./playlist-lyrics.js?v=8c8338ee6cfd"></script>
+<script src="./playlist-lyrics.js?v=8989b00273e9"></script>
 <script src="./highlights.js?v=0a152e08af6f"></script>
 <script src="./shorts.js?v=f8ae2c3371f1"></script>
 <script src="./youtube-upload.js?v=89677953e86a"></script>
 <script src="./publish.js?v=8dee09fd4404"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=933d50f8448b"></script>
+<script src="./studio.js?v=1157bc55a5fd"></script>
 </body></html>

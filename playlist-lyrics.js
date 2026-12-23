@@ -62,35 +62,32 @@ const HimeBatch=(()=>{
       $("batchMode").value=HimeTranslate.local()?"both":"find";
       configured=true
     }
-    $("batchLyrics").hidden=tab!=="words"&&!active||count<2&&!active&&!last;
+    $("batchLyrics").hidden=count<2&&!active&&!last;
     $("batchTitle").textContent=active?"Playlist en cours":"Toute la playlist · "+count+(count>1?" titres":" titre");
-    $("lyricStatusBlock").hidden=tab==="look"||!tr;
+    $("lyricStatusBlock").hidden=!tr;
     $("timingTools").hidden=!tr?.cues?.some(c=>c.text);
     $("timingEmpty").hidden=!$("timingTools").hidden;
     if(!$("batchLyrics").hidden)controls()
   }
   function show(next){
-    if(tab==="timing"&&next!==tab){
-      endWordLoop(true);$("wordEditor").open=false;$("cueDetails").open=false
-    }
-    if(tab==="look"&&next!==tab){
-      if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("dismiss"));
-      if($("sceneLyrics").open){
-        $("sceneLyrics").open=false;
-        if(typeof HimeStage!=="undefined")HimeStage.cancel();
-        previewFrame()
-      }
-    }
     tab=next;
+    $("lyricsScene").setAttribute("aria-pressed","false");
     for(const [key,[button,view]] of Object.entries(tabs)){
-      $(button).setAttribute("aria-pressed",String(tab===key));$(view).hidden=tab!==key
+      $(button).setAttribute("aria-pressed",String(tab===key));$(view).hidden=false
     }
     refresh();
-    $("inspectorScroll").scrollTop=0
+    if(next==="words")$("inspectorScroll").scrollTop=0;
+    else $(tabs[next][1]).scrollIntoView?.({block:"start"})
   }
   function bind(){
     ready=true;
     for(const [key,[button]] of Object.entries(tabs))$(button).onclick=()=>show(key);
+    $("lyricsScene").onclick=()=>{
+      $("sceneLyrics").open=true;
+      for(const [button] of Object.values(tabs))$(button).setAttribute("aria-pressed","false");
+      $("lyricsScene").setAttribute("aria-pressed","true");
+      $("sceneLyrics").scrollIntoView({block:"start"})
+    };
     $("batchSettings").onclick=()=>options($("batchOptions").hidden);
     for(const [code,label] of Object.entries(himeLanguages)){
       for(const id of ["batchTo","batchExtra"])$(id).add(new Option(label,code))

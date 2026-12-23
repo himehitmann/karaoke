@@ -638,6 +638,20 @@ for(const file of scripts){
     assert.equal(JSON.stringify(api.project),before);
     save('motion-list')(page.toBuffer('image/png'))
   });
+  test(scenario+' · Vinyle classique garde la pochette et les crédits intacts pour les 26 animations',()=>{
+    const base={format:"wide",layout:"vinyl",lyricsOn:true,fxSize:160};
+    const protectedPixels=mode=>{
+      const cv=frame({...base,lyricMotion:mode});
+      const c=cv.getContext("2d"),split=Math.floor(cv.width*.56);
+      return [c.getImageData(0,0,split,cv.height).data,
+        c.getImageData(split,0,cv.width-split,Math.floor(cv.height*.45)).data]
+    };
+    const reference=protectedPixels("still");
+    for(const mode of modes){
+      const areas=protectedPixels(mode);
+      for(const i of [0,1])assert.equal(diff(reference[i],areas[i]).count,0,mode+" / "+(i?"crédits":"pochette"))
+    }
+  });
   test(scenario+' · Inventaire et rendu sans média',()=>{
     assert.equal(new Set(layouts).size,19);
     assert.deepEqual([...api.lyricFxModes],modes.slice(3));

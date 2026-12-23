@@ -1354,3 +1354,9 @@ body .topbar{background:#141519;border-bottom:1px solid #303136}
  #settingsFinder:not([hidden])~.edit-tabs{display:none}
  #findSetting #settingQuery{font-size:16px}
 }
+#panel-lyrics :is(#lyricsLookPanel,#lyricsTimingPanel,#sceneLyrics){scroll-margin-top:54px}
+#panel-lyrics :is(#lyricsTextPanel,#lyricsTimingPanel,#lyricsLookPanel)>h2{font-size:.95rem;margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+#panel-lyrics #lyricNav button{flex:1;padding-inline:3px}
+#panel-lyrics #lyricsLook{flex:1.55}
+#panel-lyrics #sceneLyrics>summary{color:var(--lav)}
+#fxFreeRow{margin:8px 0 12px}
