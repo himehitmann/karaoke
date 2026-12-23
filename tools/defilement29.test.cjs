@@ -43,14 +43,21 @@ function render(track,t,opts={},w=360,h=640){
   assert.equal(c.globalAlpha,1);
   return {cv,out,get:key=>out.find(r=>r.text===key)}
 }
-test('Défilement · ligne active, historique réduit et ligne à venir dans les dix modèles',()=>{
+test('Défilement · ligne active, historique réduit et ligne à venir dans les seize modèles',()=>{
   const all=api.studioLayouts.map(([name])=>name);
-  assert.equal(all.length,10);
+  assert.equal(all.length,16);
   for(const [w,h] of [[640,360],[360,640]])for(const layout of all){
     const {get,out}=render(tr,5,{layout},w,h);
     const [past,live,next]=title.slice(1,4).map(get);
     assert.ok(past && live && next,layout+' '+w+' '+JSON.stringify(out.map(s=>s.text)));
     assert.ok(past.y<live.y && next.y>live.y,layout);
+    if(layout==='mist-player'){
+      // Equal-size neighbours on the player, with a symmetrical fade to the edges.
+      assert.ok(past.size<live.size && past.size>live.size*.9 && Math.abs(next.size-past.size)<.1);
+      assert.ok(get(title[0]).alpha<past.alpha && past.alpha<live.alpha);
+      assert.ok(get(title[4]).alpha<next.alpha && next.alpha<live.alpha);
+      continue
+    }
     assert.ok(past.size<live.size*.60 && next.size<live.size && next.size>past.size,layout);
     assert.ok(past.alpha<next.alpha && live.alpha>next.alpha,layout)
   }
@@ -107,4 +114,17 @@ test('Capsule, Prisme et Volet · trois rendus distincts, synchrones et répéta
     assert.ok(frame(.6).equals(before));frames.add(before.toString('base64'))
   }
   assert.equal(frames.size,3)
+});
+
+test('Lecteur brume · sept lignes défilent autour de la phrase chantée',()=>{
+  const cues=Array.from({length:9},(_,i)=>({text:'Couplet '+i,t:i*2,e:i*2+2}));
+  for(const [w,h] of [[640,360],[360,640]]){
+    const {out}=render({...tr,cues,duration:18},9,{layout:'mist-player'},w,h);
+    const rows=out.filter(x=>x.text.startsWith('Couplet ')).sort((a,b)=>a.y-b.y);
+    assert.deepEqual(rows.map(x=>x.text),cues.slice(1,8).map(x=>x.text));
+    for(let i=1;i<7;i++){
+      assert.ok(rows[i].y>rows[i-1].y+rows[i].size);
+      assert.ok(i<=3?rows[i].alpha>rows[i-1].alpha:rows[i].alpha<rows[i-1].alpha)
+    }
+  }
 });

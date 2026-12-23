@@ -639,7 +639,7 @@ for(const file of scripts){
     save('motion-list')(page.toBuffer('image/png'))
   });
   test(scenario+' · Inventaire et rendu sans média',()=>{
-    assert.equal(new Set(layouts).size,10);
+    assert.equal(new Set(layouts).size,16);
     assert.deepEqual([...api.lyricFxModes],modes.slice(3));
     for(const format of formats){
       const cv=frame({format},0,[]);
@@ -648,9 +648,9 @@ for(const file of scripts){
     }
   });
   for (const format of formats) {
-    test(scenario+' · '+format+' · 10 modèles × '+modes.length+' animations',t=>{
+    test(scenario+' · '+format+' · '+layouts.length+' modèles × '+modes.length+' animations',t=>{
       const tall=format==='tall';
-      const sheet=gallery(10,tall?5:2,tall?224:448,tall?398:252,save('layouts-'+format));
+      const sheet=gallery(layouts.length,tall?5:2,tall?224:448,tall?398:252,save('layouts-'+format));
       const fx=gallery(modes.length,4,tall?243:432,tall?432:243,save('effects-'+format));
       const failures=[], distinct=new Set(),tile=createCanvas(...api.dimensions(settings({format})));
       for(const [i,layout] of layouts.entries()){

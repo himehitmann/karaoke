@@ -112,6 +112,29 @@ const HimeStage=(()=>{
     for(let i=0,j=3;i<mask.data.length;i++,j+=4)overlay.data[j]=mask.data[i]*opacity;
     mc.putImageData(overlay,0,0);return matte
   }
+  // Difference against a transparent tracking layer would produce white.
+  // Sample the mapped scene lazily, once per visible phrase and frame. The
+  // brush stays in scene coordinates as individual words move and scale.
+  let inverted;
+  function inverseBrush(canvas,dx,dy,dw,dh){
+    let brush;
+    return g=>{
+      const w=canvas.width,h=canvas.height;
+      if(!brush){
+        const scale=Math.min(1,1280/Math.max(w,h));
+        inverted=surface(inverted,Math.ceil(w*scale),Math.ceil(h*scale));
+        const iw=inverted.width,ih=inverted.height;
+        const p=inverted.getContext("2d");
+        p.clearRect(0,0,iw,ih);
+        p.globalCompositeOperation="source-over";
+        p.drawImage(canvas,dx,dy,dw,dh,0,0,iw,ih);
+        p.globalCompositeOperation="difference";p.fillStyle="#ffffff";p.fillRect(0,0,iw,ih);
+        brush=g.createPattern(inverted,"no-repeat")
+      }
+      brush.setTransform(g.getTransform().inverse().scale(w/inverted.width,h/inverted.height));
+      return brush
+    }
+  }
   function paint(c,canvas,tr,t,s,state,beat){
     const {mark,anchor}=state,w=canvas.width,h=canvas.height;
     const x=anchor?bound(anchor.x+(mark.across||0)/100,.14,.86):.5;
@@ -123,7 +146,10 @@ const HimeStage=(()=>{
     ink=surface(ink,w,h);
     const g=ink.getContext("2d");
     g.clearRect(0,0,w,h);
-    if(lyricFxOn(view))drawLyricFx(g,ink,tr,t,view,beat);
+    if(lyricFxOn(view)){
+      const backdrop=view.lyricMotion==="negative"?inverseBrush(canvas,dx,dy,dw,dh):null;
+      drawLyricFx(g,ink,tr,t,view,beat,backdrop)
+    }
     else{
       const scale=Math.min(w,h)/720,W=w/scale,H=h/scale;
       const scroll=s.lyricMotion==="scroll",mid=anchor?.5:s.capPlace==="high"?.21:s.capPlace==="middle"?.5:.72;

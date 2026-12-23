@@ -61,6 +61,7 @@ const HimeShorts=(()=>{
       if(performance.now()-s.last<31){queue();return}
     }
     s.last=performance.now();
+    if(s.play&&s.space)s.space.update(HimeSpatial.seconds(seq,s.time),s.view);
     const canvas=$("shortCanvas");
     drawing=true;
     try{renderFrame(canvas,Math.min(s.time,Math.max(0,seq.duration-.001)),seq,s.view)}
@@ -77,11 +78,16 @@ const HimeShorts=(()=>{
     if(!state)return;
     state.play=false;state.audio?.pause();pauseMotion();$("shortPlay").textContent="Lire en boucle"
   }
+  function releaseSpace(s){
+    s.sourceNode?.disconnect();s.space?.dispose();s.context?.close().catch(()=>{});
+    s.sourceNode=s.space=s.context=null
+  }
   function dispose(){
     if(!state)return;
     const {audio,job}=state;
     pause();job?.abort();state.job=null;
     cancelAnimationFrame(frame);frame=0;
+    releaseSpace(state);
     if(audio){audio.onended=audio.onerror=null;audio.removeAttribute("src");audio.load()}
     state=null
   }
@@ -90,15 +96,39 @@ const HimeShorts=(()=>{
     if(!s?.seq||!s.audio)return;
     if(s.play){pause();queue();return}
     const a=s.audio;
+    let preparingSpace=false;
     try{
       if(s.time>=s.seq.duration-.03)s.time=0;
       a.currentTime=s.range.start+s.time;
       a.volume=previewMuted?0:previewLevel/100;
       a.preservesPitch=false;a.playbackRate=s.seq.speed;
+      if(typeof HimeSpatial!=="undefined"&&HimeSpatial.enabled(s.view)){
+        preparingSpace=true;
+        if(!s.context){
+          const AC=window.AudioContext||window.webkitAudioContext;
+          s.context=new AC();
+          s.space=HimeSpatial.live(s.context,s.context.destination);
+          s.sourceNode=s.context.createMediaElementSource(a);
+          s.sourceNode.connect(s.space.input)
+        }
+        s.space.update(HimeSpatial.seconds(s.seq,s.time),s.view,true);
+        preparingSpace=false
+      }
       s.play=true;$("shortPlay").textContent="Pause";queue();
-      await a.play()
+      await Promise.all([s.context?.resume(),a.play()]);
+      if(state===s&&s.play&&s.spaceError){s.spaceError=false;status(s.note||"")}
     }catch(error){
-      if(state===s&&s.play&&error.name!=="AbortError"){
+      if(state!==s)return;
+      if(preparingSpace){
+        // A media element can only be bound to one source node, even after
+        // closing its context. Retry with a fresh element if it was bound.
+        if(s.sourceNode){
+          s.audio=a.cloneNode(false);s.audio.onerror=a.onerror;
+          a.onerror=null;a.removeAttribute("src");a.load()
+        }
+        releaseSpace(s);s.spaceError=true;
+        status("Son 3D / 8D indisponible pour cet aperçu. Réessaie ou choisis « Original » dans le lecteur.")
+      }else if(s.play&&error.name!=="AbortError"){
         pause();status("Lecture impossible. Vérifie que cette vidéo contient une piste audio lisible.")
       }
     }

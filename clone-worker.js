@@ -648,15 +648,36 @@ function sourceWindows(samples) {
   const kept=windows.filter((w,i)=>i===0 || w.score>.35).slice(0,4);
   return kept.map(w=>samples.subarray(w.start,w.start+size))
 }
-async function averageEmbedding(parts) {
-  const sum=new Float32Array(256);
+// With three or more windows, reject a lone, very distant print. This is
+// useful when one passage contains a backing singer or a loud instrument.
+// Never infer who is speaking from two disagreeing samples.
+function representativePrints(prints){
+  if(prints.length<3)return prints.map(()=>true);
+  const distances=prints.map(a=>prints.map(b=>{
+    let d=0;
+    for(let i=0;i<256;i++)d+=(a[i]-b[i])**2;
+    return Math.sqrt(d)
+  }));
+  const sums=distances.map(row=>row.reduce((s,d)=>s+d,0));
+  const row=distances[sums.indexOf(Math.min(...sums))];
+  const common=[...row].sort((a,b)=>a-b)[Math.floor(row.length/2)];
+  return row.map(d=>d<=Math.max(1e-5,common*3))
+}
+async function averageEmbedding(parts,retained) {
+  const prints=[];
   for(const part of parts){
     const tensor=await embedding(part);
     try{
       const data=tensor.data;
       if(data.length!==256 || !data.every(Number.isFinite))throw Error('Empreinte vocale invalide. Essaie un autre passage.');
-      for(let i=0;i<256;i++)sum[i]+=data[i]/parts.length
+      prints.push(Float32Array.from(data))
     }finally{tensor.dispose()}
+  }
+  const keep=representativePrints(prints),count=keep.filter(Boolean).length;
+  const sum=new Float32Array(256);
+  for(let j=0;j<prints.length;j++)if(keep[j]){
+    retained?.push(parts[j]);
+    for(let i=0;i<256;i++)sum[i]+=prints[j][i]/count
   }
   return new runtime.Tensor('float32',sum,[1,256,1])
 }
@@ -756,10 +777,27 @@ function referenceForClone(samples,rate) {
   for(let i=lo;i<hi;i++)if(Math.abs(samples[i])>.0004 && ++active>rate*.05)return samples.subarray(lo,hi);
   return samples
 }
-async function targetPrint(samples) {
+async function targetPrint(samples,retained) {
   const parts=timbreSegments(samples,modelRate);
   announce('Empreinte de référence · '+parts.length+(parts.length===1?' passage':' passages'),.10);
-  return averageEmbedding(parts)
+  return averageEmbedding(parts,retained)
+}
+// Match the exact windows used to condition OpenVoice. Including the
+// discarded background again in the final EQ would undo that selection.
+function referenceColour(parts){
+  if(parts.length===1)return voiceColourProfile(parts[0],modelRate);
+  const selected=new Float32Array(parts.reduce((n,part)=>n+part.length,0));
+  let at=0;
+  for(const part of parts){
+    const fade=Math.min(Math.round(modelRate*.005),Math.floor(part.length/2));
+    selected.set(part,at);
+    for(let i=0;i<fade;i++){
+      const gain=.5-.5*Math.cos(Math.PI*i/fade);
+      selected[at+i]*=gain;selected[at+part.length-1-i]*=gain
+    }
+    at+=part.length
+  }
+  return voiceColourProfile(selected,modelRate)
 }
 async function sourcePrint(source) {
   // Estimate both speakers under the same conditions. Otherwise a heavily
@@ -889,9 +927,9 @@ self.onmessage=async({data})=>{
     }
     await loadModels(data.base);
     if(data.engine==='clone-profile'){
-      const reference=referenceForClone(data.reference,modelRate),tensor=await targetPrint(reference);
+      const kept=[],reference=referenceForClone(data.reference,modelRate),tensor=await targetPrint(reference,kept);
       try{
-        const embedding=new Float32Array(tensor.data),colour=voiceColourProfile(reference,modelRate);
+        const embedding=new Float32Array(tensor.data),colour=referenceColour(kept);
         self.postMessage({type:'result',profile:{embedding,colour}},[embedding.buffer])
       }finally{tensor.dispose()}
       return

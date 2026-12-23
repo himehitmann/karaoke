@@ -35,7 +35,7 @@ const HimeBatch=(()=>{
     if(find)note.push(net?"LRCLIB reçoit le titre et l’artiste des morceaux sans paroles.":"Recherche indisponible hors connexion.");
     if(online)note.push("MyMemory recevra les paroles et peut les conserver et les partager. Limite de 5 000 caractères par jour.");
     if(translate&&!online&&local)note.push("Traduction locale.");
-    if(translate&&(active||targets.length>1))note.push(targets.map(x=>himeLanguages[x]).join(" + ")+".");
+    if(translate&&(active||targets.length>1))note.push("Original + "+targets.map(x=>himeLanguages[x]).join(" + ")+".");
     if(translate&&!online&&!local)note.push("Traduction locale indisponible. Choisis MyMemory dans Options pour traduire en ligne.");
     if(!translate&&!local&&net)note.push("Pour traduire en ligne, sélectionne l’action et MyMemory dans Options.");
     if(!net&&(online||find&&!translate))note.push("Vérifie la connexion et les autorisations dans Projet.");
@@ -170,6 +170,7 @@ const HimeBatch=(()=>{
     const before=himeSubtitleSnapshot(tr,ui),file=tr.fileId,lang=tr.lang;
     const lyrics=tr.lyrics;
     const valid=()=>live(run,tr)&&file===tr.fileId&&lang===tr.lang&&ui.from===before.from&&lyrics===tr.lyrics&&
+      tr.translationView===before.view&&tr.translationsHidden===before.hidden&&
       intact(tr,before.values)&&!editing(ui)&&himeSameRows(rows,himeTranslationRows(tr));
     const {engine,targets}=run.settings,{signal,session}=run;
     const onProgress=info=>progress(run,info.message||"Traduction en cours…");
@@ -191,6 +192,7 @@ const HimeBatch=(()=>{
     // Both translations commit together. Moving the playhead is harmless.
     if(!valid())return needs("Morceau modifié. Relance la traduction.");
     ui.undo=before;Object.assign(tr,changes);
+    himeSubtitleDisplay(tr,"both",before.hidden);
     ui.slot=jobs[0].key;ui.to=targets.find(t=>t!==source)||"";ui.extra=targets.filter(t=>t!==source)[1]||"";
     ui.feedback="";
     run.undo.set(tr,{before,after:himeSubtitleKeys.map(k=>tr[k])});
@@ -305,6 +307,7 @@ const HimeBatch=(()=>{
       const ui=himeSubtitleState(tr);
       if(!project.tracks.includes(tr)||!intact(tr,after)||editing(ui)||ui.undo!==before){skipped++;continue}
       himeSubtitleKeys.forEach((key,i)=>{if(before.values[i])tr[key]=before.values[i];else delete tr[key]});
+      himeSubtitleDisplay(tr,before.view,before.hidden);
       ui.undo=null;ui.feedback="";
       for(const key of ["slot","to","extra","from"])ui[key]=before[key];
       n++

@@ -48,6 +48,43 @@ test('Détection, choix de deux langues et sauvegarde des traductions sans touch
   assert.deepEqual(api.get(loaded,2),['en Lumière','es Lumière']);assert.equal($('trBadge').textContent,'EN + ES');
   $('trUndo').onclick();assert.deepEqual(tr,before)
 });
+test('Sous l’original · deux ou trois langues sans relancer la traduction, SRT indépendant',async()=>{
+  const {tr,$,api,calls,change,run,pick}=panel();
+  await run();assert.equal($('trViewRow').hidden,true);
+  change('trExtra','es');await run();
+  const first=tr.translation,second=tr.translation2;
+  assert.equal($('trViewRow').hidden,false);
+  assert.equal($('trViewBoth').textContent,'Anglais + Espagnol');
+  assert.equal($('trView1').textContent,'Anglais');assert.equal($('trView2').textContent,'Espagnol');
+  change('trView','translation');assert.deepEqual(api.get(tr,0),['en Aube']);
+  change('trView','translation2');assert.deepEqual(api.get(tr,0),['es Aube']);
+  assert.equal($('trBadge').textContent,'ES');
+  assert.equal(tr.translation,first);assert.equal(tr.translation2,second);
+  const loaded=JSON.parse(JSON.stringify(tr));pick(loaded);
+  assert.equal($('trView').value,'translation2');assert.deepEqual(api.get(loaded,2),['es Lumière']);
+  const seq={parts:[{start:0,end:10,track:loaded}],duration:10};
+  assert.ok(api.srt(seq,'all').includes('Aube\r\nen Aube\r\nes Aube'));
+  assert.ok(api.srt(seq,'translation').includes('en Aube'));
+  $('trShow').checked=false;$('trShow').onchange();
+  assert.deepEqual(api.get(loaded,0),[]);assert.equal($('trViewRow').hidden,true);
+  $('trShow').checked=true;$('trShow').onchange();
+  assert.deepEqual(api.get(loaded,0),['es Aube']);
+  change('trView','both');assert.deepEqual(api.get(loaded,0),['en Aube','es Aube']);
+  $('trUndo').onclick();assert.deepEqual(api.get(loaded,0),['es Aube']);
+  change('trSlot','translation2');$('himeTranslationRemove').onclick();
+  assert.deepEqual(api.get(loaded,0),['en Aube']);assert.equal($('trViewRow').hidden,true);
+  $('trUndo').onclick();assert.deepEqual(api.get(loaded,0),['es Aube']);
+  assert.equal(calls.length,2)
+});
+test('Langue choisie · respecter les blancs, masquer les doublons et ignorer une piste périmée',async()=>{
+  const {tr,api,$,change,run}=panel();change('trExtra','es');await run();
+  change('trView','translation2');
+  tr.translation2.lines=['en Aube','','Aube'];
+  assert.deepEqual(api.get(tr,0),['en Aube']);
+  assert.deepEqual(api.get(tr,2),[]);assert.deepEqual(api.get(tr,3),[]);
+  tr.translation2.source=['Périmé','Lumière','Aube'];api.refresh(tr);
+  assert.deepEqual(api.get(tr,2),['en Lumière']);assert.equal($('trViewRow').hidden,true)
+});
 test('Une retouche manuelle est conservée en ajoutant puis en permutant les traductions',async()=>{
   const {tr,$,api,calls,change,write,run}=panel();await run();
   write('Morning\nLight\nDawn');$('himeTranslationApply').onclick();

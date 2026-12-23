@@ -1082,3 +1082,59 @@ main{flex:1 1 0;min-height:0;display:flex}
 #rejectedLyrics[hidden]{display:none!important}
 #rejectedLyrics summary{font-size:.82rem;color:var(--muted)}
 #rejectedText{width:100%;margin-top:7px;resize:vertical;max-height:24vh}
+
+/* Son du projet, en amont du volume d’écoute. */
+.preview .transport{position:relative}
+#spatialMenu{flex:none}
+#spatialSummary{display:flex;align-items:center;justify-content:center;cursor:pointer;min-height:32px;min-width:60px;padding:4px 6px;font-size:.76rem;line-height:1;font-weight:650;white-space:nowrap;list-style:none;border-radius:8px;color:#e9e3f7;background:#ffffff0b}
+#spatialSummary::-webkit-details-marker{display:none}
+#spatialSummary:hover,#spatialMenu[open] #spatialSummary{background:#ffffff1a}
+#spatialSummary[data-active=true],#spatialMenu[open] #spatialSummary[data-active=true],#spatialMenu button[aria-pressed=true]{color:#241832;background:#d8c3ff}
+#spatialMenu .spaceControls{position:absolute;z-index:8;bottom:calc(100% + 3px);right:7px;display:grid;gap:10px;width:min(320px,100% - 14px);max-height:min(260px,56dvh);overflow:auto;border:1px solid #554f68;background:#24232e;box-shadow:0 10px 24px #100f1673;border-radius:12px;padding:13px;font-size:.8rem}
+#spatialMenu .spaceHead{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+#spatialMenu .spaceHead span{font-size:.75rem;color:#c9c4d6}
+#spatialMenu .spaceModes{display:grid;grid-template-columns:repeat(3,1fr);padding:3px;gap:3px;background:#16151e;border-radius:9px}
+#spatialMenu button{border:0;background:transparent;border-radius:7px;padding:5px 2px;min-height:32px;color:#eee8fa;font-size:.8rem}
+#spatialMenu button:hover[aria-pressed=false]{background:#ffffff0d}
+#spatialMenu .spaceSlider:not([hidden]){display:grid;gap:6px;align-items:center;grid-template-columns:6.25em minmax(0,1fr) 3.5em}
+#spatialMenu output{text-align:right;font-variant-numeric:tabular-nums;color:#e1cfff}
+#spatialMenu input{min-height:24px;accent-color:#d8c3ff}
+#spatialHint{margin:0;line-height:1.4;min-height:2.8em}
+@container(max-width:540px){
+  #spatialSummary{font-size:.7rem;min-width:46px;padding:3px}
+  .preview .transport #previewLoop{padding:0}
+  .preview .transport #previewLoop span{display:none}
+}
+@container(max-width:445px){
+  .preview .transport #endtime,.preview .transport #previewVolumeValue{display:none}
+  .preview .preview-volume{gap:2px;flex-basis:116px}
+}
+@container(max-width:370px){
+  .preview .transport .fullscreen{display:none}
+  .preview .transport{gap:2px}
+}
+
+/* The swatch and the setting it controls share one row in the lyric inspector. */
+#fxPalette{margin:0 0 10px;font-size:.84rem}
+#fxPalette .fx-color-heading,#fxPalette .fx-color-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+#fxPalette .fx-color-row{border-top:1px solid var(--line);color:#e1dceb}
+#fxPalette .fx-color-row label{flex:1;cursor:pointer;margin:0}
+#fxPalette .switch-label{font-size:inherit;color:inherit}
+#fxPalette .fx-color-row input[type=color]{flex:0 0 54px;width:54px;height:28px;padding:3px}
+#fxPalette .fx-color-row input[type=color]:disabled{opacity:.33;cursor:default}
+#fxPalette #fxInverseRow{padding:5px 0 9px}
+#fxPalette #fxInverseHint{margin:5px 0 0;line-height:1.35}
+
+/* Common controls stay beside the composition, including on small screens. */
+.model-display,.look-scope{display:grid;gap:10px;padding:12px;border:1px solid #ffffff17;border-radius:10px;background:#ffffff04}
+.model-items{display:grid;gap:11px 6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.model-items .switch-label,.look-scope .switch-label{font-size:12px;line-height:1.35;min-width:0}
+.model-display>.field{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.model-display>.field select{width:62%;min-width:0}
+.look-scope p{margin:0}
+#barsSizeValue{min-width:86px;text-align:right;font-variant-numeric:tabular-nums}
+#barsControls .inline-range:has(#barsSize){grid-template-columns:minmax(0,1fr) max-content}
+#searchPair:empty{display:none}
+#signDemo{width:100%;height:auto;display:block;cursor:pointer;border:1px solid #ffffff20;border-radius:9px}
+#signDemo:focus-visible{outline:2px solid #ceb9ff;outline-offset:3px}
+#signTiming:not([hidden]){display:grid;gap:12px}

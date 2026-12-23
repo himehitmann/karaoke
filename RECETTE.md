@@ -1,5 +1,40 @@
 # Recette du studio
 
+## Couleurs des paroles, voix importées et son au casque
+
+Lancer `node --test tools/couleurs37.test.cjs tools/voix37.test.cjs tools/audio37.test.cjs` avec `@napi-rs/canvas` pour contrôler les pixels. Les essais suivants utilisent la [démo de montage](https://himehitmann.github.io/karaoke/?essai=clip) et [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant). Pour la conversion, choisir **IA sur cet appareil** et une prise autorisée.
+
+### Palette des paroles
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Mettre en pause sur une phrase, ouvrir Paroles → Animation → Négatif et choisir un texte blanc, un mot chanté rose et un soulignement noir | Les trois couleurs sont distinctes. Choisir le blanc pour les lettres désactive l’inversion automatique. La couleur du titre reste inchangée. |
+| Changer uniquement la couleur du trait, puis désactiver Soulignement et Mot chanté séparément | Le trait change puis disparaît. Retirer la couleur du mot actif laisse les lettres dans la couleur du texte. |
+| Réactiver Inverser le fond dans les lettres, puis changer la couleur du texte ou du mot chanté | L’inversion suit l’image jusqu’au retour aux couleurs fixes. Le trait garde sa couleur. |
+| Passer à Saisie, Capsule, puis Défilement. Dans la galerie, activer Mon texte puis Pause et changer la palette | Saisie propose le curseur, Capsule la couleur de la capsule et Défilement le surlignage karaoké. Les vignettes reflètent les réglages, même en pause. |
+| Vérifier les couleurs sur les modèles de lecteur, enregistrer le projet, le rouvrir, exporter puis cliquer sur Réinitialiser dans Couleurs des paroles | Les réglages sont conservés à la réouverture et dans la vidéo. La réinitialisation retrouve les couleurs par défaut sans changer de police, d’animation ni de décor. |
+
+### Référence vocale
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Importer une référence avec une introduction instrumentale forte puis une voix nette. Essayer aussi Utiliser un son de la playlist | Le studio recherche un passage chanté. Si la sélection proposée diffère de la première sélection, Rétablir ma sélection permet de comparer. Les bords restent réglables. |
+| Lancer Isoler la voix sur une référence accompagnée, écouter, puis alterner Revenir à l’original et Utiliser la voix isolée | Les comparaisons portent sur le même intervalle. La référence d’origine reste disponible pendant la découpe. |
+| Déplacer un bord pendant une isolation ou annuler l’opération | Le résultat de la plage précédente est ignoré. Une erreur de séparation ne remplace pas l’extrait d’origine. |
+| Garder cet extrait avec la voix isolée active. Recommencer en incluant la source complète puis choisir Redécouper | La liste signale la voix isolée. Avec la source complète, les bornes peuvent être déplacées au-delà de l’extrait retenu. |
+| Régler Audio du morceau selon la piste à transformer. Comparer le chant seul, le mix et l’original puis rétablir l’original après application | Vérifier à l’oreille le timbre, la mélodie, les consonnes et les traces du chanteur initial. La restauration rend la piste de départ. |
+
+Pour exercer les modèles embarqués avec les prises de soprano et d’alto et FFmpeg, lancer `HIME_VOICE_REAL=1 node --test tools/voix37.test.cjs`. Vérifier la durée, la stabilité de la hauteur et le rapprochement du profil spectral. Ces mesures ne garantissent pas la ressemblance perçue.
+
+### Son 3D et 8D
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Sous le lecteur, ouvrir 3D / 8D pendant la lecture. Alterner Original, Scène 3D et Orbite 8D sur une voix mono, puis sur un morceau stéréo | La lecture continue à la même position. Au casque, la scène s’élargit ou le son tourne progressivement. Original retrouve le signal de départ. |
+| Passer de 20 à 8 secondes par tour puis régler Profondeur à 0 % | L’orbite accélère sans modifier la hauteur ni la vitesse du morceau. À 0 %, l’effet disparaît. |
+| Rétablir une profondeur audible, enregistrer, rouvrir et écouter la transition entre deux pistes | Le mode, la profondeur et la durée du tour sont conservés. Le mouvement se poursuit pendant le fondu. |
+| Essayer un extrait à 1,25×, écouter sa boucle, couper le volume de l’aperçu puis exporter. Vérifier les rendus rapide et temps réel selon les capacités du navigateur | Le son de la vidéo reste audible. L’extrait et sa vidéo commencent à la même position dans l’orbite. L’effet stéréo ne change ni la durée ni les repères des paroles. |
+
 ## Clips courts et partage
 
 Lancer `node --test tools/*34.test.cjs`. Pour les vérifications dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip) ou une vidéo locale avec son. S’arrêter à la préparation des brouillons. Réserver les essais d’ouverture externe, de partage, de connexion Google et d’envoi aux simulations automatisées. Aucun compte, identifiant OAuth réel ou envoi sur une plateforme n’est nécessaire.
@@ -386,3 +421,18 @@ Les notices et licences des modèles distribués se trouvent dans [voice-model](
 La liste initiale couvrait 370 commandes ou familles de commandes dont 348 avaient un résultat observé dans le navigateur. Les 22 autres ont désormais chacune un contrôle documenté. Avec les 21 nouvelles entrées, la matrice compte 378 résultats interactifs cumulés, 11 simulations et deux destinations web vérifiées. Les essais sont cumulés sur les versions indiquées. L’ouverture du sélecteur vérifie que le bouton répond. Seule la colonne « Résultat observé » indique si un fichier a ensuite été validé. Les essais de retrait et de restauration ont porté sur la démonstration isolée. Les lignes répétées par titre ou par clip sont regroupées par fonction. Les entrées brutes de fichiers, cachées derrière leur bouton, ne sont pas comptées deux fois.
 
 Sur la version corrigée, les dix modèles ont été sélectionnés à la suite sur l’exemple avec vidéos. Un réglage de 100 BPM avec un décalage de 150 ms et des clips de 2,50 secondes produisait une coupe de 50 ms. Les limites sont désormais 1,275 puis 2,550 secondes dans ce cas. Le verrouillage du deuxième plan puis la variation des plans libres donnent les clips 3, 2 et 4 aux trois premiers emplacements. Le clip 2 reste ancré de 2 à 4 secondes.
+
+## Lecteurs, visibilité, filtres et signatures
+
+| Essai | Résultat attendu |
+| --- | --- |
+| Renommer un projet de 31 titres et sélectionner le 27e sur **Baladeur azur** puis **Platine azur**. Réordonner la liste, essayer **Liste compacte** et passer en portrait. | Le nom du projet, le total et l’ordre sont à jour. La page affiche le titre en cours. Au changement de morceau, le châssis reste en place. |
+| Dans **Bureau rose**, choisir plusieurs pochettes et un fond pour le premier titre. Avancer jusqu’au dernier morceau. | Les cartes montrent les images choisies et le morceau suivant revient au début de la liste. |
+| Sur chacune des compositions, masquer le titre puis l’artiste, la progression et le disque. Réactiver les options une par une. | Aucun changement de composition. La vidéo et les paroles restent à la même position temporelle. L’export reprend les options visibles. |
+| Activer **Appliquer le filtre seul**, sélectionner un style vertical sur un projet horizontal puis annuler. | Les dimensions, les paroles et les coupes d’origine restent intactes. L’annulation rétablit la couleur. |
+| Faire varier l’épaisseur des bandes droites et ondulées, avec et sans mouvement. | La valeur affichée correspond à chaque bord au repos. Les battements s’ajoutent uniquement quand le mouvement est actif. |
+| Essayer les six animations avec texte et logo. Activer le maintien final, enregistrer, rappeler le modèle puis revenir en arrière et exporter. | Même phase à temps identique, aucun décalage après un retour arrière. La signature reste fixe après sa première animation. |
+| Dans **Veillée de Noël**, avancer, reculer et revenir à la première seconde. Essayer les cinq variantes de **Progression**, puis désactiver la barre. | La première lampe est allumée dès le départ. Les suivantes s’allument selon la position. Le masquage enlève toutes les variantes et conserve le choix. |
+| Dans **Vinyle pastel**, activer **Sur la pochette · en haut à droite**, changer de format et masquer le disque. Tester aussi sur **Bureau rose**. | La signature reste dans le cadre de la pochette, suit son inclinaison et ne s’affiche pas en double. |
+| Dans **Lecteur brume**, choisir **Défilement**, traduire en deux langues puis alterner les options **Sous l’original**. | Pendant le chant et en pause, chaque phrase reste au-dessus de ses traductions. Le choix reste enregistré par titre sans nouvel appel au traducteur. |
+| Dans les seize compositions, vérifier des paroles sur trois langues avec une ligne laissée vide, en portrait et paysage. | Les blocs visibles glissent dans le même ordre. Un blanc ne décale ni la seconde traduction ni le morceau suivant. |
