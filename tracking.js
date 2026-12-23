@@ -60,6 +60,31 @@ const HimeTrack=(()=>{
     const variance=square-sum*sum/total;
     return variance<p.floor?-1:dot/sqrt(variance)
   }
+  // Resample the initial detail, never a previous approximation. All models
+  // share the patch geometry so a zoom costs nothing during the coarse scan.
+  function scaledPatches(s){
+    const {w,h,cx,cy,plane,radius:r,full}=s,at=r*w+r;
+    const buffer=new Float32Array(2*at+1),models=[full];
+    for(const scale of [.86,1.14,.72,1.31]){
+      for(let j=-r;j<=r;j++){
+        const y=clamp(cy+j/scale,0,h-1),row=Math.floor(y)*w,next=min(row+w,(h-1)*w),fy=y%1;
+        for(let i=-r;i<=r;i++){
+          const x=clamp(cx+i/scale,0,w-1),a=Math.floor(x),b=min(w-1,a+1),fx=x-a;
+          const top=plane[row+a]+fx*(plane[row+b]-plane[row+a]);
+          const bottom=plane[next+a]+fx*(plane[next+b]-plane[next+a]);
+          buffer[at+j*w+i]=top+fy*(bottom-top)
+        }
+      }
+      const make=base=>{
+        const ref=new Float32Array(base.offsets.length);
+        const p={...base,ref,mix:ref};
+        return learn(p,buffer,at,true)>=3?p:null
+      };
+      const p=make(full);
+      if(p){p.coarse=make(s.coarse)||p;models.push(p)}
+    }
+    return models
+  }
   function create(frame,x,y){
     const s={x:unit(x),y:unit(y),confidence:0,lost:0,vx:0,vy:0};
     if(!readable(frame))return s;
@@ -87,6 +112,7 @@ const HimeTrack=(()=>{
       const sparse=pattern(s,max(2,round((2*r+1)/9)));
       s.coarse=learn(sparse,s.plane,at,true)>=3?sparse:full;
       s.full=full;s.previous=s.plane.slice();s.ranks=new Float32Array(w*h);
+      s.models=scaledPatches(s);
       s.confidence=1;break
     }
     return s
@@ -111,15 +137,10 @@ const HimeTrack=(()=>{
     s.lost++;s.vx*=.68;s.vy*=.68;s.confidence=0;
     return result(s)
   }
-  function follow(s,frame){
-    if(!s?.full)return s?result(s):{x:.5,y:.5,confidence:0};
-    const {w,h,plane,ranks,coarse,full,cx,cy,radius:r}=s;
-    if(!readable(frame) || frame.width!==w || frame.height!==h)return miss(s);
-    unpack(frame,plane,s.channel);
-    const range=max(8,round(max(w,h)*(.17+.034*min(s.lost,4))));
-    const px=cx+s.vx,py=cy+s.vy;
-    const left=max(r,round(px)-range),right=min(w-1-r,round(px)+range);
-    const top=max(r,round(py)-range),bottom=min(h-1-r,round(py)+range);
+  function search(s,px,py,span,range){
+    const {w,h,plane,ranks,full,radius:r,models}=s,coarse=s.active||s.coarse;
+    const left=max(r,round(px)-span),right=min(w-1-r,round(px)+span);
+    const top=max(r,round(py)-span),bottom=min(h-1-r,round(py)+span);
     const penalty=(x,y)=>.12*sqrt((x-px)**2+(y-py)**2)/range;
     for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
       const at=y*w+x;
@@ -139,31 +160,64 @@ const HimeTrack=(()=>{
       let candidate=null;
       for(let y=max(top,by-2);y<=min(bottom,by+2);y++)
         for(let x=max(left,bx-2);x<=min(right,bx+2);x++){
-          const score=correlation(full,plane,y*w+x),rank=score-penalty(x,y);
-          if(!candidate || rank>candidate.rank)candidate={x,y,score,rank}
+          const at=y*w+x,cost=penalty(x,y);
+          let score=correlation(full,plane,at),rank=score-cost;
+          if(!candidate || rank>candidate.rank)candidate={x,y,score,rank,model:full};
+          if(score>.94 || candidate.rank>.98)continue;
+          // A changed scale must match the initial pattern closely enough
+          // to rule out accidental similarities. Prefer the normal size.
+          for(let k=1;k<models.length;k++){
+            score=correlation(models[k],plane,at);rank=score-cost-.018;
+            if(score>.73 && rank>candidate.rank)candidate={x,y,score,rank,model:models[k]}
+          }
         }
       if(!best || candidate.rank>best.rank){
         if(best)runner=max(runner,best.rank);
         best=candidate
       }else runner=max(runner,candidate.rank)
     }
+    if(best)best.lead=best.rank-runner;
+    return best
+  }
+  function follow(s,frame){
+    if(!s?.full)return s?result(s):{x:.5,y:.5,confidence:0};
+    // At 10 samples per second, prolonged loss must not silently acquire a
+    // similar detail from the next scene. Keep the last reliable position.
+    if(s.lost>=7)return result(s);
+    const {w,h,plane,coarse,full,cx,cy,radius:r}=s;
+    if(!readable(frame) || frame.width!==w || frame.height!==h)return miss(s);
+    unpack(frame,plane,s.channel);
+    if(!s.lost){
+      let n=0;
+      while(n<plane.length && plane[n]===s.previous[n])n++;
+      if(n===plane.length){s.vx=s.vy=0;return result(s)}
+    }
+    const range=max(8,round(max(w,h)*(.17+.034*min(s.lost,4))));
+    const px=cx+s.vx,py=cy+s.vy;
+    const near=min(10,range);
+    let best=s.lost?null:search(s,px,py,near,range);
+    // Most shots move smoothly. Expand only on ambiguous, large or sudden
+    // moves. Keep the same distance penalty regardless of search size.
+    if(!best||best.score<.84||best.lead<.07||max(abs(best.x-px),abs(best.y-py))>=near-1)
+      best=search(s,px,py,range,range);
     if(!best || best.score<(s.lost?.76:.62))return miss(s);
-    const {x,y,score,rank}=best,dx=x-cx,dy=y-cy,at=y*w+x;
-    const lead=rank-runner,reference=correlation(full,plane,at,true);
+    const {x,y,score,model,lead}=best,dx=x-cx,dy=y-cy,at=y*w+x;
+    const reference=correlation(model,plane,at,true);
     if(reference<(s.lost?.68:.47) || (lead<.025 && (x-px)**2+(y-py)**2>5) ||
        (!sameShot(s,0,0) && !sameShot(s,dx,dy)))return miss(s);
     // A three-point parabola reduces pixel stepping. Flat peaks and exact
     // matches stay at their integer location to avoid slow stationary drift.
     function refine(stride){
       if(score>.997)return 0;
-      const a=correlation(full,plane,at-stride),b=correlation(full,plane,at+stride);
+      const a=correlation(model,plane,at-stride),b=correlation(model,plane,at+stride);
       const curvature=2*score-a-b;
       return curvature>.01?clamp((b-a)/(2*curvature),-.5,.5):0
     }
     const fx=x>r && x<w-r-1?refine(1):0,fy=y>r && y<h-r-1?refine(w):0;
     s.x=clamp(s.seedX+(x+fx-s.originX)/w);s.y=clamp(s.seedY+(y+fy-s.originY)/h);
     s.confidence=clamp((score-.57)/.36)*clamp(lead/.1,.2,1);
-    if(s.confidence>.65 && reference>.72){
+    s.active=model.coarse;
+    if(model===full && s.confidence>.65 && reference>.72){
       learn(full,plane,at,false);
       if(coarse!==full)learn(coarse,plane,at,false)
     }

@@ -1,12 +1,16 @@
 # Recette du studio
 
 ## Mouvement et profondeur
-Lancer `node --test tools/*30.test.cjs tools/auto26.test.cjs tools/effets25.test.cjs`. Les décodeurs vidéo et ImageDecoder y sont simulés. Le rendu et les vérifications pixel par pixel utilisent Canvas.
+Lancer `node --test tools/*30.test.cjs tools/*31.test.cjs tools/auto26.test.cjs tools/effets25.test.cjs`. Les décodeurs vidéo et ImageDecoder y sont simulés. Le rendu et les vérifications pixel par pixel utilisent Canvas.
 
 | Essai dans le studio | Résultat attendu |
 |---|---|
 | Ouvrir le projet d’essai, choisir Bloc, puis Placer le texte | La phrase change de place sans ouverture de fenêtre. Un clic hors du cadre laisse le choix actif. |
 | Suivre un point sur un plan en mouvement, puis changer le décalage et revenir au début du plan | Le repère suit le même trajet après le saut de lecture. Le texte revient à sa position habituelle au plan suivant. |
+| Placer deux phrases séparées par une pause, revenir à la première et la décaler | Les flèches sautent le silence. Le réglage horizontal et vertical modifie seulement la phrase affichée. |
+| Avancer dans une phrase suivie, choisir Corriger ici puis désigner le détail | Le cercle indique un point manuel. Vérifier la trajectoire de part et d’autre, puis annuler, corriger à nouveau et rouvrir le projet. |
+| Activer Voir le masque et essayer 0, 50 puis 100 % de masquage | Le guide turquoise disparaît en lecture et à l’export. À mi-course, les lettres restent partiellement visibles sur le premier plan. |
+| Lire une piste comportant un long silence puis une attaque chantée rapide avec Néon | La ligne précédente ne revient pas. Les syllabes déjà minutées à la main conservent leurs repères. |
 | Annuler une analyse, relancer et sauvegarder le projet | Seule la trajectoire validée est enregistrée. Elle est disponible à la réouverture. |
 | Activer Paroles derrière le sujet, comparer Normale et Reflet de la scène | Le sujet masque les lettres. Vérifier la lisibilité sur un fond complexe et le retour au texte visible sur un fond uniforme. |
 | Choisir Portrait puis Rafale dans Montage | Vérifier le rythme des reprises, le ralenti final et les changements de plan sur les accents. Les coupes verrouillées restent en place. |

@@ -7,12 +7,12 @@
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="./enhancement.js?v=39e0ed4e0ecd" as="script">
-<link rel="preload" href="./tracking.js?v=a786ad55d99b" as="script">
-<link rel="preload" href="./foreground.js?v=e22ca680e4fa" as="script">
-<link rel="preload" href="./follow.js?v=41780e9bde83" as="script">
-<link rel="preload" href="./staging.js?v=03129589e60d" as="script">
-<link rel="preload" href="./studio.js?v=402d49255cb3" as="script">
-<link rel="stylesheet" href="./studio.css?v=26c6fd4f3fc5">
+<link rel="preload" href="./tracking.js?v=c7a7137571ca" as="script">
+<link rel="preload" href="./foreground.js?v=a2a546cc35ff" as="script">
+<link rel="preload" href="./follow.js?v=2dd0e2835f54" as="script">
+<link rel="preload" href="./staging.js?v=9c72ae3f1b2e" as="script">
+<link rel="preload" href="./studio.js?v=8a4834dda0c8" as="script">
+<link rel="stylesheet" href="./studio.css?v=8083a3cdc5a7">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -284,21 +284,44 @@
 <details id="sceneLyrics" class="fold">
 <summary><span class="fold-title">Mouvement et profondeur</span><span id="sceneBadge">Fixe</span></summary>
 <div class="scene-controls">
-<label class="switch-label"><input type="checkbox" id="subjectBehind"><span class="switch"></span>Paroles derrière le sujet</label>
-<label class="field scene-mode">Matière du texte<select id="sceneInk">
-<option value="solid">Normale</option><option value="glass">Reflet de la scène</option><option value="trail">Ombre décalée</option>
-</select></label>
-<div class="scene-buttons">
-<button id="stagePick" class="btn small tint" type="button" aria-pressed="false" aria-controls="previewCanvas">Suivre un point</button>
-<button id="stagePlace" class="btn small" type="button" aria-pressed="false" aria-controls="previewCanvas">Placer le texte</button>
-<button id="stageUndo" type="button" class="textbtn" hidden>Annuler</button>
-</div>
-<label id="stagePosition" class="field" hidden>Décalage vertical<span class="inline-range"><input id="stageOffset" type="range" min="-40" max="40" step="1" value="-10"><output id="stageShift" for="stageOffset"></output></span></label>
-<p id="stageStatus" class="hint" role="status">Choisis une phrase, puis un point dans l’aperçu.</p>
-<div id="stageNav" hidden>
-<select id="stageMarks" aria-label="Placements enregistrés"></select>
-<button id="stageClear" class="textbtn" type="button">Retirer</button>
-</div></div></details>
+  <div id="stagePhrase" hidden>
+    <div class="stage-row">
+      <button id="stagePrev" class="iconbtn" type="button" aria-label="Phrase précédente" title="Phrase précédente"><i data-i="prev"></i></button>
+      <span id="stageLine" dir="auto"></span>
+      <button id="stageNext" class="iconbtn" type="button" aria-label="Phrase suivante" title="Phrase suivante"><i data-i="next"></i></button>
+    </div>
+    <label class="stage-row"><input id="stageTime" type="range" min="0" max="1" step="1" value="0" aria-label="Position dans la phrase"><output id="stageClock" for="stageTime"></output></label>
+  </div>
+  <div class="scene-buttons">
+    <button id="stagePick" class="btn small tint" type="button" aria-pressed="false" aria-controls="previewCanvas">Suivre un point</button>
+    <button id="stagePlace" class="btn small" type="button" aria-pressed="false" aria-controls="previewCanvas">Placer le texte</button>
+    <button id="stageUndo" type="button" class="textbtn" hidden>Annuler</button>
+  </div>
+  <p id="stageStatus" class="hint" role="status">Choisis une phrase, puis un point dans l’aperçu.</p>
+  <div id="stagePosition" hidden>
+    <div class="stage-row" id="stageFollowTools" hidden>
+      <span id="stageConfidence"></span>
+      <button id="stageFix" type="button" class="btn small" aria-pressed="false" aria-controls="previewCanvas">Corriger ici</button>
+    </div>
+    <label class="stage-axis">Gauche / droite<input id="stageAcross" aria-label="Décalage horizontal" type="range" min="-60" max="60" step="1" value="0"><output id="stageX" for="stageAcross"></output></label>
+    <label class="stage-axis">Haut / bas<input id="stageOffset" aria-label="Décalage vertical" type="range" min="-40" max="40" step="1" value="-10"><output id="stageShift" for="stageOffset"></output></label>
+  </div>
+  <div id="stageNav" hidden>
+    <select id="stageMarks" aria-label="Placements enregistrés"></select>
+    <button id="stageClear" class="textbtn" type="button">Retirer</button>
+    <button id="stageRevert" type="button" class="textbtn" hidden>Annuler la modification</button>
+  </div>
+  <div class="stage-depth">
+    <div class="stage-row">
+      <label class="switch-label"><input type="checkbox" id="subjectBehind"><span class="switch"></span>Paroles derrière le sujet</label>
+      <button type="button" id="stageMask" hidden class="btn small" aria-pressed="false" title="Colorer en turquoise le sujet détecté dans l’aperçu">Voir le masque</button>
+    </div>
+    <label id="stageDepth" class="stage-axis" hidden>Masquage<input id="subjectAmount" type="range" min="0" max="100" step="5" value="100"><output id="stageStrength" for="subjectAmount"></output></label>
+    <label class="field scene-mode">Matière du texte<select id="sceneInk">
+      <option value="solid">Normale</option><option value="glass">Reflet de la scène</option><option value="trail">Ombre décalée</option>
+    </select></label>
+  </div>
+</div></details>
 <div class="sync-light">
   <label class="switch-label"><input type="checkbox" id="lightSync" aria-describedby="lightSyncHint"><span class="switch"></span>Calage léger</label>
   <p class="hint" id="lightSyncHint">Pour toute la playlist, estime le rythme du texte fourni sans charger les modèles vocaux.</p>
@@ -580,9 +603,9 @@
 
 
 <script src="./enhancement.js?v=39e0ed4e0ecd"></script>
-<script src="./tracking.js?v=a786ad55d99b"></script>
-<script src="./foreground.js?v=e22ca680e4fa"></script>
-<script src="./follow.js?v=41780e9bde83"></script>
-<script src="./staging.js?v=03129589e60d"></script>
-<script src="./studio.js?v=402d49255cb3"></script>
+<script src="./tracking.js?v=c7a7137571ca"></script>
+<script src="./foreground.js?v=a2a546cc35ff"></script>
+<script src="./follow.js?v=2dd0e2835f54"></script>
+<script src="./staging.js?v=9c72ae3f1b2e"></script>
+<script src="./studio.js?v=8a4834dda0c8"></script>
 </body></html>

@@ -196,6 +196,36 @@ const HimeFollow=(()=>{
     }
   }
 
+  // Only bridge a very short occlusion when BOTH shoulders of the trajectory
+  // support the same motion. Keep the interpolated points below the reliable
+  // threshold (.2), but allow the time interpolator to retain their tangent.
+  function bridge(path,items){
+    for(let i=2;i+2<path.length;i++){
+      if(path[i].confidence!==0)continue;
+      const start=i;
+      while(i<path.length && path[i].confidence===0)i++;
+      if(i-start>2 || i+1>=path.length)continue;
+      const a=path[start-2],b=path[start-1],c=path[i],d=path[i+1];
+      if(min(a.confidence,b.confidence,c.confidence,d.confidence)<.65)continue;
+      const span=c.t-b.t;
+      if(span>.301 || min(b.t-a.t,d.t-c.t)<.03)continue;
+      let cut=false;
+      for(let j=start-1;j<=i+1;j++){
+        const dt=items[j].at-items[j-1].at;
+        if(dt<0 || dt>.26){cut=true;break}
+      }
+      if(cut)continue;
+      const dx=c.x-b.x,dy=c.y-b.y,distance=Math.hypot(dx,dy);
+      if(distance>.18)continue;
+      const tolerance=.012+.30*distance;
+      const error=(p,q)=>Math.hypot((q.x-p.x)*span/(q.t-p.t)-dx,(q.y-p.y)*span/(q.t-p.t)-dy);
+      if(error(a,b)>tolerance || error(c,d)>tolerance)continue;
+      for(let k=start;k<i;k++){
+        const u=(path[k].t-b.t)/span;
+        path[k].x=b.x+dx*u;path[k].y=b.y+dy*u;path[k].confidence=.1
+      }
+    }
+  }
   async function analyse(track,t,start,end,x,y,signal,progress){
     check(signal);
     const {items,seed,source}=schedule(track,t,start,end),file=files.get(source.id);
@@ -232,6 +262,7 @@ const HimeFollow=(()=>{
         await report(.8+.2*(++done/n))
       }
     }
+    bridge(path,items);
     await report(1);
     return path
   }
