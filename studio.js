@@ -117,7 +117,7 @@ const defaults = {
   textSize: 100,
   lyricsOn: true,
   cutFx:"none",grade:"raw",cutPower:75,calmCuts:false,filmTitles:true,
-  subjectBehind:false,sceneInk:"solid",lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
+  subjectBehind:false,subjectAmount:100,sceneInk:"solid",lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
   lyricMotion: "scroll", fxAccent: "", fxInk: "", fxSize: 100, fxPlace: "center",
   barsOn: false, barsWave: false, barsSync: "auto", barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
   karaokeOn: false,
@@ -728,6 +728,7 @@ function normalize(p) {
   s.textSize = clamp(finite(s.textSize, 100), 65, 150);
   cleanSignature(s);
   s.subjectBehind=s.subjectBehind===true;
+  s.subjectAmount=clamp(finite(s.subjectAmount,100),0,100);
   if(!["solid","glass","trail"].includes(s.sceneInk))s.sceneInk="solid";
   if (!["auto","serif","sans","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.lyricFace)) s.lyricFace="auto";
   if (!["off","auto","clean","anime","detail"].includes(s.enhanceMode)) s.enhanceMode="off";
@@ -3639,13 +3640,9 @@ function fxWords(track, i, t0, t1) {
   return words
 }
 function fxState(track, t) {
-  let win = lyricWindow(track, t);
-  // A preloaded line must never displace a word still being sung, even when
-  // only line timestamps are available and the words are interpolated.
-  if(win?.current?.t>t){
-    const i=cueIndex(track.cues,t),current=track.cues[i],end=Math.min(current?.e??Infinity,track.cues[i+1]?.t??Infinity);
-    if(current?.text && t<end)win={i,current,end,until:end,progress:1,exit:1}
-  }
+  // Effects interpolate line-only timings like the wipe. Share its measured
+  // release so a lead-in cannot revive the old line across a musical rest.
+  const win = lyricWindow(track, t, {karaokeOn:true});
   if (!win || !win.current?.text || t >= win.until) return null;
   const words = fxWords(track, win.i, win.current.t, win.end);
   if (!words.length) return null;
@@ -4254,8 +4251,8 @@ function fxNeon(c, w, h, u, fx, s, col, beat, track) {
   const mid=H*.49;
   for(let d=-1;d<=1;d++){
     const items=rows[row+d]?.items;
-    const adjacent=track.cues[win.i+d];
-    if(!items && (!adjacent?.text || Math.abs(d)!==1))continue;
+    const adjacent=d<0 && win.previousVisible ? win.before : d>0 && win.nextVisible ? win.after : null;
+    if(!items && !adjacent?.text)continue;
     const text=items?items.map(({word,text},n)=>(n&&!word.joined?" ":"")+text).join(""):adjacent.text;
     const size = fxFit(g,text,fxSerif,W*.78,px);
     const y=mid+(d+(1-phase)*.18)*lineH;
@@ -4786,7 +4783,8 @@ function drawPreview(t=position) {
     c.width = W;
     c.height = H
   }
-  renderFrame(c, t, wordLoop?.solo??lineup);
+  const cleanView=typeof HimeStage!=="undefined" && HimeStage.hideInk() && !playing && !exporting;
+  renderFrame(c,t,wordLoop?.solo??lineup,cleanView?fxSceneSettings(project.settings):project.settings);
   himeGuide(c);
   if(typeof HimeStage!=="undefined" && !exporting)HimeStage.guide(c,t);
   if (live && !previewScrubbing) {
@@ -7243,6 +7241,8 @@ function fitSungPhrases(tr,vocal,guide=null){
   };
   for(let i=0;i<tr.cues.length;i++){
     const c=tr.cues[i],row=tr.wordCues?.[i],next=tr.cues[i+1]?.t??tr.duration;
+    // Rebuilding a phrase from voice islands would discard authored anchors.
+    if(row?.some(word=>word?.manual || word?.syllables?.length))continue;
     const end=Math.min(c.e??next,next),limit=Math.min(next,end+5,n*dt);
     if(!c.text || !(end>c.t+.1) || !Number.isFinite(end))continue;
     const first=Math.max(0,Math.floor(c.t/dt)),last=Math.min(n,Math.floor(limit/dt));
@@ -7395,6 +7395,7 @@ function snapLineOnsets(tr, vocal) {
   const cues = tr.cues, duration = tr.duration;
   for (let i = 0; i < cues.length; i++) {
     const c = cues[i], first = tr.wordCues?.[i]?.[0];
+    if(first?.manual || first?.syllables?.length)continue;
     const floor = i ? Math.max(cues[i-1].t + .05, finite(cues[i-1].e, cues[i-1].t)) : 0;
     const from = Math.max(floor, c.t - .12), limit = Math.min(cues[i+1]?.t ?? duration, Math.max(first?.e ?? c.t + .5, c.t + .25));
     if (limit - from < .14) continue;
@@ -7403,7 +7404,7 @@ function snapLineOnsets(tr, vocal) {
       // The decoder may land in the middle of a vowel. Look further
       // back only if a real rest precedes that same sustained attack.
       const start=Math.max(floor,c.t-.40);
-      if(from-start<.08 || first?.manual || first?.syllables)continue;
+      if(from-start<.08)continue;
       const early=refineWordOnsets([[c.text,start,Math.min(limit,c.t+.12)]],vocal)[0][1];
       if(early<start+.055 || early>from+.015)continue;
       let quietest=Infinity,loudest=0;
@@ -11269,6 +11270,7 @@ function panel(name) {
   }
   $("screen").classList.toggle("framing", name === "framing" && !!selected());
   if (name === "framing") { refreshFraming();refreshQuality();previewFrame() }
+  if(name==="lyrics" && $("sceneLyrics").open && typeof HimeStage!=="undefined"){HimeStage.refresh();previewFrame()}
   refreshVisualEditor()
 }
 for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => panel(b.dataset.panel);
@@ -11315,7 +11317,7 @@ $("applySize").onclick = () => {
   notify("Dimensions appliquées.")
 };
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricFace","subjectBehind","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","barsSync","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signX","signY","signAlpha"];
+const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","barsSync","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signX","signY","signAlpha"];
 for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
   if(!$(id).checked)return;
   const s=project.settings;
@@ -11328,6 +11330,10 @@ for (const id of montageInputs) {
     const value = node.type === "checkbox" ? node.checked : node.type === "range" ? Number(node.value) : node.value;
     project.settings[id] = value;
     if(id==="enhanceMode" || id==="enhanceAmount")compareSource=false;
+    if(id==="subjectAmount"){
+      $("stageStrength").value=value+" %";
+      dirty();previewFrame();return
+    }
     if((id==="subjectBehind" && value) || (id==="sceneInk" && value!=="solid"))project.settings.lyricsOn=true;
     if((id==="lyricMotion" || id==="lyricsOn") && $("cueDetails").open)drawCues();
     if (id === "signText" && value.trim()) project.settings.signOn = true;
@@ -14471,7 +14477,7 @@ function himeLookUI(s){
 function himePersonalStyle(settings,pace){
   const patch={};
   const keys=[
-    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","lyricMotion","lyricFace","subjectBehind","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","capPlace",
+    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","lyricMotion","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","capPlace",
     "cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
     "templateAccent","templateInk","templateBack","showTemplateMeter","showTemplateProgress","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
     "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat",
