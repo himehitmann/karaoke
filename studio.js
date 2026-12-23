@@ -7786,11 +7786,105 @@ function textOverlap(a, b) {
   return Math.max(dice, (" "+x+" ").includes(" "+y+" ") || (" "+y+" ").includes(" "+x+" ") ? .8 : 0)
 }
 
+// Read only named, bounded metadata blocks. The audio/video stream and
+// embedded cover art can be much larger than the text, even in a short clip.
+async function containerAudioTags(blob,head){
+  const tags={},limit=256*1024;
+  const name=(b,i=0)=>String.fromCharCode(...b.subarray(i,i+4));
+  const read=async(at,n)=>{
+    if(n<0 || n>limit || at<0 || at+n>blob.size)throw Error();
+    const b=new Uint8Array(await blob.slice(at,at+n).arrayBuffer());
+    if(b.length!==n)throw Error();
+    return b
+  };
+  const decode=(b,utf16=false)=>new TextDecoder(utf16?"utf-16be":"utf-8",{fatal:true}).decode(b);
+  const put=(key,text)=>{
+    const value=text.replace(/\0.*$/su,"").replace(/\s+/gu," ").trim();
+    if(value && value.length<=512 && !tags[key])tags[key]=value
+  };
+  const vorbis=(b,at)=>{
+    const view=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    const next=()=>{const n=view.getUint32(at,true);at+=4;return n};
+    const vendor=next();at+=vendor;
+    const count=Math.min(512,next());
+    for(let i=0;i<count && at+4<=b.length;i++){
+      const n=next();
+      if(n>b.length-at)break;
+      if(n<=4096){
+        const m=decode(b.subarray(at,at+n)).match(/^(TITLE|ARTIST|ALBUM)=(.+)$/is);
+        if(m)put(m[1].toLowerCase(),m[2])
+      }
+      at+=n
+    }
+    return tags
+  };
+  if(name(head)==="fLaC"){
+    for(let at=4,i=0;i<32 && at+4<=blob.size;i++){
+      const b=await read(at,4),n=b[1]*65536+b[2]*256+b[3];
+      if((b[0]&127)===4 && n<=blob.size-at-4)return vorbis(await read(at+4,Math.min(n,limit)),0);
+      if(b[0]&128)break;
+      at+=4+n
+    }
+  }else if(name(head)==="OggS"){
+    // The second packet carries comments. Use the lacing table instead of
+    // searching through arbitrary payload for strings that look like tags.
+    const b=await read(0,Math.min(limit,blob.size)),chunks=[];
+    let page=0,packet=0,size=0;
+    for(let i=0;i<32 && page+27<=b.length && name(b,page)==="OggS";i++){
+      if(name(b,page+14)!==name(b,14))break;
+      const count=b[page+26];let at=page+27+count;
+      for(let j=0;j<count;j++){
+        const n=b[page+27+j];
+        if(at+n>b.length)return {};
+        if(packet===1){chunks.push(b.subarray(at,at+n));size+=n}
+        at+=n;
+        if(n<255 && ++packet===2){
+          const data=new Uint8Array(size);
+          let p=0;for(const chunk of chunks){data.set(chunk,p);p+=chunk.length}
+          if(name(data)==="Opus"&&name(data,4)==="Tags")return vorbis(data,8);
+          if(data[0]===3&&name(data,1)==="vorb"&&name(data,3)==="rbis")return vorbis(data,7);
+          return {}
+        }
+      }
+      page=at
+    }
+  }else if(name(head,4)==="ftyp"){
+    // ISO base media (M4A/MP4), iTunes text tags. Skip mdat even if moov
+    // follows the recording. Only descend through the known container path.
+    const keys=new Map([["©nam","title"],["©ART","artist"],["©alb","album"]]);
+    let remaining=96;
+    async function boxes(at,end,parent){
+      while(at+8<=end && remaining-->0){
+        const b=await read(at,8),type=name(b,4);
+        let n=new DataView(b.buffer).getUint32(0)||end-at,start=at+8;
+        if(n===1){
+          if(start+8>end)return;
+          const ext=await read(start,8);
+          n=Number(new DataView(ext.buffer).getBigUint64(0));start+=8
+        }
+        const stop=at+n;
+        if(stop<start||stop>end||!Number.isSafeInteger(stop))return;
+        if((!parent&&type==="moov")||(parent==="moov"&&type==="udta")||
+           ((parent==="moov"||parent==="udta")&&type==="meta")||(parent==="meta"&&type==="ilst")||
+           (parent==="ilst"&&keys.has(type)))await boxes(start+(type==="meta"?4:0),stop,type);
+        else if(type==="data"&&keys.has(parent)&&stop-start>8&&stop-start<=4104){
+          const data=await read(start,stop-start);
+          if(data[3]===1||data[3]===2)put(keys.get(parent),decode(data.subarray(8),data[3]===2))
+        }
+        if(tags.title&&tags.artist&&tags.album)return;
+        at=stop
+      }
+    }
+    await boxes(0,blob.size,"")
+  }
+  return tags
+}
+
 // ID3v2 (MP3) : titre et artiste enregistrés dans le fichier.
 async function audioTags(blob) {
   try {
     const head = new Uint8Array(await blob.slice(0, 10).arrayBuffer());
-    if (head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return {};
+    if (head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return await containerAudioTags(blob,head);
     const version = head[3], size = (head[6] & 127) << 21 | (head[7] & 127) << 14 | (head[8] & 127) << 7 | (head[9] & 127);
     const data = new Uint8Array(await blob.slice(10, 10 + Math.min(size, 4 << 20)).arrayBuffer()), tags = {};
     const decode = bytes => {
@@ -8093,62 +8187,76 @@ async function findOnlineLyrics(tr, query, signal) {
       // A credible title with the wrong length can be a short video excerpt.
       // Offer it on request, never import it automatically or stretch its clock.
       if((score>=2.6 && (artist || gap<=2)) || (query.manual && exact)){
-        const id=item.id??[item.trackName,item.artistName,item.duration,item.albumName].join("|");
+        // With no catalogue ID, never collapse two different texts.
+        const id=item.id??[item.trackName,item.artistName,item.duration,item.albumName,item.syncedLyrics,item.plainLyrics].join("\0");
         const match=exact&&!wrongVersion;
         // An album tag can distinguish two releases. Otherwise avoid giving
         // synced text for another cut priority over an exact-length recording.
         const fits=item.duration>0 && (gap<=2 || variant&&tr.duration/item.duration>.55&&tr.duration/item.duration<1.7);
         const priority=match?1+Number(fits||albumMatch===1):0;
-        candidates.set(id,{item,score,wrongVersion,exact,match,priority});
-        if(match && fits)reliable=true
+        if(candidates.has(id))continue;
+        const result={item,score,exact,match,priority,fits,albumMatch,wrongVersion};
+        // Check the first apparent match before ending the search. Decode
+        // the other word maps only if they reach the ranked comparison.
+        if(!reliable && match && fits){
+          result.option=lyricCandidate(tr,item,variant,wrongVersion,query.offset);
+          if(!result.option)continue;
+          reliable=true
+        }
+        candidates.set(id,result)
       }
     }
     if(reliable)break
   }
   const ranked=[...candidates.values()].sort((a,b)=>b.priority-a.priority||b.score-a.score);
-  if(!artist&&ranked.length>5){
-    // Make a conflicting artist visible even after many duplicate releases.
-    const top=songNames(ranked[0].item.artistName);
-    const conflict=ranked.findIndex(r=>Math.abs(r.item.duration-tr.duration)<=2&&!songSame(songNames(r.item.artistName),top));
-    if(conflict>=5)ranked.splice(1,0,ranked.splice(conflict,1)[0])
-  }
   const options=[];
-  const normalized=text=>text.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
-  let first,ambiguous=false;
+  const normalized=option=>lyricKey(option.lines.join(" "));
+  let first,firstText,ambiguous=false;
   for(const result of ranked){
-    const option=lyricCandidate(tr,result.item,variant,result.wrongVersion,query.offset);
+    if(options.length===5 && artist && (!result.match || result.priority<first.priority))break;
+    const option=result.option||lyricCandidate(tr,result.item,variant,result.wrongVersion,query.offset);
     if(!option)continue;
+    let conflict=false;
     // Without a known offset, different editions of the same full text
     // are identical actions on an excerpt. Keep the highest ranked one.
     if(!option.cues.length && option.duration>duration+2){
-      const key=normalized(option.lines.join(" "));
+      const key=normalized(option);
       if(options.some(prev=>!prev.cues.length && prev.duration>duration+2 &&
           prev.name===option.name && prev.wrongVersion===option.wrongVersion &&
-          normalized(prev.lines.join(" "))===key))continue
+          normalized(prev)===key))continue
     }
     if(!first){
-      first=result;
+      first=result;firstText=normalized(option);
       ambiguous=!!option.excerpt || option.wrongVersion || !result.exact || !option.duration ||
         (!option.scaled && Math.abs(option.duration-tr.duration)>2)
     }else{
       const namesDiffer=!songSame(songNames(option.artist),songNames(options[0].artist)) &&
         !(artist&&result.match&&first.match);
-      if(!artist && namesDiffer && Math.abs(option.duration-tr.duration)<=2)ambiguous=true;
-      if(result.match && result.priority===first.priority && first.score-result.score<=.4){
-        // A single, its album reissue and a duplicate entry often have the same
-        // text split into differently timed lines. Compare the untimed text.
-        const sameText=first.item.plainLyrics && result.item.plainLyrics ?
-          normalized(first.item.plainLyrics)===normalized(result.item.plainLyrics) :
-          normalized(options[0].lines.join(" "))===normalized(option.lines.join(" "));
-        if(namesDiffer || !sameText)ambiguous=true
-      }
+      // A timing bonus cannot resolve conflicting lyrics on two otherwise
+      // identical records. Compare what would actually be shown on screen.
+      const sameRelease=result.match && first.match && result.fits && first.fits &&
+        (first.albumMatch===1)===(result.albumMatch===1);
+      conflict=(!artist && namesDiffer && Math.abs(option.duration-duration)<=2) ||
+        (result.match && result.priority===first.priority && (sameRelease || first.score-result.score<=.4) &&
+         (namesDiffer || firstText!==normalized(option)));
     }
-    options.push(option);
-    if(options.length===5)break
+    // A conflicting edition can be hidden behind many duplicate releases.
+    if(options.length<5)options.push(option);
+    else if(conflict&&!ambiguous)options[4]=option;
+    ambiguous ||= conflict;
+    if(options.length===5&&ambiguous)break
   }
   return options.length?{...options[0],choices:options,ambiguous}:null
 }
 function lyricCandidate(tr,best,variant,wrongVersion,offset){
+  // Filter catalogue boilerplate only when it names this very recording.
+  // Never apply transcript repetition heuristics to written song lyrics.
+  const key=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const artist=key(best.artistName),title=key(best.trackName);
+  const heading=line=>{
+    const m=key(line).match(/^(.+) (?:lyrics?|paroles)$/u);
+    return !!m && !!title && [title,artist+" "+title,title+" "+artist].includes(m[1])
+  };
   // Version accélérée ou ralentie : même texte, temps proportionnels à la durée.
   const lengthRatio = best.duration > 0 ? tr.duration / best.duration : 1;
   const sameCut = best.duration>0 && Math.abs(best.duration-tr.duration)<=2 && !variant && !wrongVersion;
@@ -8163,25 +8271,63 @@ function lyricCandidate(tr,best,variant,wrongVersion,offset){
     const scale=scaled ? lengthRatio : 1, convert=t=>t*scale-(excerpt?offset:0);
     // Plain text mislabeled as synchronized must never acquire trusted times.
     if(raw.kind==="timed" && !raw.missing)for (const [i,c] of raw.cues.entries()) {
-      const t=convert(c.t),text=c.text.replace(/\s+/g," ").trim();
+      let t=convert(c.t),text=c.text.replace(/\s+/g," ").trim();
+      const end=detail?.ends[i]??c.e;
+      let row=detail?.wordCues[i]||raw.wordCues?.[i];
+      if(excerpt && row?.length && (t<0 || convert(row.at(-1).e)>tr.duration)){
+        // Keep only sung words inside the cut. The last inferred LRC word
+        // may otherwise stretch across a whole instrumental break.
+        const first=row.findIndex(w=>convert(w.e)>0 && (convert(w.t)>=0 || Number.isFinite(end) || w.e-w.t<=2));
+        const last=row.findLastIndex(w=>convert(w.t)<tr.duration);
+        if(first<0 || last<first)continue;
+        if(first || last<row.length-1){
+          // Slice the original text to retain punctuation and CJK spacing.
+          let at=0,from=0,to=text.length;
+          for(let j=0;j<=last;j++){
+            const start=text.indexOf(row[j].text,at);
+            if(start<0){to=0;break}
+            if(j===first && j)from=start;
+            at=start+row[j].text.length;
+            if(j===last && j<row.length-1)to=at
+          }
+          if(to<=from)continue;
+          text=text.slice(from,to);
+          row=row.slice(first,last+1)
+        }
+        t=Math.max(0,convert(row[0].t))
+      }
       if(t<0)continue;
       if(cues.length && cues.at(-1).e==null)cues.at(-1).e=Math.min(t,tr.duration);
-      if(!text || t>=tr.duration)continue;
+      if(!text || t>=tr.duration || !cues.length && heading(text))continue;
       const cue={t,text};
-      const end=detail?.ends[i]??c.e;
       if(Number.isFinite(end))cue.e=Math.min(convert(end),tr.duration);
       if(scaled || excerpt || c.estimated)cue.estimated=true;
       cues.push(cue);
-      const row=detail?.wordCues[i]||raw.wordCues?.[i];
       wordCues.push(row?.length && row.every(w=>convert(w.t)<tr.duration)
-        ? row.map(w=>({...w,t:convert(w.t),e:Math.min(tr.duration,convert(w.e))})) : null)
+        ? row.map(w=>{
+          const start=convert(w.t),stop=convert(w.e);
+          const word={...w,t:Math.max(0,start),e:Math.min(tr.duration,stop)};
+          if(word.t!==start || word.e!==stop){
+            word.estimated=true;
+            delete word.syllables
+          }
+          return word
+        }) : null)
     }
     for (const c of cues) if (c.e != null && c.e <= c.t) delete c.e
   }
   if(excerpt && !cues.length)return null;
   const lines = cues.length ? cues.map(c => c.text)
     : String(best.plainLyrics || best.syncedLyrics || "").replace(/\[[^\]\[\r\n]*\]|<[^<>\r\n]+>/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
-  if (!lines.length) return null;
+  if(!cues.length && lines.length && heading(lines[0]))lines.shift();
+  if(!lines.some(line=>{
+    const text=key(line);
+    return text && !/^(?:instrumentale?|music|musique|no lyrics|sans paroles|음악|박수|音楽|音樂|(?:믿는|웃는|울음|웃음|박수|음악|기침) 소리)(?: (?:믿는|웃는|울음|웃음|박수|음악|기침) 소리)*$/u.test(text)
+  })){
+    if(!excerpt && cues.length && best.plainLyrics)
+      return lyricCandidate(tr,{...best,syncedLyrics:"",lyricsfile:""},variant,wrongVersion,offset);
+    return null
+  }
   return {lines,cues,language,wordCues:wordCues.some(Boolean)?wordCues:undefined,excerpt,notice:excerpt?"Extrait repéré vers "+Math.max(0,offset).toFixed(1)+" s dans le morceau. Vérifie le début à l’écoute.":"",album:String(best.albumName||"").slice(0,80),duration:Number(best.duration)||0,wrongVersion,trusted: sameCut && cues.length > 0, scaled: !!scaled && cues.length>0, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
     track: String(best.trackName || "").slice(0, 120), artist: String(best.artistName || "").slice(0, 120)}
 }
@@ -9402,7 +9548,7 @@ function runVoiceModel(inputs,signal,report=()=>{}) {
   })
 }
 function cloneWorkerURL() {
-  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=12',document.baseURI).href}
+  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=13',document.baseURI).href}
   return cloneURL
 }
 // Extra voice engines: each runs on its own processor core (the runtime itself stays
@@ -9861,14 +10007,37 @@ async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
   const profile=await singerReferenceProfile(ref,modelRate,"clone",signal,(msg,p)=>report(msg,.12*p));
   const voice=await resampleVoice(vocal,rate,modelRate),strength=(Number(settings.strength)||100)/100;
   report("Empreinte de la voix d’origine…",.13);
-  const sourcePrint=await runVoiceModel({engine:"clone-source",source:voice.slice()},signal);
-  const converted=await parallelRevoice(voice,{profile:profile.embedding||profile,shift,strength,sourcePrint},signal,(msg,p)=>report(msg,.15+.75*p));
-  // One colour pass after summing all workers, never one EQ per overlapping chunk.
-  // A no-op resample may alias the source needed for mixing and audition.
-  // Never transfer that backing buffer to the worker.
-  const reference=shift||!profile.colour ? null : voice.buffer===vocal.buffer ? voice.slice() : voice;
-  const final=profile.colour ? await runVoiceModel({engine:"clone-colour",source:converted,profile:profile.colour,strength,reference,shift},signal,(msg,p)=>report(msg,.90+.10*p)) : converted;
+  let fit=null;
+  const trialCost=Math.min(.74,modelRate*6/(voice.length+modelRate*6));
+  if(settings.fidelity && !shift && profile.embedding && profile.colour){
+    // Calibration owns a copy like clone-source. Its print can go to every
+    // worker, but a short trial already contains the complete finished take.
+    try{
+      fit=await runVoiceModel({engine:"clone-fit",source:voice.slice(),profile,strength},signal,
+        (msg,p)=>report(msg,.15+.75*trialCost*p))
+    }catch(error){
+      if(signal.aborted || error.name==="AbortError")throw error;
+      report("Comparaison indisponible · reprise avec le timbre standard.",.15)
+    }
+  }
+  if(settings.fidelity){
+    const summary=shift?"Transposition conservée.":!fit||fit.limited?"Comparaison incomplète.":({
+      standard:"Premier timbre conservé.",texture:"Harmoniques et souffle ajustés.",
+      adjusted:"Timbre ajusté à la référence.",both:"Timbre, harmoniques et souffle ajustés."
+    })[fit.choice];
+    settings.onFit?.(summary)
+  }
   settings.onColour?.(profile.colour);
+  if(fit?.changed)return resampleVoice(fit.changed,modelRate,rate,vocal.length);
+  const sourcePrint=fit?.sourcePrint||await runVoiceModel({engine:"clone-source",source:voice.slice()},signal);
+  const start=fit?.sourcePrint?.length ? .15+.75*trialCost : .15;
+  const converted=await parallelRevoice(voice,{profile:fit?.embedding||profile.embedding||profile,shift,strength,sourcePrint},signal,
+    (msg,p)=>report(msg,start+(.90-start)*p));
+  // Process the assembled take once. A no-op resample may alias the vocal
+  // needed by the mix and the A/B audition, which must stay attached.
+  const reference=shift||!profile.colour ? null : voice.buffer===vocal.buffer ? voice.slice() : voice;
+  const texture=fit?.choice==="texture" || fit?.choice==="both";
+  const final=profile.colour ? await runVoiceModel({engine:"clone-colour",source:converted,profile:profile.colour,strength,reference,shift,texture},signal,(msg,p)=>report(msg,.90+.10*p)) : converted;
   return resampleVoice(final,modelRate,rate,vocal.length)
 }
 async function renderReference(buffer,settings,start,length,signal,progress=()=>{},engineUsed=()=>{}) {
@@ -9937,6 +10106,7 @@ async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,s
   const polish=["clone","neural"].includes(settings.mode) && (settings.polish || settings.onLayers)
     ? voicePolishRecipe(vocal,changed,buffer.sampleRate) : null;
   const layers={buffer,start,length,band,vocal,stems,changed,balance,channelGain,polish};
+  if(settings.preview)layers.preview=settings.preview;
   if(settings.polish)settings.onPolish?.(polish);
   settings.onLayers?.(layers);
   return renderVocalLayers(layers,settings,signal,progress)
@@ -10070,7 +10240,11 @@ async function reviewVoicePitch(layers,signal){
   // Only short previews are measured. Keep both cached channels available
   // when transferring the scratch buffers to the worker.
   try{
-    const prepare=async samples=>buffer.sampleRate===rate?samples.slice():resampleVoice(samples,buffer.sampleRate,rate);
+    const prepare=async samples=>{
+      const {offset=0,length=samples.length}=layers.preview||{};
+      const view=samples.subarray(offset,offset+length);
+      return buffer.sampleRate===rate?view.slice():resampleVoice(view,buffer.sampleRate,rate)
+    };
     const [source,reference]=await Promise.all([prepare(vocal),prepare(changed)]);
     const lag=Math.round(polish.lag*rate/buffer.sampleRate);
     const review=await runVoiceModel({engine:"pitch-review",source,reference,rate,shift,lag,colour:layers.colour},signal);
@@ -10095,13 +10269,15 @@ function voiceMixParams(settings,rate){
 }
 function renderVocalLayers(layers,settings,signal,progress=()=>{}){
   const {buffer,start,length,band,vocal,stems,changed,balance=1,channelGain,imported}=layers;
+  const {offset=0,length:count=length}=layers.preview||{};
   const {gain,delay}=voiceMixParams(settings,buffer.sampleRate);
   if(Math.abs(delay)>=length)throw Error("Décalage trop grand pour ce passage. Réduis-le avant de continuer.");
   const source=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c));
   const solo=settings.monitor==="solo";
   const recipe=settings.polish && layers.polish;
   const lag=recipe?.lag||0,fade=Math.max(1,Math.round(buffer.sampleRate*.004));
-  return writeVocalMix(buffer,start,length,signal,progress,(c,i)=>{
+  return writeVocalMix(buffer,start+offset,count,signal,progress,(c,index)=>{
+    const i=offset+index;
     const sample=i-delay, original=source[c][start+i];
     let wet=0;
     if(imported)wet=(imported[c][start+sample]??0)*gain;
@@ -10215,7 +10391,8 @@ function voiceSurvey(samples,rate,stereo=null){
   const hop=Math.max(1,Math.round(rate*.04)),n=Math.ceil(samples.length/hop),cells=[];
   const stride=Math.max(1,Math.round(rate/4000)),hz=rate/stride;
   const work=new Float32Array(Math.ceil(hop/stride)),interval=Math.max(1,Math.ceil(n/2400));
-  let maximum=0,tone=0;
+  const firstLag=Math.ceil(hz/720),lastLag=Math.floor(hz/78),acf=new Float32Array(lastLag+1);
+  let maximum=0,tone=0,period=0;
   for(let f=0;f<n;f++){
     const from=f*hop,to=Math.min(samples.length,from+hop);
     let sum=0,peak=0,clipped=0,turns=0,last=0;
@@ -10233,7 +10410,7 @@ function voiceSurvey(samples,rate,stereo=null){
     if(stereo)for(let i=from;i<to;i+=8)side+=(stereo[0][i]-stereo[1][i])**2;
     const spread=stereo ? Math.min(1,Math.sqrt(2*side/(sum+1e-12))) : 0;
     if(f%interval===0){
-      tone=0;
+      tone=period=0;
       const count=Math.floor((to-from)/stride);
       if(rms>.00015 && count>hz*.025){
         let dc=0;
@@ -10243,56 +10420,82 @@ function voiceSurvey(samples,rate,stereo=null){
           work[i]=s/stride;dc+=work[i]
         }
         for(let i=0;i<count;i++)work[i]-=dc/count;
-        for(let lag=Math.ceil(hz/720);lag<=hz/78;lag++){
+        for(let lag=firstLag;lag<=lastLag;lag++){
           let corr=0,power=0;
           for(let i=lag;i<count;i++){
             const a=work[i],b=work[i-lag];
             corr+=a*b;power+=a*a+b*b
           }
-          tone=Math.max(tone,2*corr/(power+1e-12))
+          acf[lag]=2*corr/(power+1e-12);
+          tone=Math.max(tone,acf[lag])
+        }
+        // Use the first strong local maximum, since the highest one may
+        // land several periods away. Only relative changes matter here.
+        if(tone>.7)for(let lag=firstLag;lag<=lastLag;lag++){
+          if(acf[lag]<tone*.91 || (lag<lastLag && acf[lag]<acf[lag+1]))continue;
+          period=lag;break
         }
       }
     }
-    cells.push({rms,peak,clipped,turns:turns*rate/(to-from),tone,spread})
+    cells.push({rms,peak,clipped,turns:turns*rate/(to-from),tone,spread,period})
   }
-  const floor=Math.max(.0008,Math.min(.004,maximum*.015));
+  const floor=Math.max(.0008,Math.min(.0015,maximum*.015));
+  // A loud held chord or a synthetic intro can have near-perfect
+  // periodicity. Prefer changing vowels, note attacks and dynamics.
+  // Cache this alongside the levels so dragging never repeats the survey.
+  for(let i=0;i<n;i++){
+    const c=cells[i];
+    if(!c.period || c.rms<=floor)continue;
+    const crest=c.peak/c.rms;
+    let stable=0;
+    for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){
+      const other=cells[j];
+      if(Math.abs(other.rms-c.rms)<c.rms*.10 && Math.abs(other.period-c.period)<=1)stable++
+    }
+    c.uniform=stable>=9 || (c.tone>.92 && crest>1.34 && crest<1.48)
+  }
   return {cells,hop,rate,duration:samples.length/rate,floor}
 }
 function voiceSelectionStats(scan,start,end){
   const {rate,hop,cells,floor}=scan;
-  let active=0,clip=0,peak=0,tonal=0,wide=0;
-  for(let f=Math.floor(start*rate/hop);f<Math.min(cells.length,Math.ceil(end*rate/hop));f++){
+  let active=0,clip=0,peak=0,tonal=0,wide=0,uniform=0;
+  // Use the same sample boundaries as referenceSlice. A decimal time
+  // just below a whole hop must not include the previous clipped cell.
+  const from=Math.round(start*rate),to=Math.round(end*rate);
+  for(let f=Math.floor(from/hop);f<Math.min(cells.length,Math.ceil(to/hop));f++){
     const slot=cells[f];
     if(slot.rms>floor){
-      const span=Math.min(end,(f+1)*hop/rate)-Math.max(start,f*hop/rate);
+      const span=(Math.min(to,(f+1)*hop)-Math.max(from,f*hop))/rate;
       active+=span;
       if(slot.tone>.56)tonal+=span;
+      if(slot.uniform)uniform+=span;
       if(slot.spread>.50)wide+=span
     }
     clip+=slot.clipped;peak=Math.max(peak,slot.peak)
   }
-  return {active,clip,peak,tonal,wide}
+  return {active,clip,peak,tonal,wide,uniform}
 }
 function suggestedVoiceRange(scan) {
   const {rate,hop,cells,duration,floor}=scan;
   // Search windows 4–12 seconds long. A few consonants or short breaths are
   // normal. Penalize clipped audio, sustained silence and broadband noise.
-  const n=cells.length,score=new Float64Array(n+1),heard=new Uint32Array(n+1);
+  const n=cells.length,score=new Float64Array(n+1),voiced=new Uint32Array(n+1);
   for(let i=0;i<n;i++){
     const c=cells[i],active=c.rms>floor;
     const periodic=clamp((c.tone-.38)/.46,0,1);
-    const value=!active?-.70:c.turns>5500?-.3:c.turns<65?-.4:
-      .08+.75*periodic+Math.min(.17,c.rms*5)-.4*c.spread;
+    const value=!active?-.70:c.turns>5500?-.3:c.turns<65?-.4:c.tone<.38?-.15:
+      (c.uniform ? .10 : .10+.82*periodic+Math.min(.08,c.rms*3))-.55*c.spread;
     score[i+1]=score[i]+value-Math.min(4,100*c.clipped/hop);
-    heard[i+1]=heard[i]+Number(active)
+    voiced[i+1]=voiced[i]+Number(active && c.tone>.56)
   }
   let best=null,rank=-Infinity;
   for(const seconds of [12,10,8,6,4]){
     const width=Math.min(n,Math.round(seconds*rate/hop));
     for(let i=0;i+width<=n;i++){
-      const end=i+width,active=heard[end]-heard[i];
-      if(active*hop/rate<.28)continue;
-      const seam=(i?cells[i].rms:0)+(end<n?cells[end-1].rms:0);
+      const end=i+width,notes=voiced[end]-voiced[i];
+      if(notes*hop/rate<.28 || notes<width*.18)continue;
+      const seam=(i?Math.min(cells[i-1].rms,cells[i].rms):0)+
+        (end<n?Math.min(cells[end-1].rms,cells[end].rms):0);
       const q=(score[end]-score[i])/Math.sqrt(width)-Math.min(.7,seam*3);
       if(q>rank){rank=q;best={start:i,end}}
     }
@@ -10301,8 +10504,13 @@ function suggestedVoiceRange(scan) {
   let {start,end}=best;
   while(start<end && cells[start].rms<=floor)start++;
   while(end>start && cells[end-1].rms<=floor)end--;
-  const lo=Math.max(0,Math.min(duration-.5,(start-3)*hop/rate));
-  return {start:lo,end:Math.min(duration,Math.max(lo+.5,(end+3)*hop/rate))}
+  // A short margin protects consonants. Never pull adjacent clipped
+  // audio or a louder backing track back into the chosen passage.
+  const pad=c=>!c.clipped && c.rms<=floor;
+  for(let j=0;j<3 && start>0 && pad(cells[start-1]);j++)start--;
+  for(let j=0;j<3 && end<n && pad(cells[end]);j++)end++;
+  const lo=Math.max(0,Math.min(duration-.5,start*hop/rate));
+  return {start:lo,end:Math.min(duration,Math.max(lo+.5,end*hop/rate))}
 }
 function referenceStart(samples,rate){
   const step=Math.ceil(rate*.04);
@@ -10331,6 +10539,7 @@ function referenceHint(samples,rate,stats=null){
   if(stats?.wide>stats?.active*.35)return "Fond stéréo marqué. Essaie « Isoler la voix » puis compare à l’écoute.";
   if(stats?.tonal<stats?.active*.18)return "Peu de sons tenus. Vérifie que le chant ou la parole domine le bruit.";
   if(samples.length<rate*4)return "Extrait court. Essaie 8 à 15 secondes avec une seule voix.";
+  if(stats?.uniform>stats?.active*.72)return "Son très uniforme. Essaie une phrase chantée avec plusieurs notes et des voyelles différentes.";
   return "Écoute la sélection. Privilégie une voix seule, sans musique, écho ni chœurs."
 }
 let trimDraft=null, trimPlayback=null, trimDrag=null;
@@ -10392,7 +10601,7 @@ function showTrimBounds(editing=null) {
   const q=solo?clean.stats:voiceSelectionStats(d.survey,d.start,d.end);
   const peak=q.peak ? (20*Math.log10(q.peak)).toLocaleString('fr-FR',{maximumFractionDigits:1})+' dBFS' : 'silence';
   const advice=referenceHint(solo?clean.samples:d.samples.subarray(from,to),d.rate,q);
-  refGuide.textContent=referenceTime(q.active)+' s de signal · crête '+peak+'. '+advice;
+  refGuide.textContent=referenceTime(q.tonal)+' s de sons tenus · crête '+peak+'. '+advice;
   $('refSuggest').textContent=d.lastRange?'Rétablir ma sélection':'Proposer un passage';
   $('refSuggest').setAttribute('aria-pressed',String(!!d.lastRange));
   $('refTrimDuration').textContent=referenceTime(d.end-d.start)+' s sélectionnées';
@@ -10567,12 +10776,20 @@ $('refSuggest').onclick=()=>{
   if(!d)return;
   stopTrimPlayback();
   if(d.lastRange){
+    if(d.lastRange.clean){
+      d.clean?.controller?.abort();
+      $('refIsolateNote').textContent=d.lastRange.clean.active?'Voix isolée rétablie.':'Extrait original rétabli.'
+    }
     Object.assign(d,d.lastRange);delete d.lastRange;
     $('refStatus').textContent='Sélection précédente rétablie.';
   }else{
     const proposal=suggestedVoiceRange(d.survey);
-    if(!proposal){$('refStatus').textContent='Niveau trop faible pour proposer un passage.';return}
-    d.lastRange={start:d.start,end:d.end};Object.assign(d,proposal);
+    if(!proposal){$('refStatus').textContent='Pas de notes assez nettes. Choisis toi-même un passage ou essaie « Isoler la voix ».';return}
+    d.lastRange={start:d.start,end:d.end};
+    // Keep the isolated take paired with its exact bounds during a
+    // suggestion. A discarded or in-flight extraction cannot be restored.
+    if(d.clean?.samples && !d.clean.controller)d.lastRange.clean=d.clean;
+    Object.assign(d,proposal);
     $('refStatus').textContent='Passage proposé selon les notes, les pauses et le fond sonore. Vérifie à l’écoute.';
   }
   showTrimBounds()
@@ -10673,7 +10890,8 @@ function voiceSettings() {
   if(["quick","clone","neural","color"].includes(mode)) {
     const ref=activeReference();
     const neural=mode==="clone" || mode==="neural";
-    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:mode==="clone"?12:neural?11:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:mode==="clone"?13:neural?11:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+      fidelity:mode==="clone" && $("voiceFidelity").checked && !["-12","12"].includes($("refPitch").value),
       pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100,erase:neural && $("refMix").value!=="isolated" ? $("refErase").value : "off"}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
@@ -10681,7 +10899,7 @@ function voiceSettings() {
 
 function sameVoice(a, b, skipMix=false) {
   return a && (skipMix || ((a.gainDb??0)===(b.gainDb??0) && (a.delayMs??0)===(b.delayMs??0) && !!a.polish===!!b.polish)) && a.revision === b.revision && a.mode===b.mode && a.referenceId===b.referenceId && a.focus === b.focus && a.depth === b.depth && a.warmth === b.warmth
-    && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100) && (a.erase || "off") === (b.erase || "off")
+    && !!a.fidelity===!!b.fidelity && String(a.pitch ?? "0") === String(b.pitch ?? "0") && (a.strength ?? 100) === (b.strength ?? 100) && (a.erase || "off") === (b.erase || "off")
 }
 
 function voiceAborted(signal) {
@@ -10892,13 +11110,16 @@ function showVoiceSettings() {
   $("studioVoiceSettings").hidden=!!s.mode;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
   $("voiceDetail").hidden=s.mode==="quick";
+  $("voiceFidelityRow").hidden=s.mode!=="clone" || ["-12","12"].includes(s.pitch);
   $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refEraseBox").hidden=$("refPitchBox").hidden||s.focus==="isolated";$("refStrengthBox").hidden=s.mode!=="clone";
   $("hfTokenBox").hidden=seedFallback.parentNode.hidden=s.mode!=="neural";
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
     ? "Le chant garde ses notes, son vibrato et son articulation. Le timbre se rapproche de ton extrait. "+(s.focus==="isolated"?"La piste isolée est traitée sans modèle à charger.":"Le premier mix charge le modèle local de séparation du chant.")+" L’audio reste sur cet appareil."
-    : s.mode==="clone" ? "OpenVoice analyse jusqu’à quatre passages de ta référence sur cet appareil. Pour garder la mélodie, commence à la hauteur d’origine et à 100 % de timbre."
+    : s.mode==="clone" ? (s.fidelity
+      ? "Le studio compare deux essais sur cet appareil. Le calcul prend plus de temps. La comparaison se fait à la hauteur d’origine."
+      : "OpenVoice analyse jusqu’à quatre passages sur cet appareil. Commence avec 100 % de timbre.")
     : s.mode==="neural" ? "Seed-VC sur Hugging Face reçoit la référence et le chant de l’extrait ou des morceaux sélectionnés. Utilise des voix autorisées. Le mode chant utilise 50 étapes." : "Le studio rapproche la couleur du chant de celle de l’extrait sur ton appareil. La mélodie et les paroles sont conservées.";
   if(s.mode==="clone" && ["auto","-12"].includes(s.pitch))
     $("refNetwork").textContent+=" La descente d’une octave peut être partielle. Vérifie le résultat à l’écoute.";
@@ -10962,8 +11183,12 @@ function voiceWindow(buffer,track,seconds,at){
 // Local A/B matching by RMS with a peak ceiling. Never change exported gain.
 function voiceCompareGain(dry,wet,start,length){
   let a=0,b=0,peak=0;
-  for(let c=0;c<dry.numberOfChannels;c++){
-    const source=dry.getChannelData(c), rendered=wet.getChannelData(Math.min(c,wet.numberOfChannels-1));
+  // Mono is duplicated on both sides by Web Audio. Measure what reaches
+  // the listener, including a peak on the right of a stereo conversion.
+  const channels=Math.max(dry.numberOfChannels,wet.numberOfChannels);
+  for(let c=0;c<channels;c++){
+    const source=dry.getChannelData(Math.min(c,dry.numberOfChannels-1));
+    const rendered=wet.getChannelData(Math.min(c,wet.numberOfChannels-1));
     for(let i=0;i<Math.min(length,rendered.length);i++){
       a+=source[start+i]**2;b+=rendered[i]**2;peak=Math.max(peak,Math.abs(rendered[i]))
     }
@@ -10974,8 +11199,12 @@ function voiceCompareGain(dry,wet,start,length){
 // memory for this audition only. Switching A/B changes gains, not position.
 function prepareVoiceComparison(audition,buffer,start,length,layers){
   const solo=audition.mode==="solo",ctx=voiceContext;
-  const before=ctx.createBuffer(solo?1:buffer.numberOfChannels,length,buffer.sampleRate);
-  if(solo)before.copyToChannel(layers.vocal,0);
+  const stems=solo?(layers.stems||[layers.vocal]):null;
+  const before=ctx.createBuffer(solo?stems.length:buffer.numberOfChannels,length,buffer.sampleRate);
+  if(solo){
+    const offset=layers.preview?.offset||0;
+    stems.forEach((channel,c)=>before.copyToChannel(channel.subarray(offset,offset+length),c))
+  }
   else for(let c=0;c<buffer.numberOfChannels;c++){
     before.copyToChannel(buffer.getChannelData(c).subarray(start,start+length),c)
   }
@@ -11034,23 +11263,31 @@ async function listenToVoice(mode) {
     const cached=voicePreviewCache;
     const match=cached?.blob===blob && cached.start===start && cached.length===length && sameVoice(cached.settings,settings,true);
     if(mode==="band"){
+      const offsetInBand=cached?.layers?.preview?.offset||0;
       const wav=match && cached.layers?.band
-        ? await writeVocalMix(buffer,start,length,controller.signal,()=>{},(c,i)=>cached.layers.band[c][i]-buffer.getChannelData(c)[start+i])
+        ? await writeVocalMix(buffer,start,length,controller.signal,()=>{},(c,i)=>cached.layers.band[c][offsetInBand+i]-buffer.getChannelData(c)[start+i])
         : await previewVoiceBand(buffer,settings,start,length,controller.signal);
       output=await decodeBlob(wav,buffer.sampleRate);offset=0
     }else if(mode==="wet" || mode==="solo"){
+      // Only a local, time-shifted audition needs neighbouring audio.
+      // Cache both margins so reversing the offset won't rerun inference.
+      // Keep remote requests strictly within the selected excerpt.
+      const pad=settings.mode==="clone" && settings.delayMs ? Math.ceil(.58*buffer.sampleRate) : 0;
+      const from=Math.max(0,start-pad),end=Math.min(buffer.length,start+length+pad);
+      const expanded=from!==start || end!==start+length;
       if(match && cached.mode===mode && sameVoice(cached.settings,settings)){
         output=cached.buffer;engine=cached.engine;notice=cached.notice
       }else{
         let layers=null,wav;
-        if(match && cached.layers){
+        if(match && cached.layers && (!expanded || cached.layers.preview)){
           layers=cached.layers;engine=cached.engine;notice=cached.notice;
           wav=await renderVocalLayers(layers,{...settings,monitor:mode},controller.signal)
         }else{
-          let shift=0,colour=null;
-          const trial=settings.mode ? {...settings,monitor:mode,onShift:value=>{shift=value},onColour:profile=>{colour=profile},
-            onLayers:data=>{layers={...data,shift,colour}}} : settings;
-          wav=await (settings.mode ? renderReference : renderDeep)(buffer,trial,start,length,controller.signal,undefined,(name,reason)=>{engine=name;notice=reason})
+          let shift=0,colour=null,fitSummary="";
+          const preview=expanded?{offset:start-from,length}:null;
+          const trial=settings.mode ? {...settings,monitor:mode,preview,onShift:value=>{shift=value},onColour:profile=>{colour=profile},onFit:text=>{fitSummary=text},
+            onLayers:data=>{layers={...data,shift,colour,fitSummary}}} : settings;
+          wav=await (settings.mode ? renderReference : renderDeep)(buffer,trial,from,end-from,controller.signal,undefined,(name,reason)=>{engine=name;notice=reason})
         }
         output=await decodeBlob(wav,buffer.sampleRate);
         voiceAborted(controller.signal);
@@ -11074,15 +11311,16 @@ async function listenToVoice(mode) {
       gain.gain.value=voiceCompareGain(buffer,output,start,length);
       audition.gain=gain;source.connect(gain);gain.connect(voiceContext.destination)
     }else if(!compare)source.connect(voiceContext.destination);
+    const comparison=[mode==="wet" || mode==="solo"?voicePreviewCache?.layers?.fitSummary:"",polishSummary(recipe)].filter(Boolean).join(" ");
     source.onended = () => {
       if (voiceAudition === audition) {
         stopVoiceAudition();
-        if(!notice)$("voiceStatus").textContent = polishSummary(recipe)
+        if(!notice)$("voiceStatus").textContent = comparison
       }
     };
     if(compare)source.start(when,0);else source.start(0, offset, length / buffer.sampleRate);
     const label=mode==="solo"?"Chant seul · ":mode==="band"?"Instrumental · ":"";
-    $("voiceStatus").textContent = label+((mode === "wet" || mode==="solo") ? (engine==="clone" && settings.mode==="neural" ? notice+" · conversion locale OpenVoice" : settings.mode ? voiceName(settings) : "Avec l’effet") : mode==="band" ? "Séparation locale" : "Original") + " · " + track.title + " · " + timeLabel(start / buffer.sampleRate) + " – " + timeLabel((start + length) / buffer.sampleRate)+(recipe?" · "+polishSummary(recipe):"")
+    $("voiceStatus").textContent = label+((mode === "wet" || mode==="solo") ? (engine==="clone" && settings.mode==="neural" ? notice+" · conversion locale OpenVoice" : settings.mode ? voiceName(settings) : "Avec l’effet") : mode==="band" ? "Séparation locale" : "Original") + " · " + track.title + " · " + timeLabel(start / buffer.sampleRate) + " – " + timeLabel((start + length) / buffer.sampleRate)+(comparison?" · "+comparison:"")
   } catch (error) {
     if (voiceAudition !== audition) return;
     stopVoiceAudition();
@@ -11129,7 +11367,8 @@ async function applyVoice(restore = false) {
         $("voiceProgressLabel").textContent = "Traitement de « " + track.title + " » · " + (i + 1) + " sur " + changed.length;
         const buffer = await decodeVoiceSource(original);
         voiceAborted(job.signal);
-        const processSettings=settings.polish?{...settings,onPolish:recipe=>{entry.polish=polishSummary(recipe)}}:settings;
+        const processSettings={...settings,onFit:text=>{entry.fitSummary=text},
+          onPolish:recipe=>{entry.polish=polishSummary(recipe)}};
         const wav = await (settings.mode ? renderReference : renderDeep)(buffer, processSettings, 0, buffer.length, job.signal, progress => {
           $("voiceProgressBar").value = (i + progress) / changed.length
         }, (mode,reason)=>{entry.settings={...settings,mode};entry.notice=reason});
@@ -11158,6 +11397,7 @@ async function applyVoice(restore = false) {
     $("voiceStatus").textContent = reset
       ? (plural ? "Les originaux sont rétablis." : "Le son d’origine est rétabli.")
       : "Voix appliquée à " + (plural ? chosen.length + " morceaux." : "un morceau.") + " Écoute la playlist ou télécharge le WAV à côté du titre.";
+    if(staged.length===1 && staged[0].fitSummary)$("voiceStatus").textContent+=" "+staged[0].fitSummary;
     if(staged.length===1 && staged[0].polish)$("voiceStatus").textContent+=" "+staged[0].polish;
     const local=staged.filter(entry=>entry.notice);
     if(local.length)$("voiceStatus").textContent+=" "+local[0].notice+" · OpenVoice utilisé sur "+local.length+" sur "+staged.length+".";
@@ -11211,7 +11451,8 @@ $("openVoice").onclick = async () => {
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
   $("voiceMode").value=previous?.mode || "clone";
-  $("voiceStart").value="";$("voiceLength").value="8";
+  $("voiceStart").value="";$("voiceLength").value=$("voiceMode").value==="clone"?"4":"8";
+  $("voiceFidelity").checked=previous?.fidelity??true;
   $("voicePolish").checked=previous?.polish??true;
   $("voiceGain").value=previous?.gainDb??0;$("voiceDelay").value=previous?.delayMs??0;
   $("externalBase").value=previous?.focus==="backing"?"backing":"mix";
@@ -11283,7 +11524,7 @@ nativeFile("externalFile",list=>{
 $("voiceMode").onchange=()=>{
   stopVoiceAudition();discardReferenceDraft();$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
 };
-$("refMix").onchange=$("refAmount").oninput=$("refPitch").onchange=$("refStrength").oninput=editVoiceSettings;
+$("voiceFidelity").onchange=$("refMix").onchange=$("refAmount").oninput=$("refPitch").onchange=$("refStrength").oninput=editVoiceSettings;
 $("voiceDepth").oninput = $("voiceWarmth").oninput = $("voiceFocus").onchange = editVoiceSettings;
 $("voiceListenTrack").onchange = () => { voicePreviewCache=null;$("voiceStart").value="";stopVoiceAudition();$("voiceStatus").textContent = "" };
 $("voiceLength").onchange=$("voiceStart").oninput=$("voiceMatch").onchange=()=>{stopVoiceAudition();$("voiceStatus").textContent=""};
@@ -14115,7 +14356,7 @@ function practiceUI(){
       if(!other||!Object.hasOwn(vocalExampleCues,tr?.fileName)||!files.has(other.fileId)){notify("Sélectionne une voix et conserve les deux pistes du chœur.");return}
       await $("openVoice").onclick();
       if(!$("voiceDialog").open||tr!==selected())return;
-      $("voiceMode").value="clone";$("refMix").value="isolated";$("refPitch").value="0";$("voicePolish").checked=true;
+      $("voiceMode").value="clone";$("voiceLength").value="4";$("voiceFidelity").checked=true;$("refMix").value="isolated";$("refPitch").value="0";$("voicePolish").checked=true;
       showVoiceSettings();syncVoiceButtons();$("refFromTrack").click();
       $("refTrackChoice").value=other.id;
       if($("refTrackChoice").value===other.id)$("refTrackOpen").click()

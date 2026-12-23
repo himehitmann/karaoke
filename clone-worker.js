@@ -490,6 +490,10 @@ function colourSinging(samples,rate,target,strength=1,progress=()=>{}){
       output[from+j]+=real[j]*window[j]
     }
   }
+  return limitVoiceChange(samples,output,rate)
+}
+function limitVoiceChange(samples,output,rate){
+  const length=samples.length;
   // An overlap at the boundary can straddle a true digital silence. Preserve
   // flat gaps exactly, without gating ordinary zero crossings of the waveform.
   let start=0,peak=0;
@@ -556,6 +560,192 @@ function finishClone(samples,rate,profile,strength,reference,shift,progress=()=>
   const out=check?stabiliseSinging(reference,wet,rate,profile,strength,p=>progress(.79+.20*p)):wet;
   progress(1);
   return out
+}
+
+// Separate energy around the harmonic ridges from energy between them.
+// Reference and output can sing different notes. Compare their texture in
+// fixed frequency bands, without transferring any waveform or absolute pitch.
+const toneZones=[530,1100,1800,2750,4370,6370,8750];
+function partialWeight(bin,period,size){
+  const h=bin*period/size,n=Math.round(h);
+  return Math.max(0,Math.min(1,2.1-Math.abs(h-n)*size/period/Math.sqrt(1+.07*n*n)))
+}
+function toneProfile(samples,rate,a=quickSingerAnalysis(rate,[samples]),track=vocalPitchTrack(samples,rate,a.hop)){
+  const frames=[],step=Math.max(1,Math.ceil(track.length/160));
+  let peak=0;
+  for(let f=1;f<track.length-1;f+=step){
+    if(!track[f])continue;
+    const {level,weight}=a.analyse(f*a.hop);
+    if(weight<.6)continue;
+    const sig=new Float32Array(14);
+    let total=0;
+    for(let k=1;k<a.bins;k++){
+      const hz=k*rate/a.size,weight=partialWeight(k,track[f],a.size);
+      const slot=hz<850?0:hz<1450?1:hz<2250?2:hz<3400?3:hz<5200?4:hz<7500?5:6;
+      sig[slot]+=a.powers[k]*weight;sig[slot+7]+=a.powers[k]*(1-weight);
+      if(hz<4000)total+=a.powers[k]
+    }
+    for(let i=0;i<sig.length;i++)sig[i]=.5*Math.log(sig[i]/(total+1e-14)+1e-7);
+    frames.push({level,sig});peak=Math.max(peak,level)
+  }
+  const set=frames.filter(f=>f.level>peak*.015);
+  if(set.length<8)return null;
+  return Float32Array.from({length:14},(_,b)=>{
+    const x=set.map(f=>f.sig[b]).sort((l,r)=>l-r);
+    return x[x.length>>1]
+  })
+}
+function matchVoiceTexture(samples,rate,target,strength=1,report=()=>{}){
+  if(!target || !strength)return samples;
+  const analysis=quickSingerAnalysis(rate,[samples]);
+  const {size,hop,bins,fft,window,spectra,powers,edge,analyse}=analysis;
+  const track=vocalPitchTrack(samples,rate,hop),source=toneProfile(samples,rate,analysis,track);
+  if(!source)return samples;
+  const delta=target.map((x,i)=>Math.max(-1.12,Math.min(1.12,(x-source[i])*(i<7 ? .55 : .82)*strength)));
+  if(delta.every(d=>Math.abs(d)<.035))return samples;
+  const {real,imag}=spectra[0],length=samples.length,output=samples.slice();
+  const gain=new Float32Array(bins),partials=new Float32Array(bins),air=new Float32Array(bins);
+  for(let k=1,j=0;k<bins;k++){
+    const hz=k*rate/size;
+    while(j<5 && hz>toneZones[j+1])j++;
+    const x=Math.min(1,Math.max(0,(hz-toneZones[j])/(toneZones[j+1]-toneZones[j])));
+    partials[k]=(1-x)*delta[j]+x*delta[j+1];
+    air[k]=(1-x)*delta[j+7]+x*delta[j+8]
+  }
+  for(let f=0;f<track.length;f++){
+    if(!(f%64))report(f/track.length);
+    const center=f*hop,period=track[f];
+    if(!period)continue;
+    const {weight,level}=analyse(center);
+    if(!(weight>.4) || level<.0000005)continue;
+    let total=0,changed=0;
+    for(let k=1;k<bins;k++){
+      const h=k*period/size,hz=k*rate/size,voiced=partialWeight(k,period,size);
+      const d=voiced*partials[k]+(1-voiced)*air[k];
+      // The first two partials carry the pitch on high notes. Pulling
+      // the second too far down can expose a faint lower octave.
+      const protect=Math.max(0,Math.min(1,(h-1)*.86,.2+(hz-640)/880,Math.round(h)===2 && d<0 ? .28 : 1));
+      gain[k]=Math.exp(weight*edge[k]*protect*d);
+      changed+=powers[k]*gain[k]*gain[k];total+=powers[k]
+    }
+    const balance=Math.max(.56,Math.min(1.75,Math.sqrt((total+1e-15)/(changed+1e-15))));
+    for(let k=1;k<bins;k++)gain[k]=gain[k]*balance-1;
+    for(let k=0;k<size;k++){
+      const g=gain[k<bins?k:size-k];real[k]*=g;imag[k]*=g
+    }
+    fft(real,imag,true);
+    const from=center-hop;
+    for(let j=Math.max(0,-from),end=Math.min(size,length-from);j<end;j++){
+      output[from+j]+=real[j]*window[j]
+    }
+  }
+  return limitVoiceChange(samples,output,rate)
+}
+
+// Only a small voiced part of long songs needs the two local trials. Use the
+// unnormalised PCM so calibration hears the same levels as the final render.
+function voicePilot(samples,rate){
+  if(samples.length<=rate*8.1)return samples;
+  const hop=Math.round(rate*.1),span=30,scores=[];
+  // Sample pitch across the take at 10 Hz. A loud breath, drone or
+  // instrumental opening should not win on the strength of RMS alone.
+  const pitch=vocalPitchTrack(samples,rate,hop);
+  let sum=0,best=-Infinity,start=0,last=0;
+  for(let i=0;i+hop<=samples.length;i+=hop){
+    let energy=0,clipped=0;
+    for(let j=i;j<i+hop;j+=8){
+      energy+=samples[j]**2;
+      if(Math.abs(samples[j])>.995)clipped++
+    }
+    const f=scores.length,rms=Math.sqrt(energy*8/hop);
+    const variation=Math.min(1,5*Math.abs(rms-last)/(rms+last+.0001));
+    const moving=f && pitch[f] && pitch[f-1] && Math.abs(pitch[f]/pitch[f-1]-1)>.012;
+    const vocal=pitch[f] ? .55+.38*variation+(moving ? .12 : 0) : .08;
+    const score=Math.min(1,rms/.019)*vocal-Math.min(1,clipped/5);
+    last=rms;
+    scores.push(score);sum+=score;
+    if(scores.length>span)sum-=scores[scores.length-1-span];
+    if(scores.length>=span && sum>best){best=sum;start=i+hop-hop*span}
+  }
+  return samples.subarray(start,start+span*hop)
+}
+function printDistance(a,b){
+  let sum=0;
+  for(let i=0;i<a.length;i++)sum+=(a[i]-b[i])**2;
+  return Math.sqrt(sum/a.length)
+}
+// Bound feedback by the original distance between the two voices. A poorly
+// conditioned excerpt must not steer the model arbitrarily far from the singer.
+function correctedPrint(target,source,observed,strength){
+  const scale=Math.min(.65,.65*printDistance(target,source)/(printDistance(target,observed)+1e-9));
+  return target.map((value,i)=>value+(value-observed[i])*scale/Math.max(1,strength))
+}
+function preferTimbre(candidate,base){
+  if(!base || !candidate || candidate.pitch.median===null || base.pitch.median===null)return false;
+  const {pitch:p,distance:d,colour:c,level}=candidate;
+  if(![d,c,level,p.coverage,p.median,p.p90].every(Number.isFinite))return false;
+  if(p.coverage<Math.max(.60,base.pitch.coverage-.015) || p.median>Math.min(35,base.pitch.median+4) ||
+    p.p90>Math.min(95,base.pitch.p90+14) || level<base.level*.52 || level>base.level*1.9)return false;
+  if(d>base.distance+.001 || c>base.colour+.18)return false;
+  return d<base.distance-.002 || c<base.colour-.2
+}
+async function trialMeasure(dry,wet,profile){
+  const pitch=singingPitchReview(dry,wet,modelRate);
+  if(pitch.median===null)return null;
+  const colour=voiceColourDistance(voiceColourProfile(wet,modelRate),profile.colour);
+  if(colour===null)return null;
+  const tensor=await sourcePrint(wet);
+  try{
+    let power=0;
+    for(const v of wet)power+=v*v;
+    return {pitch,colour,level:Math.sqrt(power/wet.length),print:tensor.data.slice(),
+      distance:printDistance(profile.embedding,tensor.data)}
+  }finally{tensor.dispose()}
+}
+async function calibrateVoice(samples,sourcePrint,profile,strength,report=announce){
+  const dry=voicePilot(samples,modelRate),whole=dry===samples;
+  const initial=profile.embedding;
+  const standard={embedding:initial,sourcePrint,choice:'standard'};
+  if(!profile.colour || dry.length<modelRate*.8)return standard;
+  const render=async(embedding,label,from,span)=>{
+    const wet=await revoice(dry,null,embedding,{sourcePrint,strength,report:(_,p)=>report(label,from+span*p*.92)});
+    return finishClone(wet,modelRate,profile.colour,strength,dry,0,p=>report(label,from+span*(.92+.08*p)))
+  };
+  const result=(embedding,choice,changed)=>({embedding,choice,sourcePrint,changed:whole?changed:null});
+  const first=await render(initial,'Comparaison du timbre · premier essai',0,.39);
+  let picked=result(initial,'standard',first);
+  try{
+    const base=await trialMeasure(dry,first,profile);
+    if(!base || base.pitch.coverage<.6 || base.distance<.05)return picked;
+    let best=base;
+    report('Comparaison des harmoniques et du souffle…',.44);
+    const textured=matchVoiceTexture(first,modelRate,profile.colour.texture,strength);
+    if(textured!==first){
+      const metric=await trialMeasure(dry,textured,profile);
+      if(preferTimbre(metric,best)){
+        picked=result(initial,'texture',textured);best=metric
+      }
+    }
+    // Always synthesise from the original voice. Re-converting the first
+    // output would accumulate artefacts and timing errors.
+    const adjusted=correctedPrint(initial,sourcePrint,base.print,strength);
+    const next=await render(adjusted,'Comparaison du timbre · second essai',.5,.4);
+    report('Vérification du timbre et des notes…',.92);
+    const alternative=await trialMeasure(dry,next,profile);
+    if(preferTimbre(alternative,base) && preferTimbre(alternative,best)){
+      picked=result(adjusted,'adjusted',next);best=alternative
+    }
+    if(alternative && profile.colour.texture && alternative.distance<base.distance+.02){
+      const detailed=matchVoiceTexture(next,modelRate,profile.colour.texture,strength);
+      const metric=detailed!==next && await trialMeasure(dry,detailed,profile);
+      if(preferTimbre(metric,base) && preferTimbre(metric,best))picked=result(adjusted,'both',detailed)
+    }
+  }catch(error){
+    if(error.name==='AbortError')throw error;
+    picked.limited=true
+  }
+  report('Comparaison terminée',1);
+  return picked
 }
 
 const stemFFTSize=4096,stemHop=1024,stemBins=2049;
@@ -848,7 +1038,12 @@ async function targetPrint(samples,retained) {
 // Match the exact windows used to condition OpenVoice. Including the
 // discarded background again in the final EQ would undo that selection.
 function referenceColour(parts){
-  if(parts.length===1)return voiceColourProfile(parts[0],modelRate);
+  function describe(samples){
+    const profile=voiceColourProfile(samples,modelRate);
+    if(profile)profile.texture=toneProfile(samples,modelRate);
+    return profile
+  }
+  if(parts.length===1)return describe(parts[0]);
   const selected=new Float32Array(parts.reduce((n,part)=>n+part.length,0));
   let at=0;
   for(const part of parts){
@@ -860,7 +1055,7 @@ function referenceColour(parts){
     }
     at+=part.length
   }
-  return voiceColourProfile(selected,modelRate)
+  return describe(selected)
 }
 async function sourcePrint(source) {
   // Estimate both speakers under the same conditions. Otherwise a heavily
@@ -878,7 +1073,8 @@ async function sourcePrint(source) {
   return averageEmbedding(parts)
 }
 async function revoice(source,reference,profile,options={}) {
-  announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
+  const report=options.report||announce;
+  report('Analyse de la voix du morceau et de l’extrait choisi…',.14);
   let src;
   const core=280,overlap=6,context=22,range=options.range;
   const length=range?.length??source.length,total=Math.ceil(length/frameHop);
@@ -932,7 +1128,7 @@ async function revoice(source,reference,profile,options={}) {
       done++;
       const lo=Math.max(0,start-overlap),hi=Math.min(total,start+core+overlap);
       const from=Math.max(0,lo-context),end=Math.min(total,hi+context);
-      if(!hasVoice(start)){announce('Remplacement de la voix',.17+.82*done/mine);continue}
+      if(!hasVoice(start)){report('Remplacement de la voix',.17+.82*done/mine);continue}
       const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop-inputOffset,end*frameHop-inputOffset));
       const {data,frames}=voiceSpectrum(wave);
       let result,spec,noise;
@@ -954,7 +1150,7 @@ async function revoice(source,reference,profile,options={}) {
           out[i-outOffset]+=samples[i-from*frameHop]*Math.min(fadeIn,fadeOut)
         }
       }finally{spec?.dispose();noise?.dispose();result?.wav?.dispose()}
-      announce('Remplacement de la voix',.17+.82*done/mine)
+      report('Remplacement de la voix',.17+.82*done/mine)
     }
   }finally{src?.dispose();target.dispose()}
   if(!out.every(Number.isFinite))throw Error('Le moteur a produit un signal illisible.');
@@ -963,7 +1159,9 @@ async function revoice(source,reference,profile,options={}) {
 self.onmessage=async({data})=>{
   try{
     if(data.engine==='clone-colour'){
-      const changed=finishClone(data.source,modelRate,data.profile,data.strength,data.reference,data.shift,p=>announce('Ajustement des résonances de la voix…',p));
+      const detail=data.texture && data.profile?.texture;
+      const main=finishClone(data.source,modelRate,data.profile,data.strength,data.reference,data.shift,p=>announce('Ajustement des résonances de la voix…',detail?p*.72:p));
+      const changed=detail?matchVoiceTexture(main,modelRate,detail,data.strength,p=>announce('Harmoniques et souffle…',.72+.28*p)):main;
       self.postMessage({type:'result',changed},[changed.buffer]);return
     }
     if(data.engine==='quick-profile'){
@@ -1002,6 +1200,16 @@ self.onmessage=async({data})=>{
         const embedding=new Float32Array(tensor.data),colour=referenceColour(kept);
         self.postMessage({type:'result',profile:{embedding,colour}},[embedding.buffer])
       }finally{tensor.dispose()}
+      return
+    }
+    if(data.engine==='clone-fit'){
+      const tensor=await sourcePrint(data.source);
+      let source;
+      try{source=tensor.data.slice()}finally{tensor.dispose()}
+      const profile=await calibrateVoice(data.source,source,data.profile,data.strength);
+      const transfer=[source.buffer,profile.embedding.buffer];
+      if(profile.changed)transfer.push(profile.changed.buffer);
+      self.postMessage({type:'result',profile},transfer);
       return
     }
     if(data.engine==='clone-source'){
