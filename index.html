@@ -7,8 +7,12 @@
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="./enhancement.js?v=39e0ed4e0ecd" as="script">
-<link rel="preload" href="./studio.js?v=dc423156c99a" as="script">
-<link rel="stylesheet" href="./studio.css?v=33c2e70e6032">
+<link rel="preload" href="./tracking.js?v=a786ad55d99b" as="script">
+<link rel="preload" href="./foreground.js?v=e22ca680e4fa" as="script">
+<link rel="preload" href="./follow.js?v=41780e9bde83" as="script">
+<link rel="preload" href="./staging.js?v=03129589e60d" as="script">
+<link rel="preload" href="./studio.js?v=402d49255cb3" as="script">
+<link rel="stylesheet" href="./studio.css?v=26c6fd4f3fc5">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -214,6 +218,8 @@
           <button type="button" data-edit="cinema" aria-pressed="false"><strong>Cinéma</strong><small>Plans longs</small></button>
           <button type="button" data-edit="velocity" aria-pressed="false"><strong>Velocity</strong><small>Ralentis</small></button>
           <button type="button" data-edit="lyrics" aria-pressed="false"><strong>Paroles</strong><small>Sur le chant</small></button>
+          <button type="button" data-edit="portrait" aria-pressed="false"><strong>Portrait</strong><small>Gros plans</small></button>
+          <button type="button" data-edit="burst" aria-pressed="false"><strong>Rafale</strong><small>Coupes rapides</small></button>
         </div>
         <p id="autoNote" class="hint"></p>
         <label class="switch-label"><input id="autoLook" type="checkbox" checked><span class="switch"></span>Style vertical 9:16 pour la playlist</label>
@@ -226,7 +232,7 @@
     </div>
     <div>
       <div class="two-fields">
-        <label class="field">Changer de plan<select id="clipMode"><option value="2">Énergique · 2 temps</option><option value="4" selected>Équilibré · 4 temps</option><option value="8">Sobre · 8 temps</option><option value="strong">Sur les impacts forts</option><option value="flow">Énergie adaptative</option><option value="rise">Montée et impact</option><option value="line">Phrases sur le rythme</option><optgroup label="Automatique"><option value="amv">Anime</option><option value="cinema">Cinéma</option><option value="velocity">Velocity</option><option value="lyrics">Paroles</option></optgroup></select></label>
+        <label class="field">Changer de plan<select id="clipMode"><option value="2">Énergique · 2 temps</option><option value="4" selected>Équilibré · 4 temps</option><option value="8">Sobre · 8 temps</option><option value="strong">Sur les impacts forts</option><option value="flow">Énergie adaptative</option><option value="rise">Montée et impact</option><option value="line">Phrases sur le rythme</option><optgroup label="Automatique"><option value="amv">Anime</option><option value="cinema">Cinéma</option><option value="velocity">Velocity</option><option value="lyrics">Paroles</option><option value="portrait">Portrait</option><option value="burst">Rafale</option></optgroup></select></label>
         <label class="field">Zoom du fond<select id="pulseMode"><option value="off">Désactivé</option><option value="all">Chaque pulsation</option><option value="strong">Impacts forts</option><option value="major">Accents majeurs</option></select></label>
       </div>
       <label class="field">Intensité du zoom<span class="inline-range"><input id="pulseAmount" type="range" min="0" max="12" step=".5"><output for="pulseAmount" id="pulseValue"></output></span></label>
@@ -274,7 +280,25 @@
 </section>
 </div>
 <label class="face-row">Police des paroles<select id="lyricFace"><option value="auto">Selon le style</option><option value="manrope">Manrope · moderne</option><option value="bebas">Bebas Neue · affiche</option><option value="bodoni">Bodoni Moda · italique</option><option value="caveat">Caveat · manuscrite</option><option value="barlow">Barlow Condensed · sport</option><option value="sans">DM Sans</option><option value="serif">Instrument Serif</option><option value="mono">IBM Plex Mono</option></select></label>
-<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
+<details id="sceneLyrics" class="fold">
+<summary><span class="fold-title">Mouvement et profondeur</span><span id="sceneBadge">Fixe</span></summary>
+<div class="scene-controls">
+<label class="switch-label"><input type="checkbox" id="subjectBehind"><span class="switch"></span>Paroles derrière le sujet</label>
+<label class="field scene-mode">Matière du texte<select id="sceneInk">
+<option value="solid">Normale</option><option value="glass">Reflet de la scène</option><option value="trail">Ombre décalée</option>
+</select></label>
+<div class="scene-buttons">
+<button id="stagePick" class="btn small tint" type="button" aria-pressed="false" aria-controls="previewCanvas">Suivre un point</button>
+<button id="stagePlace" class="btn small" type="button" aria-pressed="false" aria-controls="previewCanvas">Placer le texte</button>
+<button id="stageUndo" type="button" class="textbtn" hidden>Annuler</button>
+</div>
+<label id="stagePosition" class="field" hidden>Décalage vertical<span class="inline-range"><input id="stageOffset" type="range" min="-40" max="40" step="1" value="-10"><output id="stageShift" for="stageOffset"></output></span></label>
+<p id="stageStatus" class="hint" role="status">Choisis une phrase, puis un point dans l’aperçu.</p>
+<div id="stageNav" hidden>
+<select id="stageMarks" aria-label="Placements enregistrés"></select>
+<button id="stageClear" class="textbtn" type="button">Retirer</button>
+</div></div></details>
 <div class="sync-light">
   <label class="switch-label"><input type="checkbox" id="lightSync" aria-describedby="lightSyncHint"><span class="switch"></span>Calage léger</label>
   <p class="hint" id="lightSyncHint">Pour toute la playlist, estime le rythme du texte fourni sans charger les modèles vocaux.</p>
@@ -556,5 +580,9 @@
 
 
 <script src="./enhancement.js?v=39e0ed4e0ecd"></script>
-<script src="./studio.js?v=dc423156c99a"></script>
+<script src="./tracking.js?v=a786ad55d99b"></script>
+<script src="./foreground.js?v=e22ca680e4fa"></script>
+<script src="./follow.js?v=41780e9bde83"></script>
+<script src="./staging.js?v=03129589e60d"></script>
+<script src="./studio.js?v=402d49255cb3"></script>
 </body></html>

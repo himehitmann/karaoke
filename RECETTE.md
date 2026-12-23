@@ -1,5 +1,19 @@
 # Recette du studio
 
+## Mouvement et profondeur
+Lancer `node --test tools/*30.test.cjs tools/auto26.test.cjs tools/effets25.test.cjs`. Les décodeurs vidéo et ImageDecoder y sont simulés. Le rendu et les vérifications pixel par pixel utilisent Canvas.
+
+| Essai dans le studio | Résultat attendu |
+|---|---|
+| Ouvrir le projet d’essai, choisir Bloc, puis Placer le texte | La phrase change de place sans ouverture de fenêtre. Un clic hors du cadre laisse le choix actif. |
+| Suivre un point sur un plan en mouvement, puis changer le décalage et revenir au début du plan | Le repère suit le même trajet après le saut de lecture. Le texte revient à sa position habituelle au plan suivant. |
+| Annuler une analyse, relancer et sauvegarder le projet | Seule la trajectoire validée est enregistrée. Elle est disponible à la réouverture. |
+| Activer Paroles derrière le sujet, comparer Normale et Reflet de la scène | Le sujet masque les lettres. Vérifier la lisibilité sur un fond complexe et le retour au texte visible sur un fond uniforme. |
+| Choisir Portrait puis Rafale dans Montage | Vérifier le rythme des reprises, le ralenti final et les changements de plan sur les accents. Les coupes verrouillées restent en place. |
+| Relire un export et son aperçu | Le repère circulaire de réglage reste absent de la vidéo. |
+
+Pour isoler les exports si le banc de tests manque de mémoire, activer les variables de rendu habituelles et séparer `tools/studio.test.cjs` en deux exécutions. Utiliser d’abord `--test-skip-pattern='en 32 secondes|montage témoin MP4'`, puis `--test-name-pattern='en 32 secondes|montage témoin MP4'`.
+
 ## Paroles, bandes cinéma et image du 23 décembre 2026
 
 Après reconstruction, lance `node --test tools/*29.test.cjs`. Complète les contrôles automatiques par ces essais dans le navigateur, en paysage et en portrait.

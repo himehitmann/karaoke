@@ -862,7 +862,7 @@ main{flex:1 1 0;min-height:0;display:flex}
 .auto-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:9px}
 .auto-head h3{margin:0;font-size:.95rem;font-weight:650}
 #autoCount{font-size:.77rem;color:var(--lav)}
-#autoStyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#autoStyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #autoStyles button{display:grid;gap:4px;padding:10px 1px;border-radius:10px;border:1px solid #ffffff24;background:#ffffff06;color:#f8f6ff;cursor:pointer;line-height:1.15}
 #autoStyles button:hover{background:#ffffff10}
 #autoStyles strong{font-size:.8rem}
@@ -890,3 +890,18 @@ main{flex:1 1 0;min-height:0;display:flex}
 @font-face{font-family:"Bodoni Moda";font-weight:700;font-style:italic;font-display:swap;src:url("./type/bodoni-moda.ttf") format("truetype")}
 @font-face{font-family:"Caveat";font-weight:700;font-style:normal;font-display:swap;src:url("./type/caveat.ttf") format("truetype")}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-style:italic;font-display:swap;src:url("./type/barlow-condensed.ttf") format("truetype")}
+
+#sceneLyrics{margin:10px 0}
+#sceneBadge{margin-left:auto;font-size:.73rem;font-weight:550;color:var(--lav)}
+.scene-controls{display:grid;gap:12px;padding:8px 0 12px}
+#sceneLyrics .field{display:flex;align-items:center;justify-content:space-between;margin:0;gap:10px}
+#sceneLyrics .inline-range{flex:1}
+#sceneLyrics select{width:auto;min-width:0;max-width:60%}
+#stageNav,.scene-buttons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.scene-buttons .btn{flex:1;white-space:nowrap;justify-content:center;min-height:36px}
+.scene-buttons [aria-pressed=true]{background:var(--lav);color:#22142f}
+#stagePosition[hidden],#stageNav[hidden]{display:none}
+#stageMarks{flex:1}
+#stageStatus{margin:0;line-height:1.45}
+#screen.stage-picking canvas{cursor:crosshair;touch-action:none}
+#screen.stage-picking::after{content:"Choisis un point dans la vidéo";position:absolute;top:8px;left:50%;transform:translateX(-50%);pointer-events:none;border:1px solid #ffffff38;background:#191622df;color:white;font-size:.8rem;padding:6px 12px;border-radius:20px;white-space:nowrap}

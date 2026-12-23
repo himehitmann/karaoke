@@ -117,7 +117,7 @@ const defaults = {
   textSize: 100,
   lyricsOn: true,
   cutFx:"none",grade:"raw",cutPower:75,calmCuts:false,filmTitles:true,
-  lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
+  subjectBehind:false,sceneInk:"solid",lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
   lyricMotion: "scroll", fxAccent: "", fxInk: "", fxSize: 100, fxPlace: "center",
   barsOn: false, barsWave: false, barsSync: "auto", barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
   karaokeOn: false,
@@ -727,13 +727,15 @@ function normalize(p) {
   s.customH = clamp(Math.round(finite(s.customH, 1080) / 2) * 2, 64, 4096);
   s.textSize = clamp(finite(s.textSize, 100), 65, 150);
   cleanSignature(s);
+  s.subjectBehind=s.subjectBehind===true;
+  if(!["solid","glass","trail"].includes(s.sceneInk))s.sceneInk="solid";
   if (!["auto","serif","sans","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.lyricFace)) s.lyricFace="auto";
   if (!["off","auto","clean","anime","detail"].includes(s.enhanceMode)) s.enhanceMode="off";
   s.enhanceAmount=clamp(finite(s.enhanceAmount,70),0,100);
   s.glowPower = clamp(finite(s.glowPower,defaults.glowPower),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
   himeStyleDefaults(s);
-  if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
+  if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
   for (const key of ["fxAccent","fxInk"]) if (!/^#[0-9a-f]{6}$/i.test(s[key] || "")) s[key] = "";
   if (!/^#[0-9a-f]{6}$/i.test(s.barsColor || "")) s.barsColor = "#000000";
   if (!["center","low","high"].includes(s.fxPlace)) s.fxPlace = "center";
@@ -755,6 +757,7 @@ function normalize(p) {
     ...himeEditState(t),
     clipMode:himeCutMode(t),clipsOn:t.clipsOn!==false,
     motionPoints:validMotionPoints(t.motionPoints),
+    sceneMarks:typeof HimeStage!=="undefined"?HimeStage.clean(t.sceneMarks):[],
     id: String(t.id || uid()),
     title: String(t.title || "Sans titre"),
     artist: String(t.artist || ""),
@@ -3576,7 +3579,7 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
 }
 // ---- Edit-style lyric animations: full-frame kinetic type over any layout ----
 // Each mode reads the line's word timings, so words land exactly when they are sung.
-const lyricFxModes = ["kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter"];
+const lyricFxModes = ["kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack"];
 const fxStopWords = new Set(("a an the and or but of to in on at for with is are was be been am i im you he she it its we they me my your our their his her this that " +
   "so oh ah ooh yeah na la le les l un une des de du d et ou mais a à au aux en dans sur pour par avec est es suis je j tu il elle on nous vous ils elles " +
   "me m te t se s ma ta sa mon ton son mes tes ses ce c cet cette qui que qu quoi ne n pas plus y el los las lo una no").split(" "));
@@ -3672,8 +3675,10 @@ function fxNoise(seed) { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; 
 function fxRows(c, words, font, maxW, gap, upper) {
   const rows = [];
   let row = [], width = 0;
-  c.font = font;
+  const mixed=typeof font==="function";
+  if(!mixed)c.font=font;
   for (const word of words) {
+    if(mixed)c.font=font(word);
     const text = upper ? fxUpper(word.text) : word.text, ww = c.measureText(text).width;
     const space=word.joined?gap*.18:gap;
     if (row.length && width + space + ww > maxW) { rows.push({items: row, width}); row = []; width = 0 }
@@ -3964,6 +3969,154 @@ function fxInkCaps(c,w,h,u,fx,s,col,beat,track){
   }
 }
 
+// A card stays attached to the same words until a pause, a new accent or
+// the next short group. Grouping by the source timestamps also works on seek.
+function fxAccentGroup(words,active){
+  let first=0;
+  for(let n=0;n<words.length;n++){
+    const word=words[n],next=words[n+1];
+    const stop=!next || n-first>=3 || next.t-word.e>.32 || /[.!?…,;。！？、]$/u.test(word.text);
+    const accent=word.key || word.score>0;
+    if(!stop && !(accent && (next.key || n>first || next.t-word.t>.68 || (!next.score && words[n+2]))))continue;
+    if(n>=active)return words.slice(first,n+1);
+    first=n+1
+  }
+}
+
+// Keep the anchor of the main text fixed when the translation or character
+// count changes. The movement, shadows and second language share a safe area.
+function fxCutLyrics(c,w,h,u,fx,s,col){
+  const {words,t,i,track}=fx,{right,bottom}=himeBounds(s,h>w*1.1);
+  const left=w*.06,top=h*.1,W=w*(.94-right/100),H=h*(.90-bottom/100);
+  const centered=s.fxPlace==="center",cx=centered?w/2:left+W*.5;
+  const width=2*Math.min(cx-left,left+W-cx),alpha=c.globalAlpha*fx.alpha;
+  const active=Math.max(0,words.findLastIndex(word=>word.t<=t));
+  const calm=s.calmCuts,mode=s.lyricMotion,dir=i%2?1:-1;
+  c.beginPath();c.rect(left,top,W,H);c.clip();
+  function place(above,below){
+    const tr=fx.translation?Math.min(u*.05,H*.084,width*.085):0;
+    const lower=below+tr*1.58;
+    const k=centered?Math.min(1,(h*.5-top)/above,(top+H-h*.5)/lower):Math.min(1,H*.92/(above+lower));
+    const cy=centered?h*.5:s.fxPlace==="high"?top+H*.04+above*k:top+H*.96-lower*k;
+    c.globalAlpha=alpha;
+    if(tr)himeTranslationDraw(c,track,i,s,cx,cy+(below+tr*.78)*k,width*.93,tr*k);
+    c.translate(cx,cy);c.scale(k,k)
+  }
+  if(mode==="whisper"){
+    const px=Math.min(u*.066,width*.116,H*.185);
+    const paper=fxSerif(px),pen=fxFace?paper:faceAt(studioFaces.caveat,px*1.07);
+    const font=word=>word.key?pen:paper;
+    const rows=fxRows(c,words,font,width*.88,px*.242,false);
+    const row=rows.find(r=>r.items.some(it=>it.word===words[active]));
+    const a=row.items[0].word.t,b=row.items.at(-1).word.e;
+    const drift=calm?0:clamp((t-a)/Math.max(.15,b-a),0,1)-.5;
+    place(px*.81,px*.78);
+    const scale=Math.min(1,width*.88/Math.max(1,row.width));
+    c.scale(scale,scale);c.translate(px*drift*.14,-px*drift*.13);
+    c.strokeStyle="#100c18ce";c.lineWidth=px*.045;c.shadowColor="#080512";c.shadowBlur=px*.19;
+    c.shadowOffsetY=px*.052;
+    for(const {text,word,x,w:span} of row.items){
+      const reveal=calm?+(t>=word.t):fxEase((t-word.t+.066)/clamp((word.e-word.t)*.65,.11,.32));
+      if(!reveal)continue;
+      const y=px*.17*(1-reveal);
+      c.font=font(word);c.globalAlpha=alpha*reveal;c.fillStyle=word.key?col.key:col.ink;
+      c.strokeText(text,x,y);c.fillText(text,x,y);
+      if(word.key && t>=word.t){
+        const p=calm?1:fxEase((t-word.t)/clamp(word.e-word.t,.08,.56));
+        fxInkStroke(c,x,px*.55,span*p,px*.043,i,col.key)
+      }
+    }
+    return
+  }
+  if(mode==="stack"){
+    const px=Math.min(u*.173,width*.184,H*.26),font=fxHeavy(px);
+    const rows=fxRows(c,words,font,width*.53,px*.185,true);
+    // Give the final four rows two balanced pages instead of isolating the last row.
+    const line=rows.findIndex(row=>row.items.some(it=>it.word===words[active]));
+    const tail=rows.length-4,paired=tail>=0 && tail%3===0 && line>=tail;
+    const page=paired?tail+(line>=tail+2?2:0):line-line%3;
+    const lines=rows.slice(page,page+(paired?2:3));
+    // Reserve the space of the entire stack before the first onset. A
+    // newly sung word never shifts the words above it.
+    const heights=[1,.85,.73],height=heights.slice(0,lines.length).reduce((a,b)=>a+b)*px*.95;
+    place(height*.5+px*.14,height*.5+px*.14);
+    let y=-height*.5;
+    c.font=font;c.lineWidth=px*.046;c.strokeStyle="#0a0710";
+    for(const [j,row] of lines.entries()){
+      const sy=heights[j],sx=Math.min(sy,width*.57/Math.max(1,row.width));
+      const x=dir*(width*[.455,.384,.43][j]-row.width*sx*.5);
+      c.save();c.translate(x,y+sy*px*.475);c.scale(sx,sy);
+      c.shadowColor="#07050fe6";c.shadowOffsetX=px*.045;c.shadowOffsetY=px*.069;
+      for(const {word,text,x} of row.items){
+        if(t<word.t)continue;
+        const p=calm?1:fxEase((t-word.t)/clamp((word.e-word.t)*.4,.05,.115));
+        const y=(1-p)*px*.16;
+        c.globalAlpha=alpha*(.42+.58*p);
+        c.fillStyle=word.key && t<word.e?mixHex(col.ink,col.key,.28):col.ink;
+        c.strokeText(text,x,y);c.fillText(text,x,y)
+      }
+      c.restore();y+=sy*px*.95
+    }
+    return
+  }
+  const group=fxAccentGroup(words,active),start=group[0].t,end=group.at(-1).e;
+  const enter=calm?1:clamp((t-start+.032)/clamp((end-start)*.42,.09,.21),0,1);
+  if(mode==="poster"){
+    const main=group.find(word=>word.key) || group.reduce((a,b)=>a.score>b.score?a:b);
+    const fragment=group.filter(word=>word!==main).map((word,n)=>(n&&!word.joined?" ":"")+word.text).join("");
+    const text=fxUpper(main.text),font=size=>faceAt(fxFace||studioFaces.bebas,size);
+    const max=Math.min(u*.295,H*.49,width*.43);
+    const px=fxFit(c,text,font,width*1.07,max),small=Math.min(max*.31,px*.44);
+    const subY=px*.56+small*.54;
+    place(px*.68,fragment?subY+small*.62:px*.64);
+    const on=t>=main.t && t<main.e;
+    const hit=on && !calm?1-fxEase((t-main.t)/.17):0;
+    const zoom=.78+.22*fxBack(enter)+hit*.034;
+    c.save();c.scale(zoom,zoom);c.textAlign="center";c.font=font(px);
+    c.lineWidth=px*.034;c.strokeStyle="#080612bd";c.shadowColor="#0b0615bc";
+    c.shadowBlur=px*.13;c.shadowOffsetY=px*.038;
+    c.fillStyle=on?col.key:col.ink;
+    c.strokeText(text,0,0,width*.855);c.fillText(text,0,0,width*.855);
+    c.restore();
+    if(fragment){
+      const sung=words[active];
+      c.textAlign="center";c.font=fxSerif(small);
+      c.fillStyle=!on && t>=sung.t && t<sung.e?col.key:col.ink;
+      c.strokeStyle="#100b1fce";c.lineWidth=small*.07;c.shadowColor="#080612d9";c.shadowBlur=small*.14;
+      const y=subY+small*.26*(1-fxEase(enter));
+      c.strokeText(fragment,0,y,width*.8);c.fillText(fragment,0,y,width*.8)
+    }
+    return
+  }
+  // Match cut: two fading afterimages follow the accelerating line, not
+  // the source frame. Alternate travel direction at each lyric change.
+  const px=Math.min(u*.134,width*.174,H*.30),font=fxHeavy(px);
+  const row=fxRows(c,group,font,Infinity,px*.18,true)[0];
+  const scale=Math.min(1,width*.76/Math.max(1,row.width));
+  place(px*.79,px*.78);
+  const slide=dir*width*.102*(1-fxBack(enter));
+  c.translate(slide,0);c.scale(scale,scale);
+  if(!fxFace)c.transform(1,0,-.085,1,0,0);
+  c.textAlign="center";c.font=font;c.lineWidth=px*.066;c.strokeStyle="#0f0b18de";
+  for(const {word,text,x,w:span} of row.items){
+    const on=t>=word.t && t<word.e;
+    const p=calm||!on?1:clamp((t-word.t)/clamp((word.e-word.t)*.66,.08,.23),0,1);
+    const bump=Math.sin(p*Math.PI)*(word.key?.124:.058);
+    c.save();c.translate(x+span*.5,-px*bump*.51);
+    c.scale(1+Math.min(bump,px*.105/Math.max(1,span)),1+bump);
+    if(enter<1){
+      c.fillStyle=col.key;
+      for(const n of [2,1]){
+        c.globalAlpha=alpha*(1-enter)*(.37/n);
+        c.fillText(text,dir*px*.27*n*(1-enter),0)
+      }
+    }
+    c.globalAlpha=alpha*(on?1:t<word.t?.62:.87);
+    c.fillStyle=on?col.key:col.ink;c.strokeText(text,0,0);c.fillText(text,0,0);
+    c.restore()
+  }
+}
+
 function drawLyricFx(c, canvas, track, t, s, beat = 0) {
   if (!track?.cues?.length) return;
   const fx = fxState(track,t);
@@ -3982,6 +4135,7 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0) {
     else if (mode === "blur") fxBlur(c, w, h, u, fx, s, col);
     else if (mode === "glitch") fxGlitch(c, w, h, u, fx, s, col, beat);
     else if (mode === "ink") fxInkCaps(c,w,h,u,fx,s,col,beat,track);
+    else if (mode==="whisper" || mode==="poster" || mode==="match" || mode==="stack") fxCutLyrics(c,w,h,u,fx,s,col);
     else fxPhrase(c,w,h,u,fx,s,col,track);
   } finally { fxFace=prevFace;c.restore() }
 }
@@ -4371,8 +4525,9 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   const c = canvas.getContext("2d", {alpha: false});
   discSpot = null;
   const a = atTime(t, seq), fx = lyricFxOn(s), view = s;
+  const stage=a && typeof HimeStage!=="undefined" && HimeStage.at(a.now.track,t-a.now.start,s);
   const outgoingKey=routeMotionLayers(a,t);
-  if (fx) s = fxSceneSettings(view);
+  if (fx || stage) s = fxSceneSettings(view);
   if (!a) {
     drawScene(c, canvas, emptyTrack, 0, s, true)
   } else if (!a.prev) {
@@ -4407,7 +4562,8 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
     }else active=motionOf(a?.now.track)?.id;
     for(const [id,e] of motionMedia)if(id!==active && id!==outgoingKey && e.video && !e.video.paused)e.video.pause()
   }
-  if (fx && a) drawLyricFx(c, canvas, a.now.track, local, s, beatEnvelope(a.now.track, local));
+  if(stage)HimeStage.paint(c,canvas,a.now.track,local,s,stage,beatEnvelope(a.now.track,local));
+  else if (fx && a) drawLyricFx(c, canvas, a.now.track, local, s, beatEnvelope(a.now.track, local));
   const beat = s.particleBeat && a && s.particleKind !== "none" ? bassAt(a.now.track, local) : 0;
   drawParticles(c, canvas, t, s, beat);
   if (s.barsOn) drawBeatBars(c, canvas, a?.now.track, local, s, a);
@@ -4632,6 +4788,7 @@ function drawPreview(t=position) {
   }
   renderFrame(c, t, wordLoop?.solo??lineup);
   himeGuide(c);
+  if(typeof HimeStage!=="undefined" && !exporting)HimeStage.guide(c,t);
   if (live && !previewScrubbing) {
     const budget=1000/fps;
     previewCost=previewCost*.8+(performance.now()-started)*.2;
@@ -6400,6 +6557,7 @@ function statusFor(track) {
 
 function refreshLyrics() {
   const tr = selected();
+  if(typeof HimeStage!=="undefined")HimeStage.refresh();
   if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("sourcechange"));
   $("lightSync").checked=project.lightSync===true;
   $("lyricSelection").textContent = tr ? "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title : "Sélectionne un morceau dans la médiathèque.";
@@ -7698,7 +7856,7 @@ function drawCues(jump) {
       seekTo(p.start + c.t, false);
       if (!playing) playPlaylist()
     });
-    if(lyricFxOn(project.settings) && ["kinetic","negative","blur","ink"].includes(project.settings.lyricMotion) && c.text){
+    if(lyricFxOn(project.settings) && ["kinetic","negative","blur","ink","whisper","poster","match","stack"].includes(project.settings.lyricMotion) && c.text){
       const pick=el("select");
       pick.setAttribute("aria-label","Mot à accentuer, ligne "+(i+1));
       pick.style.cssText="display:block;width:100%;max-width:14em;margin-top:4px;background:#1a1b22;color:inherit";
@@ -11077,6 +11235,7 @@ document.addEventListener("keydown", e => {
 
 function showMedia(isMedia) {
   if(isMedia){
+    if(typeof HimeStage!=="undefined")HimeStage.cancel();
     endWordLoop(true);
     if(compareSource){compareSource=false;refreshQuality();previewFrame()}
     if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("dismiss"))
@@ -11093,6 +11252,7 @@ compactStudio.addEventListener?.("change",()=>showMedia(false));
 if(compactStudio.matches)showMedia(true);
 function panel(name) {
   if(name!=="lyrics"){
+    if(typeof HimeStage!=="undefined")HimeStage.cancel();
     endWordLoop(true);
     if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("dismiss"))
   }
@@ -11155,7 +11315,7 @@ $("applySize").onclick = () => {
   notify("Dimensions appliquées.")
 };
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricFace","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","barsSync","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signX","signY","signAlpha"];
+const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricFace","subjectBehind","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","barsSync","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signX","signY","signAlpha"];
 for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
   if(!$(id).checked)return;
   const s=project.settings;
@@ -11168,6 +11328,7 @@ for (const id of montageInputs) {
     const value = node.type === "checkbox" ? node.checked : node.type === "range" ? Number(node.value) : node.value;
     project.settings[id] = value;
     if(id==="enhanceMode" || id==="enhanceAmount")compareSource=false;
+    if((id==="subjectBehind" && value) || (id==="sceneInk" && value!=="solid"))project.settings.lyricsOn=true;
     if((id==="lyricMotion" || id==="lyricsOn") && $("cueDetails").open)drawCues();
     if (id === "signText" && value.trim()) project.settings.signOn = true;
     if (id === "glowColor" || id === "glowPower") project.settings.glowOn = true;
@@ -11514,7 +11675,7 @@ function bindWordEditor(){
 }
 
 // The picker uses the same Canvas renderers as playback. It never seeks or mutates a project.
-const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre",capsule:"Capsule",prism:"Prisme",shutter:"Volet"};
+const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre",capsule:"Capsule",prism:"Prisme",shutter:"Volet",whisper:"Murmure",poster:"Affiche",match:"Raccord",stack:"Bloc"};
 const motionSample={
   title:"Lyrics",duration:4.2,
   cues:[{t:0,e:1.28,text:"Lyrics"},{t:1.28,e:2.86,text:"Tes Lyrics"},{t:2.86,e:4.2,text:"Lyrics"}],
@@ -11594,8 +11755,12 @@ function drawMotionSample(canvas,mode,time,sample=motionSample){
     light.addColorStop(0,"#be7fff68");light.addColorStop(1,"#6256c000");
     c.fillStyle=light;c.fillRect(0,0,w,h);
     if(lyricFxOn(s)){
-      drawLyricFx(c,canvas,sample,t,s,.8*Math.pow(1-(t%.64)/.64,4));
+      // Start on the two-word example to show both typefaces in the still thumbnail.
+      const paired=!own && ["whisper","poster","match","stack"].includes(mode);
+      const time=paired?(t+1.28)%loop:t;
+      drawLyricFx(c,canvas,sample,time,s,.8*Math.pow(1-(time%.64)/.64,4));
       if(own)return; // Only the short demo can safely use a fixed crop.
+      if(mode==="poster"||mode==="match"||mode==="stack")return;
       const scale=mode==="neon3d"||mode==="ink"||mode==="focus"?1.23:mode==="pop"?1.35:1.75;
       c.drawImage(canvas,(w-w/scale)/2,(h-h/scale)/2,w/scale,h/scale,0,0,w,h);
     }else{
@@ -11623,8 +11788,8 @@ function bindMotionPicker(){
   const picker=$("motionPicker"),select=$("lyricMotion"),list=$("motionList");
   const tiles=[],visible=new Set(),trigger=$("openMotions");
   picker.hidden=true;
-  const family=mode=>["scroll","fade","still","verse","blur","shutter","type"].includes(mode)?"clean":
-    ["neon3d","prism","glitch","echo","negative","ink"].includes(mode)?"light":"beat";
+  const family=mode=>["scroll","fade","still","verse","blur","shutter","type","whisper"].includes(mode)?"clean":
+    ["neon3d","prism","glitch","echo","negative","ink","poster"].includes(mode)?"light":"beat";
   function filter(group){
     for(const b of $("motionFilters").children)b.setAttribute("aria-pressed",String(b.dataset.family===group));
     for(const b of tiles)b.hidden=group!=="all" && family(b.dataset.motion)!==group;
@@ -11738,6 +11903,7 @@ function updateSettings() {
     if (n.type === "checkbox") n.checked = !!s[id]; else if (String(n.value) !== String(s[id])) n.value = s[id]
   }
   refreshQuality(s);
+  if(typeof HimeStage!=="undefined")HimeStage.refresh();
   $("fadeValue").value = String(s.fade).replace(".", ",") + " s";
   $("fade").disabled = s.transition === "cut";
   $("alphaValue").value = s.signAlpha + " %";
@@ -11838,6 +12004,10 @@ const loadedFaces=new Map();
 async function loadSelectedFaces(s){
   if(!document.fonts)return;
   const keys=[s.lyricFace,s.signFont].filter(key=>["manrope","bebas","bodoni","caveat","barlow"].includes(key));
+  if(!s.lyricFace || s.lyricFace==="auto"){
+    if(s.lyricMotion==="whisper")keys.push("caveat");
+    if(s.lyricMotion==="poster")keys.push("bebas")
+  }
   for(const key of keys){
     if(!loadedFaces.has(key)){
       const face=studioFace(key);
@@ -12581,7 +12751,9 @@ const himeAutoProfiles={
   amv:{title:"Anime",note:"Accents rapides, fouettés et zooms sur les impacts.",stride:[4,2,1],ramp:.40,grade:"night",lyricMotion:"ink",fxAccent:"#ffcf70"},
   cinema:{title:"Cinéma",note:"Plans longs, coupes franches et fondus sur les reprises.",stride:[8,6,4],ramp:0,grade:"peach",lyricMotion:"fade",fxAccent:"#ffe6bd"},
   velocity:{title:"Velocity",note:"Accélération aux raccords, ralenti au cœur du plan.",stride:[4,2,2],ramp:.68,grade:"iris",lyricMotion:"focus",fxAccent:"#b7f4ff"},
-  lyrics:{title:"Paroles",note:"Priorité aux phrases et aux mots calés. Le rythme prend le relais dans les silences.",stride:[8,4,4],ramp:0,grade:"raw",lyricMotion:"sweep",fxAccent:"#ffdb8d"}
+  lyrics:{title:"Paroles",note:"Priorité aux phrases et aux mots calés. Le rythme prend le relais dans les silences.",stride:[8,4,4],ramp:0,grade:"raw",lyricMotion:"sweep",fxAccent:"#ffdb8d"},
+  portrait:{title:"Portrait",note:"Gros plans sur les reprises du chant, ralentis en fin de geste.",stride:[12,10,8],ramp:.48,grade:"peach",lyricMotion:"poster",fxAccent:"#ffe4bc"},
+  burst:{title:"Rafale",note:"Coupes brèves sur les impacts et les mots accentués, puis un plan plus long.",ramp:.64,grade:"night",lyricMotion:"match",fxAccent:"#a2f5ff"}
 };
 function himeAutoMode(mode){return Object.hasOwn(himeAutoProfiles,mode)}
 function himeCutMode(track) {
@@ -12604,6 +12776,7 @@ function himeEditState(tr){
     if(l.source<start-1e-7||l.source+l.length>end+1e-7)continue;
     const lock={id:l.id,t:l.t,length:l.length,source:l.source};
     if(Number.isFinite(l.ramp) && l.ramp>0)lock.ramp=Math.min(.68,l.ramp);
+    if(lock.ramp && l.settle===true)lock.settle=true;
     clipLocks.push(lock)
   }
   if(Array.isArray(tr.manualCuts)){
@@ -12649,7 +12822,7 @@ function himeOverlay(base,locks,clips){
     const index=clips.findIndex(c=>c.id===l.id);if(index<0)continue;
     while(i<base.length&&base[i].t+base[i].duration<=l.t+1e-7)out.push(base[i++]);
     if(i<base.length&&base[i].t<l.t-1e-7)out.push({...base[i],duration:l.t-base[i].t});
-    out.push({t:l.t,duration:l.length,clip:index,indexInClip:l.source-himeWindow(clips[index]).start,locked:true,...(l.ramp?{ramp:l.ramp}:{})});
+    out.push({t:l.t,duration:l.length,clip:index,indexInClip:l.source-himeWindow(clips[index]).start,locked:true,...(l.ramp?{ramp:l.ramp}:{}),...(l.settle?{settle:true}:{})});
     const end=l.t+l.length;
     while(i<base.length&&base[i].t+base[i].duration<=end+1e-7)i++;
     if(i<base.length&&base[i].t<end){
@@ -12709,14 +12882,63 @@ function himePhrase(cues,kind){
   if(kind==="draft"||kind==="silent"||!Array.isArray(cues))return [];
   return cues.filter(c=>c && !c.estimated && Number.isFinite(c.t) && c.t>=0 && String(c.text||"").trim())
 }
+// Build short runs into a single accent, then let that shot breathe.
+// Prefer measured drops, then words on strong beats or after a vocal gap.
+function himeBurstMarks(beats,period,duration,lines,words,add){
+  const candidates=[],events=[];
+  const propose=(t,rank,reason)=>{
+    if(t>=.54 && t<=duration-.65)candidates.push({t,rank,reason})
+  };
+  for(const beat of beats){
+    if(beat.drop)propose(beat.t,7,"impact");
+    else if(beat.strong && (beat.energy??.5)>.28)propose(beat.t,4,"accent")
+  }
+  for(const line of lines)propose(line.t,5,"paroles");
+  for(const [i,word] of words.entries()){
+    const beat=himeNearest(beats,word.t);
+    if(beat?.strong && Math.abs(beat.t-word.t)<.11)propose(word.t,6,"mot");
+    else if(!i || word.t-words[i-1].t>Math.max(.5,.95*period))propose(word.t,5,"mot")
+  }
+  const spacing=clamp(period*5,2.4,3.8);
+  if(!candidates.length){
+    // Weak pulses or no grid at all. Never invent a detected drop.
+    for(let t=spacing;t<duration;t+=spacing){
+      const near=himeNearest(beats,t);
+      propose(near && Math.abs(near.t-t)<.25?near.t:t,2,"rythme")
+    }
+  }
+  candidates.sort((a,b)=>a.t-b.t||b.rank-a.rank);
+  for(const m of candidates){
+    const prev=events.at(-1);
+    if(!prev || m.t-prev.t>=spacing)events.push(m);
+    else if(m.rank>prev.rank)events[events.length-1]=m
+  }
+  const patterns=[["pan","whip","spin","crash"],["push","spin","whip"],["pan","punch","whip","spin","crash"]];
+  for(const [i,m] of events.entries()){
+    const k=himeLower(beats,m.t),gap=beats[k]?.t-beats[k-1]?.t;
+    const pulse=gap>=.25 && gap<=1.5?gap:period;
+    const step=clamp(pulse/Math.max(1,Math.round(pulse/.24)),.18,.32);
+    const effects=patterns[i%patterns.length];
+    for(let j=effects.length-1;j>0;j--){
+      add(m.t-j*step,3,"rafale",effects[effects.length-1-j])
+    }
+    add(m.t,m.rank,m.reason,m.reason==="impact"?"crash":effects.at(-1))
+  }
+}
 // Use the local pulse interval rather than forcing one tempo on the whole song.
 // Preserve song-relative cue times even if the beat grid is shifted manually.
-function himeStoryMarks(map,duration,mode,lines,manual,locks){
+function himeStoryMarks(map,duration,mode,lines,manual,locks,words=[]){
   const beats=map?.beats||[],period=map?.bpm>0?60/map.bpm:.5;
   const marks=[{t:0,rank:9},{t:duration,rank:9}];
-  const add=(t,rank,reason)=>{if(Number.isFinite(t) && t>0 && t<duration)marks.push({t,rank,reason})};
+  const add=(t,rank,reason,fx)=>{if(Number.isFinite(t) && t>0 && t<duration)marks.push({t,rank,reason,fx})};
   for(const l of locks){add(l.t,9);add(l.t+l.length,9)}
   for(const t of manual)add(t,8,"manuel");
+  if(mode==="burst")himeBurstMarks(beats,period,duration,lines,words,add);
+  else himePacedMarks(beats,period,duration,mode,lines,add);
+  const minimum=mode==="burst"?.17:mode==="portrait"?.9:.32;
+  return himeMergeMarks(marks,locks,minimum)
+}
+function himePacedMarks(beats,period,duration,mode,lines,add){
   const profile=himeAutoMode(mode)?himeAutoProfiles[mode]:null;
   const phrases=(mode==="line" || profile) && lines.length;
   let lastLine=-Infinity;
@@ -12724,6 +12946,12 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
     const nearest=himeNearest(beats,l.t);
     // Keep an emotional shot across short successive lines in cinema mode.
     if(mode==="cinema" && l.t-lastLine<Math.max(1.35,period*3))continue;
+    if(mode==="portrait"){
+      if(l.t-lastLine>=Math.max(2,period*5)){
+        add(l.t,6,"paroles");lastLine=l.t
+      }
+      continue
+    }
     add(nearest && Math.abs(nearest.t-l.t)<=.12?nearest.t:l.t,6,"paroles");
     lastLine=l.t
   }
@@ -12762,7 +12990,7 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
     if(b.drop){add(b.t,7,"impact");last=b.t;continue}
     if(phrases){
       const close=himeNearest(lines,b.t);
-      const protect=(mode==="amv"||mode==="velocity") ? .36 : mode==="cinema"?Math.max(1.35,p*3):Math.max(.7,p*2);
+      const protect=mode==="portrait"?Math.max(2,p*5):(mode==="amv"||mode==="velocity") ? .36 : mode==="cinema"?Math.max(1.35,p*3):Math.max(.7,p*2);
       if(close && Math.abs(close.t-b.t)<protect)continue;
     }
     const restart=i===0||b.t-beats[i-1].t>Math.max(1.3,2.4*p);
@@ -12770,6 +12998,8 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
       add(b.t,b.strong?3:2,restart?"reprise":b.strong?"accent":"rythme");last=b.t
     }
   }
+}
+function himeMergeMarks(marks,locks,minimum){
   marks.sort((a,b)=>a.t-b.t || b.rank-a.rank);
   const out=[];
   let j=0;
@@ -12779,12 +13009,12 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
     // Manual cuts and both sides of every lock outrank automatic edits.
     while(out.length){
       const prev=out.at(-1),d=m.t-prev.t;
-      if(d>1e-7&&(m.rank>=8 && prev.rank>=8 || d>=.32-1e-7))break;
+      if(d>1e-7&&(m.rank>=8 && prev.rank>=8 || d>=minimum-1e-7))break;
       if(prev.rank>=m.rank)break;
       out.pop()
     }
     const prev=out.at(-1),gap=m.t-(prev?.t??-Infinity);
-    if(gap>1e-7 && (gap>=.32-1e-7 || m.rank>=8 && prev?.rank>=8))out.push(m);
+    if(gap>1e-7 && (gap>=minimum-1e-7 || m.rank>=8 && prev?.rank>=8))out.push(m);
   }
   return out
 }
@@ -12845,7 +13075,13 @@ function himeStorySplits(marks,beats,sources,clips,pins){
 }
 // Integrate a positive rate over a shot. The area is exactly its duration,
 // so the cut, its source bounds and the audio clock all stay put.
-function himeRampTime(elapsed,duration,ramp){
+function himeRampTime(elapsed,duration,ramp,settle=false){
+  if(settle){
+    // Keep the opening still at normal speed. Bank a little time before
+    // slowing down at the end of the gesture, without moving the next cut.
+    const tail=Math.min(1.5,duration),u=Math.max(0,1-(duration-elapsed)/tail);
+    return elapsed+tail*ramp*u*u*(1-u)
+  }
   return elapsed+duration*ramp*Math.sin(2*Math.PI*elapsed/duration)/(2*Math.PI)
 }
 function himeWordMarks(cues,words,kind){
@@ -12915,7 +13151,7 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
   }
   if(!sources.length)return [];
   const beats=map?.beats||[],pins=new Map(locks.map(l=>[l.t,l]));
-  const anchors=himeStoryMarks(map,duration,mode,lines,manual,locks);
+  const anchors=himeStoryMarks(map,duration,mode,lines,manual,locks,words);
   const {marks,primary,other,longest}=himeStorySplits(anchors,beats,sources,clips,pins);
   const use=new Uint32Array(clips.length),penalty=new Float64Array(clips.length),cuts=[];
   const movementWeight=profile?2.1:1.25;
@@ -12939,7 +13175,7 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
       if(pin){
         const clip=clips.findIndex(c=>c.id===pin.id);
         if(clip>=0){
-          cuts.push({t,duration:pin.length,clip,indexInClip:pin.source-himeWindow(clips[clip]).start,locked:true,...meta,...(pin.ramp?{ramp:pin.ramp}:{})});
+          cuts.push({t,duration:pin.length,clip,indexInClip:pin.source-himeWindow(clips[clip]).start,locked:true,...meta,...(pin.ramp?{ramp:pin.ramp}:{}),...(pin.settle?{settle:true}:{})});
           used(clip);break
         }
       }
@@ -12953,11 +13189,21 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
            b.t<=t+longest && end-b.t<=(parts-1)*longest)finish=b.t
       }
       const span=finish-t;
-      const ramp=profile && span>=.38 && span<=4 ? profile.ramp*(mode==="amv"&&!drop&&energy<.45 ? .5 : 1) : 0;
-      const target=profile?himeActionTarget(beats,words,t,finish,mode,drop):undefined;
-      const offset=target==null?null:himeRampTime(target-t,span,ramp);
+      if(m.fx && t===m.t)meta.fx=m.fx;
+      const rapid=mode==="burst" && span>=.17 && span<=.4;
+      const settle=mode==="portrait" && span>=.55;
+      let ramp=0;
+      if(rapid)ramp=profile.ramp*(m.fx==="pan"?.6:1);
+      else if(settle)ramp=profile.ramp;
+      else if(profile && mode!=="burst" && mode!=="portrait" && span>=.38 && span<=4){
+        ramp=profile.ramp*(mode==="amv"&&!drop&&energy<.45 ? .5 : 1)
+      }
+      const hit=drop || mode==="burst" && ["mot","paroles","accent"].includes(meta.reason);
+      const target=profile?himeActionTarget(beats,words,t,finish,mode,hit):undefined;
+      const offset=target==null?null:himeRampTime(target-t,span,ramp,settle);
+      const movement=mode==="portrait" ? .12+energy*.26 : (rapid || hit&&profile) ? 1 : energy;
       const chosen=himeChooseScene(sources,penalty,cuts.at(-1)?.clip,finish===end?reserved:-1,
-        profile && drop?1:energy,movementWeight,offset,span,cuts.length);
+        movement,movementWeight,offset,span,cuts.length);
       if(!chosen || !(span>0))throw Error("Aucun extrait assez long pour ce plan.");
       if(chosen.cursor+span>chosen.length+1e-8)chosen.cursor=0;
       if(seed && !chosen.cursor){
@@ -12966,6 +13212,7 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
         chosen.cursor=Math.max(0,chosen.length-span)*((seed*.61803398875)%1)
       }
       if(ramp)meta.ramp=ramp;
+      if(settle)meta.settle=true;
       if(offset!==null && chosen.peak!==null && !chosen.usedPeak && chosen.peak>=offset && chosen.peak-offset+span<=chosen.length){
         chosen.cursor=chosen.peak-offset;chosen.usedPeak=true;meta.syncAt=target
       }else if(profile && chosen.last>=0 && chosen.length>span && (!chosen.cursor || chosen.last===cuts.length-1)){
@@ -13033,8 +13280,9 @@ function himeSource(track,t){
   const s=typeof project!=="undefined" ? project.settings : null;
   if(cut.ramp && !s?.calmCuts){
     const elapsed=clamp(t-cut.t,0,cut.duration);
-    const time=himeRampTime(elapsed,cut.duration,cut.ramp);
-    const shutterRate=1+cut.ramp*Math.cos(2*Math.PI*elapsed/cut.duration);
+    const time=himeRampTime(elapsed,cut.duration,cut.ramp,cut.settle);
+    const u=cut.settle?Math.max(0,1-(cut.duration-elapsed)/Math.min(1.5,cut.duration)):0;
+    const shutterRate=1+cut.ramp*(cut.settle?u*(2-3*u):Math.cos(2*Math.PI*elapsed/cut.duration));
     return {...video,start,end,shutterRate,sourceTime:clamp(start+cut.indexInClip+time,start,end-.001)}
   }
   if(s?.cutFx==="booth" && s.cutPower>0 && !s.calmCuts && !cut.locked && cut.t>0){
@@ -13051,7 +13299,15 @@ function himeSource(track,t){
 }
 function himeZoom(track,t,s){
   if(!["strong","all","major"].includes(s.pulseMode))return 1;
-  return 1+clamp(finite(s.pulseAmount,4),0,12)*(s.calmCuts?.002:.01)*himePulse(himeGrid(track,rhythmFor(track)?.map),t,s.pulseMode==="strong",s.pulseMode==="major")
+  const pulse=clamp(finite(s.pulseAmount,4),0,12)*(s.calmCuts?.002:.01)*himePulse(himeGrid(track,rhythmFor(track)?.map),t,s.pulseMode==="strong",s.pulseMode==="major");
+  if(track.clipMode==="portrait" && s.cutFx==="adaptive" && !s.calmCuts && himeHasEdit(track)){
+    const cut=himeFindCut(himePlan(track),t);
+    if(cut && !cut.locked){
+      const p=clamp((t-cut.t)/cut.duration,0,1);
+      return 1+(.12+.045*p*p*(3-2*p))*clamp(finite(s.cutPower,75)/100,0,1)+pulse
+    }
+  }
+  return 1+pulse
 }
 // Optional second caption. The original lyrics and every audio timestamp stay
 // independent. Bind to the ordered nonempty phrases so rests need no filler.
@@ -13270,7 +13526,8 @@ function himeAutoUI(tr,clips,can){
   }
   $("autoCount").textContent=n?n+" vidéo"+(n>1?"s":""):"";
   $("autoLook").disabled=himePending;
-  $("autoNote").textContent=active.note+($("autoLook").checked?" Couleurs, transitions et texte inclus.":" Le format et les effets actuels sont conservés.");
+  const note=himeAutoChoice==="portrait"?" Les paroles passent derrière le sujet si son contour est détecté.":" Couleurs, transitions et texte inclus.";
+  $("autoNote").textContent=active.note+($("autoLook").checked?note:" Le format et les effets actuels sont conservés.");
   $("autoBuild").disabled=!himeAutoJob && (himePending || importing || !n || !can || !clips.every(c=>files.has(c.id)));
   $("autoBuild").querySelector("span").textContent=himeAutoJob?"Arrêter l’analyse":"Créer le montage";
   $("clipDropHint").textContent=tr?"MP4, WebM, MOV · son des clips coupé":"Sans morceau, la première vidéo fournit le son."
@@ -13370,7 +13627,7 @@ function himeBeatStatus(tr){
   }
   himeControl("cutDetails").textContent="Plan "+(i+1)+" / "+cuts.length+" · clip "+(current.clip+1)+" · "+current.t.toFixed(2)+" à "+(current.t+current.duration).toFixed(2)+" s"+(current.locked?" · verrouillé":current.reason?" · "+current.reason:"")+
     (current.syncAt!=null && !project.settings.calmCuts?" · geste à "+current.syncAt.toFixed(2)+" s":"")+
-    (current.ramp && !project.settings.calmCuts?" · "+(1-current.ramp).toFixed(2)+"–"+(1+current.ramp).toFixed(2)+"×":"");
+    (current.ramp && !project.settings.calmCuts?" · "+(1-current.ramp).toFixed(2)+"–"+(1+current.ramp/(current.settle?3:1)).toFixed(2)+"×":"");
   himeControl("pinCut").textContent=current.locked?"Déverrouiller ce plan":"Verrouiller ce plan";
   himeControl("prevCut").disabled=!i;himeControl("nextCut").disabled=i===cuts.length-1;
   himeControl("rollCuts").disabled=himeVariants(tr)<2||cuts.every(c=>c.locked);
@@ -13401,6 +13658,7 @@ function himePin(tr,c){
   if(locks.length>=2000){notify("Limite de 2 000 plans verrouillés atteinte.");return}
   const pin={t:c.t,length:c.duration,id:clip.id,source:himeWindow(clip).start+c.indexInClip};
   if(c.ramp)pin.ramp=c.ramp;
+  if(c.settle)pin.settle=true;
   himeApplyEdit(tr,{clipLocks:[...locks,pin].sort((a,b)=>a.t-b.t)})
 }
 function himeEditBindings(){
@@ -13950,6 +14208,8 @@ function himeAdaptiveFx(track,t){
     case "cinema": return next.drop || next.reason==="reprise"?"dip":"none";
     case "velocity": return accent?"crash":line?"mist":"whip";
     case "lyrics": return next.drop?"shutter":line?"light":"none";
+    case "portrait": return next.drop?"light":line?"mist":accent?"pan":"none";
+    case "burst": return next.fx || "none";
     default: return accent?"punch":line?"light":"none"
   }
 }
@@ -14136,8 +14396,10 @@ const himePresets={
 };
 function himeAutoLook(mode){
   const {grade,lyricMotion,fxAccent}=himeAutoProfiles[mode];
-  return {...himePresets.short,cutFx:"adaptive",grade,lyricMotion,fxAccent,fxPlace:mode==="amv"?"center":"low",
-    fxInk:"#ffffff",fxSize:100,pulseMode:mode==="cinema"?"off":"major",filmTitles:false,backVeil:10,particleKind:"none",tintAmount:0}
+  const portrait=mode==="portrait",dynamic=portrait||mode==="burst";
+  return {...himePresets.short,cutFx:"adaptive",grade,lyricMotion,fxAccent,fxPlace:mode==="amv"||dynamic?"center":"low",
+    fxInk:"#ffffff",fxSize:100,pulseMode:mode==="cinema"?"off":"major",filmTitles:false,backVeil:10,particleKind:"none",tintAmount:0,
+    ...(dynamic?{subjectBehind:portrait,pulseAmount:portrait?1:5}:{})}
 }
 const himeLookData=[
   ["eclipse","Éclipse","Clair-obscur · fondu noir","line","dip","ash","verse","#eef1ff","low","major",2],
@@ -14209,7 +14471,7 @@ function himeLookUI(s){
 function himePersonalStyle(settings,pace){
   const patch={};
   const keys=[
-    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","lyricMotion","lyricFace","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","capPlace",
+    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","lyricMotion","lyricFace","subjectBehind","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxSize","fxPlace","capPlace",
     "cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
     "templateAccent","templateInk","templateBack","showTemplateMeter","showTemplateProgress","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
     "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat",
@@ -14488,6 +14750,7 @@ function himeStudioUI(){
 
 himeStudioUI();
 bindMotionPicker();
+if(typeof HimeStage!=="undefined")HimeStage.bind();
 bindWordEditor();
 bindVisualEditor();
 configureOffline();

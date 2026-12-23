@@ -17,13 +17,14 @@ const api=vm.runInContext([
   part('const $ =','const paths ='),
   part('const themes =','const artURL'),
   part('function getImage(id)','function makeWavDemo('),
+  part('function normalize(p)','const magic ='),
   part('const particleSprites','if (window.ResizeObserver)'),
   part('const studioLayouts','let galleryKey'),
   part('function sungTokens','function lyricLanguage'),
   part('const himeFiller =','function himeMoveWords('),
   part('// EXPRESS-BEGIN','// EXPRESS-END').replace(/^himeBindDetection\(\);?$/gm,''),
   part('const motionNames=','function updateSettings()'),
-  '({motionSample,ownMotionSample,drawMotionSample,motionNames,bindMotionPicker})'
+  '({motionSample,ownMotionSample,drawMotionSample,motionNames,bindMotionPicker,lyricFxModes,normalize})'
 ].join('\n;\n'),context);
 const example={
   title:'Étoiles',
@@ -32,6 +33,18 @@ const example={
   lyricKeys:[null,{text:'Ces étoiles brillent',index:1}]
 };
 const modes=Object.keys(api.motionNames);
+test('La liste HTML, les noms de la galerie et les effets plein écran correspondent',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  const select=html.match(/<select id="lyricMotion"[^>]*>([\s\S]*?)<\/select>/);
+  assert.ok(select,'Sélecteur des animations');
+  const options=Array.from(select[1].matchAll(/<option value="([^"]+)"/g),m=>m[1]);
+  assert.deepEqual(options,modes);
+  assert.deepEqual(options,['scroll','fade','still',...api.lyricFxModes]);
+  assert.equal(new Set(Object.values(api.motionNames)).size,modes.length);
+  const reopen=lyricMotion=>api.normalize({settings:{lyricMotion},tracks:[]}).settings.lyricMotion;
+  for(const mode of modes)assert.equal(reopen(mode),mode,'Réouverture de '+mode);
+  assert.equal(reopen('inconnu'),'scroll')
+});
 test('Mon texte · la phrase retenue conserve ses proportions, ses pauses et son mot accentué',()=>{
   const before=JSON.stringify(example);
   const own=api.ownMotionSample(example,1);
@@ -49,7 +62,7 @@ test('Mon texte · la phrase retenue conserve ses proportions, ses pauses et son
   for(const tr of [null,{}, {cues:[{t:0,text:'  '}]}, {cues:[{t:1,text:'...'}]}])assert.equal(api.ownMotionSample(tr,0),null);
   assert.equal(api.ownMotionSample(example,-1),null)
 });
-test('Mon texte · les 21 vignettes bouclent sans recadrage forcé ni substitution du témoin Lyrics',()=>{
+test('Mon texte · les '+modes.length+' vignettes bouclent sans recadrage forcé ni substitution du témoin Lyrics',()=>{
   const tile=createCanvas(288,144),c=tile.getContext('2d');
   const sheet=createCanvas(864,144*Math.ceil(modes.length/3)),out=sheet.getContext('2d');
   const draw=c.drawImage;
@@ -64,7 +77,6 @@ test('Mon texte · les 21 vignettes bouclent sans recadrage forcé ni substituti
   };
   const tr={cues:[{text:'Toutes les étoiles illuminent le vent, la lune et le ciel demain',t:10,e:15}]};
   const sampled=api.ownMotionSample(tr,0),snapshot=JSON.stringify(tr);
-  assert.equal(modes.length,21);
   for(const [i,mode] of modes.entries()){
     const demo=make(mode,.68);
     crops=0;
@@ -110,7 +122,7 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
   get('openMotions').onclick();
   const own=get('motionOwn'),pause=get('motionPause'),close=get('motionClose');
   const demo=image();
-  assert.equal(demo.length,21);assert.equal(count,1);
+  assert.equal(demo.length,modes.length);assert.equal(count,1);
   assert.equal(own.hidden,false);assert.equal(own.getAttribute('aria-pressed'),'false');
   assert.equal(pause.getAttribute('aria-pressed'),'true');
   own.onclick();
@@ -124,19 +136,21 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
   get('openMotions').onclick();
   assert.equal(own.hidden,true);
   assert.ok(image().every((b,i)=>demo[i].equals(b)));
-  assert.equal(image().length,21);
+  assert.equal(image().length,modes.length);
   const filters=get('motionFilters'),tiles=get('motionList').children;
   for(const family of ['all','clean','beat','light']){
     const b=element('button');b.dataset.family=family;filters.append(b)
   }
   const sets=[];
+  const expected={clean:['whisper'],beat:['match','stack'],light:['poster']};
   for(const filter of filters.children.slice(1)){
     filters.onclick({target:{closest:()=>filter}});
     assert.equal(filter.getAttribute('aria-pressed'),'true');
     const chosen=tiles.filter(b=>!b.hidden);
+    for(const mode of expected[filter.dataset.family])assert.ok(chosen.some(b=>b.dataset.motion===mode),mode);
     assert.ok(chosen.length>=5);sets.push(...chosen)
   }
-  assert.equal(new Set(sets).size,21);assert.equal(sets.length,21);
+  assert.equal(new Set(sets).size,modes.length);assert.equal(sets.length,modes.length);
   const changes=[];
   get('lyricsOn').dispatchEvent=()=>changes.push('visible');
   get('lyricMotion').dispatchEvent=()=>changes.push(get('lyricMotion').value);

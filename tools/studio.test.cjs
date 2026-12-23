@@ -20,12 +20,12 @@ function setup(){
 test("Aucun ID HTML dupliqué et liaisons présentes pour tous les boutons statiques nommés",()=>{
  const all=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(all).size,all.length);
  const ids=[...html.matchAll(/<button[^>]*? id="([^"]+)"/g)].map(m=>m[1]);
- const bindings=source+'\n'+fs.readFileSync(path.join(path.dirname(file),'offline-ui.js'),'utf8');
+ const bindings=[source,...['offline-ui.js','staging.js'].map(name=>fs.readFileSync(path.join(path.dirname(file),name),'utf8'))].join('\n');
  const tabs=[...html.matchAll(/<button (?:id="([^"]+)" )?data-panel="([^"]+)"/g)];
  assert.equal(tabs.length,6);for(const [,id,key] of tabs)assert.ok(all.includes('panel-'+key),id||key);
  assert.ok(source.includes('b.onclick = () => panel(b.dataset.panel)'));
  assert.ok(ids.length>80);for(const id of ids)assert.ok(tabs.some(t=>t[1]===id)||bindings.includes('"'+id+'"')||bindings.includes("'"+id+"'"),id);
- for(const id of [...source.matchAll(/\$\(["'](\w+)["']\)/g)].map(m=>m[1]))assert.ok(all.includes(id)||source.includes('id="'+id+'"')||id.endsWith('Worker'),id)
+ for(const id of [...bindings.matchAll(/\$\(["'](\w+)["']\)/g)].map(m=>m[1]))assert.ok(all.includes(id)||source.includes('id="'+id+'"')||id.endsWith('Worker'),id)
 });
 test('Description avec recouvrements, liste, remise en ordre',()=>{
  const {project,himeDescription,makeTimeline,$}=setup(),s=makeTimeline();
@@ -457,7 +457,7 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter'];
+const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -519,7 +519,7 @@ function studio(file) {
   }
   selected.push('({drawMotionSample,motionNames,looks:himeLooks,presets:himePresets,defaults, project, files, imageCache, dimensions, trackRecord, makeTimeline, atTime, drawScene, renderFrame, studioLayouts, lyricFxModes, measureRhythm, rhythmFiles, motionMedia, motionFrame, currentDisc:()=>discSpot, plan:typeof himePlan==="function"?himePlan:null, quick:typeof himeQuickChanges==="object"?himeQuickChanges:null, beat:typeof himeBeatMap==="function"?himeBeatMap:null, preview:t=>{lineup=makeTimeline();drawPreview(t)}})');
   const api=vm.runInContext('"use strict";\n'+selected.join('\n;\n'),ctx,{filename:file+' (rendu)',timeout:10000});
-  if(process.env.HIME_AUTO==='1')Object.assign(api,vm.runInContext('({himeAutoProfiles,himeAutoLook,himeFrameStats,himeSceneRanges})',ctx));
+  Object.assign(api,vm.runInContext('({himeAutoProfiles,himeAutoLook,himeFrameStats,himeSceneRanges})',ctx));
   api.dom=dom;
   const tracks=['Les lumières du port','Le large'].map((title,i)=>{
     const tr=api.trackRecord({name:title+'.wav'},3);
@@ -758,6 +758,22 @@ for(const file of scripts){
     return {id,duration:3,kind:'video'};
   });
   const edits=tracks.map((tr,i)=>({...tr,clips:i?[...clips].reverse():clips,clipsOn:true,clipMode:'2'}));
+  test(scenario+' · Portrait et Rafale, rendu et retour au même instant',()=>{
+    const tile=createCanvas(270,480),samples=[];
+    for(const mode of ['portrait','burst']){
+      const tr={...edits[0],clipMode:mode,cueKind:'timed',cues:[{t:1.5,text:'La mer se lève'}]};
+      const look=api.himeAutoLook(mode),cuts=api.plan(tr);
+      assert.ok(cuts.length>1);
+      const t=cuts[1].t+.02,snap=(s,at)=>pixels(frame(s,at,[tr],tile));
+      const p=snap(look,t);
+      content(tile);
+      assert.ok(diff(p,snap({...look,cutFx:'none'},t)).count>300,mode);
+      snap(look,.12);
+      assert.equal(diff(p,snap(look,t)).count,0,mode);
+      samples.push(p)
+    }
+    assert.ok(diff(...samples).count>500)
+  });
   test(scenario+' · 22 styles, coupes avant et après, retour au même instant',()=>{
     const sheet=gallery(22,4,180,320,save('montages')),sha=new Set();
     const tile=createCanvas(360,640),snap=(style,t,list)=>pixels(frame(style,t,list,tile));
@@ -890,7 +906,7 @@ for(const file of scripts){
     renderer.stdio[3].end(mix);
     const sheet=gallery(auto?4:8,4,198,352,save(auto?'auto':page?'showcase2':'showcase'));
     try{
-      const modes=auto?Object.keys(api.himeAutoProfiles):Object.keys(api.looks).slice(page*8,(page+1)*8);
+      const modes=auto?['amv','cinema','velocity','lyrics']:Object.keys(api.looks).slice(page*8,(page+1)*8);
       for(const [i,id] of modes.entries()){
         const {title,note,pace}=auto?api.himeAutoProfiles[id]:api.looks[id];
         const settings={...project.settings,...(auto?api.himeAutoLook(id):api.presets[id]),resolution:height,fps};
