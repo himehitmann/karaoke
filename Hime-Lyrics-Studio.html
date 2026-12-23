@@ -15398,6 +15398,10 @@ function searchLyricsSite(params, signal) {
         const text=(x,n)=>typeof x==="string" && x.length<=n ? x.trim():"";
         const syncedLyrics=text(row.syncedLyrics,180000),plainLyrics=text(row.plainLyrics,120000);
         if(!syncedLyrics && !plainLyrics)continue;
+        // Some catalog entries use one second as a placeholder for a whole
+        // song. Don't let a long transcript outrank a release on short clips.
+        if(!syncedLyrics && row.duration>0 && row.duration<=2 &&
+           (plainLyrics.length>160 || plainLyrics.split(/\n+/).length>=8))continue;
         const lyricsfile=syncedLyrics && row.hasWordSync!==false ? text(row.lyricsfile,1000000) : "";
         size+=syncedLyrics.length+plainLyrics.length+lyricsfile.length;
         list.push({id:Number.isSafeInteger(row.id)?row.id:undefined,trackName:text(row.trackName,512),
@@ -15453,7 +15457,7 @@ async function findOnlineLyrics(tr, query, signal) {
       const exact=reversed || (songSame(titles,tracks) && (!artist || songSame(artists,names)));
       const wordSync=item.lyricsfile||/<\d{1,3}:\d{2}/.test(item.syncedLyrics||"");
       const score=titleMatch*3+artistMatch*1.6+(item.syncedLyrics ? .7 : 0)+albumMatch*.6+(exact ? .25 : 0)
-        +(wordSync?.05:0)+(variant?0:Math.max(0,2-gap)*.06)
+        +(wordSync ? .05 : 0)+(variant?0:Math.max(0,2-gap)*.06)
         -(variant?0:Math.min(2.5,Math.max(0,gap-2)/12))-(wrongVersion?1:0);
       // A credible title with the wrong length can be a short video excerpt.
       // Offer it on request, never import it automatically or stretch its clock.
@@ -15483,6 +15487,14 @@ async function findOnlineLyrics(tr, query, signal) {
   for(const result of ranked){
     const option=lyricCandidate(tr,result.item,variant,result.wrongVersion,query.offset);
     if(!option)continue;
+    // Without a known offset, different editions of the same full text
+    // are identical actions on an excerpt. Keep the highest ranked one.
+    if(!option.cues.length && option.duration>duration+2){
+      const key=normalized(option.lines.join(" "));
+      if(options.some(prev=>!prev.cues.length && prev.duration>duration+2 &&
+          prev.name===option.name && prev.wrongVersion===option.wrongVersion &&
+          normalized(prev.lines.join(" "))===key))continue
+    }
     if(!first){
       first=result;
       ambiguous=!!option.excerpt || option.wrongVersion || !result.exact || !option.duration ||
