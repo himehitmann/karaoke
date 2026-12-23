@@ -48,9 +48,14 @@ Dans **Apparence → Composition**, choisis l’un des 16 modèles. Le menu donn
 - **Veillée de Noël** place un lecteur et un disque sous verre en bas de ta vidéo. Ses lumières s’allument au fil du morceau. Désactive **Mouvement du fond** pour figer la neige.
 - **Lecteur brume** garde la pochette à gauche en paysage. Choisis **Défilement** pour faire remonter les paroles en douceur. Les phrases les plus éloignées s’estompent.
 - **Vinyle pastel** glisse le disque derrière la pochette. Passe au format 4:5 pour disposer le titre et les commandes juste en dessous.
+- **Coffret menthe** et **Index minuit** gardent le lecteur et la liste en place. La liste montre six titres par page ou dix avec **Liste compacte**. Masque le disque pour voir la pochette à sa place. En mode portrait, la liste passe sous le lecteur.
 - **Baladeur azur** place le lecteur au milieu, avec une liste de morceaux et deux disques. **Platine azur** reprend cette idée avec un lecteur horizontal.
 - La liste affiche le nom du projet et suit l’ordre des sons. La ligne active est mise en couleur. Quand la liste déborde, la page s’adapte au morceau en cours. **Liste compacte** affiche davantage de titres à la fois, jusqu’à 16 en paysage. Le lecteur garde sa position aux changements de morceaux, même avec une transition de pochette.
 - **Bureau rose** utilise la pochette du morceau, son fond et la pochette suivante dans des fenêtres disposées autour du disque. Ajoute les pochettes dans **Images** pour personnaliser ces fenêtres.
+
+Dans **Paroles → Couleurs des paroles**, choisis **Une seule couleur pour tous les mots** pour désactiver le surlignage et l’inversion. Sur les lecteurs avec un trait vertical, tu peux aussi masquer ce trait ou lui donner sa propre couleur.
+
+Dans **Signature**, **Iris de lumière** révèle le logo depuis le centre. **Vague de soie** le fait apparaître de gauche à droite. Coche **Une seule fois** pour le garder fixe après son apparition.
 
 Avec chaque composition, tu peux masquer le titre du morceau, l’artiste et la barre de lecture séparément. Règle **Disque** sur **Masqué**, **Immobile** ou **En rotation**. Sur les modèles sans disque d’origine, un petit disque apparaît en haut de l’image quand tu l’actives. Les réglages s’appliquent à l’aperçu et à la vidéo exportée.
 

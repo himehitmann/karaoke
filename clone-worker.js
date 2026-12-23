@@ -968,7 +968,10 @@ function timbreSegments(samples,rate) {
     levels[f]=Math.sqrt(sum/(to-from));clipped[f]/=(to-from)
   }
   if(peak<.00015)throw Error('Référence silencieuse. Choisis une autre sélection.');
-  const sorted=levels.slice().sort(), floor=Math.max(.0002,sorted[Math.floor(n*.92)]*.05);
+  // A loud clipped interlude must not set the gate for softer singing.
+  const cleanLevels=levels.filter((_,i)=>clipped[i]<.04);
+  const sorted=(cleanLevels.length?cleanLevels:levels.slice()).sort();
+  const floor=Math.max(.0002,sorted[Math.floor(sorted.length*.92)]*.05);
   const score=new Float32Array(n), windows=[];
   for(let f=0;f<n;f++){
     const active=levels[f]>floor;

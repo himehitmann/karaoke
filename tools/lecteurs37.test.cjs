@@ -26,7 +26,7 @@ const api=vm.runInContext([
   part('// EXPRESS-BEGIN','// EXPRESS-END').replace(/^himeBindDetection\(\);?$/gm,''),
   '({defaults,project,drawScene,drawMusicTemplate,trackRecord,studioLayouts,lyricFxModes,drawLyricFx,himeCaptionLines})'
 ].join('\n;\n'),context);
-const models=['winter-player','mist-player','petal-player','sky-player','sky-deck','rose-desktop'];
+const models=['winter-player','mist-player','petal-player','sky-player','sky-deck','cd-mint','cd-night','rose-desktop'];
 const tracks=Array.from({length:31},(_,i)=>Object.assign(api.trackRecord({name:'Voyage.wav'},200),{
   id:String(i),title:'Piste '+String(i+1).padStart(2,'0'),artist:'Artiste '+(i+1),duration:200,cues:[{t:0,e:100,text:'Un peu de lumière'}]}));
 function render(layout,i,change={},w=960,h=540,items=tracks,at=40){
@@ -95,4 +95,12 @@ test('La guirlande allume chaque ampoule dans l’ordre et revient à son état 
   assert.equal(lit(50),8);
   assert.equal(lit(100),15);
   assert.equal(lit(0),1)
+});
+test('Lecteurs CD · le trait vertical se règle indépendamment des paroles',()=>{
+  for(const layout of ['cd-mint','cd-night']){
+    const snap=change=>render(layout,3,{fxInk:'#cf301a',...change}).cv.data();
+    const red=snap({fxLine:'#ff0000'}),blue=snap({fxLine:'#0000ff'});
+    assert.ok(!red.equals(blue));
+    assert.ok(snap({fxLineOn:false,fxLine:'#ff0000'}).equals(snap({fxLineOn:false,fxLine:'#0000ff'})))
+  }
 });

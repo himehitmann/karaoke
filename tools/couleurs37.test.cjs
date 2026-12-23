@@ -194,7 +194,16 @@ test("Panneau d’animation · du négatif automatique au texte fixe, puis retou
   assert.equal(s.lyricFace,"manrope");assert.equal(s.fxPlace,"low");assert.equal(s.templateInk,"#fffcea");
   for(const m of modes){
     s.lyricMotion=m;api.refreshLyricPalette(s);
-    assert.equal($("fxLineField").hidden,!bars.includes(m));
+    const classic=!api.lyricFxModes.includes(m);
+    assert.equal($("fxLineField").hidden,!classic&&!bars.includes(m));
+    if(classic){
+      assert.equal($("fxLineLabel").textContent,"Trait vertical");
+      s.layout="full";api.refreshLyricPalette(s);
+      assert.equal($("fxLineField").hidden,true);
+      s.layout="sleeve-player";api.refreshLyricPalette(s);
+      $("fxInk").value="#123456";$("fxUniform").onclick();
+      assert.equal(s.fxInk,"#123456");assert.equal(s.karaokeOn,false)
+    }
     assert.equal($("fxInverseRow").hidden,m!=="negative");
     assert.equal($("karaokeToggle").hidden,api.lyricFxModes.includes(m))
   }

@@ -797,7 +797,7 @@ function cleanSignature(s) {
   if (!["tl","tr","bl","br","free","center","disc","sleeve"].includes(s.signPos)) s.signPos = "br";
   if (!["plain","glass","glow"].includes(s.signStyle)) s.signStyle = "plain";
   if (!["italic","serif","sans","bold","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.signFont)) s.signFont = "italic";
-  if (!["still","float","breathe","beat","gleam","trace","cascade","echo","orbit","prism"].includes(s.signMotion)) s.signMotion = "still";
+  if (!["still","float","breathe","beat","gleam","trace","cascade","echo","orbit","prism","iris","silk"].includes(s.signMotion)) s.signMotion = "still";
   s.signPeriod=clamp(finite(s.signPeriod,5),2,12);s.signOnce=s.signOnce===true;
   if (typeof s.signColor !== "string" || !/^#[0-9a-f]{6}$/i.test(s.signColor)) s.signColor = "#ffffff";
   s.signSize = clamp(finite(s.signSize,100),50,200);
@@ -2423,7 +2423,7 @@ var drawMusicTemplate = (() => {
       c.fillRect(area.x, area.y, area.w, area.h);
     }
     const mid = area.y + area.h / 2;
-    line(c, area.x + u * .003, mid - barH / 2, area.x + u * .003, mid + barH / 2, p.mark, u * .004);
+    if(d.s.fxLineOn!==false)line(c, area.x + u * .003, mid - barH / 2, area.x + u * .003, mid + barH / 2, hex(d.s.fxLine)||p.mark, u * .004);
     const field=box(area.x + indent, area.y, area.w - indent * 1.2, area.h);
     if(scroll)drawLyricScroll(c,d.track,d.t,d.s,cue.win,field,{size,family:d.family,
       style:d.type==="serif"?"italic 400":"500",left:true,ink:p.ink,sung:p.lightInk?p.accent:p.mark});
@@ -3339,9 +3339,10 @@ var drawMusicTemplate = (() => {
   function collection(c,d){
     const {w,h,u,s}=d,desk=s.layout==="rose-desktop",deck=s.layout==="sky-deck";
     const wide=w/h>1.28,tall=h/w>1.25,disc=s.discOn!==false;
-    const accent=s.templateAccent||(desk?"#de628b":"#42a8d1");
-    const ink=s.templateInk||(desk?"#502037":"#17445c");
-    const textBase=s.templateInk&&luminance(ink)>.51?"#142336":"#ffffff";
+    const night=s.layout==="cd-night",mint=s.layout==="cd-mint";
+    const accent=s.templateAccent||(night?"#bba2ff":mint?"#21987f":desk?"#de628b":"#42a8d1");
+    const ink=s.templateInk||(night?"#f4efff":mint?"#143f38":desk?"#502037":"#17445c");
+    const textBase=(night||s.templateInk)&&luminance(ink)>.51?"#142336":"#ffffff";
     const paper=mix(textBase,accent,.045),soft=mix(paper,accent,.18),muted=mix(ink,paper,.28);
     const bg=s.templateBack||mix(accent,"#ffffff",desk?.78:.6);
     const root=typeof project!=="undefined"?project:{};
@@ -3513,10 +3514,40 @@ var drawMusicTemplate = (() => {
           if(typeof discSignature==="function")discSignature(c,s,d.t,d.track)
         }
       }
-      if(!desk){
+      if(!desk&&!mint&&!night){
         card(x-r*.32,y+r*1.04,r*.64,r*.185,r*.09,alpha(paper,.95));
         words(b?"Face B":"Face A",x,y+r*1.134,r*.106,ink,"500","center",r*.59)
       }
+    }
+    if(mint||night){
+      const base=s.templateBack||(night?"#101024":"#d4f1e7");
+      c.fillStyle=grad(0,0,w,h,base,mix(base,accent,.22),base);c.fillRect(0,0,w,h);
+      const X=wide?(night?.735:.265):.5,Y=wide?.5:.235;
+      const W=wide?w*.41:w*.89,H=wide?h*.84:h*.39;
+      const x=w*X,y=h*Y,r=Math.min(W*.38,H*.28);
+      card(x-W/2,y-H/2,W,H,u*.03,paper,alpha(accent,.55),u*.022);
+      micro(night?"STEREO   /   02":"COMPACT DISC   /   01",x-W*.43,y-H*.43,u*.018,W*.6);
+      micro(id,x+W*.43,y-H*.43,u*.018,W*.23,"right");
+      const cy=y-H*.106;
+      if(disc){
+        for(let i=1;i<=3;i++){
+          c.beginPath();c.arc(x,cy,r*(1+i*.054),0,tau);
+          c.lineWidth=u*.0016;c.strokeStyle=alpha(accent,.45/i);c.stroke()
+        }
+        cd(x,cy,r)
+      }else{
+        photo(d,x-r,cy-r,2*r,2*r,u*.016);
+        sleeveMark(c,d,x-r,cy-r,2*r,2*r)
+      }
+      if(d.title)words(d.title,x,y+H*.29,Math.min(u*.046,H*.082),ink,"800","center",W*.87);
+      if(d.artist)words(d.artist,x,y+H*.365,Math.min(u*.03,H*.055),muted,"500","center",W*.85);
+      progress(x-W*.42,y+H*.445,W*.84,Math.min(u*.019,H*.033));
+      const lx=wide?w*(night?.06:.53):w*.055,lw=wide?w*.41:w*.89;
+      // Reserve the lyric area even during instrumental passages.
+      const top=h*(wide?.08:.46),bottom=h*(s.lyricsOn?.755:.92);
+      list(lx,top,lw,bottom-top,s.playlistDense?10:6);
+      lyrics(lx,h*.78,lw,h*.14);
+      return
     }
     const frost=mix(bg,"#ffffff",.66);
     c.fillStyle=grad(0,0,w,h,frost,bg,mix(bg,"#ffffff",.37),bg);c.fillRect(0,0,w,h);
@@ -3602,8 +3633,9 @@ var drawMusicTemplate = (() => {
     })
   }
 
-  const layouts = ["winter-player","mist-player","petal-player","sky-player","sky-deck","rose-desktop","sleeve-player", "cinema-disc", "lyric-notebook", "stream-player", "vinyl-airy", "vinyl-crystal"];
+  const layouts = ["winter-player","mist-player","petal-player","sky-player","sky-deck","cd-mint","cd-night","rose-desktop","sleeve-player", "cinema-disc", "lyric-notebook", "stream-player", "vinyl-airy", "vinyl-crystal"];
   drawMusicTemplate.customRail = customRail;
+  drawMusicTemplate.palette = palette;
   drawMusicTemplate.disc = function (ctx, w, h, track, t, s, cx, cy, r) {
     const d = frameData(w, h, track, number(t, 0), s, false, 1);
     ctx.save();
@@ -3628,7 +3660,7 @@ var drawMusicTemplate = (() => {
       if (layout === "winter-player") winterPlayer(ctx,d);
       else if (layout === "mist-player") mistPlayer(ctx,d);
       else if (layout === "petal-player") petalPlayer(ctx,d);
-      else if (["sky-player","sky-deck","rose-desktop"].includes(layout)) collection(ctx,d);
+      else if (["sky-player","sky-deck","cd-mint","cd-night","rose-desktop"].includes(layout)) collection(ctx,d);
       else if (layout === "sleeve-player") sleevePlayer(ctx, d);
       else if (layout === "cinema-disc") cinemaDisc(ctx, d);
       else if (layout === "stream-player") streamPlayer(ctx, d);
@@ -4209,7 +4241,7 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
   c.restore()
 }
 
-const templateLayouts=["winter-player","mist-player","petal-player","sky-player","sky-deck","rose-desktop","sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
+const templateLayouts=["winter-player","mist-player","petal-player","sky-player","sky-deck","cd-mint","cd-night","rose-desktop","sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   const before=paintTint,previousPass=mediaPass;paintTint=tintFrom(s);
   mediaPass=null;
@@ -4223,7 +4255,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
           report:report?$("enhanceReport"):null,target:report?$("frameTarget").value:null}
       }
     }
-    const player=["mist-player","petal-player","sky-player","sky-deck","rose-desktop"].includes(s.layout);
+    const player=["mist-player","petal-player","sky-player","sky-deck","cd-mint","cd-night","rose-desktop"].includes(s.layout);
     // These players paint their own opaque backplate. Avoid a full video,
     // blur and tint pass that would be completely covered on every frame.
     if(player)drawMusicTemplate(ctx,canvas.width,canvas.height,track,t,{...s,templateType:s.font},placeholder,1);
@@ -5352,7 +5384,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   if (fx || stage) s = fxSceneSettings(view);
   if (!a) {
     drawScene(c, canvas, emptyTrack, 0, s, true)
-  } else if (["sky-player","sky-deck","rose-desktop"].includes(s.layout)) {
+  } else if (["sky-player","sky-deck","cd-mint","cd-night","rose-desktop"].includes(s.layout)) {
     // The device and list stay still during a crossfade. Advance only the
     // content, once, at the incoming track’s start. Keep one clock for spin.
     drawScene(c,canvas,a.now.track,t-a.now.start,{...s,collectionTime:t})
@@ -5548,6 +5580,30 @@ function signatureChoreography(c,s,time,plate,x,y,pad,width,height,font){
     star(x+width*.91,y+height*.14,font*.34*Math.sin(Math.PI*sat((q-.47)/.41)))
   }
   if(s.signOnce&&p>=1){place(plate);return}
+  if(mode==="iris"||mode==="silk"){
+    const fade=s.signOnce?1:1-smooth((p-.88)/.12);
+    const q=ease(p/.48);
+    c.save();c.globalAlpha*=fade;
+    if(mode==="iris"){
+      const radius=Math.hypot(W,H)*.5*q;
+      c.beginPath();c.arc(cx,cy,radius,0,Math.PI*2);c.clip();
+      place(plate,smooth(p/.12),0,0,1+.16*(1-q),-.12*(1-q));
+      gleam((p-.15)/.36)
+    }else{
+      // One continuous wave across the original pixels, including image marks.
+      const strips=24;
+      for(let i=0;i<strips;i++){
+        const a=Math.floor(i*W/strips),b=Math.floor((i+1)*W/strips);
+        const t=ease((p-.19*Math.pow(i/strips,1.55))/.31);
+        if(t>0&&b>a){
+          c.save();c.globalAlpha*=t;
+          c.drawImage(plate,a,0,b-a,H,ox+a,oy+font*.64*(1-t),b-a,H);c.restore()
+        }
+      }
+      if(p<.44)star(x+width*q,y+height*.86,font*.29*Math.sin(Math.PI*p/.44))
+    }
+    c.restore();return
+  }
   // A glint briefly crosses the finished mark. Only the light moves.
   if(mode==="gleam"){
     const q=sat(p/.41);
@@ -5670,7 +5726,7 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
     c.translate(x + width/2, y + height/2); c.scale(pose.scale, pose.scale); c.translate(-x - width/2, -y - height/2)
   }
   c.globalAlpha = s.signAlpha/100 * pose.opacity;
-  const animated=["gleam","trace","cascade","echo","orbit","prism"].includes(s.signMotion);
+  const animated=["gleam","trace","cascade","echo","orbit","prism","iris","silk"].includes(s.signMotion);
   if (s.signStyle !== "glass") {
     const paint=(c,x,y)=>{
       const color = s.signColor || "#ffffff", glow = s.signStyle === "glow";
@@ -5908,7 +5964,7 @@ function bindPinEditor() {
 
 const studioLayouts=[
   ["winter-player","Veillée de Noël"],["mist-player","Lecteur brume"],["petal-player","Vinyle pastel"],
-  ["sky-player","Baladeur azur"],["sky-deck","Platine azur"],["rose-desktop","Bureau rose"],
+  ["sky-player","Baladeur azur"],["sky-deck","Platine azur"],["cd-mint","Coffret menthe"],["cd-night","Index minuit"],["rose-desktop","Bureau rose"],
   ["stream-player","Lecteur streaming"],["vinyl-airy","Vinyle aérien"],["vinyl-crystal","Vinyle cristal"],
   ["sleeve-player","Platine"],["cinema-disc","Disque cinéma"],["lyric-notebook","Carnet de paroles"],
   ["caption-film","Film sous-titré"],["vinyl","Vinyle classique"],["full","Plein écran"],["type","Texte centré"]
@@ -6036,7 +6092,6 @@ function refreshVisualEditor() {
     else if(node.value!==String(s[id]))node.value=s[id];
     if(visualRanges[id]) $(id+"Value").value=Number(s[id]).toLocaleString("fr-FR")+visualRanges[id][2];
   }
-  if(typeof refreshLyricPalette==="function")refreshLyricPalette(s);
   $("templateAccent").value=s.templateAccent||themes[s.theme].swatch;
   $("templateInk").value=s.templateInk||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#2d2932":"#fff9f1");
   $("templateBack").value=s.templateBack||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#fbfafc":themes[s.theme].tint);
@@ -6044,7 +6099,7 @@ function refreshVisualEditor() {
   $("tintColor").value=s.tintColor||themes[s.theme].swatch;
   $("discBox").hidden=false;
   $("progressOptions").hidden=!s.showTemplateProgress;
-  $("playlistDisplay").hidden=!["sky-player","sky-deck"].includes(s.layout);
+  $("playlistDisplay").hidden=!["sky-player","sky-deck","cd-mint","cd-night"].includes(s.layout);
   $("tintEnabled").checked=s.tintEnabled!==false && s.tintAmount>0;
   if(s.layout==="caption-film" && s.filmTitles===false){
     $("showTemplateArtist").checked=$("showTemplateTitle").checked=false
@@ -6059,12 +6114,13 @@ function refreshVisualEditor() {
     $("templateAccent").value=s.templateAccent||(pink?"#9a3657":"#ffffff");
     $("templateInk").value=s.templateInk||"#ffffff";
     $("templateBack").value=s.templateBack||(pink?"#d990a3":"#302d45")
-  }else if(["sky-player","sky-deck","rose-desktop"].includes(s.layout)){
-    const pink=s.layout==="rose-desktop";
-    $("templateAccent").value=s.templateAccent||(pink?"#de628b":"#42a8d1");
-    $("templateInk").value=s.templateInk||(pink?"#502037":"#17445c");
-    $("templateBack").value=s.templateBack||(pink?"#f8dce5":"#b3dcef")
+  }else if(["sky-player","sky-deck","cd-mint","cd-night","rose-desktop"].includes(s.layout)){
+    const night=s.layout==="cd-night",mint=s.layout==="cd-mint",pink=s.layout==="rose-desktop";
+    $("templateAccent").value=s.templateAccent||(night?"#bba2ff":mint?"#21987f":pink?"#de628b":"#42a8d1");
+    $("templateInk").value=s.templateInk||(night?"#f4efff":mint?"#143f38":pink?"#502037":"#17445c");
+    $("templateBack").value=s.templateBack||(night?"#101024":mint?"#d4f1e7":pink?"#f8dce5":"#b3dcef")
   }
+  if(typeof refreshLyricPalette==="function")refreshLyricPalette(s);
   $("templateDetails").hidden=false;
   $("meterField").hidden=!["sky-player","sky-deck","sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout);
   $("thumbnailFileField").hidden=s.thumbSource!=="file";
@@ -9548,7 +9604,7 @@ function runVoiceModel(inputs,signal,report=()=>{}) {
   })
 }
 function cloneWorkerURL() {
-  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=13',document.baseURI).href}
+  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=14',document.baseURI).href}
   return cloneURL
 }
 // Extra voice engines: each runs on its own processor core (the runtime itself stays
@@ -13460,6 +13516,11 @@ for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
   s.barsOn=id!=="barsOff";s.barsWave=id==="barsWave";
   dirty();updateSettings();previewFrame()
 };
+$("fxUniform").onclick=()=>{
+  const s=project.settings;
+  Object.assign(s,{fxInk:$("fxInk").value,fxHighlight:false,karaokeOn:false,fxNegativeAuto:false});
+  dirty();updateSettings();previewFrame()
+};
 $("fxColorsReset").onclick=()=>{
   Object.assign(project.settings,{fxInk:"",fxAccent:"",fxHighlight:true,fxLine:"",fxLineOn:true,fxNegativeAuto:null});
   dirty();updateSettings();previewFrame()
@@ -13955,14 +14016,16 @@ function refreshLyricPalette(s){
   $("fxNegativeAuto").checked=col.invert;
   $("fxAccentLabel").textContent=name;
   $("fxInkLabel").textContent=col.invert?"Couleur fixe du texte":!fx && !s.fxInk?"Texte du modèle · auto":"Couleur du texte";
-  $("fxInk").value=col.ink;
+  const rail=!fx&&["winter-player","sleeve-player","cinema-disc","lyric-notebook","sky-player","sky-deck","cd-mint","cd-night"].includes(s.layout);
+  const native=rail&&["sleeve-player","cinema-disc","lyric-notebook"].includes(s.layout)?drawMusicTemplate.palette(s):null;
+  $("fxInk").value=!s.fxInk&&rail?(native?.ink||$("templateInk").value):col.ink;
   $("fxAccent").value=col.accent;
   $("fxAccent").disabled=fx?!col.highlight:!s.karaokeOn;
   $("fxAccent").setAttribute("aria-label","Couleur · "+name);
-  $("fxLineField").hidden=!["kinetic","negative","ink","whisper","glitch","verse","label","shutter","type"].includes(mode);
-  $("fxLineLabel").textContent=mode==="type"?"Curseur":"Soulignement";
-  $("fxLine").setAttribute("aria-label",mode==="type"?"Couleur du curseur":"Couleur du soulignement");
-  $("fxLine").value=s.fxLine||col.accent;
+  $("fxLineField").hidden=!rail&&!["kinetic","negative","ink","whisper","glitch","verse","label","shutter","type"].includes(mode);
+  $("fxLineLabel").textContent=rail?"Trait vertical":mode==="type"?"Curseur":"Soulignement";
+  $("fxLine").setAttribute("aria-label",rail?"Couleur du trait vertical":mode==="type"?"Couleur du curseur":"Couleur du soulignement");
+  $("fxLine").value=s.fxLine||(rail?native?.mark||$("templateAccent").value:col.accent);
   $("fxLine").disabled=s.fxLineOn===false;
   motionPickerState(mode)
 }
@@ -17391,7 +17454,7 @@ function restorePresentation(s,{before,patch}){
   for(const key of Object.keys(before))if(s[key]===patch[key])s[key]=before[key]
 }
 function himeDiscLayout(layout){
-  return ["winter-player","petal-player","vinyl","sleeve-player","cinema-disc","vinyl-airy","vinyl-crystal","sky-player","sky-deck","rose-desktop"].includes(layout)
+  return ["winter-player","petal-player","vinyl","sleeve-player","cinema-disc","vinyl-airy","vinyl-crystal","sky-player","sky-deck","cd-mint","cd-night","rose-desktop"].includes(layout)
 }
 function himeRecordView(s){
   if((!himeDiscLayout(s.layout)&&!s.extraDisc)||s.discOn===false)return "hide";

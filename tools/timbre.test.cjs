@@ -158,3 +158,13 @@ test('Proposition de référence · retour aux deux limites entrées par l’uti
   nodes.refSuggest.onclick();
   assert.equal(draft.start,.35);assert.equal(draft.end,6.16);assert.equal(stopped,2);assert.equal(shown,2)
 });
+test('Empreinte · chant discret avant et après un passage saturé',()=>{
+  const rate=22050;
+  const src=Float32Array.from({length:rate*18},(_,i)=>{
+    const t=i/rate;
+    return t>8&&t<10?Math.sign(sine(t)):.018*sine(t)
+  });
+  const parts=timbreSegments(src,rate);
+  assert.ok(parts.length>=2);
+  assert.ok(parts.every(part=>part.every(v=>Math.abs(v)<.2)))
+});

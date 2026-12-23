@@ -19,7 +19,7 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=a58ee47a3550" as="script">
+<link rel="preload" href="./studio.js?v=8014e002ac74" as="script">
 <link rel="stylesheet" href="./studio.css?v=7c93fcb071bc">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
@@ -501,6 +501,7 @@
 <label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option></optgroup></select></label>
 <div id="fxPalette" role="group" aria-label="Couleurs des paroles">
   <div class="fx-color-heading"><strong>Couleurs des paroles</strong><button class="textbtn" type="button" id="fxColorsReset">Réinitialiser</button></div>
+  <button class="textbtn" type="button" id="fxUniform">Une seule couleur pour tous les mots</button>
   <div id="fxInverseRow">
     <label class="switch-label"><input id="fxNegativeAuto" type="checkbox" aria-describedby="fxInverseHint"><span class="switch"></span>Inverser le fond dans les lettres</label>
     <p class="hint" id="fxInverseHint">Modifie le texte ou le mot chanté pour remplacer l’inversion.</p>
@@ -571,7 +572,7 @@
 </div></details>
 </div>
 </div>
-<div id="panel-style" class="edit-body" hidden><div class="setting heading-setting"><h2>Composition</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><div class="model-display">
+<div id="panel-style" class="edit-body" hidden><div class="setting heading-setting"><h2>Composition</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><div class="model-display">
   <div class="model-items">
     <label class="switch-label"><input id="showTemplateTitle" type="checkbox" checked><span class="switch"></span>Titre du morceau</label>
     <label class="switch-label"><input id="showTemplateArtist" type="checkbox" checked><span class="switch"></span>Artiste</label>
@@ -648,7 +649,7 @@
 </div>
 <div class="two-fields">
 <label class="field">Rendu<select id="signStyle"><option value="plain">Classique</option><option value="glow">Halo lumineux</option><option value="glass">Verre 3D</option></select></label>
-<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
+<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="iris">Iris de lumière</option><option value="silk">Vague de soie</option><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
 </div>
 <canvas id="signDemo" role="button" tabindex="0" width="600" height="144" aria-label="Rejouer l’aperçu de la signature" title="Rejouer l’aperçu"></canvas>
 <div id="signTiming" hidden>
@@ -930,5 +931,5 @@
 <script src="./publish.js?v=8dee09fd4404"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=a58ee47a3550"></script>
+<script src="./studio.js?v=8014e002ac74"></script>
 </body></html>
