@@ -6,7 +6,7 @@ Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/k
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
 2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
 3. **Monte les clips.** Sélectionne un morceau et dépose une ou plusieurs vidéos sur l’aperçu. Dans **Montage**, choisis un style puis **Créer le montage**. Dans un projet vide, tu peux aussi commencer avec une vidéo dont le son est lisible. Pour des vidéos muettes, dépose le morceau et les clips ensemble.
-4. **Cale les paroles.** Dans **Paroles**, colle ton texte, importe un LRC, SRT ou VTT, ou clique sur **Détecter**. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
+4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger.
 
 ## Créer un montage automatique
@@ -61,6 +61,22 @@ Sous l’aperçu, règle le volume de 0 à 100 % ou utilise le haut-parleur pour
 
 Dans **Paroles → Ajuster les repères**, le filtre des lignes à vérifier signale les phrases très courtes, les chevauchements, les mots hors de leur ligne et les passages difficiles à lire. Les alertes de vitesse sont indicatives.
 
+## Trouver les paroles en un clic
+
+Dans **Paroles**, choisis **Trouver les paroles**. Le studio lit les informations du fichier ou son nom, puis cherche le titre et l’artiste sur [LRCLIB](https://lrclib.net/docs). Le son reste sur ton appareil. Si la version correspond sans ambiguïté au morceau et que le champ est vide, le studio importe le texte et les repères disponibles. **Annuler l’import** permet de revenir en arrière.
+
+Pour un extrait, un titre ambigu ou un texte existant, vérifie les propositions dans le panneau. **Prendre les repères seuls** conserve tes mots si les lignes correspondent. Tu peux aussi corriger **Titre et artiste** et appuyer sur Entrée pour relancer la recherche. Ce panneau regroupe la recherche automatique à l’import et la commande **Détecter**. Certaines chansons, adaptations ou versions live sont absentes du catalogue.
+
+## Afficher une ou deux traductions
+
+1. Dans **Paroles → Sous-titres multilingues**, vérifie la langue proposée pour le chant. Choisis la traduction principale, puis éventuellement **Autre langue**. Une seule pression sur **Traduire** lance les deux pistes.
+2. **Sur cet appareil** utilise le [traducteur du navigateur](https://developer.chrome.com/docs/ai/translator-api). Le premier usage peut télécharger les langues. La disponibilité dépend de l’appareil et de la paire choisie. Le studio passe par l’anglais si nécessaire et si les deux paires sont disponibles.
+3. **MyMemory en ligne** est facultatif. Seul **Envoyer et traduire** transmet les phrases et les langues à ce service. Aucun audio n’est joint. Évite les textes privés et vérifie que tu peux transmettre les paroles. Consulte les [conditions de conservation et de partage](https://mymemory.translated.net/terms-and-conditions) et la [limite de 5 000 caractères par jour](https://mymemory.translated.net/doc/usagelimits.php). Dans le studio installé hors connexion, il faut aussi autoriser les services en ligne pour cet onglet.
+4. **Corriger ou saisir une traduction** sert à rectifier les tournures, les noms et les jeux de mots, ou à ajouter de la phonétique à la main. Garde une ligne par phrase chantée. Une ligne vide laisse passer la phrase. Le bouton **Rétablir** annule la dernière modification des traductions du morceau.
+5. Les pistes suivent les repères de l’original, y compris si tu ajustes les horaires. Le surlignage mot à mot reste sur le chant. Les traductions longues changent de page pendant la phrase. Si les paroles changent, le studio masque les pistes qui ne correspondent plus. **Afficher les traductions** les masque ou les réactive sans les effacer.
+
+Les traductions appliquées sont conservées dans le projet et s’affichent à l’export vidéo. **Exporter .srt** télécharge les lignes du morceau aux temps d’origine, ensemble ou dans une seule langue. Pour le montage complet avec sa vitesse et ses fondus, ouvre **Description**, coche **Inclure les traductions dans le SRT de la playlist**, puis choisis **Sous-titres .srt**.
+
 ## Choisir une animation
 
 ### Faire suivre les paroles à un mouvement
@@ -104,7 +120,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×
 Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 Pour ton morceau, ouvre **Sons → Remplacer la voix → IA sur cet appareil**. Importe une référence autorisée avec une seule voix chantée, puis choisis **Proposer un passage → Écouter la sélection → Garder cet extrait**. Compare l’original, le chant traité et le mix sur quelques secondes avant de valider. Le timbre dépend de la prise et de la mélodie. La séparation peut laisser des traces du chant initial.
 ## Services en ligne
-Le montage et le rendu sont locaux. La recherche de paroles transmet les informations du morceau à LRCLIB et se règle dans **Paroles → Titre, artiste et recherche en ligne**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
+Le montage et le rendu sont locaux. La recherche de paroles transmet les informations du morceau à LRCLIB et se règle dans **Paroles → Titre et artiste**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
 
 ## Hors connexion et tests
 

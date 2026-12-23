@@ -9,7 +9,7 @@ function part(a,b){
 const engine=Function('tr','raw',[
   part('const clamp =','const uid ='),
   part('function himeBeatMap(','function himeZoom('),
-  part('function refreshLyrics()', '// Paroles en ligne'),
+  part('function refreshLyrics()', 'const onlineLyricsKey ='),
   `const rhythmFor=()=>({map:raw}),project={tracks:[tr]},selected=()=>tr,$=()=>({hidden:true});
   const himeSyncHold=new WeakSet(),activeSync=null,syncQueue=new Map(),files=new Map();
   const noop=()=>{},refreshWordEditor=noop,himeDetectionUI=noop,himeSelectionNote=noop,himeTranslationUI=noop,statusFor=noop;

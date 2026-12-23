@@ -796,8 +796,27 @@ main{flex:1 1 0;min-height:0;display:flex}
 #panel-lyrics .heading-setting{justify-content:space-between;margin-bottom:8px;gap:8px}
 #panel-lyrics .heading-setting>div{flex:1;min-width:0}
 #lyricSelection{margin:0;color:#e3ddf2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lyricActions{display:flex;gap:7px;flex-wrap:wrap}
-#lyricActions button{flex:1}
+#songLookup{margin-bottom:9px}
+#songLookup[hidden],#songLookup [hidden],#lookupFeedback:has(>p:empty+button[hidden]){display:none!important}
+#lyricActions,#lookupFeedback,#songLookup #searchOptions summary{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#lyricActions button{flex:1;justify-content:center;min-height:36px;white-space:nowrap}
+#lyricActions #findLyrics{flex-grow:1.55}
+#searchOptions{margin-top:5px}
+#searchOptions:not([open]){background:none;border-color:transparent}
+#songLookup #searchOptions summary{min-height:30px;padding:4px 3px;justify-content:flex-start;font-size:.81rem}
+#songLookup #searchOptions[open] summary{padding:7px 10px}
+#lookupPrivacy{margin-left:auto;color:var(--muted);font-size:.73rem;font-weight:450}
+#songLookup .toolrow{margin:8px 0}
+#songLookup .toolrow select{flex:1;min-width:120px}
+#lookupFeedback p{flex:1;min-width:155px;overflow-wrap:anywhere}
+#lookupFeedback button{min-height:30px;margin-left:auto}
+#himeOfferBox{padding:10px;grid-template-columns:minmax(0,1fr);margin:7px 0}
+#himeOfferBox .field,#himeOfferBox .toolrow{margin:0}
+#himeOfferBox strong{font-size:.81rem}
+#himeOfferBox .two-fields:has([hidden]){grid-template-columns:1fr}
+#himeOfferBox .two-fields p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:5.8em;overflow:auto}
+#himeOfferBox .toolrow{justify-content:space-between}
+#himeOfferList{max-width:100%;text-overflow:ellipsis}
 #panel-lyrics #lyricsText{min-height:88px;max-height:32vh}
 #panel-lyrics .hint:empty,#lyricControls .toolrow:empty{display:none}
 #panel-lyrics .online-switch,#panel-lyrics #audioIdService{font-size:.82rem}
@@ -918,3 +937,25 @@ main{flex:1 1 0;min-height:0;display:flex}
 #stageMask,#stageFix{font-size:.78rem;min-height:30px;padding:4px 8px}
 #screen.stage-picking canvas{cursor:crosshair;touch-action:none}
 #screen.stage-picking::after{content:"Choisis un point dans la vidéo";position:absolute;top:8px;left:50%;transform:translateX(-50%);pointer-events:none;border:1px solid #ffffff38;background:#191622df;color:white;font-size:.8rem;padding:6px 12px;border-radius:20px;white-space:nowrap}
+
+#panel-lyrics #himeTranslationDetails{margin:8px 0 12px}
+#trPlaylistRow[hidden],#himeTranslationDetails [hidden],#panel-lyrics #himeTranslationDetails[hidden]{display:none!important}
+#trBadge{font-size:.76rem;color:var(--lav);font-weight:550;margin-left:auto;max-width:42%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#himeTranslationDetails .fold-body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#himeTranslationDetails .tr-pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}
+.tr-pair>span{line-height:36px;color:var(--lav)}
+#himeTranslationDetails .field,#himeTranslationDetails .hint{margin:0}
+#himeTranslationDetails .hint{line-height:1.45;overflow-wrap:anywhere}
+#himeTranslationDetails label,#himeTranslationDetails select{font-size:.83rem}
+#himeTranslationDetails select{height:36px;max-width:100%;text-overflow:ellipsis}
+#himeTranslationDetails .tr-inline,#himeTranslationDetails .tr-actions{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.tr-inline label{flex:none}
+.tr-inline select{min-width:0;flex:1}
+#inspectorScroll .tr-inline label+select{max-width:64%}
+.tr-actions .tint{flex:1;justify-content:center;min-height:36px}
+#trProgress{accent-color:var(--lav);height:5px;width:100%}
+#trNotice[data-online=true]{color:#ffcb98}
+#trManual,#trResult{border-top:1px solid var(--line);padding-top:9px}
+#trManual>summary{padding:3px 0;color:var(--lav);cursor:pointer;font-size:.84rem;font-weight:600}
+#trResult .tr-inline,#trManual .field,#trManual .tr-actions,#himeTranslationDetails #himeTranslationStatus{margin-top:9px}
+#himeTranslationText{width:100%;resize:vertical;min-height:80px;margin:9px 0 4px;line-height:1.5}

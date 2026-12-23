@@ -1,5 +1,18 @@
 # Recette du studio
 
+## Recherche et sous-titres en plusieurs langues
+
+Lancer `node --test tools/*32.test.cjs`. Les échanges avec LRCLIB, MyMemory et les traducteurs locaux sont simulés. Le rendu utilise Canvas.
+
+| Essai | Résultat attendu |
+|---|---|
+| Trouver les paroles pour un titre connu sans texte, puis annuler | Une correspondance fiable importe les lignes et les repères disponibles. Le son reste local. L’annulation restitue l’état antérieur. |
+| Chercher avec des corrections existantes ou plusieurs versions | La comparaison se fait dans le panneau. La fermeture ne modifie ni les mots ni les temps. |
+| Traduire en deux langues puis corriger une ligne | Les trois lignes restent lisibles au format vertical et horizontal. Le surlignage reste sur le chant. La traduction ne revient pas pendant un silence. |
+| Arrêter, changer de titre ou faire échouer le deuxième moteur | Aucune piste partielle n’écrase une traduction existante. Le mode en ligne ne se propage pas au morceau suivant. |
+| Masquer les traductions, les réactiver et rouvrir le projet | Les deux traductions et les repères sont préservés. Un changement de texte masque les anciennes lignes à vérifier. |
+| Télécharger un SRT de traduction seule puis le SRT de la playlist | Le premier garde les temps du morceau. Le second tient compte des fondus et de la vitesse, avec l’original seul par défaut. |
+
 ## Mouvement et profondeur
 Lancer `node --test tools/*30.test.cjs tools/*31.test.cjs tools/auto26.test.cjs tools/effets25.test.cjs`. Les décodeurs vidéo et ImageDecoder y sont simulés. Le rendu et les vérifications pixel par pixel utilisent Canvas.
 
