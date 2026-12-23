@@ -20,7 +20,7 @@ function setup(){
 test("Aucun ID HTML dupliqué et liaisons présentes pour tous les boutons statiques nommés",()=>{
  const all=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(all).size,all.length);
  const ids=[...html.matchAll(/<button[^>]*? id="([^"]+)"/g)].map(m=>m[1]);
- const bindings=[source,...['offline-ui.js','staging.js'].map(name=>fs.readFileSync(path.join(path.dirname(file),name),'utf8'))].join('\n');
+ const bindings=[source,...['offline-ui.js','staging.js','playlist-lyrics.js'].map(name=>fs.readFileSync(path.join(path.dirname(file),name),'utf8'))].join('\n');
  const tabs=[...html.matchAll(/<button (?:id="([^"]+)" )?data-panel="([^"]+)"/g)];
  assert.equal(tabs.length,6);for(const [,id,key] of tabs)assert.ok(all.includes('panel-'+key),id||key);
  assert.ok(source.includes('b.onclick = () => panel(b.dataset.panel)'));

@@ -959,3 +959,48 @@ main{flex:1 1 0;min-height:0;display:flex}
 #trManual>summary{padding:3px 0;color:var(--lav);cursor:pointer;font-size:.84rem;font-weight:600}
 #trResult .tr-inline,#trManual .field,#trManual .tr-actions,#himeTranslationDetails #himeTranslationStatus{margin-top:9px}
 #himeTranslationText{width:100%;resize:vertical;min-height:80px;margin:9px 0 4px;line-height:1.5}
+
+/* Keep the preview in view while working on text, timing or appearance. */
+#lyricNav,.batch-command,.batch-head{display:flex;align-items:center;gap:8px;min-width:0}
+#lyricNav{position:sticky;top:0;z-index:3;gap:2px;background:#12131a;padding:4px;border-radius:11px;margin:0 0 12px;box-shadow:0 -8px var(--panel)}
+#lyricNav button{flex:1;background:transparent;border:0;border-radius:8px;font-size:.81rem;line-height:1.15;padding:6px 3px;color:var(--muted);min-height:36px;font-weight:600}
+#lyricNav #lyricsWords{flex:1.48}
+#lyricNav button:hover,#batchList button:hover{background:var(--soft);color:var(--ink)}
+#lyricNav button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg)}
+#batchLyrics[hidden],#batchLyrics [hidden],#timingTools[hidden],#lyricsTextPanel[hidden],#lyricsTimingPanel[hidden],#lyricsLookPanel[hidden],#lyricStatusBlock[hidden]{display:none!important}
+#batchLyrics,#timingTools{padding:10px 12px 12px;margin:0 0 14px;border:1px solid #474056;background:#23212d;border-radius:12px;min-width:0}
+.batch-head{justify-content:space-between;font-size:.87rem}
+.batch-command{flex-wrap:wrap;margin-top:8px}
+.batch-command>*{flex:1 1 auto;min-width:0}
+#batchLyrics .textbtn{min-height:29px;font-size:.8rem;line-height:1.25;white-space:normal}
+#batchLyrics select,#timingTools select{height:36px;font-size:.82rem;text-overflow:ellipsis;min-width:0;max-width:100%}
+#batchTo{flex:1 1 98px;width:98px}
+#batchStart{flex:2 1 auto;padding-inline:9px;white-space:normal;line-height:1.25;min-height:36px}
+#batchLyrics .hint,#batchStatus{margin:7px 0 0;font-size:.77rem;line-height:1.4;overflow-wrap:anywhere}
+#batchStatus{color:var(--lav);font-weight:550}
+#batchStatus:empty{display:none}
+#batchInfo[data-warning=true],#batchList button[data-review=true] span{color:#ffd39e}
+#batchOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 8px;padding:8px 0 12px;border-bottom:1px solid #403a50}
+#batchOptions>label{font-size:.79rem;min-width:0}
+#batchOptions select{display:block;width:100%;margin-top:4px}
+#batchOptions>:not(:first-child):not(#batchExtraRow){grid-column:1/-1}
+#batchOptions label:has(+ [hidden]){grid-column:1/-1}
+#batchOptions #batchHint{margin:0}
+#batchCurrent{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#batchStop{flex:none}
+#batchProgress{width:100%;height:5px;display:block;accent-color:var(--lav)}
+#batchResults{margin-top:8px;font-size:.81rem}
+#batchResults summary{cursor:pointer;padding:5px 0}
+#batchList{max-height:min(28vh,245px);overflow:auto;overscroll-behavior:contain}
+#batchList button{width:100%;text-align:left;border:0;border-top:1px solid #403a50;background:transparent;display:grid;gap:3px;padding:8px 5px;line-height:1.35;overflow-wrap:anywhere}
+#batchList span{color:var(--muted)}
+#batchAfter{margin-top:5px;gap:2px 9px}
+#timingStep{width:104px}
+#panel-lyrics #syncStatus{margin:8px 0;overflow-wrap:anywhere}
+#inspectorScroll:has(#panel-lyrics:not([hidden])){scroll-padding-top:55px}
+@container(max-width:335px){
+  #batchTitle{font-size:.8rem}
+  #batchOptions{grid-template-columns:1fr}
+  #batchAfter .textbtn{text-align:left}
+  #lyricNav button{font-size:.77rem}
+}

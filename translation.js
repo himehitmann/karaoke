@@ -1,6 +1,6 @@
 "use strict";
-// One request owns its models and its cache. Never retain the lyrics after
-// translation, and never switch from the device to a network service on error.
+// One song or one explicit playlist session owns the models and phrase cache.
+// Never switch from the device to a network service on error.
 const HimeTranslate=(()=>{
   const local=()=>typeof Translator!=="undefined" && typeof Translator?.create==="function";
   const clean=text=>typeof text==="string"?text.normalize("NFC").replace(/\s+/gu," ").trim():"";
@@ -9,9 +9,8 @@ const HimeTranslate=(()=>{
     const lang=tag.split(/[-_]/,1)[0].toLowerCase();
     return ["und","mul","zxx"].includes(lang)?"":lang
   }
-  function check(signal){
-    if(signal?.aborted)throw Object.assign(Error("Traduction annulée."),{name:"AbortError"})
-  }
+  const cancelled=()=>Object.assign(Error("Traduction annulée."),{name:"AbortError"});
+  function check(signal){if(signal?.aborted)throw cancelled()}
   function report(options,phase,message,done=0,total=1){
     const {source="",target="",signal,onProgress}=options;
     check(signal);
@@ -113,11 +112,23 @@ const HimeTranslate=(()=>{
     return fallback
   }
   const pair=(sourceLanguage,targetLanguage)=>({sourceLanguage,targetLanguage});
-  async function device(lines,options){
+  const pairId=p=>p.sourceLanguage+"-"+p.targetLanguage;
+  const activation=()=>Object.assign(Error("Relance la traduction pour autoriser le téléchargement des langues."),{code:"ACTIVATION_REQUIRED"});
+  const quota=message=>Object.assign(Error(message),{code:"QUOTA"});
+  function release(model){
+    // Aborting a model creation signal may already have released its resources.
+    try{model.destroy?.()}catch{}
+  }
+  function evict(models,key){
+    const model=models.get(key);
+    if(model){models.delete(key);release(model)}
+  }
+  async function device(lines,options,pool){
     const {source,target,signal}=options;
     if(!local())throw Error("La traduction locale est indisponible ici. Essaie Chrome sur ordinateur ou ajoute tes propres sous-titres.");
-    const models=[];
-    const supported=async p=>(await Translator.availability?.(p))!=="unavailable";
+    const models=pool?.models||new Map();
+    const supported=async p=>models.has(pairId(p)) || (await Translator.availability?.(p))!=="unavailable";
+    const fresh=[];
     try{
       let route=[pair(source,target)];
       const direct=await supported(route[0]);
@@ -129,23 +140,38 @@ const HimeTranslate=(()=>{
         check(signal)
       }
       const path=route.length===1?"":" via l’anglais";
-      report(options,"translate","Préparation de la traduction"+path+"…",0,lines.size);
-      // Start both downloads in the same activation, then release every model
-      // even if its partner could not be created.
+      report(options,"translate","Préparation de la traduction"+path+"…",0,lines.size||1);
+      // Keep at most three language pairs, enough for two targets sharing a
+      // pivot. Reserve room for the entire route before starting a download.
+      const ids=route.map(pairId),needed=ids.filter(id=>!models.has(id)).length;
+      for(const id of models.keys()){
+        if(models.size+needed<=3)break;
+        if(!ids.includes(id))evict(models,id)
+      }
       const results=await Promise.allSettled(route.map(async p=>{
+        const id=pairId(p);
+        if(models.has(id)){
+          const cached=models.get(id);
+          models.delete(id);models.set(id,cached);
+          return cached
+        }
         const label=p.sourceLanguage.toUpperCase()+" → "+p.targetLanguage.toUpperCase();
-        return Translator.create({...p,signal,monitor:monitor(options,label)})
+        const model=await Translator.create({...p,signal,monitor:monitor(options,label)});
+        if(signal?.aborted){release(model);check(signal)}
+        models.set(id,model);fresh.push(id);
+        return model
       }));
-      for(const result of results)if(result.status==="fulfilled")models.push(result.value);
       check(signal);
       const failure=results.find(r=>r.status==="rejected");
       if(failure)throw failure.reason;
+      if(!lines.size){report(options,"translate","Langues prêtes.",1,1);return}
       let done=0;
       for(const line of lines.keys()){
         let text=line;
-        for(const translator of models){
+        for(const id of ids){
           check(signal);
-          text=clean(await translator.translate(text,{signal}));
+          try{text=clean(await models.get(id).translate(text,{signal}))}
+          catch(error){evict(models,id);throw error}
           check(signal);
           if(!text)throw Error("Une phrase n’a pas pu être traduite. Vérifie le texte puis réessaie.")
         }
@@ -153,14 +179,19 @@ const HimeTranslate=(()=>{
         report(options,"translate","Traduction"+path+" · "+(++done)+" / "+lines.size,done,lines.size)
       }
     }catch(error){
+      // A new click can complete a route if Chrome accepted just one of the
+      // two downloads. Other failed attempts should not retain fresh models.
+      if(signal?.aborted || error?.name!=="NotAllowedError"){
+        for(const id of fresh)evict(models,id)
+      }
       check(signal);
       if(error?.name==="Error")throw error;
       if(error?.name==="NotSupportedError")throw Error("Cette paire de langues est indisponible sur cet appareil.");
-      if(error?.name==="NotAllowedError")throw Error("Relance la traduction pour autoriser le téléchargement des langues.");
+      if(error?.name==="NotAllowedError")throw activation();
       if(error?.name==="QuotaExceededError")throw Error("Une phrase est trop longue pour le traducteur. Sépare-la en deux lignes.");
       throw Error("Traduction locale impossible. Vérifie la connexion pour le premier téléchargement et l’espace disponible.")
     }finally{
-      for(const translator of models)translator.destroy?.()
+      if(!pool)for(const model of models.values())release(model)
     }
   }
 
@@ -214,7 +245,7 @@ const HimeTranslate=(()=>{
       const value=clean(data?.responseData?.translatedText);
       const status=Number(data?.responseStatus||response.status);
       if(status===429 || data?.quotaFinished===true || /^MYMEMORY WARNING/i.test(value))
-        throw Error("Limite MyMemory atteinte. Réessaie plus tard ou utilise la traduction locale.");
+        throw quota("Limite MyMemory atteinte. Réessaie plus tard ou utilise la traduction locale.");
       if(!response.ok||status!==200||!value||/^INVALID LANGUAGE PAIR/i.test(value))
         throw Error("MyMemory n’a pas pu traduire cette phrase. Vérifie les langues ou essaie la traduction locale.");
       const out=clean(decode(value));
@@ -225,27 +256,63 @@ const HimeTranslate=(()=>{
       signal?.removeEventListener("abort",cancel)
     }
   }
-  async function myMemory(lines,options){
-    let size=0,done=0;
+  const phrasePrefix=(engine,source,target)=>engine+":"+source+":"+target+":";
+  function phrases(rows){
+    const unique=new Map();
+    for(const text of rows)if(/\p{L}/u.test(text))unique.set(text,"");
+    return unique
+  }
+  function uncached(unique,cache,prefix){
+    const pending=new Map();
+    for(const text of unique.keys()){
+      const key=prefix+text,cached=cache.get(key);
+      if(!cached){pending.set(text,"");continue}
+      cache.delete(key);cache.set(key,cached);
+      unique.set(text,cached)
+    }
+    return pending
+  }
+  function remember(cache,prefix,text,value){
+    if(text.length+value.length>2048)return;
+    if(cache.size>=256)cache.delete(cache.keys().next().value);
+    cache.set(prefix+text,value)
+  }
+  function budgetAfter(lines,remaining){
     for(const text of lines.keys()){
-      size+=[...text].length;
-      if(size>5000)throw Error("Ce texte dépasse les 5 000 caractères par jour de MyMemory. Utilise la traduction locale.")
+      remaining-=[...text].length;
+      if(remaining<0)throw quota("Le texte à envoyer dépasse les 5 000 caractères par jour de MyMemory. Utilise la traduction locale.")
+    }
+    return remaining
+  }
+  async function myMemory(lines,options,pool){
+    budgetAfter(lines,pool?.remaining??5000);
+    let done=0;
+    function current(){
+      check(options.signal);
+      if(options.valid&&!options.valid())throw Error("Morceau modifié. Relance la traduction.")
     }
     const encoder=new TextEncoder();
     const joiner=["ja","zh","th"].includes(options.target)?"":" ";
     report(options,"translate","Traduction MyMemory…",0,lines.size);
     for(const line of lines.keys()){
       const parts=[];
-      for(const text of segments(line,encoder))parts.push(await remote(text,options));
+      for(const text of segments(line,encoder)){
+        current();
+        // Count only requests that actually leave the browser. The service
+        // can still report an earlier limit due to usage outside this session.
+        if(pool)pool.remaining-=[...text].length;
+        try{parts.push(await remote(text,options))}
+        catch(error){if(pool&&error?.code==="QUOTA")pool.remaining=0;throw error}
+        current()
+      }
       lines.set(line,parts.join(joiner));
       report(options,"translate","Traduction MyMemory · "+(++done)+" / "+lines.size,done,lines.size)
     }
   }
-  async function translate(lines,{source="auto",target="fr",engine="local",signal,onProgress}={}){
+  async function translate(lines,{source="auto",target="fr",engine="local",signal,onProgress,valid}={},pool){
     check(signal);
     if(!["local","mymemory"].includes(engine))throw Error("Choisis un moteur de traduction.");
-    const rows=lines.map(clean),unique=new Map();
-    for(const text of rows)if(/\p{L}/u.test(text))unique.set(text,"");
+    const rows=lines.map(clean),unique=phrases(rows);
     if(!unique.size)return rows;
     target=code(target);
     if(!target)throw Error("Choisis une langue de traduction.");
@@ -253,11 +320,96 @@ const HimeTranslate=(()=>{
     check(signal);
     if(!source)throw Error("Langue incertaine. Indique la langue des paroles.");
     if(source===target)throw Error("Les paroles sont déjà dans cette langue. Vérifie la langue d’origine ou change la traduction.");
-    const options={source,target,signal,onProgress};
-    if(engine==="mymemory")await myMemory(unique,options);
-    else await device(unique,options);
+    const options={source,target,signal,onProgress,valid};
+    const prefix=phrasePrefix(engine,source,target);
+    const pending=pool?uncached(unique,pool.phrases,prefix):unique;
+    if(!pending.size)report(options,"translate","Traductions réutilisées.",unique.size,unique.size);
+    else try{
+      if(engine==="mymemory")await myMemory(pending,options,pool);
+      else await device(pending,options,pool)
+    }finally{
+      // Reuse completed phrases even when a later phrase failed. Bound both
+      // count and length so a playlist cannot retain unbounded lyric text.
+      if(pool&&!signal.aborted)for(const [text,value] of pending){
+        if(!value)continue;
+        unique.set(text,value);
+        remember(pool.phrases,prefix,text,value)
+      }
+    }
     check(signal);
     return rows.map(text=>unique.get(text)??text)
   }
-  return {local,suggest,detect,translate}
+  // Serialize work in a playlist, including preparation. A first click may
+  // start a known local pair while LRCLIB retrieves the song's text.
+  function session({signal}={}){
+    const pool={models:new Map(),phrases:new Map(),remaining:5000};
+    const lifetime=new AbortController();
+    let tail=Promise.resolve();
+    function clearModels(){
+      // Isolate late results from a cancelled request and any subsequent song.
+      const active=pool.models;
+      pool.models=new Map();
+      for(const model of active.values())release(model);
+      active.clear()
+    }
+    function close(){
+      if(lifetime.signal.aborted)return;
+      signal?.removeEventListener("abort",close);
+      lifetime.abort();
+      clearModels();
+      pool.phrases.clear()
+    }
+    // Check an entire song before sending its first language. Simulate LRU
+    // evictions on a copy: the first translation may displace cached phrases
+    // needed for the second. No budget or cache slot is reserved here.
+    function checkBudget(lines,{source,targets=[],engine}={}){
+      check(lifetime.signal);
+      if(engine!=="mymemory")return;
+      const unique=phrases(lines.map(clean)),cache=new Map(pool.phrases);
+      let remaining=pool.remaining;
+      for(const target of new Set(targets.map(code))){
+        const prefix=phrasePrefix(engine,code(source),target);
+        const pending=uncached(unique,cache,prefix);
+        remaining=budgetAfter(pending,remaining);
+        for(const text of pending.keys())remember(cache,prefix,text,"?")
+      }
+    }
+    if(signal?.aborted)close();else signal?.addEventListener("abort",close,{once:true});
+    function enqueue(options,run){
+      const task=tail.then(async()=>{
+        check(lifetime.signal);check(options.signal);
+        // A browser may finish a download even after receiving the abort
+        // signal. Let the UI stop immediately and release any late model.
+        const job=new AbortController();
+        let cancel;
+        const interrupted=new Promise((_,reject)=>{
+          cancel=()=>{
+            if(job.signal.aborted)return;
+            job.abort();clearModels();reject(cancelled())
+          }
+        });
+        lifetime.signal.addEventListener("abort",cancel,{once:true});
+        options.signal?.addEventListener("abort",cancel,{once:true});
+        try{return await Promise.race([interrupted,run({...options,signal:job.signal})])}
+        finally{
+          lifetime.signal.removeEventListener("abort",cancel);
+          options.signal?.removeEventListener("abort",cancel)
+        }
+      });
+      tail=task.then(()=>{},()=>{});
+      return task
+    }
+    return {
+      checkBudget,
+      translate:(lines,options={})=>enqueue(options,opts=>translate(lines,opts,pool)),
+      prepare:(options={})=>enqueue(options,async opts=>{
+        const source=code(opts.source),target=code(opts.target);
+        if((opts.engine??"local")!=="local"||!source||!target||source===target)return false;
+        await device(new Map(),{...opts,source,target},pool);
+        return true
+      }),
+      close
+    }
+  }
+  return {local,suggest,detect,translate,session}
 })();

@@ -49,17 +49,27 @@ Dans **Projet → Qualité de l’aperçu**, choisis la cadence maximale adapté
 
 Quand tu déplaces le curseur, le studio allège temporairement l’image. Relâche-le en pause pour retrouver le détail. Lors d’un fondu entre deux titres qui utilisent la même vidéo, les deux extraits continuent chacun à leur propre position.
 
-Pour monter une longue playlist ou travailler sur un appareil moins puissant, active **Paroles → Calage léger** avant d’ajouter les sons. Le studio laisse les morceaux sans texte tranquilles. Pour les paroles collées, il estime les départs sur le son sans charger les modèles vocaux. Les repères importés et les corrections manuelles sont conservés.
+Pour monter une longue playlist ou travailler sur un appareil moins puissant, active **Paroles → Synchro → Calage léger** avant d’ajouter les sons. Le studio laisse les morceaux sans texte tranquilles. Pour les paroles collées, il estime les départs sur le son sans charger les modèles vocaux. Les repères importés et les corrections manuelles sont conservés.
 
 Le choix s’applique à toute la playlist et reste enregistré dans le fichier `.hime`. Désactive l’option pour affiner les estimations avec la reconnaissance vocale, activée par défaut. Vérifie les entrées à l’écoute, surtout quand l’accompagnement couvre la voix.
 
-Sur les longues chansons, **Paroles → Ajuster les repères** affiche 40 lignes à la fois. Utilise **Au curseur** pour revenir au passage que tu écoutes. La navigation fonctionne aussi avec le filtre des passages à vérifier.
+Sur les longues chansons, **Paroles → Synchro → Ajuster les repères** affiche 40 lignes à la fois. Utilise **Au curseur** pour revenir au passage que tu écoutes. La navigation fonctionne aussi avec le filtre des passages à vérifier.
 
 Le studio prépare le plan suivant pendant la lecture, même si les deux extraits viennent du même fichier vidéo. Pour comparer plusieurs styles de montage, garde tes vidéos dans le projet. Le studio réutilise les scènes déjà analysées tant que les mêmes fichiers sont disponibles.
 
 Sous l’aperçu, règle le volume de 0 à 100 % ou utilise le haut-parleur pour couper et rétablir le son. Le niveau et le mode muet sont mémorisés dans ce navigateur. **Boucle** rejoue la playlist. Pendant le calage d’un mot, la boucle de la phrase est prioritaire. Ces commandes ne modifient ni le volume ni la durée de l’export.
 
-Dans **Paroles → Ajuster les repères**, le filtre des lignes à vérifier signale les phrases très courtes, les chevauchements, les mots hors de leur ligne et les passages difficiles à lire. Les alertes de vitesse sont indicatives.
+Dans **Paroles → Synchro → Ajuster les repères**, le filtre des lignes à vérifier signale les phrases très courtes, les chevauchements, les mots hors de leur ligne et les passages difficiles à lire. Les alertes de vitesse sont indicatives.
+
+## Préparer toute une playlist
+
+À partir de deux titres, ouvre **Paroles → Texte et langues**. Dans **Toute la playlist**, choisis la langue et clique sur **Trouver et traduire**. Le studio traite d’abord les textes disponibles. Il cherche ensuite les paroles manquantes sur LRCLIB à partir des titres et artistes, sans envoyer de son. Il garde les repères et les corrections déjà présents. Le calage vocal des nouvelles paroles peut continuer après la recherche.
+
+Dans **Options**, tu peux limiter le traitement à la recherche ou à la traduction, ou ajouter une deuxième langue. Chaque titre conserve son original. Si l’original est déjà dans une des langues choisies, seule l’autre est traduite. Une traduction existante conserve sa place, même sans indication de langue. **Remplacer les autres traductions** libère les places nécessaires à ta demande. Un brouillon en cours reste protégé.
+
+Le studio propose la traduction locale quand le navigateur la prend en charge. **Continuer** autorise le premier téléchargement si nécessaire. Sur un appareil incompatible, le bouton propose la recherche seule. Pour utiliser le service en ligne, choisis **Trouver et traduire** puis **MyMemory en ligne** dans **Options**. Les mêmes conditions de confidentialité et de quota que pour un seul titre s’appliquent à l’ensemble. Le studio réutilise les phrases répétées pendant le traitement.
+
+**Arrêter** conserve les titres terminés. Dans le bilan, clique sur un titre pour choisir une version ou préciser sa langue. **Réessayer les titres à vérifier** reprend les titres restants avec les réglages affichés. **Annuler les traductions** retire les changements du dernier traitement et de ses reprises, sauf si tu as retouché les pistes entre-temps. Les paroles récupérées restent disponibles. Le bilan et l’annulation de la playlist restent accessibles jusqu’au prochain traitement ou à la fermeture du projet.
 
 ## Trouver les paroles en un clic
 
@@ -69,9 +79,9 @@ Pour un extrait, un titre ambigu ou un texte existant, vérifie les propositions
 
 ## Afficher une ou deux traductions
 
-1. Dans **Paroles → Sous-titres multilingues**, vérifie la langue proposée pour le chant. Choisis la traduction principale, puis éventuellement **Autre langue**. Une seule pression sur **Traduire** lance les deux pistes.
+1. Dans **Paroles → Texte et langues → Sous-titres multilingues**, vérifie la langue proposée pour le chant. Choisis la traduction principale, puis éventuellement **Autre langue**. Une seule pression sur **Traduire** lance les deux pistes.
 2. **Sur cet appareil** utilise le [traducteur du navigateur](https://developer.chrome.com/docs/ai/translator-api). Le premier usage peut télécharger les langues. La disponibilité dépend de l’appareil et de la paire choisie. Le studio passe par l’anglais si nécessaire et si les deux paires sont disponibles.
-3. **MyMemory en ligne** est facultatif. Seul **Envoyer et traduire** transmet les phrases et les langues à ce service. Aucun audio n’est joint. Évite les textes privés et vérifie que tu peux transmettre les paroles. Consulte les [conditions de conservation et de partage](https://mymemory.translated.net/terms-and-conditions) et la [limite de 5 000 caractères par jour](https://mymemory.translated.net/doc/usagelimits.php). Dans le studio installé hors connexion, il faut aussi autoriser les services en ligne pour cet onglet.
+3. **MyMemory en ligne** est facultatif. **Envoyer et traduire** et **Renvoyer les titres à vérifier** transmettent les phrases et les langues à ce service. Aucun audio n’est joint. Évite les textes privés et vérifie que tu peux transmettre les paroles. Consulte les [conditions de conservation et de partage](https://mymemory.translated.net/terms-and-conditions) et la [limite de 5 000 caractères par jour](https://mymemory.translated.net/doc/usagelimits.php). Dans le studio installé hors connexion, il faut aussi autoriser les services en ligne pour cet onglet.
 4. **Corriger ou saisir une traduction** sert à rectifier les tournures, les noms et les jeux de mots, ou à ajouter de la phonétique à la main. Garde une ligne par phrase chantée. Une ligne vide laisse passer la phrase. Le bouton **Rétablir** annule la dernière modification des traductions du morceau.
 5. Les pistes suivent les repères de l’original, y compris si tu ajustes les horaires. Le surlignage mot à mot reste sur le chant. Les traductions longues changent de page pendant la phrase. Si les paroles changent, le studio masque les pistes qui ne correspondent plus. **Afficher les traductions** les masque ou les réactive sans les effacer.
 
@@ -80,7 +90,7 @@ Les traductions appliquées sont conservées dans le projet et s’affichent à 
 ## Choisir une animation
 
 ### Faire suivre les paroles à un mouvement
-Dans **Paroles → Mouvement et profondeur**, les flèches passent d’une phrase chantée à la suivante. Le curseur sous la phrase permet de retrouver un instant précis, au centième de seconde. La vidéo reste visible pendant les réglages.
+Dans **Paroles → Animation → Mouvement et profondeur**, les flèches passent d’une phrase chantée à la suivante. Le curseur sous la phrase permet de retrouver un instant précis, au centième de seconde. La vidéo reste visible pendant les réglages.
 1. Pour suivre un mouvement, mets la lecture en pause, clique sur **Suivre un point**, puis sur un détail contrasté de la vidéo ou du GIF, par exemple le bord d’une veste. Le studio analyse les images dans les deux sens et garde le trajet avec le projet. Le suivi se limite à la phrase, au plan courant et à dix secondes de trajet au total. **Placer le texte** fixe la phrase à un endroit précis, même sur une photo.
 2. Ajuste **Gauche / droite** et **Haut / bas** pour décaler le texte par rapport au point. Le repère sélectionné change avec la lecture. Si le détail est perdu, le cercle devient orange. Mets la lecture en pause à cet endroit, choisis **Corriger ici**, puis clique sur le détail. Le studio ajuste le trajet autour de cet instant en conservant les autres points manuels.
 3. **Annuler la modification** rétablit le dernier placement, décalage, retrait ou trajet avant correction, tant que tu restes sur le même morceau. Les repères et le tracé d’aide disparaissent en lecture et à l’export.
@@ -89,7 +99,7 @@ Dans **Paroles → Mouvement et profondeur**, les flèches passent d’une phras
 Le détourage estime le premier plan à partir des contours et des couleurs sur une image réduite. Un sujet flou ou très proche du décor peut rester difficile à isoler. Sans contour fiable, le texte reste visible. Une disparition brève du point peut être compensée si le mouvement reste régulier. Si le détail reste invisible, le studio conserve sa dernière position fiable. Refais le suivi après un recadrage ou un changement du plan. Le suivi d’un GIF, WebP animé ou APNG nécessite un navigateur doté d’ImageDecoder.
 ### Choisir une animation
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
-Dans **Paroles → Animation des paroles**, la galerie de 25 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+Dans **Paroles → Animation → Animation des paroles**, la galerie de 25 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
 
 Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes passées rétrécissent au-dessus de la phrase chantée. Le mouvement suit aussi les mots quand une phrase occupe plusieurs lignes. **Capsule** déplace un fond coloré sous le mot chanté, **Prisme** dessine un contour irisé et **Volet** révèle le texte verticalement.
 
@@ -97,13 +107,16 @@ Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes p
 Les repères internes LRC et VTT peuvent placer une syllabe au milieu d’un mot. Sans repères fournis, vérifie le calage à l’écoute dans **Ajuster les repères**. Les corrections restent possibles à la main.
 
 ## Recaler une phrase à l’oreille
-Le calage automatique suit mieux les entrées rapides et ajuste la fin du surlignage quand le chant s’interrompt. Pour en profiter sur un ancien projet, garde une copie de tes corrections, désactive **Calage léger** puis choisis **Paroles → Ajuster les repères → Relancer le calage automatique**. Vérifie à l’écoute les notes tenues et les reprises après un silence.
 
-Dans **Paroles → Ajuster les repères**, le départ d’une ligne accepte trois décimales en secondes. Avec **Annuler la dernière modification des paroles**, tu peux revenir sur plusieurs corrections du même morceau. Après une annulation, le marquage reprend à la ligne concernée. Le bouton **Ici** confirme aussi un mot estimé quand son départ est déjà juste.
+Quand toutes les paroles sont en retard, ouvre **Paroles → Synchro**. Choisis un pas de 50, 100 ou 250 ms puis clique sur **Avancer**. Si elles arrivent trop tôt, clique sur **Retarder**. Pour une seule syllabe, utilise **Caler un mot**. Les pauses courtes entre des attaques distinctes sont mieux prises en compte sur les passages rapides. Un creux isolé pendant une note tenue ne suffit pas pour découper un mot.
+
+Le calage automatique suit mieux les entrées rapides et ajuste la fin du surlignage quand le chant s’interrompt. Pour en profiter sur un ancien projet, garde une copie de tes corrections, désactive **Calage léger** puis choisis **Paroles → Synchro → Ajuster les repères → Relancer le calage automatique**. Vérifie à l’écoute les notes tenues et les reprises après un silence.
+
+Dans **Paroles → Synchro → Ajuster les repères**, le départ d’une ligne accepte trois décimales en secondes. Avec **Annuler la dernière modification des paroles**, tu peux revenir sur plusieurs corrections du même morceau. Après une annulation, le marquage reprend à la ligne concernée. Le bouton **Ici** confirme aussi un mot estimé quand son départ est déjà juste.
 
 L’historique des repères dure le temps de la session et conserve jusqu’à 32 corrections par titre, dans la limite de 512 lignes sauvegardées. Une action plus large conserve une seule annulation. Saisir ou remplacer le texte ouvre un nouvel historique.
 
-Dans **Paroles → Caler un mot**, choisis une ligne et clique sur le mot à déplacer. Le lecteur se positionne à son départ. **Écouter en boucle** rejoue uniquement la phrase. Le trait doré indique ce que tu entends, le fond violet désigne le mot à corriger. Décale-le avec **−50 ms** et **+50 ms**, saisis le temps du morceau en secondes ou utilise **Ici** pendant la lecture. La correction est limitée par les repères voisins. Pour déplacer toute la phrase, utilise **Ajuster les repères**.
+Dans **Paroles → Synchro → Caler un mot**, choisis une ligne et clique sur le mot à déplacer. Le lecteur se positionne à son départ. **Écouter en boucle** rejoue uniquement la phrase. Le trait doré indique ce que tu entends, le fond violet désigne le mot à corriger. Décale-le avec **−50 ms** et **+50 ms**, saisis le temps du morceau en secondes ou utilise **Ici** pendant la lecture. La correction est limitée par les repères voisins. Pour déplacer toute la phrase, utilise **Ajuster les repères**.
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
 ## Comparer les 22 styles verticaux
@@ -120,7 +133,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×
 Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 Pour ton morceau, ouvre **Sons → Remplacer la voix → IA sur cet appareil**. Importe une référence autorisée avec une seule voix chantée, puis choisis **Proposer un passage → Écouter la sélection → Garder cet extrait**. Compare l’original, le chant traité et le mix sur quelques secondes avant de valider. Le timbre dépend de la prise et de la mélodie. La séparation peut laisser des traces du chant initial.
 ## Services en ligne
-Le montage et le rendu sont locaux. La recherche de paroles transmet les informations du morceau à LRCLIB et se règle dans **Paroles → Titre et artiste**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
+Le montage et le rendu sont locaux. La recherche de paroles transmet les informations du morceau à LRCLIB et se règle dans **Paroles → Texte et langues → Titre et artiste**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
 
 ## Hors connexion et tests
 
