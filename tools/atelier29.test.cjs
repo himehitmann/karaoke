@@ -9,7 +9,7 @@ function part(first,next){
   assert.ok(a>=0 && b>a,first);return src.slice(a,b)
 }
 test('Six onglets, miniature sous Projet et animations intégrées au panneau Paroles',()=>{
-  assert.deepEqual([...html.matchAll(/data-panel="(\w+)"/g)].map(m=>m[1]),['clips','lyrics','looks','framing','style','signature']);
+  assert.deepEqual([...html.matchAll(/data-panel="(\w+)"/g)].map(m=>m[1]),['style','lyrics','clips','framing','looks','signature']);
   assert.ok(html.indexOf('id="projectMenu"')<html.indexOf('id="editThumbnail"') && html.indexOf('id="editThumbnail"')<html.indexOf('id="projectMenu"')+500);
   assert.match(html,/<div hidden id="motionPicker" role="region"/);
   assert.doesNotMatch(part('function bindMotionPicker()','function updateSettings()'),/showModal|\.close\(/);

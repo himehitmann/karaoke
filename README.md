@@ -1,6 +1,12 @@
 # Hime · Lyrics Studio
 [Ouvrir le studio](https://himehitmann.github.io/karaoke/) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant)
 Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Styles → Brume** et lance la lecture. Quatre clips accompagnent trois instrumentaux avec des sous-titres d’illustration. Chaque démo se sauvegarde séparément de ta playlist.
+## Retrouver un réglage
+
+Ouvre **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
+
+**Modèles** organise le lecteur et ses éléments. **Styles** applique un montage vertical ou uniquement la couleur. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
+
 ## Créer ta vidéo
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
@@ -43,7 +49,7 @@ Si le navigateur peut lire la vidéo mais manque de mémoire pour analyser toute
 
 ## Composer une playlist de plusieurs morceaux
 
-Dans **Apparence → Composition**, choisis l’un des 16 modèles. Le menu donne accès aux mêmes compositions que la galerie.
+Dans **Modèles → Mise en page**, choisis l’un des 18 modèles. Le menu donne accès aux mêmes compositions que la galerie.
 
 - **Veillée de Noël** place un lecteur et un disque sous verre en bas de ta vidéo. Ses lumières s’allument au fil du morceau. Désactive **Mouvement du fond** pour figer la neige.
 - **Lecteur brume** garde la pochette à gauche en paysage. Choisis **Défilement** pour faire remonter les paroles en douceur. Les phrases les plus éloignées s’estompent.
@@ -66,7 +72,7 @@ Dans **Image → Netteté et agrandissement**, les nouveaux projets démarrent e
 
 Pour régler toi-même le rendu, essaie **Douceur** pour atténuer le bruit, **Relief** pour préciser les détails ou **Anime** pour renforcer les contours. Ajuste **Intensité** et compare avec **Avant**. La comparaison change seulement l’aperçu. L’export conserve le traitement choisi. Tout se fait sur ton appareil, sans IA générative. Les détails absents de la source ne peuvent pas être récupérés et une intensité excessive peut accentuer les traces de compression.
 
-Dans **Apparence → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
+Dans **Modèles → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
 
 ## Réutiliser une signature et un style
 Dans l’onglet **Signature**, active la signature puis choisis du texte, un logo ou les deux. Règle la police, la couleur, le rendu, l’emplacement, la taille et l’opacité. Choisis **Aucune** pour une signature fixe, ou essaie **Flottement**, **Respiration** ou **Sur les basses**. **Enregistrer comme modèle** conserve aussi le logo. Dans un autre projet, choisis le modèle et clique sur **Appliquer**.
@@ -193,7 +199,7 @@ Dans **Paroles → Synchro → Caler un mot**, choisis une ligne et clique sur l
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
 ## Comparer les 22 styles verticaux
-Par défaut, un style règle le format vertical, la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Appliquer le filtre seul** avant de choisir une vignette. Dans **Apparence → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
+Par défaut, un style règle le format vertical, la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Couleur seule · garder le format** avant de choisir une vignette. Dans **Modèles → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
 
 Dans **Styles**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
 
@@ -202,7 +208,7 @@ Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secon
 - [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4)
 - [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4)
 
-Pour un vinyle, choisis **Playlist → Apparence → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Image → Cadrage du morceau**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
+Pour un vinyle, choisis **Playlist → Modèles → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Image → Cadrage du morceau**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×) et le curseur de 0,70× à 1,50× modifient localement la vitesse et la hauteur du son. Les repères restent en temps d’origine. La vidéo, les paroles, les chapitres et le SRT suivent la vitesse choisie.
 
 ## Essayer une autre voix

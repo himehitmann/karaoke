@@ -19,8 +19,8 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=8014e002ac74" as="script">
-<link rel="stylesheet" href="./studio.css?v=7c93fcb071bc">
+<link rel="preload" href="./studio.js?v=f271a242a521" as="script">
+<link rel="stylesheet" href="./studio.css?v=bbb05ea6fb3e">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -54,8 +54,8 @@
 </div></header>
 <main>
 <div class="workspace" id="workspace">
-<aside class="card library">
-<div class="panel-title"><span class="panelicon"><i data-i="library"></i></span><h2>Médiathèque</h2></div>
+<aside class="card library" id="mediaLibrary">
+<div class="panel-title"><span class="panelicon"><i data-i="library"></i></span><h2>Médiathèque</h2><button id="hideLibrary" class="textbtn" aria-controls="mediaLibrary" title="Agrandir l’aperçu">Replier</button></div>
 <section id="practice" hidden aria-labelledby="practiceTitle">
   <div class="practice-head"><strong id="practiceTitle">Atelier d’essai</strong><span>Projet séparé de ta playlist</span></div>
   <div id="practiceTray" hidden>
@@ -113,7 +113,7 @@
 </aside>
 <div class="editor-column">
 <section class="card preview">
-<div class="preview-head"><button id="switchPane" class="btn small" aria-controls="workspace" aria-pressed="false">Médias</button><section id="quickBar" aria-label="Raccourcis de montage">
+<div class="preview-head"><button id="showLibrary" class="btn small" aria-controls="mediaLibrary"><i data-i="library"></i>Médias</button><button id="switchPane" class="btn small" aria-controls="workspace" aria-pressed="false">Médias</button><section id="quickBar" aria-label="Raccourcis de montage">
   <div class="presets" role="group" aria-label="Montage express de la playlist">
     <button id="buildList" title="Playlist 16:9 avec vinyle et titres" aria-pressed="false"><i data-i="queue"></i><span>Playlist<small>Vinyle · 16:9</small></span></button>
     <button id="buildSing" title="Karaoké 16:9 avec surlignage du chant" aria-pressed="false"><i data-i="lyrics"></i><span>Karaoké<small>Paroles · 16:9</small></span></button>
@@ -136,7 +136,7 @@
     <input id="previewVolume" type="range" min="0" max="100" step="1" value="100" aria-label="Volume de l’aperçu" aria-description="Sans effet sur la vidéo exportée">
     <output id="previewVolumeValue" for="previewVolume" aria-hidden="true">100 %</output>
   </div>
-  <details id="spatialMenu">
+  <button id="speedToggle" type="button" aria-expanded="false" aria-controls="speedStrip" title="Vitesse de lecture et d’export">1×</button><details id="spatialMenu">
     <summary id="spatialSummary" title="Son 3D et 8D · aperçu et export" aria-label="Son 3D et 8D">
       <span id="spatialLabel">3D / 8D</span>
     </summary>
@@ -163,7 +163,7 @@
   <button type="button" class="iconbtn" id="previewLoop" aria-label="Lire tout l’aperçu en boucle" aria-description="La boucle de phrase est prioritaire. L’export conserve sa durée." title="Lire tout l’aperçu en boucle" aria-pressed="false"><i data-i="repeat"></i><span>Boucle</span></button>
   <button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button>
 </div>
-  <div id="speedStrip" title="La hauteur du son suit la vitesse de lecture et d’export." role="group" aria-label="Vitesse de la playlist et de la vidéo exportée">
+  <div id="speedStrip" hidden title="La hauteur du son suit la vitesse de lecture et d’export." role="group" aria-label="Vitesse de la playlist et de la vidéo exportée">
   <div class="speedKeys">
     <button id="speedSlow" type="button" aria-pressed="false" title="Ralentir à 0,85 × et baisser la voix">Ralenti</button>
     <button id="speedNormal" type="button" aria-pressed="true" title="Retrouver la vitesse et la hauteur d’origine">Normale</button>
@@ -177,16 +177,16 @@
 <div class="quick-summary"><span id="quickInfo" role="status"></span><button id="revertStyle" title="Annuler le dernier changement de style" hidden>Annuler le style</button></div>
 <div id="previewStatus"><span id="currentTrack"></span><span id="captionStatus"></span></div><div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
 </section>
-<section class="card inspector"><div class="edit-tabs" role="group" aria-label="Réglages du montage">
-<button id="quickClips" data-panel="clips" aria-pressed="false" aria-controls="panel-clips"><i data-i="wave"></i>Montage<span id="clipTotal" hidden></span></button>
+<section class="card inspector"><button type="button" id="findSetting" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Trouver un réglage<kbd>Ctrl K</kbd></button>
+<div class="edit-tabs" role="group" aria-label="Réglages du montage">
+<button data-panel="style" aria-pressed="true" aria-controls="panel-style"><i data-i="sliders"></i>Modèles</button>
 <button id="quickLyrics" data-panel="lyrics" aria-pressed="false" aria-controls="panel-lyrics"><i data-i="lyrics"></i>Paroles</button>
-<button data-panel="looks" aria-pressed="true" aria-controls="panel-looks"><i data-i="layers"></i>Styles</button>
-<button data-panel="framing" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Image</button>
-<button data-panel="style" aria-pressed="false" aria-controls="panel-style"><i data-i="sliders"></i>Apparence</button>
-<button data-panel="signature" aria-pressed="false" aria-controls="panel-signature"><i data-i="pencil"></i>Signature</button>
-</div>
+<button id="quickClips" data-panel="clips" aria-pressed="false" aria-controls="panel-clips"><i data-i="wave"></i>Montage<span id="clipTotal" hidden></span></button>
+<button data-panel="framing" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Cadrage</button>
+<button data-panel="looks" aria-pressed="false" aria-controls="panel-looks"><i data-i="layers"></i>Styles</button>
+<button data-panel="signature" aria-pressed="false" aria-controls="panel-signature"><i data-i="pencil"></i>Signature</button></div>
 <div id="inspectorScroll" role="region" aria-label="Options du montage" tabindex="0">
-<div id="panel-looks" class="edit-body">
+<div id="panel-looks" class="edit-body" hidden>
 <details class="fold" id="styleDetails">
   <summary><span class="fold-title">Mes styles</span></summary>
   <div class="fold-body">
@@ -201,8 +201,8 @@
 </details>
 <section id="looks"><div class="styleTitle"><h2>Styles de montage</h2><span id="lookName"></span></div>
   <div class="look-scope">
-    <label class="switch-label"><input id="onlyGrade" type="checkbox"><span class="switch"></span>Appliquer le filtre seul</label>
-    <p id="lookScope" class="hint">Chaque style règle le format 9:16, les coupes, les transitions, la couleur et les paroles.</p>
+    <label class="switch-label"><input id="onlyGrade" type="checkbox"><span class="switch"></span>Couleur seule · garder le format</label>
+    <p id="lookScope" class="hint">Un style passe la vidéo en 9:16 et modifie les coupes, les couleurs et les paroles.</p>
   </div>
   <div class="look-browser">
     <label for="lookFilter">Filtrer par cadence</label>
@@ -484,6 +484,7 @@
 </div>
 </div>
 <div id="lyricsLookPanel" hidden>
+<button type="button" class="textbtn" id="titleOptions">Afficher ou masquer le titre et l’artiste →</button>
 <button type="button" id="openMotions" aria-expanded="false" aria-controls="motionPicker"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
 <div hidden id="motionPicker" role="region" aria-labelledby="motionHeading">
 <section class="motion-sheet">
@@ -572,7 +573,7 @@
 </div></details>
 </div>
 </div>
-<div id="panel-style" class="edit-body" hidden><div class="setting heading-setting"><h2>Composition</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><div class="model-display">
+<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold" id="compositionList"><summary><span class="fold-title">Galerie des modèles</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><div class="model-display"><h3>Éléments visibles</h3>
   <div class="model-items">
     <label class="switch-label"><input id="showTemplateTitle" type="checkbox" checked><span class="switch"></span>Titre du morceau</label>
     <label class="switch-label"><input id="showTemplateArtist" type="checkbox" checked><span class="switch"></span>Artiste</label>
@@ -582,7 +583,7 @@
   <label class="field" id="progressOptions">Progression<select id="progressStyle"><option value="native">Celle du modèle</option><option value="line">Ligne simple</option><option value="lights">Guirlande de Noël</option><option value="stars">Étoiles</option><option value="wave">Onde sonore</option><option value="segments">Segments</option></select></label>
   <label class="field">Disque<select id="recordView"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label>
 </div>
-<details class="fold" id="compositionList"><summary><span class="fold-title">Aperçu des compositions</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><details class="fold"><summary><span class="fold-title">Couleurs<small>Filtre, accent, texte et fond</small></span></summary><div class="fold-body"><label class="switch-label"><input id="tintEnabled" type="checkbox"><span class="switch"></span>Filtre de couleur</label><div class="two-fields tint-row"><label class="field" >Teinte<input type="color" id="tintColor"></label><label class="field" >Intensité<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">Décoche le filtre pour retrouver les couleurs d’origine sans perdre tes réglages.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
+<details class="fold"><summary><span class="fold-title">Couleurs<small>Filtre, accent, texte et fond</small></span></summary><div class="fold-body"><label class="switch-label"><input id="tintEnabled" type="checkbox"><span class="switch"></span>Filtre de couleur</label><div class="two-fields tint-row"><label class="field" >Teinte<input type="color" id="tintColor"></label><label class="field" >Intensité<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">Décoche le filtre pour retrouver les couleurs d’origine sans perdre tes réglages.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
 <details class="fold" id="discBox"><summary><span class="fold-title">Disque vinyle<small id="discBoxState">Matière, vitesse et étiquette</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field">Style du disque<select id="discStyle"><option value="auto">Celui du modèle</option><option value="black">Noir classique</option><option value="color">Vinyle de couleur</option><option value="crystal">Transparent cristal</option><option value="marble">Marbré</option><option value="glitter">Pailleté</option><option value="gold">Métallique (doré par défaut)</option><option value="picture">Picture disc (pochette sur tout le disque)</option></select></label><label class="field" id="discColorField">Couleur du disque<input type="color" id="discColor"></label></div><label class="field">Vitesse de rotation<span class="inline-range"><input id="discSpeed" type="range" min="0" max="100" step="1"><output id="discSpeedValue" for="discSpeed"></output></span></label><div class="two-fields"><label class="field">Étiquette centrale<select id="discLabel"><option value="cover">Pochette du morceau</option><option value="color">Couleur du disque avec le titre</option></select></label><div class="toolrow"><button type="button" class="btn small" id="discReset">Disque d’origine</button></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div></div></details>
 <details class="fold"><summary><span class="fold-title">Texte du modèle<small>Police, taille et texte secondaire</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field" >Typographie<select id="font"><option value="serif">Éditoriale · Serif</option><option value="sans">Minimaliste · Sans serif</option><option value="mono">Studio · Monospace</option></select></label><label class="field" >Taille des paroles<span class="inline-range"><input id="textSize" type="range" min="65" max="150" step="5"><output id="textSizeValue" for="textSize"></output></span></label></div><div id="templateDetails"><div class="two-fields"><label class="field" >Artiste par défaut<input id="templateArtist" type="text" maxlength="120" placeholder="Si le morceau n’en indique pas"></label><label class="field" >Texte secondaire<input id="templateTagline" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="toolrow"><label class="switch-label" id="meterField"><input id="showTemplateMeter" type="checkbox"><span class="switch"></span>Spectre audio</label></div></div></div></details>
 <details class="fold"><summary><span class="fold-title">Fond · image, vidéo ou GIF<small>Pochette, fond animé, flou, grain et voile</small></span></summary><div class="fold-body"><div class="toolrow"><button id="coverCurrent" class="btn small"><i data-i="imagePlus"></i>Pochette du morceau</button><button id="backCurrent" class="btn small"><i data-i="image"></i>Fond du morceau</button><button id="clearArt" class="textbtn">Retirer ses images</button></div><div id="motionBox" class="motion-box"><h3 class="sub-label">Vidéo ou GIF en fond</h3><div class="toolrow"><button id="motionPick" class="btn small" type="button"><i data-i="image"></i>Choisir une vidéo ou un GIF</button><button id="motionAll" class="textbtn" type="button" hidden>Utiliser pour tous les morceaux</button><button id="motionClear" class="textbtn" type="button" hidden>Retirer le fond animé</button></div><p id="motionName" class="hint" role="status"></p><div id="motionTrim" hidden><div class="two-fields"><label class="field">Début de l’extrait<span class="inline-range"><input id="motionStart" type="range" min="0" max="10" step="0.05"><output id="motionStartValue" for="motionStart"></output></span></label><label class="field">Fin de l’extrait<span class="inline-range"><input id="motionEnd" type="range" min="0" max="10" step="0.05"><output id="motionEndValue" for="motionEnd"></output></span></label></div><label class="field">Durée<select id="motionMode"><option value="loop">Extrait en boucle sur tout le morceau</option><option value="stretch">Extrait étiré sur toute la durée du morceau</option></select></label></div><input id="motionFile" type="file" accept="video/*,image/gif,image/webp,image/apng,.gif,.mp4,.webm,.mov,.m4v,.mkv" hidden></div><h3 class="sub-label">Texture</h3><div class="three-fields"><label class="field" >Flou du fond<span class="inline-range"><input id="backBlur" type="range" min="0" max="28" step="1"><output id="backBlurValue" for="backBlur"></output></span></label><label class="field" >Grain argentique<span class="inline-range"><input id="backGrain" type="range" min="0" max="100" step="1"><output id="backGrainValue" for="backGrain"></output></span></label><label class="field" >Voile de couleur<span class="inline-range"><input id="backVeil" type="range" min="0" max="100" step="1"><output id="backVeilValue" for="backVeil"></output></span></label></div></div></details>
@@ -918,6 +919,11 @@
 
 
 
+<dialog id="settingsFinder" aria-labelledby="finderTitle">
+<form method="dialog"><h2 id="finderTitle">Trouver un réglage</h2><button aria-label="Fermer" value="close">×</button></form>
+<input id="settingQuery" type="search" aria-label="Rechercher un réglage" placeholder="Paroles, disque, voix, vitesse…" autocomplete="off" autofocus>
+<p id="finderCount" role="status"></p><div id="settingResults"></div>
+</dialog>
 <script src="./enhancement.js?v=39e0ed4e0ecd"></script>
 <script src="./tracking.js?v=c7a7137571ca"></script>
 <script src="./foreground.js?v=a2a546cc35ff"></script>
@@ -931,5 +937,5 @@
 <script src="./publish.js?v=8dee09fd4404"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=8014e002ac74"></script>
+<script src="./studio.js?v=f271a242a521"></script>
 </body></html>

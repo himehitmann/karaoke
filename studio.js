@@ -6062,27 +6062,41 @@ function refreshGallery(s) {
     for(const [id,name] of studioLayouts) {
       const b=el("button","layout-tile"), c=el("canvas"),label=el("span","",name);
       b.type="button";b.dataset.layout=id;c.width=264;c.height=148;c.setAttribute("aria-hidden","true");b.append(c,label);
-      b.onclick=()=>{$("layout").value=id;$("layout").dispatchEvent(new Event("change"))};
+      b.onclick=()=>{
+        $("layout").value=id;$("layout").dispatchEvent(new Event("change"));
+        $("compositionList").open=false;
+        $("layout").focus()
+      };
       gallery.append(b);
     }
   }
   const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font,s.progressStyle,s.showTemplateProgress].join("|");
   for(const b of gallery.children) b.setAttribute("aria-pressed",b.dataset.layout===s.layout);
-  if(key===galleryKey || $("panel-style").hidden || !$("compositionList").open) return;
-  // Thumbnails follow colour changes a moment after the last change, so dragging stays fluid.
   clearTimeout(galleryTimer);
-  galleryTimer=setTimeout(()=>paintGallery(project.settings),galleryKey ? 160 : 0);
+  if(galleryFrame)cancelAnimationFrame(galleryFrame);
+  if($("panel-style").hidden || !$("compositionList").open || key===galleryKey) return;
+  const delay=galleryKey?160:0;
+  galleryTimer=setTimeout(()=>paintGallery({...s},key),delay);
 }
-function paintGallery(s) {
-  const gallery=$("layoutGallery");
-  const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font,s.progressStyle,s.showTemplateProgress].join("|");
-  for(const b of gallery.children) {
-    if(key===galleryKey || $("panel-style").hidden || !$("compositionList").open) continue;
-    const c=b.firstChild;
-    const sample={...emptyTrack,title:"Luna",artist:"Hime Studio",duration:180,cues:[{t:0,text:"Un soir de lune"},{t:80,text:"Une lumière au loin"}]};
-    drawScene(c.getContext("2d"),c,sample,62,{...defaults,theme:s.theme,templateInk:s.templateInk,templateAccent:s.templateAccent,templateBack:s.templateBack,tintColor:s.tintColor,tintAmount:s.tintAmount,discStyle:s.discStyle,discColor:s.discColor,discLabel:s.discLabel,font:s.font,progressStyle:s.progressStyle,showTemplateProgress:s.showTemplateProgress,layout:b.dataset.layout},false);
+let galleryFrame=0;
+function paintGallery(s,key) {
+  const tiles=$("layoutGallery").children;
+  // A partial pass cannot represent a cached palette, even after undo.
+  galleryKey="";
+  let index=0;
+  function paintNext(){
+    if($("panel-style").hidden || !$("compositionList").open)return;
+    const start=performance.now();
+    do{
+      const b=tiles[index++];
+      const c=b.firstChild;
+      const sample={...emptyTrack,title:"Luna",artist:"Hime Studio",duration:180,cues:[{t:0,text:"Un soir de lune"},{t:80,text:"Une lumière au loin"}]};
+      drawScene(c.getContext("2d"),c,sample,62,{...defaults,theme:s.theme,templateInk:s.templateInk,templateAccent:s.templateAccent,templateBack:s.templateBack,tintColor:s.tintColor,tintAmount:s.tintAmount,discStyle:s.discStyle,discColor:s.discColor,discLabel:s.discLabel,font:s.font,progressStyle:s.progressStyle,showTemplateProgress:s.showTemplateProgress,layout:b.dataset.layout},false);
+    }while(index<tiles.length && performance.now()-start<6);
+    if(index<tiles.length)galleryFrame=requestAnimationFrame(paintNext);
+    else galleryKey=key
   }
-  if(!$("panel-style").hidden && $("compositionList").open) galleryKey=key;
+  galleryFrame=requestAnimationFrame(paintNext)
 }
 function refreshVisualEditor() {
   const s=project.settings;
@@ -13300,6 +13314,8 @@ function showPlaybackSpeed(){
   $("playbackSpeed").value=String(speed);
   $("playbackSpeed").setAttribute("aria-valuetext",readout);
   $("speedValue").textContent=readout;
+  $("speedToggle").textContent=speed.toLocaleString("fr-FR")+"×";
+  $("speedToggle").setAttribute("aria-label","Vitesse de lecture et d’export · "+readout);
   $("speedHelp").textContent=speed===1 ? "La hauteur suit la vitesse, y compris à l’export." :
     "Hauteur "+pitch+" demi-tons · Les repères se règlent en temps d’origine. La vidéo et les sous-titres suivent la vitesse.";
   for(const [id,value] of [["speedSlow",.85],["speedNormal",1],["speedNight",1.25]])
@@ -13423,7 +13439,15 @@ function panel(name) {
   if(name==="lyrics" && $("sceneLyrics").open && typeof HimeStage!=="undefined"){HimeStage.refresh();previewFrame()}
   refreshVisualEditor()
 }
-for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => panel(b.dataset.panel);
+// Retain a place for manual visits. Programmatic jumps still start at the top.
+const inspectorOffsets=new Map();
+for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => {
+  const active=document.querySelector("[data-panel][aria-pressed=true]")?.dataset.panel;
+  const scroll=$("inspectorScroll"),next=b.dataset.panel;
+  if(active)inspectorOffsets.set(active,scroll.scrollTop);
+  panel(next);
+  if(active!==next)scroll.scrollTop=inspectorOffsets.get(next)||0
+};
 $("editThumbnail").onclick=()=>panel("thumbnail");
 function refreshQuality(s=project.settings){
   const off=s.enhanceMode==="off";
@@ -17314,7 +17338,7 @@ function himeLookUI(s){
   $("cutPowerOut").textContent=s.cutPower+" %";
   $("cutFx").value=s.cutFx;$("grade").value=s.grade;$("calmCuts").checked=s.calmCuts;$("filmTitles").checked=s.filmTitles!==false;
   $("lookInfo").textContent=active?active.title+" · "+({line:"Coupes sur les paroles",rise:"Montée avant les impacts",flow:"Coupes selon l’énergie"})[active.pace]+
-    (tr && !himeHasEdit(tr)?" · Ajoute tes vidéos dans l’onglet Montage.":" · Sur toute la playlist."):"Choisis un style vertical pour la playlist ou règle les effets sans changer de format."
+    (tr && !himeHasEdit(tr)?" · Ajoute tes vidéos dans l’onglet Montage.":" · Sur toute la playlist."):""
 }
 // Accept presentation controls only, on both save and recall. Never copy a
 // project, track, arbitrary text, media id, export setting or time marker.
@@ -17402,7 +17426,7 @@ function himeLookBindings(){
   $("onlyGrade").onchange=()=>{
     $("lookScope").textContent=$("onlyGrade").checked?
       "Seule la couleur de l’image change. Ta composition, tes paroles et tes coupes restent en place.":
-      "Chaque style règle le format 9:16, les coupes, les transitions, la couleur et les paroles."
+      "Un style passe la vidéo en 9:16 et modifie les coupes, les couleurs et les paroles."
   };
   const filter=$("lookFilter");
   filter.onchange=()=>{
@@ -17628,3 +17652,125 @@ if(typeof HimePublish!=="undefined")HimePublish.bind();
 configureOffline();
 const studioReady = initialise();
 cleanOldExports();
+
+// Navigation only. Search never applies a preset or edits the project.
+function bindSettingFinder(){
+  const dialog=$("settingsFinder"),query=$("settingQuery"),results=$("settingResults");
+  $("hideLibrary").onclick=()=>{
+    $("workspace").classList.add("library-folded");$("showLibrary").focus()
+  };
+  $("showLibrary").onclick=()=>{
+    $("workspace").classList.remove("library-folded");$("hideLibrary").focus()
+  };
+  const speed=$("speedToggle");
+  function expandSpeed(open){
+    $("speedStrip").hidden=!open;
+    speed.setAttribute("aria-expanded",String(open))
+  }
+  speed.onclick=()=>expandSpeed($("speedStrip").hidden);
+  $("speedStrip").addEventListener("keydown",e=>{
+    if(e.key==="Escape"){expandSpeed(false);speed.focus()}
+  });
+  const entries=[
+    ["fxInk","Couleur des paroles","texte mots soulignement trait karaoke"],
+    ["compositionList","Galerie des modèles","template lecteur playlist apparence cd"],
+    ["showTemplateTitle","Afficher le titre et l’artiste","masquer musique superposition"],
+    ["openMotions","Animation des paroles","effet texte mouvement"],
+    ["recordView","Disque et rotation","vinyle cacher afficher cd"],
+    ["lyricsTiming","Synchroniser les paroles","calage temps mots repères"],
+    ["signOn","Signature et logo","filigrane watermark"],
+    ["showTemplateProgress","Barre de lecture","progression temps masquer"],
+    ["speedToggle","Vitesse et hauteur","nightcore ralenti son audio"],
+    ["spatialSummary","Son 3D et 8D","spatial casque audio"],
+    ["openVoice","Remplacer la voix","copier clonage timbre chant"],
+    ["cinemaBars","Bandes cinéma","épaisseur noires cadre"],
+    ["lyricsText","Modifier les paroles","texte coller"],
+    ["pickLyrics","Importer les paroles","lrc srt fichier"],
+    ["findLyrics","Trouver les paroles","recherche ligne"],
+    ["trackTitle","Modifier le titre et l’artiste","morceau nom"],
+    ["clipDrop","Ajouter des vidéos","import clips"],
+    ["autoStyles","Montage automatique","rythme coupes"],
+    ["openShorts","Créer des clips courts","shorts reels extrait"],
+    ["onlyGrade","Filtre de couleur seul","style garder format"],
+    ["lookFilter","Styles de montage","cadence vertical"],
+    ["styleDetails","Mes styles enregistrés","sauvegarder"],
+    ["cutFx","Transition entre les plans","effet montage"],
+    ["transition","Transition entre les morceaux","fondu playlist"],
+    ["tintColor","Teinte du modèle","filtre couleur"],
+    ["backBlur","Fond, flou et grain","arrière plan image"],
+    ["particleKind","Particules et paillettes","effets étoiles"],
+    ["font","Police du modèle","taille texte"],
+    ["lyricFace","Police des paroles","typographie texte"],
+    ["qualityBox","Améliorer l’image","netteté qualité"],
+    ["frameTarget","Cadrer l’image","zoom position"],
+    ["signMotion","Animation de la signature","logo mouvement"],
+    ["format","Format de la vidéo","taille vertical carré 16:9 9:16"]
+  ];
+  const clean=str=>str.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const items=entries.map(([id,label,keys])=>{
+    const node=$(id),pane=node.closest(".edit-body")?.id.slice(6);
+    const group=document.querySelector('[data-panel="'+pane+'"]')?.textContent.trim()||
+      (id==="openVoice"?"Sons":"Aperçu");
+    return {node,pane,label,group,index:clean([label,keys,group].join(" "))}
+  });
+  function go({node,pane}){
+    if(dialog.open)dialog.close();
+    if(pane)panel(pane);
+    if(pane==="lyrics"){
+      const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
+      $(tab).click()
+    }
+    if(node.id==="openVoice"){node.click();return}
+    if(node.id==="showTemplateTitle")$("compositionList").open=false;
+    if(node===speed)expandSpeed(true);
+    for(let el=node;el;el=el.parentElement)if(el.tagName==="DETAILS")el.open=true;
+    requestAnimationFrame(()=>{
+      let target=node;
+      if(!target.getClientRects().length){
+        const hidden=target.closest("[hidden]");
+        target=hidden?.parentElement?.querySelector("input,button,summary")||target
+      }
+      if(target.tagName==="DETAILS")target=target.querySelector("summary");
+      const box=target.closest("label,.fx-color-row")||target;
+      box.scrollIntoView({block:"center",inline:"nearest"});
+      if(target.tabIndex<0)target.tabIndex=-1;
+      target.focus({preventScroll:true});
+      box.classList.add("found-setting");
+      setTimeout(()=>box.classList.remove("found-setting"),2200)
+    })
+  }
+  function render(){
+    const terms=clean(query.value).split(" ").filter(t=>t&&!["le","la","les","de","du","des","et","l"].includes(t));
+    const matches=items.filter(item=>terms.every(t=>item.index.includes(t)));
+    if(terms.length){
+      const score=item=>terms.filter(t=>clean(item.label).includes(t)).length;
+      matches.sort((a,b)=>score(b)-score(a))
+    }
+    $("finderCount").textContent=matches.length?(terms.length?matches.length+" résultat"+(matches.length>1?"s":""):"Accès rapide"):"Aucun réglage trouvé. Essaie « fond » ou « voix ».";
+    results.replaceChildren(...matches.map(item=>{
+      const button=el("button","",item.label);
+      button.append(el("small","",item.group));button.onclick=()=>go(item);return button
+    }));
+    results.scrollTop=0
+  }
+  $("titleOptions").onclick=()=>go(items.find(item=>item.node.id==="showTemplateTitle"));
+  $("findSetting").onclick=()=>{query.value="";render();dialog.showModal();query.focus()};
+  query.oninput=render;
+  dialog.onkeydown=e=>{
+    const current=document.activeElement;
+    if(e.key==="Enter"&&current===query){e.preventDefault();results.firstElementChild?.click()}
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      e.preventDefault();
+      if(current===query)results.firstElementChild?.focus();
+      else if(results.contains(current)){
+        (e.key==="ArrowDown"?current.nextElementSibling:current.previousElementSibling||query)?.focus()
+      }
+    }
+  };
+  document.addEventListener("keydown",e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]")){
+      e.preventDefault();showMedia(false);$("findSetting").click()
+    }
+  })
+}
+bindSettingFinder();
