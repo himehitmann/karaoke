@@ -10077,6 +10077,11 @@ function drawMotionSample(canvas,mode,time){
     const g=c.createLinearGradient(0,0,w,h);
     g.addColorStop(0,"#28234a");g.addColorStop(.58,"#462949");g.addColorStop(1,"#172642");
     c.fillStyle=g;c.fillRect(0,0,w,h);
+    if(mode==="negative"){
+      const x=w*(.12+.76*t/2.86),stripe=c.createLinearGradient(x-w*.25,0,x+w*.25,0);
+      stripe.addColorStop(0,"#fdc08a00");stripe.addColorStop(.5,"#f5c69c");stripe.addColorStop(1,"#fdc08a00");
+      c.fillStyle=stripe;c.fillRect(0,0,w,h)
+    }
     const light=c.createRadialGradient(w*.85,h*.03,0,w*.85,h*.03,w*.54);
     light.addColorStop(0,"#be7fff68");light.addColorStop(1,"#6256c000");
     c.fillStyle=light;c.fillRect(0,0,w,h);
@@ -10093,6 +10098,7 @@ function drawMotionSample(canvas,mode,time){
 }
 function motionPickerState(mode){
   const title=motionNames[mode]||mode;
+  if($("motionTitle").textContent===title && $("motionCurrent").dataset.mode===mode)return;
   $("motionTitle").textContent=title;
   $("openMotions").setAttribute("aria-label","Choisir une animation des paroles · "+title);
   const c=$("motionCurrent");
@@ -10598,9 +10604,9 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
 }
 function himeBindDetection() {
   const box = document.createElement("div");
-  box.innerHTML = `<div class="toolrow"><button id="himeDetect" class="btn small tint" type="button">Détecter le titre et les paroles</button><button id="himeStopDetect" class="btn small" type="button" hidden>Annuler</button></div>
-    <p class="hint">Nom et tags du fichier, puis titre et artiste sur LRCLIB. Le texte déjà saisi reste intact.</p>
-    <details><summary>Reconnaître un son inconnu avec AudD</summary>
+  box.innerHTML = `<div class="toolrow" id="lyricActions"><button id="himeDetect" class="btn small tint" type="button" aria-label="Détecter le titre et les paroles" title="Détecter le titre et les paroles">Détecter</button><button id="himeStopDetect" class="btn small" type="button" hidden>Annuler</button></div>
+    <p class="hint">Détection via le fichier et LRCLIB (titre et artiste). Ton texte est conservé.</p>
+    <details id="audioIdService"><summary>Reconnaître un son inconnu avec AudD</summary>
       <p class="hint">Ce bouton envoie à AudD un extrait du morceau original de 12 secondes maximum avec ta clé. Un crédit peut être décompté. Le titre et l’artiste servent ensuite à chercher les paroles sur LRCLIB.</p>
       <label class="field">Clé personnelle AudD, utilisée une seule fois<input type="password" id="himeAudDKey" autocomplete="off" spellcheck="false"></label>
       <button id="himeListen" class="btn small" type="button">Envoyer l’extrait à AudD</button>
@@ -10617,6 +10623,8 @@ function himeBindDetection() {
       <button id="himeDismissOffer" class="textbtn">Garder mon texte</button></div>
     </div>`;
   $("lyricControls").prepend(box);
+  $("lyricActions").prepend($("pickLyrics"));
+  $("searchOptions").append($("audioIdService"));
   const tools=el("div","toolrow");
   tools.innerHTML=`<button id="himePauseSync" hidden class="btn small">Arrêter le calage</button>
     <button id="himeResumeSync" hidden class="btn small">Reprendre le calage</button>

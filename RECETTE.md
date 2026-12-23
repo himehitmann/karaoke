@@ -1,5 +1,59 @@
 # Recette du studio
 
+## Interface et animations du 23 décembre 2026
+
+[Studio](https://himehitmann.github.io/karaoke/) · [Démonstration](https://himehitmann.github.io/karaoke/?essai=clip) · [Chant réel](https://himehitmann.github.io/karaoke/?essai=chant) · [Journal cumulatif des commandes](recette-commandes.csv)
+
+**246 tests automatisés réussis, aucun échec ni test ignoré.** La suite complète comprend le parcours de dix minutes, les deux compilations vidéo, les voix isolées, les sous-titres et le rendu des animations. Exécution avec Node et FFmpeg depuis la racine du dépôt.
+
+```sh
+HIME_LONG=1 HIME_STYLES=1 node --test --test-concurrency=2 --test-reporter=tap tools/*.test.cjs
+```
+
+Le journal est cumulatif. Les lignes datées de versions précédentes décrivent des vérifications antérieures. Le journal regroupe les essais des commandes et des parcours, sans décompter chaque champ ajouté dynamiquement. Il ne garantit pas la fiabilité des services distants.
+
+### Chrome sur le studio publié
+
+| Parcours | Résultat observé |
+|---|---|
+| Défilement | À 390 × 844, le haut de la vidéo est resté à 95 px et sa hauteur à 253 px pendant un défilement de 545 px dans Paroles. Le défilement de Styles sur grand écran n’a pas déplacé le canevas. |
+| Interface | Les six onglets s’ouvrent. Bascule Médias et Réglages vérifiée, ainsi que l’accès à la dernière animation à 360 × 740. Émulation de taille dans Chrome sur ordinateur. |
+| Styles et paroles | Sélection des 16 styles, contrôle de la transition correspondante et application des 18 animations par la galerie. Pause, reprise et fermeture sans sélection testées. |
+| Négatif | À la lecture, les mots apparaissent une seule fois, groupés. Le test de pixels vérifie l’inversion de #213465 vers #decb9a. |
+| Exports | Deux exports 9:16 en H.264, 1080 × 1920, 30 i/s. La lecture de contrôle indique 25,62 s pour le montage de 32 s à 1,25×. Premier essai avec Brume, second avec Négatif et Filé vertical. Contrôle du début, du milieu, du premier raccord et de la fin. |
+| Essais de rendu | 10 compositions × 18 animations × 2 orientations, soit 360 combinaisons par rendu Canvas. Les tests de la galerie comparent plusieurs instants de chaque animation et vérifient que le projet ne change pas. |
+
+### Onze commandes reprises dans Chrome
+
+1. Ouverture du clip complet dans un autre onglet.
+2. Chargement de la démonstration Après le crépuscule.
+3. Sélection des dix compositions dans le menu.
+4. Import des repères seuls d’Afterglow avec départs à 0,75 s et 4,50 s.
+5. Annulation puis remplacement par le texte horodaté.
+6. Retrait du jeton inactif de l’atelier.
+7. Dépôt du son et de son LRC.
+8. Dépôt du PNG.
+9. Dépôt mixte avec quatre vidéos. Au premier essai les plans suivaient le morceau précédent. Après correction les quatre sont attachés au nouveau morceau À l’aube.
+10. Récupération des 13 médias du modèle par le bouton de réassociation intégré.
+11. Interruption de l’import des deux films avant validation du premier. Les quatre clips existants sont restés intacts.
+
+Les dépôts partent des vrais fichiers de l’[atelier](https://himehitmann.github.io/karaoke/?essai=atelier) avec la souris. Le bouton de [récupération](https://himehitmann.github.io/karaoke/?essai=reprise) utilise la sauvegarde intégrée et le même traitement que la réassociation par fichier. Le téléchargement suivi du sélecteur système n’a pas abouti pendant cet essai. La sélection depuis le disque reste testée par simulation. Aucun jeton utilisateur ni contenu vocal personnel n’a servi aux essais.
+
+### Chant et alignement
+
+Dans Chrome, chaque piste isolée de huit secondes a servi de référence à l’autre avec le moteur local et la finition active. Les mesures comparent des bandes spectrales moyennes et des hauteurs détectées. Les [crédits des enregistrements et les annotations](exemples/chant/CREDITS.md) accompagnent la démonstration.
+
+| Source et cible | Écart spectral avant et après | Écart mélodique médian | Part du chant mesurée |
+|---|---|---|---|
+| Soprano vers alto | 8,0 puis 3,4 dB | 3 cents | 71 % |
+| Alto vers soprano | 8,1 puis 3,3 dB | 3 cents | 92 % |
+
+Une baisse de l’écart spectral ne prouve pas une ressemblance à l’oreille. Il reste à l’évaluer sur d’autres voix et sur des mixages denses. Les timecodes du chant d’essai sont annotés. Les tests automatiques du calage acoustique s’appuient sur ces deux prises courtes et ne mesurent pas la précision générale d’une transcription. Les essais de vitesse sur la soprano mesurent 519 Hz à vitesse normale, 442 Hz au ralenti et 649 Hz en Nightcore. Après compression AAC, la différence entre le retour du chant et le sous-titre est de 31 ms à 0,85× et 26 ms à 1,25×.
+
+## Historique des versions précédentes
+
+Les totaux et remarques qui suivent correspondent à l’état du studio aux dates de chaque essai.
+
 Le point de départ est la [révision 5855377](https://github.com/himehitmann/karaoke/commit/5855377b71cc2c8c23d9fe6df91d4aef12d350ab). La première livraison est [3948049](https://github.com/himehitmann/karaoke/commit/39480495f3bd50b4ae167b3004d8a6a3ee38a269), suivie de [la correction des raccords](https://github.com/himehitmann/karaoke/commit/9c71eb8b007b4a50d0ed5cad2f3bb7fc1600a51d).
 
 ## Version du 23 décembre 2026

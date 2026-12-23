@@ -691,18 +691,49 @@ main{flex:1 1 0;min-height:0;display:flex}
 #openMotions strong{font-size:.95rem;font-weight:650}
 #openMotions .ico{margin-right:9px;color:var(--lav)}
 #motionCurrent{display:block;width:94px;aspect-ratio:2;border-radius:7px}
-#motionPicker{padding:0;width:min(890px,96vw);max-width:96vw;max-height:92dvh;border:1px solid #484257;background:#1a1922;color:#fff;border-radius:18px;overflow:hidden}
+#motionPicker{padding:0;width:min(1030px,96vw);max-width:96vw;max-height:92dvh;border:1px solid #484257;background:#1a1922;color:#fff;border-radius:18px;overflow:hidden}
 .motion-sheet{display:flex;flex-direction:column;max-height:90dvh}
 .motion-sheet header{display:flex;align-items:center;gap:8px;padding:12px 16px}
 .motion-sheet h2{flex:1;margin:0;font-size:1.09rem;letter-spacing:-.02em}
-#motionList{padding:2px 14px 14px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#motionList{padding:2px 14px 14px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .motion-option{border:1px solid #423d50;min-width:0;padding:4px 4px 8px;cursor:pointer;border-radius:11px;background:#282634;color:#efeafc;display:grid;gap:6px;text-align:center;font-size:.81rem;font-weight:550}
 .motion-option canvas{width:100%;height:auto;border-radius:7px;display:block}
 .motion-option[aria-pressed=true]{border-color:#d6b7ff;background:#4b3968}
 .motion-option:is(:hover,:focus-visible){outline:2px solid #e7d6ff;outline-offset:0}
 #fxControls summary{cursor:pointer;color:#d4beff;font-size:.85rem;font-weight:600;margin-bottom:8px}
-@media(max-width:770px){#motionList{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:859px){#motionList{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){#motionList{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:3px 8px 10px}.motion-sheet header{padding:9px}.motion-sheet h2{font-size:.96rem}}
+
+#panel-lyrics .heading-setting{justify-content:space-between;margin-bottom:8px;gap:8px}
+#panel-lyrics .heading-setting>div{flex:1;min-width:0}
+#lyricSelection{margin:0;color:#e3ddf2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyricActions{display:flex;gap:7px;flex-wrap:wrap}
+#lyricActions button{flex:1}
+#panel-lyrics #lyricsText{min-height:88px;max-height:32vh}
+#panel-lyrics .hint:empty,#lyricControls .toolrow:empty{display:none}
+#panel-lyrics .online-switch,#panel-lyrics #audioIdService{font-size:.82rem}
+#panel-lyrics #audioIdService{padding:5px 10px 12px}
+#panel-lyrics #himeTranslationDetails{margin-top:8px}
+#panel-lyrics #cueDetails>summary{font-size:.88rem}
+#panel-lyrics #fxControls{margin:6px 0}
+#inspectorScroll #fxControls>details>summary{min-height:28px}
+#speedStrip:has(#speedNormal[aria-pressed=true]) #speedHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:761px),(max-height:520px){
+ .preview:has(#previewStatus:not([hidden])) .quick-summary{position:absolute;bottom:0;left:0;min-height:0;padding:0}
+ .preview:has(#previewStatus:not([hidden])) #quickInfo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .preview:has(#previewStatus:not([hidden])) #revertStyle{position:absolute;bottom:8px;left:11px;z-index:2;background:#272432;padding:4px 8px;border-radius:6px}
+ .preview:has(#revertStyle:not([hidden])) .sequence{margin-left:132px}
+}
+.preview:has(#screen.expanded){container-type:normal;z-index:25}
+@media(min-width:761px) and (max-width:900px){
+ .preview .transport #endtime{display:none}
+}
+@media(min-width:1040px) and (max-height:520px){
+ .workspace{grid-template-areas:"library preview inspector";grid-template-columns:235px minmax(0,1fr) clamp(315px,29vw,420px)}
+}
+@media(max-height:520px) and (max-width:1039px){
+ .workspace .library{grid-area:inspector}
+}
 </style>
 </head>
 <body>
@@ -790,7 +821,7 @@ main{flex:1 1 0;min-height:0;display:flex}
 <div id="customBox" class="custom-box" hidden><label>Largeur <input id="customW" type="number" min="64" max="4096" step="2" value="1920"></label><span>×</span><label>Hauteur <input id="customH" type="number" min="64" max="4096" step="2" value="1080"></label><span>px</span><button class="btn small" id="applySize">Appliquer</button></div>
 <div class="screen" id="screen"><canvas id="previewCanvas" width="1280" height="720" aria-label="Aperçu du montage vidéo"></canvas></div>
 <div class="scrubber"><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div><div class="transport"><div class="transport-buttons"><button id="prev" class="iconbtn" aria-label="Morceau précédent" title="Morceau précédent"><i data-i="prev"></i></button><button id="play" class="playbtn" aria-label="Lire la playlist" title="Lire la playlist"><i data-i="play"></i></button><button id="next" class="iconbtn" aria-label="Morceau suivant" title="Morceau suivant"><i data-i="next"></i></button></div><span class="time" id="playtime">0:00</span><span id="endtime" class="time muted">0:00</span><button class="iconbtn" id="mute" aria-label="Couper le son de l’aperçu" title="Couper le son de l’aperçu"><i data-i="volume"></i></button><button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button></div>
-  <div id="speedStrip" role="group" aria-label="Vitesse de la playlist et de la vidéo exportée">
+  <div id="speedStrip" title="La hauteur du son suit la vitesse de lecture et d’export." role="group" aria-label="Vitesse de la playlist et de la vidéo exportée">
   <div class="speedKeys">
     <button id="speedSlow" type="button" aria-pressed="false" title="Ralentir à 0,85 × et baisser la voix">Ralenti</button>
     <button id="speedNormal" type="button" aria-pressed="true" title="Retrouver la vitesse et la hauteur d’origine">Normale</button>
@@ -801,7 +832,7 @@ main{flex:1 1 0;min-height:0;display:flex}
   <output id="speedValue" for="playbackSpeed">1,00 ×</output>
   <span id="speedHelp">La hauteur suit la vitesse, y compris à l’export.</span>
 </div>
-<div class="quick-summary"><span id="quickInfo" role="status"></span><button id="revertStyle" hidden>Annuler</button></div>
+<div class="quick-summary"><span id="quickInfo" role="status"></span><button id="revertStyle" title="Annuler le dernier changement de style" hidden>Annuler le style</button></div>
 <div id="previewStatus"><span id="currentTrack"></span><span id="captionStatus"></span></div><div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
 </section>
 <section class="card inspector"><div class="edit-tabs" role="group" aria-label="Réglages du montage">
@@ -893,11 +924,14 @@ main{flex:1 1 0;min-height:0;display:flex}
 </section>
 </div>
 <div class="edit-body" id="panel-lyrics" hidden>
-<div class="setting heading-setting"><div><h2>Paroles du morceau</h2><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher les paroles</label></div>
+<div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
 <button type="button" id="openMotions" aria-haspopup="dialog"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
 <label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Ajuster les repères ».</p></details></div>
-<div id="lyricControls"><div class="two-fields"><label class="field">Titre<input id="trackTitle" placeholder="Titre du morceau"></label><label class="field">Artiste<input id="trackArtist" placeholder="Nom de l’artiste"></label></div>
+<div id="lyricControls">
+<label id="karaokeToggle" class="switch-label karaoke-toggle"><input type="checkbox" id="karaokeOn"><span class="switch"></span>Surlignage karaoké</label>
 <label class="field">Texte<textarea id="lyricsText" rows="4" placeholder="Colle les paroles, une ligne par phrase. Le calage démarre automatiquement."></textarea></label>
+<p id="syncStatus" role="status" class="hint"></p>
+<details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details>
 <details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
 <div class="fold-body">
 <label class="field">Seconde ligne du morceau<textarea id="himeTranslationText" rows="4" dir="auto" aria-describedby="himeTranslationHelp himeTranslationStatus" placeholder="Colle ta traduction ou la prononciation, ligne par ligne."></textarea></label>
@@ -905,7 +939,6 @@ main{flex:1 1 0;min-height:0;display:flex}
 <div class="toolrow"><button id="himeTranslationApply" class="btn small tint" type="button" disabled>Appliquer au morceau</button><button id="himeTranslationRemove" class="btn small" type="button" disabled>Retirer la seconde ligne</button></div>
 <p class="hint" id="himeTranslationStatus" role="status"></p></div></details>
 
-<label id="karaokeToggle" class="switch-label karaoke-toggle"><input type="checkbox" id="karaokeOn"><span class="switch"></span>Mode karaoké · surligner les mots en direct</label>
 <details class="fold"><summary><span class="fold-title">Cadrage des paroles</span></summary><div class="fold-body">      <label class="switch-label"><input type="checkbox" id="filmTitles"><span class="switch"></span>Titre et artiste sur le film</label>
       <label class="field" id="classicPosition">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label>
       <label class="switch-label"><input id="safeGuides" type="checkbox"><span class="switch"></span>Repères de cadrage dans l’aperçu</label>
@@ -914,9 +947,11 @@ main{flex:1 1 0;min-height:0;display:flex}
       <label class="field">Espace à droite <span class="inline-range"><input id="subRight" type="range" min="6" max="24" step="1"><output id="subRightOut" for="subRight"></output></span></label>
       <button id="resetMargins" class="textbtn">Marges automatiques</button></details>
 </div></details>
-<div class="toolrow"><button id="pickLyrics" class="btn small"><i data-i="upload"></i>Importer des paroles</button><button id="findLyrics" class="btn small tint" type="button"><i data-i="wave"></i>Trouver les paroles officielles</button><select id="language" aria-label="Langue des paroles"><option value="auto">Langue automatique</option><option value="fr">Français</option><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="es">Espagnol</option><option value="other">Autre langue</option></select></div><label class="switch-label online-switch"><input type="checkbox" id="onlineLyrics"><span class="switch"></span>À l’import, chercher les paroles officielles en ligne (seuls le titre, l’artiste et la durée sont envoyés à LRCLIB)</label><p id="syncStatus" role="status" class="hint"></p>
+<details class="fold" id="searchOptions"><summary><span class="fold-title">Titre, artiste et recherche en ligne</span></summary><div class="fold-body"><div class="two-fields"><label class="field">Titre<input id="trackTitle" placeholder="Titre du morceau"></label><label class="field">Artiste<input id="trackArtist" placeholder="Nom de l’artiste"></label></div>
+<div class="toolrow"><button id="pickLyrics" class="btn small"><i data-i="upload"></i>Importer</button><button id="findLyrics" class="btn small tint" type="button"><i data-i="wave"></i>Trouver les paroles officielles</button><select id="language" aria-label="Langue des paroles"><option value="auto">Langue automatique</option><option value="fr">Français</option><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="es">Espagnol</option><option value="other">Autre langue</option></select></div><label class="switch-label online-switch"><input type="checkbox" id="onlineLyrics"><span class="switch"></span>À l’import, chercher les paroles officielles en ligne (seuls le titre, l’artiste et la durée sont envoyés à LRCLIB)</label>
       <label class="switch-label"><input id="quickLookup" type="checkbox"><span class="switch"></span>Chercher sur LRCLIB en appliquant un style</label>
-<details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details></div>
+</div></details>
+</div>
 </div>
 <div id="panel-style" class="edit-body" hidden><div class="setting heading-setting"><h2>Composition</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold" id="compositionList"><summary><span class="fold-title">Aperçu des compositions</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><details class="fold"><summary><span class="fold-title">Couleurs<small>Une teinte pour tout le modèle, accent, texte et fond</small></span></summary><div class="fold-body"><div class="two-fields tint-row"><label class="field" >Couleur du modèle<input type="color" id="tintColor"></label><label class="field" >Intensité du filtre couleur<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">La même couleur teinte l’image, le fond et le disque, quel que soit le modèle.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
 <details class="fold" id="discBox"><summary><span class="fold-title">Disque vinyle<small id="discBoxState">Matière, vitesse et étiquette</small></span></summary><div class="fold-body"><label class="field">Affichage du vinyle<select id="recordView"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label><div class="two-fields"><label class="field">Style du disque<select id="discStyle"><option value="auto">Celui du modèle</option><option value="black">Noir classique</option><option value="color">Vinyle de couleur</option><option value="crystal">Transparent cristal</option><option value="marble">Marbré</option><option value="glitter">Pailleté</option><option value="gold">Métallique (doré par défaut)</option><option value="picture">Picture disc (pochette sur tout le disque)</option></select></label><label class="field" id="discColorField">Couleur du disque<input type="color" id="discColor"></label></div><label class="field">Vitesse de rotation<span class="inline-range"><input id="discSpeed" type="range" min="0" max="100" step="1"><output id="discSpeedValue" for="discSpeed"></output></span></label><div class="two-fields"><label class="field">Étiquette centrale<select id="discLabel"><option value="cover">Pochette du morceau</option><option value="color">Couleur du disque avec le titre</option></select></label><div class="toolrow"><button type="button" class="btn small" id="discReset">Disque d’origine</button></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div></div></details>
@@ -13183,6 +13218,11 @@ function drawMotionSample(canvas,mode,time){
     const g=c.createLinearGradient(0,0,w,h);
     g.addColorStop(0,"#28234a");g.addColorStop(.58,"#462949");g.addColorStop(1,"#172642");
     c.fillStyle=g;c.fillRect(0,0,w,h);
+    if(mode==="negative"){
+      const x=w*(.12+.76*t/2.86),stripe=c.createLinearGradient(x-w*.25,0,x+w*.25,0);
+      stripe.addColorStop(0,"#fdc08a00");stripe.addColorStop(.5,"#f5c69c");stripe.addColorStop(1,"#fdc08a00");
+      c.fillStyle=stripe;c.fillRect(0,0,w,h)
+    }
     const light=c.createRadialGradient(w*.85,h*.03,0,w*.85,h*.03,w*.54);
     light.addColorStop(0,"#be7fff68");light.addColorStop(1,"#6256c000");
     c.fillStyle=light;c.fillRect(0,0,w,h);
@@ -13199,6 +13239,7 @@ function drawMotionSample(canvas,mode,time){
 }
 function motionPickerState(mode){
   const title=motionNames[mode]||mode;
+  if($("motionTitle").textContent===title && $("motionCurrent").dataset.mode===mode)return;
   $("motionTitle").textContent=title;
   $("openMotions").setAttribute("aria-label","Choisir une animation des paroles · "+title);
   const c=$("motionCurrent");
@@ -13704,9 +13745,9 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
 }
 function himeBindDetection() {
   const box = document.createElement("div");
-  box.innerHTML = `<div class="toolrow"><button id="himeDetect" class="btn small tint" type="button">Détecter le titre et les paroles</button><button id="himeStopDetect" class="btn small" type="button" hidden>Annuler</button></div>
-    <p class="hint">Nom et tags du fichier, puis titre et artiste sur LRCLIB. Le texte déjà saisi reste intact.</p>
-    <details><summary>Reconnaître un son inconnu avec AudD</summary>
+  box.innerHTML = `<div class="toolrow" id="lyricActions"><button id="himeDetect" class="btn small tint" type="button" aria-label="Détecter le titre et les paroles" title="Détecter le titre et les paroles">Détecter</button><button id="himeStopDetect" class="btn small" type="button" hidden>Annuler</button></div>
+    <p class="hint">Détection via le fichier et LRCLIB (titre et artiste). Ton texte est conservé.</p>
+    <details id="audioIdService"><summary>Reconnaître un son inconnu avec AudD</summary>
       <p class="hint">Ce bouton envoie à AudD un extrait du morceau original de 12 secondes maximum avec ta clé. Un crédit peut être décompté. Le titre et l’artiste servent ensuite à chercher les paroles sur LRCLIB.</p>
       <label class="field">Clé personnelle AudD, utilisée une seule fois<input type="password" id="himeAudDKey" autocomplete="off" spellcheck="false"></label>
       <button id="himeListen" class="btn small" type="button">Envoyer l’extrait à AudD</button>
@@ -13723,6 +13764,8 @@ function himeBindDetection() {
       <button id="himeDismissOffer" class="textbtn">Garder mon texte</button></div>
     </div>`;
   $("lyricControls").prepend(box);
+  $("lyricActions").prepend($("pickLyrics"));
+  $("searchOptions").append($("audioIdService"));
   const tools=el("div","toolrow");
   tools.innerHTML=`<button id="himePauseSync" hidden class="btn small">Arrêter le calage</button>
     <button id="himeResumeSync" hidden class="btn small">Reprendre le calage</button>

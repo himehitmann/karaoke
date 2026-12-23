@@ -5,9 +5,15 @@ Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/k
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
 2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
-3. **Monte les clips.** Sélectionne un morceau et dépose plusieurs vidéos sur l’aperçu. Le studio coupe leur son. Dans **Montage**, clique sur **Analyser les scènes**. Essaie **Phrases sur le rythme** pour les coupes et **Impacts forts** pour le zoom. Verrouille tes plans préférés avant de cliquer sur **Varier les plans libres**.
-4. **Cale les paroles.** Dans **Paroles**, colle ton texte, importe un LRC, SRT ou VTT, ou clique sur **Détecter le titre et les paroles**. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
+3. **Monte les clips.** Sélectionne un morceau et dépose plusieurs vidéos sur l’aperçu. Le studio coupe leur son. En cadence intelligente, le studio analyse les nouvelles vidéos de six secondes ou plus pendant l’import. Pour les autres plans, utilise **Montage → Analyser les scènes**. Essaie **Phrases sur le rythme** pour les coupes et **Impacts forts** pour le zoom. Verrouille tes plans préférés avant de cliquer sur **Varier les plans libres**.
+4. **Cale les paroles.** Dans **Paroles**, colle ton texte, importe un LRC, SRT ou VTT, ou clique sur **Détecter**. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger.
+
+## Choisir une animation
+
+Dans **Paroles**, ouvre la carte **Animation des paroles**. Les 18 vignettes montrent les effets sur un court texte sans changer la vidéo. Utilise **Pause** pour les comparer à l’arrêt. Un clic applique le choix à la playlist. Pour fermer sans modifier le projet, appuie sur Échap.
+**Négatif** inverse les couleurs à l’intérieur des lettres et souligne le mot en cours. **Encre** fait apparaître des capitales avec un trait dessiné. Pour surligner progressivement le chant, choisis **Défilement**, **Fondu** ou **Direct**, puis active **Surlignage karaoké**. Les animations plein écran gèrent leur propre mise en avant.
+Les repères internes LRC et VTT peuvent placer une syllabe au milieu d’un mot. Sans repères fournis, vérifie le calage à l’écoute dans **Ajuster les repères**. Les corrections restent possibles à la main.
 
 ## Comparer les 16 styles verticaux
 Chaque vidéo montre huit styles en 32 secondes.
@@ -21,7 +27,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×
 Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 Pour ton morceau, ouvre **Sons → Remplacer la voix → IA sur cet appareil**. Importe une référence autorisée avec une seule voix chantée, puis choisis **Proposer un passage → Écouter la sélection → Garder cet extrait**. Compare l’original, le chant traité et le mix sur quelques secondes avant de valider. Le timbre dépend de la prise et de la mélodie. La séparation peut laisser des traces du chant initial.
 ## Services en ligne
-Le montage et le rendu sont locaux. La recherche de paroles transmet les informations du morceau à LRCLIB et se désactive dans **Paroles**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
+Le montage et le rendu sont locaux. La recherche de paroles transmet les informations du morceau à LRCLIB et se règle dans **Paroles → Titre, artiste et recherche en ligne**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
 
 ## Hors connexion et tests
 

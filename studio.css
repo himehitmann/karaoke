@@ -683,15 +683,46 @@ main{flex:1 1 0;min-height:0;display:flex}
 #openMotions strong{font-size:.95rem;font-weight:650}
 #openMotions .ico{margin-right:9px;color:var(--lav)}
 #motionCurrent{display:block;width:94px;aspect-ratio:2;border-radius:7px}
-#motionPicker{padding:0;width:min(890px,96vw);max-width:96vw;max-height:92dvh;border:1px solid #484257;background:#1a1922;color:#fff;border-radius:18px;overflow:hidden}
+#motionPicker{padding:0;width:min(1030px,96vw);max-width:96vw;max-height:92dvh;border:1px solid #484257;background:#1a1922;color:#fff;border-radius:18px;overflow:hidden}
 .motion-sheet{display:flex;flex-direction:column;max-height:90dvh}
 .motion-sheet header{display:flex;align-items:center;gap:8px;padding:12px 16px}
 .motion-sheet h2{flex:1;margin:0;font-size:1.09rem;letter-spacing:-.02em}
-#motionList{padding:2px 14px 14px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#motionList{padding:2px 14px 14px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .motion-option{border:1px solid #423d50;min-width:0;padding:4px 4px 8px;cursor:pointer;border-radius:11px;background:#282634;color:#efeafc;display:grid;gap:6px;text-align:center;font-size:.81rem;font-weight:550}
 .motion-option canvas{width:100%;height:auto;border-radius:7px;display:block}
 .motion-option[aria-pressed=true]{border-color:#d6b7ff;background:#4b3968}
 .motion-option:is(:hover,:focus-visible){outline:2px solid #e7d6ff;outline-offset:0}
 #fxControls summary{cursor:pointer;color:#d4beff;font-size:.85rem;font-weight:600;margin-bottom:8px}
-@media(max-width:770px){#motionList{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:859px){#motionList{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){#motionList{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:3px 8px 10px}.motion-sheet header{padding:9px}.motion-sheet h2{font-size:.96rem}}
+
+#panel-lyrics .heading-setting{justify-content:space-between;margin-bottom:8px;gap:8px}
+#panel-lyrics .heading-setting>div{flex:1;min-width:0}
+#lyricSelection{margin:0;color:#e3ddf2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyricActions{display:flex;gap:7px;flex-wrap:wrap}
+#lyricActions button{flex:1}
+#panel-lyrics #lyricsText{min-height:88px;max-height:32vh}
+#panel-lyrics .hint:empty,#lyricControls .toolrow:empty{display:none}
+#panel-lyrics .online-switch,#panel-lyrics #audioIdService{font-size:.82rem}
+#panel-lyrics #audioIdService{padding:5px 10px 12px}
+#panel-lyrics #himeTranslationDetails{margin-top:8px}
+#panel-lyrics #cueDetails>summary{font-size:.88rem}
+#panel-lyrics #fxControls{margin:6px 0}
+#inspectorScroll #fxControls>details>summary{min-height:28px}
+#speedStrip:has(#speedNormal[aria-pressed=true]) #speedHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:761px),(max-height:520px){
+ .preview:has(#previewStatus:not([hidden])) .quick-summary{position:absolute;bottom:0;left:0;min-height:0;padding:0}
+ .preview:has(#previewStatus:not([hidden])) #quickInfo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .preview:has(#previewStatus:not([hidden])) #revertStyle{position:absolute;bottom:8px;left:11px;z-index:2;background:#272432;padding:4px 8px;border-radius:6px}
+ .preview:has(#revertStyle:not([hidden])) .sequence{margin-left:132px}
+}
+.preview:has(#screen.expanded){container-type:normal;z-index:25}
+@media(min-width:761px) and (max-width:900px){
+ .preview .transport #endtime{display:none}
+}
+@media(min-width:1040px) and (max-height:520px){
+ .workspace{grid-template-areas:"library preview inspector";grid-template-columns:235px minmax(0,1fr) clamp(315px,29vw,420px)}
+}
+@media(max-height:520px) and (max-width:1039px){
+ .workspace .library{grid-area:inspector}
+}
