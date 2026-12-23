@@ -6,7 +6,7 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="./studio.css?v=29226f94d6d1">
+<link rel="stylesheet" href="./studio.css?v=d488f19e7695">
 </head>
 <body>
 <header class="topbar"><div class="topinner">
@@ -92,7 +92,22 @@
 <div class="format-wrap"><i data-i="frame"></i><select id="format" aria-label="Format de la vidéo"><option value="wide">YouTube · 16:9</option><option value="tall">TikTok / Shorts · 9:16</option><option value="square">Carré · 1:1</option><option value="portrait">Portrait · 4:5</option><option value="custom">Personnalisé</option></select></div></div>
 <div id="customBox" class="custom-box" hidden><label>Largeur <input id="customW" type="number" min="64" max="4096" step="2" value="1920"></label><span>×</span><label>Hauteur <input id="customH" type="number" min="64" max="4096" step="2" value="1080"></label><span>px</span><button class="btn small" id="applySize">Appliquer</button></div>
 <div class="screen" id="screen"><canvas id="previewCanvas" width="1280" height="720" aria-label="Aperçu du montage vidéo"></canvas></div>
-<div class="scrubber"><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div><div class="transport"><div class="transport-buttons"><button id="prev" class="iconbtn" aria-label="Morceau précédent" title="Morceau précédent"><i data-i="prev"></i></button><button id="play" class="playbtn" aria-label="Lire la playlist" title="Lire la playlist"><i data-i="play"></i></button><button id="next" class="iconbtn" aria-label="Morceau suivant" title="Morceau suivant"><i data-i="next"></i></button></div><span class="time" id="playtime">0:00</span><span id="endtime" class="time muted">0:00</span><button class="iconbtn" id="mute" aria-label="Couper le son de l’aperçu" title="Couper le son de l’aperçu"><i data-i="volume"></i></button><button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button></div>
+<div class="scrubber"><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div>
+<div class="transport" role="group" aria-label="Lecture de l’aperçu">
+  <div class="transport-buttons">
+    <button id="prev" class="iconbtn" aria-label="Morceau précédent" title="Morceau précédent"><i data-i="prev"></i></button>
+    <button id="play" class="playbtn" aria-label="Lire la playlist" title="Lire la playlist"><i data-i="play"></i></button>
+    <button id="next" class="iconbtn" aria-label="Morceau suivant" title="Morceau suivant"><i data-i="next"></i></button>
+  </div>
+  <div class="transport-time"><span class="time" id="playtime">0:00</span><span id="endtime" class="time muted">0:00</span></div>
+  <div class="preview-volume">
+    <button type="button" class="iconbtn" id="mute" aria-label="Couper le son de l’aperçu" title="Couper le son de l’aperçu"><i data-i="volume"></i></button>
+    <input id="previewVolume" type="range" min="0" max="100" step="1" value="100" aria-label="Volume de l’aperçu" aria-description="Sans effet sur la vidéo exportée">
+    <output id="previewVolumeValue" for="previewVolume" aria-hidden="true">100 %</output>
+  </div>
+  <button type="button" class="iconbtn" id="previewLoop" aria-label="Lire tout l’aperçu en boucle" aria-description="La boucle de phrase est prioritaire. L’export conserve sa durée." title="Lire tout l’aperçu en boucle" aria-pressed="false"><i data-i="repeat"></i><span>Boucle</span></button>
+  <button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button>
+</div>
   <div id="speedStrip" title="La hauteur du son suit la vitesse de lecture et d’export." role="group" aria-label="Vitesse de la playlist et de la vidéo exportée">
   <div class="speedKeys">
     <button id="speedSlow" type="button" aria-pressed="false" title="Ralentir à 0,85 × et baisser la voix">Ralenti</button>
@@ -116,7 +131,20 @@
 <button data-panel="thumbnail" aria-pressed="false" aria-controls="panel-thumbnail"><i data-i="image"></i>Miniature</button>
 </div>
 <div id="inspectorScroll" role="region" aria-label="Options du montage" tabindex="0">
-<div id="panel-looks" class="edit-body"><section id="looks"><div class="styleTitle"><h2>Styles verticaux</h2><span id="lookName"></span></div>
+<div id="panel-looks" class="edit-body">
+<details class="fold" id="styleDetails">
+  <summary><span class="fold-title">Mes styles</span></summary>
+  <div class="fold-body">
+    <div id="styleModels" class="preset-row" hidden>
+      <select id="stylePreset" aria-label="Styles enregistrés"></select>
+      <button type="button" class="btn small" id="applyStylePreset">Appliquer</button>
+      <button type="button" class="iconbtn" id="deleteStylePreset" aria-label="Supprimer le style enregistré" title="Supprimer le style"><i data-i="trash"></i></button>
+    </div>
+    <button type="button" id="saveStylePreset" class="btn small stretch"><i data-i="save"></i>Enregistrer le style actuel</button>
+    <p class="hint" id="stylePresetHint" role="status">Conserve ici l’apparence, les effets et la cadence du morceau sélectionné. Un style s’applique à toute la playlist.</p>
+  </div>
+</details>
+<section id="looks"><div class="styleTitle"><h2>Styles verticaux</h2><span id="lookName"></span></div>
   <div class="look-browser">
     <label for="lookFilter">Filtrer par cadence</label>
     <select id="lookFilter" aria-controls="lookGrid">
@@ -137,6 +165,8 @@
       <option value="aperture">Ouverture circulaire</option><option value="scope">Volets cinéma</option>
       <option value="booth">Photomaton et arrêt sur image</option><option value="tape">Bande analogique</option>
       <option value="vertical">Filé vertical</option>
+      <option value="whip">Panoramique fouetté</option><option value="crash">Zoom éclair</option>
+      <option value="shutter">Rideau diagonal</option><option value="adaptive">Selon le montage</option>
     </select></label>
     <label class="field">Couleur du fond<select id="grade">
       <option value="raw">Originale</option><option value="ash">Argent</option><option value="ember">Braise</option><option value="iris">Iris</option>
@@ -154,16 +184,28 @@
   <div class="cut-title"><h2 id="cutHeading">Montage du morceau</h2></div>
   <div class="cut-grid">
     <div>
-      <button id="clipDrop" class="cut-drop"><i data-i="layers"></i><strong>Dépose tes vidéos ou clique ici</strong><small>MP4, WebM, MOV · son des clips coupé</small></button>
+      <button id="clipDrop" class="cut-drop"><i data-i="layers"></i><strong>Dépose tes vidéos ou clique ici</strong><small id="clipDropHint">MP4, WebM, MOV · son des clips coupé</small></button>
       <input id="clipFiles" type="file" accept="video/*,.webm,.mov,.mp4" multiple hidden>
-      <ol id="clipRows" aria-label="Ordre des clips"></ol>
+      <section id="autoEditor" aria-labelledby="autoTitle">
+        <div class="auto-head"><h3 id="autoTitle">Montage automatique</h3><span id="autoCount"></span></div>
+        <div id="autoStyles" role="group" aria-label="Choisir le rythme du montage">
+          <button type="button" data-edit="amv" aria-pressed="true"><strong>Anime</strong><small>Impacts</small></button>
+          <button type="button" data-edit="cinema" aria-pressed="false"><strong>Cinéma</strong><small>Plans longs</small></button>
+          <button type="button" data-edit="velocity" aria-pressed="false"><strong>Velocity</strong><small>Ralentis</small></button>
+          <button type="button" data-edit="lyrics" aria-pressed="false"><strong>Paroles</strong><small>Sur le chant</small></button>
+        </div>
+        <p id="autoNote" class="hint"></p>
+        <label class="switch-label"><input id="autoLook" type="checkbox" checked><span class="switch"></span>Style vertical 9:16 pour la playlist</label>
+        <button id="autoBuild" class="btn accent" type="button" aria-describedby="autoNote"><i data-i="wave"></i><span>Créer le montage</span></button>
+      </section>
       <div class="cut-actions"><button class="textbtn" id="undoCuts" hidden>Annuler la dernière modification</button><button class="textbtn" id="cancelClips" hidden>Annuler l’import des clips</button></div>
       <p class="hint" id="clipStatus" role="status"></p>
+      <ol id="clipRows" aria-label="Ordre des clips"></ol>
       <label class="switch-label"><input type="checkbox" id="useClips"><span class="switch"></span>Utiliser ces clips comme fond</label>
     </div>
     <div>
       <div class="two-fields">
-        <label class="field">Changer de plan<select id="clipMode"><option value="2">Énergique · 2 temps</option><option value="4" selected>Équilibré · 4 temps</option><option value="8">Sobre · 8 temps</option><option value="strong">Sur les impacts forts</option><option value="flow">Énergie adaptative</option><option value="rise">Montée et impact</option><option value="line">Phrases sur le rythme</option></select></label>
+        <label class="field">Changer de plan<select id="clipMode"><option value="2">Énergique · 2 temps</option><option value="4" selected>Équilibré · 4 temps</option><option value="8">Sobre · 8 temps</option><option value="strong">Sur les impacts forts</option><option value="flow">Énergie adaptative</option><option value="rise">Montée et impact</option><option value="line">Phrases sur le rythme</option><optgroup label="Automatique"><option value="amv">Anime</option><option value="cinema">Cinéma</option><option value="velocity">Velocity</option><option value="lyrics">Paroles</option></optgroup></select></label>
         <label class="field">Zoom du fond<select id="pulseMode"><option value="off">Désactivé</option><option value="all">Chaque pulsation</option><option value="strong">Impacts forts</option><option value="major">Accents majeurs</option></select></label>
       </div>
       <label class="field">Intensité du zoom<span class="inline-range"><input id="pulseAmount" type="range" min="0" max="12" step=".5"><output for="pulseAmount" id="pulseValue"></output></span></label>
@@ -218,7 +260,9 @@
 <button type="button" class="textbtn" id="wordSave" title="Enregistrer les paroles synchronisées au rythme du morceau original">Exporter le LRC</button></div>
 <p class="hint">Les temps suivent le morceau original, même en lecture accélérée.</p>
 </div></details>
-<details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details>
+<details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p>
+<button type="button" class="btn small" id="cueReview" aria-pressed="false" aria-controls="cueList" title="Isoler les lignes sans durée, les chevauchements et les passages rapides au tempo d’origine" hidden>Vérifier les lignes</button>
+<div id="cueList" class="cue-list"></div></details>
 <details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
 <div class="fold-body">
 <label class="field">Seconde ligne du morceau<textarea id="himeTranslationText" rows="4" dir="auto" aria-describedby="himeTranslationHelp himeTranslationStatus" placeholder="Colle ta traduction ou la prononciation, ligne par ligne."></textarea></label>
@@ -258,12 +302,36 @@
 <details class="fold"><summary><span class="fold-title">Secousse et basses<small>Faire vibrer le fond sur la musique</small></span></summary><div class="fold-body"><label class="switch-label" ><input id="shakeOn" type="checkbox"><span class="switch"></span>Animer l’arrière-plan</label><div id="shakeControls"><div class="toolrow"><button class="btn small" type="button" data-shake="gentle">Doux</button><button class="btn small" type="button" data-shake="hard">Énergique</button><label class="switch-label" ><input id="shakeBass" type="checkbox"><span class="switch"></span>Suivre les basses</label></div><div class="two-fields"><label class="field" >Amplitude<span class="inline-range"><input id="shakeAmount" type="range" min="0" max="100" step="1"><output id="shakeAmountValue" for="shakeAmount"></output></span></label><label class="field" >Vitesse<span class="inline-range"><input id="shakeSpeed" type="range" min="0.3" max="12" step="0.1"><output id="shakeSpeedValue" for="shakeSpeed"></output></span></label><label class="field" >Direction · 0° horizontal, 90° vertical<span class="inline-range"><input id="shakeAngle" type="range" min="-180" max="180" step="1"><output id="shakeAngleValue" for="shakeAngle"></output></span></label></div></div></div></details>
 <details class="fold" id="pointDetails" ><summary><span class="fold-title">Animer des points de l’image<small>Faire bouger une zone de l’image en boucle</small></span></summary><div class="fold-body"><p class="hint" id="pinStatus" role="status"></p><canvas id="pinCanvas" width="800" height="420" tabindex="0" aria-label="Image à animer. Clique pour placer le départ puis l’arrivée. Au clavier, Entrée place le point au centre, puis règle ses coordonnées."></canvas><div class="toolrow"><button type="button" class="btn small" id="pinAdd">Ajouter un point</button><button type="button" class="btn small" id="pinCancel">Annuler le point</button><button type="button" class="btn small" id="pinPlay">Voir la boucle</button></div><div class="two-fields"><label class="field" >Point sélectionné<select id="pinChoice"></select></label><div class="toolrow"><button type="button" class="btn small" id="pinDelete">Retirer ce point</button></div></div><div id="pinValues"><div class="two-fields"><label class="field" >Rayon de la zone<span class="inline-range"><input id="pinRadius" type="range" min="1" max="32" step="0.5"><output id="pinRadiusValue" for="pinRadius"></output></span></label><label class="field" >Intensité<span class="inline-range"><input id="pinStrength" type="range" min="0" max="150" step="1"><output id="pinStrengthValue" for="pinStrength"></output></span></label><label class="field" >Durée de l’aller-retour<span class="inline-range"><input id="pinDuration" type="range" min="0.3" max="12" step="0.1"><output id="pinDurationValue" for="pinDuration"></output></span></label><label class="field" >Pause entre deux mouvements<span class="inline-range"><input id="pinRest" type="range" min="0" max="20" step="0.1"><output id="pinRestValue" for="pinRest"></output></span></label></div><details class="fold" ><summary>Coordonnées précises</summary><div class="fold-body"><div class="two-fields"><label class="field" >Départ horizontal<span class="inline-range"><input id="pinX" type="range" min="0" max="100" step="0.1"><output id="pinXValue" for="pinX"></output></span></label><label class="field" >Départ vertical<span class="inline-range"><input id="pinY" type="range" min="0" max="100" step="0.1"><output id="pinYValue" for="pinY"></output></span></label><label class="field" >Arrivée horizontale<span class="inline-range"><input id="pinToX" type="range" min="0" max="100" step="0.1"><output id="pinToXValue" for="pinToX"></output></span></label><label class="field" >Arrivée verticale<span class="inline-range"><input id="pinToY" type="range" min="0" max="100" step="0.1"><output id="pinToYValue" for="pinToY"></output></span></label></div></div></details></div></div></details>
 <details class="fold"><summary><span class="fold-title">Transitions<small>Passage d’un morceau à l’autre</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field">Entre les morceaux<select id="transition"><option value="sleeve">Vinyle dans la pochette</option><option value="fade">Fondu audio et vidéo</option><option value="cut">Coupe directe</option></select></label><label class="field">Durée de la transition <span class="inline-range"><input id="fade" type="range" min="0.25" max="8" step="0.25"><output id="fadeValue"></output></span></label></div></div></details>
-<details class="fold"><summary><span class="fold-title">Signature</span></summary>
-<div id="panel-signature" class="fold-body"><div class="setting heading-setting"><div><h2>Ta signature</h2><p class="hint">Ta signature apparaît dans l’aperçu et la vidéo.</p></div><label class="switch-label"><input id="signOn" type="checkbox"><span class="switch"></span>Afficher la signature</label></div>
-<div class="signature-assets"><label class="field">Type de signature<select id="signKind"><option value="text">Texte</option><option value="image">Image</option><option value="both">Texte et image</option></select></label><div class="toolrow"><button id="pickSignImage" class="btn small"><i data-i="imagePlus"></i>Importer une signature</button><button id="removeSignImage" class="textbtn" hidden>Retirer l’image</button></div></div>
+<details class="fold" id="signDetails"><summary><span class="fold-title">Signature</span></summary>
+<div id="panel-signature" class="fold-body">
+<label class="switch-label"><input id="signOn" type="checkbox"><span class="switch"></span>Afficher la signature</label>
+<div id="signModels" hidden>
+<label for="signPreset" class="sub-label">Mes signatures</label>
+<div class="preset-row">
+<select id="signPreset"></select>
+<button type="button" class="btn small" id="applySignPreset">Appliquer</button>
+<button type="button" class="iconbtn" id="deleteSignPreset" aria-label="Supprimer le modèle de signature" title="Supprimer le modèle"><i data-i="trash"></i></button>
+</div>
+</div>
+<div class="signature-assets"><label class="field">Contenu<select id="signKind"><option value="text">Texte</option><option value="image">Image</option><option value="both">Texte et image</option></select></label>
+<div class="toolrow"><button id="pickSignImage" class="btn small"><i data-i="imagePlus"></i>Importer une image</button><button id="removeSignImage" class="textbtn" hidden>Retirer l’image</button></div></div>
 <p id="signImageName" class="hint" role="status"></p><input id="signImageFile" type="file" accept="image/*" hidden>
-<div class="two-fields"><label class="field">Texte de la signature<input id="signText" maxlength="120" placeholder="@tonnom"></label><label class="field">Position<select id="signPos"><option value="br">En bas à droite</option><option value="bl">En bas à gauche</option><option value="tr">En haut à droite</option><option value="tl">En haut à gauche</option><option value="free">Position libre</option><option value="center">Au centre, en arrière-plan</option><option value="disc">Sur le disque (tourne avec lui)</option></select></label><label class="field">Rendu<select id="signStyle"><option value="plain">Classique · texte blanc</option><option value="glass">Verre 3D transparent · effet loupe</option></select></label></div><div class="two-fields" id="signFree" hidden><label class="field">Position horizontale<input id="signX" type="range" min="0" max="100"></label><label class="field">Position verticale<input id="signY" type="range" min="0" max="100"></label></div><label class="field">Opacité <span class="inline-range"><input id="signAlpha" type="range" min="10" max="100" step="5"><output id="alphaValue"></output></span></label>
-<label class="field">Taille de la signature<span class="inline-range"><input id="signSize" type="range" min="50" max="200" step="5"><output id="signSizeValue" for="signSize"></output></span></label></div>
+<div class="two-fields" id="signTypeFields">
+<label class="field">Texte de la signature<input id="signText" maxlength="120" placeholder="@tonnom"></label>
+<label class="field">Police<select id="signFont"><option value="italic">Serif italique</option><option value="serif">Instrument Serif</option><option value="sans">DM Sans</option><option value="bold">DM Sans gras</option><option value="mono">IBM Plex Mono</option></select></label>
+</div>
+<div class="two-fields">
+<label class="field">Rendu<select id="signStyle"><option value="plain">Classique</option><option value="glow">Halo lumineux</option><option value="glass">Verre 3D</option></select></label>
+<label class="field">Animation<select id="signMotion"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></select></label>
+</div>
+<label id="signColorField" class="field"><span id="signColorLabel">Couleur du texte</span><input id="signColor" type="color"></label>
+<label class="field">Position<select id="signPos"><option value="br">En bas à droite</option><option value="bl">En bas à gauche</option><option value="tr">En haut à droite</option><option value="tl">En haut à gauche</option><option value="free">Position libre</option><option value="center">Au centre</option><option value="disc">Sur le disque (tourne avec lui)</option></select></label>
+<div class="two-fields" id="signFree" hidden><label class="field">Position horizontale<input id="signX" type="range" min="0" max="100"></label><label class="field">Position verticale<input id="signY" type="range" min="0" max="100"></label></div>
+<label class="field">Opacité <span class="inline-range"><input id="signAlpha" type="range" min="10" max="100" step="5"><output id="alphaValue" for="signAlpha"></output></span></label>
+<label class="field">Taille de la signature<span class="inline-range"><input id="signSize" type="range" min="50" max="200" step="5"><output id="signSizeValue" for="signSize"></output></span></label>
+<button type="button" id="saveSignPreset" class="btn small stretch"><i data-i="save"></i>Enregistrer comme modèle</button>
+<p id="signPresetHint" class="hint" role="status">Tes modèles restent disponibles pour les autres projets dans ce navigateur.</p>
+</div>
 </details>
 </div>
 <div id="panel-thumbnail" class="edit-body" hidden><div class="heading-setting"><h2>Miniature de la playlist</h2></div><canvas id="thumbPreview" width="960" height="540" aria-label="Miniature de la playlist, fais glisser pour placer le texte"></canvas><div class="two-fields"><label class="field" >Image de fond<select id="thumbSource"><option value="background">Fond du morceau sélectionné</option><option value="cover">Pochette du morceau sélectionné</option><option value="frame">Image de la vidéo</option><option value="file">Importer une autre image</option></select></label><label class="field" >Composition du texte<select id="thumbStyle"><option value="editorial">Éditoriale</option><option value="simple">Texte seul</option><option value="band">Bandeau</option></select></label></div><div id="thumbnailFileField"><div class="toolrow"><button type="button" class="btn small" id="pickThumb">Choisir une image</button><span id="thumbFileName" class="hint"></span></div><input type="file" id="thumbnailFile" accept="image/*" hidden></div><div id="thumbnailFrameField"><div class="toolrow"><button type="button" class="btn small" id="captureThumbTime">Prendre l’instant de l’aperçu</button><span id="thumbTimeLabel" class="time"></span></div></div><div class="two-fields"><label class="field" >Titre<input id="thumbTitle" type="text" maxlength="120" placeholder="Nom de la playlist"></label><label class="field" >Sous-titre<input id="thumbSub" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="two-fields"><label class="field" >Alignement<select id="thumbAlign"><option value="left">Gauche</option><option value="center">Centré</option><option value="right">Droite</option></select></label><label class="field" >Couleur du texte<input type="color" id="thumbInk"></label></div><details class="fold" ><summary>Position et taille du texte</summary><div class="fold-body"><div class="two-fields"><label class="field" >Position horizontale<span class="inline-range"><input id="thumbX" type="range" min="0" max="100" step="1"><output id="thumbXValue" for="thumbX"></output></span></label><label class="field" >Position verticale<span class="inline-range"><input id="thumbY" type="range" min="0" max="100" step="1"><output id="thumbYValue" for="thumbY"></output></span></label><label class="field" >Taille du texte<span class="inline-range"><input id="thumbSize" type="range" min="45" max="155" step="1"><output id="thumbSizeValue" for="thumbSize"></output></span></label></div></div></details><div class="two-fields"><label class="field" >Définition du PNG<select id="thumbResolution"><option value="1280">1280 × 720</option><option value="1920">1920 × 1080</option><option value="3840">3840 × 2160 · 4K</option></select></label><div class="toolrow"><button type="button" class="btn accent" id="downloadThumb"><i data-i="download"></i>Enregistrer le PNG</button></div></div></div>
@@ -405,5 +473,5 @@
 
 
 
-<script src="./studio.js?v=32163b78baa7"></script>
+<script src="./studio.js?v=a6a3b982ae16"></script>
 </body></html>

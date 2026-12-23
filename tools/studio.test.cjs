@@ -513,6 +513,7 @@ function studio(file) {
   }
   selected.push('({drawMotionSample,motionNames,looks:himeLooks,presets:himePresets,defaults, project, files, imageCache, dimensions, trackRecord, makeTimeline, atTime, drawScene, renderFrame, studioLayouts, lyricFxModes, measureRhythm, rhythmFiles, motionMedia, motionFrame, currentDisc:()=>discSpot, plan:typeof himePlan==="function"?himePlan:null, quick:typeof himeQuickChanges==="object"?himeQuickChanges:null, beat:typeof himeBeatMap==="function"?himeBeatMap:null, preview:t=>{lineup=makeTimeline();drawPreview(t)}})');
   const api=vm.runInContext('"use strict";\n'+selected.join('\n;\n'),ctx,{filename:file+' (rendu)',timeout:10000});
+  if(process.env.HIME_AUTO==='1')Object.assign(api,vm.runInContext('({himeAutoProfiles,himeAutoLook,himeFrameStats,himeSceneRanges})',ctx));
   api.dom=dom;
   const tracks=['Les lumières du port','Le large'].map((title,i)=>{
     const tr=api.trackRecord({name:title+'.wav'},3);
@@ -820,7 +821,10 @@ for(const file of scripts){
     t.diagnostic('Plans '+JSON.stringify(cuts));
   });
   // Optional eight-style export. Render only original media from the bundled example.
-  if(process.env.HIME_STYLES==='1')for(const page of [0,1])test(scenario+' · huit styles en 32 secondes · série '+(page+1),async t=>{
+  const pages=process.env.HIME_STYLES==='1'?[0,1]:[];
+  if(process.env.HIME_AUTO==='1')pages.push(2);
+  for(const page of pages)test(scenario+(page===2?' · quatre montages automatiques en 32 secondes':' · huit styles en 32 secondes · série '+(page+1)),async t=>{
+    const auto=page===2,step=auto?8:4;
     const pack=fs.readFileSync(path.join(path.dirname(file),'exemples','Les-heures-bleues.hime'));
     assert.equal(pack.subarray(0,8).toString(),'HIMEPK02');
     let pos=12+pack.readUInt32LE(8);
@@ -851,6 +855,20 @@ for(const file of scripts){
       }
     }
     assert.equal(videos.size,4);assert.equal(layers.length,3);
+    if(auto)for(const tr of project.tracks){
+      delete tr.cutBpm;
+      for(const clip of tr.clips){
+        const small=createCanvas(32,18).getContext('2d');
+        let prev;
+        const samples=videos.get(clip.name).filter((_,i)=>i%3===0).map(({t,bitmap})=>{
+          small.drawImage(bitmap,0,0,32,18);
+          const data=small.getImageData(0,0,32,18).data;
+          const sample={t,...api.himeFrameStats(data,prev)};prev=data;return sample
+        });
+        clip.scenes=api.himeSceneRanges(samples,clip.duration);
+        assert.ok(clip.scenes.length>0)
+      }
+    }
     const mix=Buffer.alloc(32*sr*2);
     for(let i=0;i<32*sr;i++){
       let sample=0;
@@ -860,18 +878,27 @@ for(const file of scripts){
       }
       mix.writeInt16LE(Math.round(32767*Math.max(-1,Math.min(1,sample))),i*2)
     }
-    const cv=createCanvas(width,height),c=cv.getContext('2d'),filename=path.join(dir,page?'Styles-Hime-2.mp4':'Styles-Hime.mp4');
+    const cv=createCanvas(width,height),c=cv.getContext('2d'),filename=path.join(dir,auto?'Montage-Hime.mp4':page?'Styles-Hime-2.mp4':'Styles-Hime.mp4');
     const renderer=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',width+'x'+height,'-r',String(fps),'-i','pipe:0','-f','s16le','-ar',String(sr),'-ac','1','-i','pipe:3','-c:v','libx264','-threads','3','-preset','fast','-crf','21','-pix_fmt','yuv420p','-movflags','+faststart','-c:a','aac','-b:a','112k',filename],{stdio:['pipe','ignore','pipe','pipe']});
     const done=once(renderer,'close');let err='';renderer.stderr.on('data',d=>err+=d);
     renderer.stdio[3].end(mix);
-    const sheet=gallery(8,4,198,352,save(page?'showcase2':'showcase'));
+    const sheet=gallery(auto?4:8,4,198,352,save(auto?'auto':page?'showcase2':'showcase'));
     try{
-      for(const [i,id] of Object.keys(api.looks).slice(page*8,(page+1)*8).entries()){
-        const {title,note,pace}=api.looks[id],settings={...project.settings,...api.presets[id],resolution:height,fps};
-        const list=project.tracks.map((tr,j)=>({...tr,clipMode:pace,translation:{source:tr.cues.map(c=>c.text),lines:en[j]}}));
-        for(let k=0;k<4*fps;k++){
-          const j=i*4*fps+k;
+      const modes=auto?Object.keys(api.himeAutoProfiles):Object.keys(api.looks).slice(page*8,(page+1)*8);
+      for(const [i,id] of modes.entries()){
+        const {title,note,pace}=auto?api.himeAutoProfiles[id]:api.looks[id];
+        const settings={...project.settings,...(auto?api.himeAutoLook(id):api.presets[id]),resolution:height,fps};
+        if(auto)Object.assign(settings,{signOn:true,signText:'Hime  /  '+title,signFont:['bold','italic','mono','sans'][i],
+          signMotion:['beat','still','breathe','float'][i],signPos:'tl',signAlpha:95,signSize:125});
+        const list=project.tracks.map((tr,j)=>auto?{...tr,clipMode:id}:{...tr,clipMode:pace,translation:{source:tr.cues.map(c=>c.text),lines:en[j]}});
+        for(let k=0;k<step*fps;k++){
+          const j=i*step*fps+k;
           frame(settings,j/fps,list,cv);
+          if(auto){
+            if(k===35)sheet.add(i,title,cv);
+            if(!renderer.stdin.write(Buffer.from(pixels(cv))))await once(renderer.stdin,'drain');
+            continue
+          }
           // Comparison labels belong to this sample, not the editor's video export.
           c.save();c.textAlign='center';c.textBaseline='middle';c.shadowColor='#080514c9';c.shadowBlur=6;
           c.fillStyle='#fffded';c.font='600 17px sans-serif';c.fillText('H I M E     /     0'+(i+1)+'   —   08',width*.5,78);

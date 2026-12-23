@@ -55,6 +55,7 @@ const paths = {
   next: 'M19 5v14 M6 5l10 7-10 7z',
   volume: 'M3 10h4l5-4v12l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14',
   mute: 'M3 10h4l5-4v12l-5-4H3z M16 9l6 6m0-6-6 6',
+  repeat: 'M17 2l4 4-4 4 M21 6H7a4 4 0 0 0-4 4v2 M7 22l-4-4 4-4 M3 18h14a4 4 0 0 0 4-4v-2',
   expand: 'M9 3H3v6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
   lyrics: 'M4 5h16 M4 10h12 M4 15h15 M4 20h8',
   sliders: 'M3 7h7m5 0h6M3 17h12m4 0h2 M10 4v6m5 4v6',
@@ -142,6 +143,7 @@ const defaults = {
   signImageId: null,
   signSize: 100,
   signPos: "br", signStyle: "plain",
+  signFont: "italic", signColor: "#ffffff", signMotion: "still",
   signX: 85,
   signY: 90,
   signAlpha: 75,
@@ -162,7 +164,7 @@ function blankProject() {
 }
 let project = blankProject(), files = new Map(), urls = new Map(), imageCache = new Map(), lineup = {parts: [], duration: 0};
 let wordView=null,wordLoop=null;
-let playing = false, position = 0, muted = false, loading = false, importing = false, exporting = false;
+let playing = false, position = 0, loading = false, importing = false, exporting = false;
 
 function selected() {
   return project.tracks.find(t => t.id === project.selected)
@@ -285,6 +287,8 @@ function parseLyrics(raw, duration = Infinity) {
         const tokens=clean(pieces[j]).match(karaokeWord)||[];
         if(tokens.length)cue.groups.push({start,tokens});
         else if(j===pieces.length-1 && start>t)cue.e=Math.min(cue.e??duration,start)
+        // An empty timed span between two words is a rest, not a held vowel.
+        else if(j && cue.groups.length && start>cue.groups.at(-1).start)cue.groups.at(-1).stop??=start
       }
     }
     cues.push(cue)
@@ -319,8 +323,8 @@ function parseLyrics(raw, duration = Infinity) {
       if(!Number.isFinite(end) || groups.some(({start},k)=>!Number.isFinite(start)||start>=end||(k && start<=groups[k-1].start))){
         cue.estimated=true;return null
       }
-      const fragments=groups.flatMap(({start,tokens},k)=>{
-        const span=((groups[k+1]?.start??end)-start)/tokens.length;
+      const fragments=groups.flatMap(({start,stop,tokens},k)=>{
+        const span=(Math.min(stop??end,groups[k+1]?.start??end)-start)/tokens.length;
         return tokens.map((text,j)=>({text,t:start+j*span,e:start+(j+1)*span,estimated:tokens.length>1}))
       });
       const tokens=cue.text.match(karaokeWord)||[];
@@ -684,13 +688,8 @@ function normalize(p) {
   s.customW = clamp(Math.round(finite(s.customW, 1920) / 2) * 2, 64, 4096);
   s.customH = clamp(Math.round(finite(s.customH, 1080) / 2) * 2, 64, 4096);
   s.textSize = clamp(finite(s.textSize, 100), 65, 150);
-  s.signAlpha = clamp(finite(s.signAlpha, 75), 10, 100);
-  s.signText = String(s.signText || "").slice(0, 120);
-  if (!["text","image","both"].includes(s.signKind)) s.signKind = "text";
-  if (!["tl","tr","bl","br","free","center","disc"].includes(s.signPos)) s.signPos = "br";
-  if (!["plain","glass"].includes(s.signStyle)) s.signStyle = "plain";
-  s.signSize = clamp(finite(s.signSize,100),50,200);
-  for (const key of ["signX","signY","glowPower"]) s[key] = clamp(finite(s[key],defaults[key]),0,100);
+  cleanSignature(s);
+  s.glowPower = clamp(finite(s.glowPower,defaults.glowPower),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
   himeStyleDefaults(s);
   if (!["scroll","fade","still","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
@@ -730,6 +729,19 @@ function normalize(p) {
     images: Array.isArray(p.images) ? p.images.filter(i => i && typeof i.id === "string" && ["cover", "back"].includes(i.kind)) : [],
     selected: tracks.some(t => t.id === p.selected) ? p.selected : tracks[0]?.id || null
   }
+}
+function cleanSignature(s) {
+  s.signAlpha = clamp(finite(s.signAlpha, 75), 10, 100);
+  s.signText = String(s.signText || "").slice(0, 120);
+  if (!["text","image","both"].includes(s.signKind)) s.signKind = "text";
+  if (!["tl","tr","bl","br","free","center","disc"].includes(s.signPos)) s.signPos = "br";
+  if (!["plain","glass","glow"].includes(s.signStyle)) s.signStyle = "plain";
+  if (!["italic","serif","sans","bold","mono"].includes(s.signFont)) s.signFont = "italic";
+  if (!["still","float","breathe","beat"].includes(s.signMotion)) s.signMotion = "still";
+  if (typeof s.signColor !== "string" || !/^#[0-9a-f]{6}$/i.test(s.signColor)) s.signColor = "#ffffff";
+  s.signSize = clamp(finite(s.signSize,100),50,200);
+  s.signX = clamp(finite(s.signX,85),0,100);
+  s.signY = clamp(finite(s.signY,90),0,100)
 }
 const magic = "HIMEPK02";
 
@@ -1090,6 +1102,7 @@ function spectrumAt(track,t) {
   return bins;
 }
 function usesRhythm(s) {
+  if (s.signOn && s.signMotion === "beat") return true;
   return ["all","strong","major"].includes(s.pulseMode) || lyricFxOn(s) || (s.barsOn && s.barsBeat > 0) || (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
 }
 async function prepareRhythm(seq,s,signal) {
@@ -1672,7 +1685,7 @@ var drawMusicTemplate = (() => {
       i = low - 1;
     }
     if (typeof lyricWindow === "function") {
-      const win = lyricWindow(track, t), text = clean(win?.current?.text);
+      const win = lyricWindow(track, t, s), text = clean(win?.current?.text);
       if (!text || t >= win.until || win.view < win.current.t) return null;
       const still = s.lyricMotion === "still";
       return {text, index: win.i, start: win.current.t, end: win.end,
@@ -1973,7 +1986,7 @@ var drawMusicTemplate = (() => {
     }
     if (style === "crystal") {
       crystalDisc(c, d, cx, cy, r);
-      if (typeof discSignature === "function") discSignature(c, d.s);
+      if (typeof discSignature === "function") discSignature(c, d.s, d.t, d.track);
       return;
     }
     const m = typeof c.getTransform === "function" ? c.getTransform() : null, px = m ? Math.hypot(m.a, m.b) || 1 : 1;
@@ -1997,7 +2010,7 @@ var drawMusicTemplate = (() => {
     if (style !== "picture") discLabel(c, d, cx, cy, r, label, tone);
     labelShine(c, cx, cy, label);
     spindle(c, cx, cy, r);
-    if (typeof discSignature === "function") discSignature(c, d.s);
+    if (typeof discSignature === "function") discSignature(c, d.s, d.t, d.track);
   }
 
   // Lit rim: a thin bright edge on the light side, a dark one opposite. Static, like the light source.
@@ -2928,12 +2941,12 @@ const emptyTrack = {title: "Moonlight", artist: "", duration: 1, cues: [], cover
 // A line finishes entering exactly when its first word is sung, and stays a moment after
 // its last word so the eye can follow. Word highlights use the true singing time.
 const lyricLead = .25, lyricTail = .35;
-function lyricWindow(track, t) {
+function lyricWindow(track, t, settings) {
   const cues = track?.cues;
   if (!Array.isArray(cues) || !cues.length) return null;
-  const view = t + lyricLead;
-  let i = cueIndex(cues, view);
+  const direct=settings?.lyricMotion==="still",view=direct?t:t+lyricLead;
   const live=cueIndex(cues,t);
+  let i = direct ? live : cueIndex(cues, view);
   // An explicit empty timed line starts and ends a hard silence. Never let a
   // look-ahead jump over that rest or skip the syllable just before it.
   if(i>live){
@@ -2942,24 +2955,29 @@ function lyricWindow(track, t) {
   }
   // A following line may lead in over a rest, never over the last sung
   // syllable of this one. This also works for rapid lines shorter than 250 ms.
-  if(cues[i]?.t>t && track.wordCues){
-    const last=track.wordCues[live]?.at(-1);
-    if(last?.e>t && (cues[live]?.e??Infinity)>t)i=live
-  }
+  // With line-only timing the wipe uses the whole interval. Even without
+  // the wipe, a short phrase must have time to appear before the next one.
+  const sungEnd=index=>{
+    const cue=cues[index];
+    if(!cue?.text)return -Infinity;
+    const end=Math.min(cue.e??Infinity,cues[index+1]?.t??Infinity,track.duration??Infinity);
+    if(end-cue.t<=lyricLead)return end;
+    return Math.min(end,track.wordCues?.[index]?.at(-1)?.e??(settings?.karaokeOn?end:-Infinity))
+  };
+  if(i>live && sungEnd(live)>t)i=live;
   const current = cues[i];
   if (!current) return null;
   const before = cues[i-1], after = cues[i+1], duration = finite(track.duration, Infinity);
   const end = Math.min(current.e ?? duration, after?.t ?? duration);
-  const until = Math.min(duration, Math.max(end, Math.min(end + lyricTail, (after?.t ?? Infinity) - lyricLead)));
+  const until = direct ? Math.min(duration,end) : Math.min(duration, Math.max(end, Math.min(end + lyricTail, (after?.t ?? Infinity) - lyricLead)));
   const seconds = Math.max(.001, until - current.t + lyricLead);
-  const lastEnd=track.wordCues?.[i-1]?.at(-1)?.e;
-  const lead=before && !before.text?0:Math.min(lyricLead,Math.max(0,current.t-(lastEnd??-Infinity)));
+  const lead=direct || (before && !before.text)?0:Math.min(lyricLead,Math.max(0,current.t-sungEnd(i-1)));
   const enter = Math.min(lead,seconds*.44);
   const previousVisible = !!before?.text && (before.e == null || before.e + lyricTail >= current.t - lyricLead - .06);
   const nextVisible = !!after?.text && until >= after.t - lyricLead - .06;
   return {i, current, before, after, end, until, view, seconds, enter, previousVisible, nextVisible,
     progress: enter>0?smoothStep((t-current.t+lead)/enter):1,
-    exit: track.wordCues?.[i]?.at(-1)?.e>t ? 1 : smoothStep((until - t) / Math.min(.22, seconds * .3))}
+    exit: direct || sungEnd(i)>t ? 1 : smoothStep((until - t) / Math.min(.22, seconds * .3))}
 }
 
 // Karaoke wipe: how far the sung colour has travelled through one wrapped row, in pixels.
@@ -3050,7 +3068,7 @@ function karaokeColor(s) {
 }
 
 function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
-  const cues = track.cues, win = lyricWindow(track, t);
+  const cues = track.cues, win = lyricWindow(track, t, s);
   if (!win || !win.current.text || bottom-top < 12) return;
   const {i, current, before, after, end, until} = win;
   if (t >= until) return;
@@ -3923,26 +3941,49 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   const beat = s.particleBeat && a && s.particleKind !== "none" ? bassAt(a.now.track, local) : 0;
   drawParticles(c, canvas, t, s, beat);
   if (s.barsOn) drawBeatBars(c, canvas, a?.now.track, local, s);
-  if (s.signOn && !(s.signPos === "disc" && discSpot?.signed)) drawSignature(c, canvas, s.signPos==="disc"&&!discSpot ? {...s,signPos:"br"}:s)
+  if (s.signOn && !(s.signPos === "disc" && discSpot?.signed)) {
+    const signature = s.signPos === "disc" && !discSpot ? {...s,signPos:"br"} : s;
+    // Keep continuous motion across track changes. The bass curve uses track time.
+    drawSignature(c, canvas, signature, s.signMotion === "beat" ? local : t, a?.now.track)
+  }
 }
 
-// The signature is drawn into a white mask first; the plain style paints it,
-// the glass style turns it into a clear 3D lens over whatever is behind it.
+// The same embedded face is used to measure, paint and bevel the signature.
+function signatureFont(face, size) {
+  switch (face) {
+    case "sans": return '500 ' + size + 'px "DM Sans", sans-serif';
+    case "bold": return '900 ' + size + 'px "DM Sans", sans-serif';
+    case "mono": return '400 ' + size + 'px "IBM Plex Mono", monospace';
+    case "serif": return '400 ' + size + 'px "Instrument Serif", Georgia, serif';
+    default: return 'italic ' + size + 'px "Instrument Serif", Georgia, serif'
+  }
+}
+// Use source time for scrubbing, preview and export. Leave the mask cache at
+// its native size while the canvas transform moves the text and logo together.
+function signaturePose(motion, time, track) {
+  if (motion === "beat" && track) return {scale: .94 + .12 * beatEnvelope(track, time), dy: 0, opacity: 1};
+  if (motion === "float") return {scale: 1, dy: -.22 * Math.sin(time * Math.PI / 2), opacity: 1};
+  if (motion === "breathe") {
+    const wave = .5 - .5 * Math.cos(time * Math.PI * .8);
+    return {scale: 1 - .07 * wave, dy: 0, opacity: 1 - .38 * wave}
+  }
+  return {scale: 1, dy: 0, opacity: 1}
+}
 const signMaskCanvas = document.createElement("canvas"), signLens = document.createElement("canvas"), signRim = document.createElement("canvas");
 let signMaskKey = "";
-function signatureMask(s, image, text, font, iw, ih, tw, height, gap, glass) {
+function signatureMask(s, image, text, font, iw, ih, tw, height, gap) {
   const pad = Math.ceil(font * .5), W = Math.max(2, Math.ceil(iw + gap + tw + pad * 2)), H = Math.max(2, Math.ceil(height + pad * 2));
-  const key = [W, H, text, font.toFixed(2), s.signImageId, iw.toFixed(1), glass].join("|");
+  const key = JSON.stringify([W, H, text, s.signFont, font.toFixed(2), s.signImageId, iw.toFixed(1), ih.toFixed(1)]);
   if (key === signMaskKey) return {mask: signMaskCanvas, pad};
   signMaskCanvas.width = W; signMaskCanvas.height = H;
   const g = signMaskCanvas.getContext("2d");
   g.clearRect(0, 0, W, H);
   if (image) g.drawImage(image, pad, pad + (height - ih) / 2, iw, ih);
   if (text) {
-    g.font = "italic " + font + "px Instrument Serif, Georgia, serif";
+    g.font = signatureFont(s.signFont, font);
     g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.fillStyle = g.strokeStyle = "#ffffff";
     // Glass needs body: thicken the strokes so the bevel has room to catch the light.
-    if (glass) { g.lineWidth = font * .075; g.strokeText(text, pad + iw + gap, pad + height / 2, tw) }
+    g.lineWidth = font * .075; g.strokeText(text, pad + iw + gap, pad + height / 2, tw);
     g.fillText(text, pad + iw + gap, pad + height / 2, tw);
   }
   signMaskKey = key;
@@ -3961,9 +4002,9 @@ function signRims(mask, W, H, d, light) {
   return signRim
 }
 // "On the disc": drawn while the disc itself is painted, so the sleeve covers it like the record.
-function discSignature(c, s) {
+function discSignature(c, s, time, track) {
   if (!s?.signOn || s.signPos !== "disc" || !discSpot) return;
-  drawSignature(c, c.canvas, s);
+  drawSignature(c, c.canvas, s, time, track);
   discSpot.signed = true;
 }
 // Everything about the glass that does not depend on what is behind it is computed once per shape.
@@ -3988,7 +4029,7 @@ function glassLayers(mask, font) {
   glassCache = {key: signMaskKey, art};
   return glassCache
 }
-function drawSignature(c, canvas, s) {
+function drawSignature(c, canvas, s, time=0, track=null) {
   const w = canvas.width, h = canvas.height, spot = s.signPos === "disc" ? discSpot : null;
   const place = s.signPos === "disc" && !spot ? "center" : s.signPos;
   const big = place === "center" ? 5.6 : place === "disc" ? 2.2 : 1;
@@ -4000,7 +4041,7 @@ function drawSignature(c, canvas, s) {
   c.save(); c.setTransform(1,0,0,1,0,0);
   let font = unit*.044;
   const mx = w*.045, my = h*.048, room = place === "disc" ? spot.r * 1.25 : place === "center" ? w * .8 : w - 2*mx;
-  c.font = "italic "+font+"px Instrument Serif, Georgia, serif";
+  c.font = signatureFont(s.signFont, font);
   let iw = 0, ih = 0;
   if (logo) {
     const k = Math.min(w*.28*big/image.naturalWidth,unit*.24/image.naturalWidth,unit*.095/image.naturalHeight);
@@ -4021,23 +4062,30 @@ function drawSignature(c, canvas, s) {
     const py = place === "free" ? s.signY/100 : Number(place.startsWith("b"));
     x = mx+(w-2*mx-width)*px; y = my+(h-2*my-height)*py;
   }
-  const glass = s.signStyle === "glass";
-  const {mask, pad} = signatureMask(s, logo ? image : null, text, font, iw, ih, tw, height, gap, glass);
-  const W = mask.width, H = mask.height, ox = Math.round(x - pad), oy = Math.round(y - pad);
+  const pose = signaturePose(s.signMotion, time, track);
+  y += pose.dy * font;
   if (place === "disc") { c.translate(spot.x, spot.y); c.rotate(spot.angle || 0); c.translate(-spot.x, -spot.y) }
-  c.globalAlpha = s.signAlpha/100;
-  if (!glass) {
-    c.shadowColor = "#16121ce0"; c.shadowBlur = font*.13;
+  if (pose.scale !== 1) {
+    c.translate(x + width/2, y + height/2); c.scale(pose.scale, pose.scale); c.translate(-x - width/2, -y - height/2)
+  }
+  c.globalAlpha = s.signAlpha/100 * pose.opacity;
+  if (s.signStyle !== "glass") {
+    const color = s.signColor || "#ffffff", glow = s.signStyle === "glow";
+    c.shadowColor = glow ? color : "#16121ce0"; c.shadowBlur = font * (glow ? .36 : .13);
     if (logo) c.drawImage(image,x,y+(height-ih)/2,iw,ih);
     if (text) {
-      c.font = "italic "+font+"px Instrument Serif, Georgia, serif";
+      c.font = signatureFont(s.signFont, font);
       c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
-      c.lineWidth = Math.max(1,font*.058); c.strokeStyle = "#16121cbc";
+      const tone = parseInt(color.slice(1),16);
+      const brightness = .299 * (tone>>16) + .587 * ((tone>>8)&255) + .114 * (tone&255);
+      c.lineWidth = Math.max(1,font*.058); c.strokeStyle = brightness < 115 ? "#ffffffbc" : "#16121cbc";
       c.strokeText(text,x+iw+gap,y+height/2,tw);
-      c.fillStyle = "#fff"; c.fillText(text,x+iw+gap,y+height/2,tw)
+      c.fillStyle = color; c.fillText(text,x+iw+gap,y+height/2,tw)
     }
     c.restore(); return
   }
+  const {mask, pad} = signatureMask(s, logo ? image : null, text, font, iw, ih, tw, height, gap);
+  const W = mask.width, H = mask.height, ox = Math.round(x - pad), oy = Math.round(y - pad);
   const glassArt = glassLayers(mask, font);
   // 2. Lens: what is behind, magnified and slightly shifted, seen only through the shape.
   if (signLens.width !== W || signLens.height !== H) { signLens.width = W; signLens.height = H }
@@ -4246,7 +4294,7 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   if(credit) c.fillText(credit,w*.5,top+size*(titleRows.length+.02),w*.82);
   }
   if(s.lyricsOn && tr.cues?.length && !placeholder) {
-    const win=lyricWindow(tr,t),cue=win?.current;
+    const win=lyricWindow(tr,t,s),cue=win?.current;
     if(cue?.text && t<win.until) {
       const px=unit*.047*s.textSize/100;
       c.font="600 "+px+"px "+family;
@@ -5088,7 +5136,8 @@ class AudioTransport {
           audio.currentTime = local
         } catch {}
       }
-      if (run && !slot.wanted) {
+      // On a single track, the element may have paused itself at its natural end.
+      if (run && (!slot.wanted || (force && audio.paused))) {
         slot.wanted = true;
         const req = ++slot.request;
         audio.play().catch(e => {
@@ -5107,7 +5156,8 @@ class AudioTransport {
         standby.request++
       }
       standby.gain.gain.value = 0;
-      const next = this.seq.parts[a.now.index + 1];
+      const next = this.seq.parts[a.now.index + 1] ||
+        (this.repeatPlaylist && this.seq.parts.length > 1 && this.seq.parts[0]);
       if (next) this.load(standby, next)
     }
   }
@@ -5137,6 +5187,40 @@ class AudioTransport {
   }
 }
 let previewCtx, previewAudio, monitor, anchorTime = 0, raf = 0, startingPlay = false;
+// Listening preferences belong to this device, never to the project or export mix.
+const previewVolumeKey = "hime.previewVolume.v1";
+let previewLevel = 100, previewMuted = false, previewRepeat = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(previewVolumeKey));
+  if (Number.isInteger(saved?.level) && saved.level > 0 && saved.level <= 100) {
+    previewLevel = saved.level;
+    previewMuted = saved.muted === true
+  }
+} catch {}
+function savePreviewVolume() {
+  try { localStorage.setItem(previewVolumeKey, JSON.stringify({level:previewLevel, muted:previewMuted})) } catch {}
+}
+function showPreviewVolume() {
+  const level = previewMuted ? 0 : previewLevel, label = level + " %";
+  const slider = $("previewVolume"), button = $("mute");
+  slider.value = String(level);
+  slider.setAttribute("aria-valuetext", label);
+  slider.title = "Volume de l’aperçu · " + label + " · Sans effet sur l’export";
+  $("previewVolumeValue").textContent = label;
+  const title = previewMuted ? "Rétablir le son de l’aperçu à " + previewLevel + " %" : "Couper le son de l’aperçu";
+  if (button.title !== title) {
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.replaceChildren(icon(previewMuted ? "mute" : "volume"))
+  }
+  if (monitor) {
+    // Smooth only the final monitor gain, keeping both crossfade channels balanced.
+    const gain = monitor.gain, t = previewCtx.currentTime, from = gain.value;
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(from, t);
+    gain.linearRampToValueAtTime(level / 100, t + .012)
+  }
+}
 
 function rebuildTimeline(keep=true) {
   if(typeof wordLoop!=="undefined" && wordLoop)endWordLoop(true);
@@ -5223,13 +5307,9 @@ function playLoop() {
   const speed=lineup.speed||1;
   position = Math.max(0, (previewCtx.currentTime - anchorTime)*speed);
   const repeat=typeof wordLoop==="undefined"?null:wordLoop;
-  if(repeat && position>=repeat.end){
-    position=wordLoop.start;
-    anchorTime=previewCtx.currentTime-position/speed;
-    previewAudio.set(position,true,true)
-  }
+  const end = repeat?.end ?? lineup.duration;
   // Follow the media element softly so the picture never drifts away from the song.
-  const live = atTime(position,previewAudio.seq);
+  const live = position < end && atTime(position,previewAudio.seq);
   if (live && !live.prev) {
     const media = previewAudio.mediaTime(live.now.track.id);
     if (media != null) {
@@ -5237,13 +5317,19 @@ function playLoop() {
       if (Math.abs(drift) < .28 && Math.abs(drift) > .004) { anchorTime -= drift * .12/speed; position += drift * .12 }
     }
   }
-  if (position >= lineup.duration) {
+  const reachedEnd = position >= end;
+  if (reachedEnd && !repeat && (!previewAudio.repeatPlaylist || !lineup.duration)) {
     position = lineup.duration;
     stopPlay();
     previewFrame();
     return
   }
-  previewAudio.set(position, true);
+  if (reachedEnd) {
+    // The solo line takes precedence, including when it ends with the playlist.
+    position = repeat?.start ?? 0;
+    anchorTime = previewCtx.currentTime - position / speed
+  }
+  previewAudio.set(position, true, reachedEnd);
   const a = atTime(position,previewAudio.seq);
   if (a && project.selected !== a.now.track.id) {
     project.selected = a.now.track.id;
@@ -5281,13 +5367,14 @@ async function playPlaylist() {
     if (!previewCtx) {
       previewCtx = new AC();
       monitor = previewCtx.createGain();
+      monitor.gain.value = previewMuted ? 0 : previewLevel / 100;
       monitor.connect(previewCtx.destination);
       previewAudio = new AudioTransport(previewCtx, monitor, lineup, e => {
         stopPlay();
         notify("Lecture audio impossible. " + e.message)
       })
     }
-    monitor.gain.value = muted ? 0 : 1;
+    previewAudio.repeatPlaylist = previewRepeat;
     await previewCtx.resume();
     if (!startingPlay) return;
     if (position >= lineup.duration - .02) position = 0;
@@ -5764,7 +5851,7 @@ function refreshLyrics() {
   $("sync").disabled = !tr.lyrics.trim() || !files.has(tr.fileId) || activeSync?.id === tr.id;
   $("cueDetails").hidden = !tr.lyrics.trim();
   $("useManualCues").hidden = !tr.manualCues?.length || tr.cueMode==="manual";
-  if(tr.clipMode==="line"){
+  if(tr.clipMode==="line" || himeAutoMode(tr.clipMode)){
     // Manual edits may change timestamps without replacing the cue array.
     himePlans.delete(tr);
     if(!$("cutPanel").hidden && !exporting)himeBeatStatus(tr)
@@ -6750,24 +6837,55 @@ function localCursor(tr) {
 }
 
 function changeCue(tr, i, value) {
-  if (!tr?.cues[i]) return;
+  if (!tr?.cues[i] || value==="" || !Number.isFinite(Number(value))) return;
+  const c=tr.cues[i],lo=tr.cues[i-1]?.t??0,hi=tr.cues[i+1]?.t??tr.duration;
+  // Keep the neighbours audible even when a value is pasted out of range.
+  const gap=Math.min(.01,(hi-lo)/2),t=clamp(Number(value),i?lo+gap:0,hi-gap);
+  if(hi<=lo || t===c.t)return;
   rememberLyrics(tr); himeSyncHold.delete(tr); cancelSync(tr.id);
-  const c = tr.cues[i], lo = i ? tr.cues[i - 1].t : 0, hi = i + 1 < tr.cues.length ? tr.cues[i + 1].t : tr.duration;
-  const t = clamp(finite(value, c.t), lo, hi);
-  const delta=t-c.t;
+  const was=c.t;
   c.t = t;
-  if(tr.wordCues?.[i])for(const word of tr.wordCues[i]){word.t=clamp(word.t+delta,t,hi);word.e=clamp(word.e+delta,word.t,hi)}
-  if(c.e!=null)c.e=clamp(c.e+delta,t,hi);
   c.estimated=false;
-  const previous = tr.cues[i - 1];
-  if (previous?.e > t) previous.e = t;
-  if (previous) himeMoveWords(tr,i-1,0);
-  fxLines.get(tr)?.delete(i);
+  fitCueSpan(tr,i,was);
+  if(i)fitCueSpan(tr,i-1,tr.cues[i-1].t);
   tr.cueKind = "manual";
   tr.cueMode = "manual"; delete tr.speechRetry;
   dirty();
   refreshLyrics();
   previewFrame()
+}
+
+function fitCueSpan(tr,i,oldStart){
+  const cue=tr.cues[i],limit=tr.cues[i+1]?.t??tr.duration,delta=cue.t-oldStart;
+  if(cue.e!=null){
+    if(cue.e<=oldStart)delete cue.e;
+    else cue.e=Math.min(cue.e+delta,limit)
+  }
+  const row=tr.wordCues?.[i],last=row?.at(-1),end=cue.e??limit;
+  // Normally translate every timestamp intact. If a collision would erase
+  // entire words, compress the phrase once, including rests and syllables.
+  if(last && last.e+delta>end && last.t+delta>=end-.001 && last.e>oldStart && end>cue.t){
+    const ratio=(end-cue.t)/(last.e-oldStart);
+    for(const word of row){
+      word.t=clamp(cue.t+(word.t-oldStart)*ratio,cue.t,end);
+      word.e=clamp(cue.t+(word.e-oldStart)*ratio,word.t,end)
+    }
+    fxLines.get(tr)?.delete(i)
+  }else himeMoveWords(tr,i,delta)
+}
+
+function cueWarning(tr,i){
+  const cue=tr.cues[i],next=tr.cues[i+1],end=wordRowEnd(tr,i);
+  if(!cue.text?.trim())return "";
+  if(!(end>cue.t))return "Ligne sans durée";
+  if(next && cue.e>next.t+.001)return "Fin après le repère suivant";
+  const row=tr.wordCues?.[i];
+  if(row?.some((w,k)=>!w || !(cue.t<=w.t && w.t<w.e && w.e<=(row[k+1]?.t??end)+.001)))return "Mots hors repères";
+  const duration=end-cue.t;
+  if(duration<.18)return "Moins de 0,18 s";
+  // A readability hint in source time only. Never change a deliberate rapid verse.
+  const length=Array.from(cue.text.normalize("NFC").replace(/[\s\p{M}]/gu,"")).length;
+  return length>=6 && length/duration>22 ? "Lecture rapide · "+Math.round(length/duration)+" car./s" : ""
 }
 
 function drawCues() {
@@ -6777,7 +6895,8 @@ function drawCues() {
   tapIndex = clamp(tapIndex, 0, tr.cues.length);
   $("tap").disabled = tapIndex >= tr.cues.length;
   $("tapHint").textContent = tapIndex < tr.cues.length ? "À marquer · " + (tapIndex + 1) + ". " + tr.cues[tapIndex].text : "Toutes les lignes ont un repère.";
-  const frag = document.createDocumentFragment();
+  const frag = document.createDocumentFragment(),review=$("cueReview");
+  let count=0;
   tr.cues.forEach((c, i) => {
     const row = el("div", "cue-line" + (i === tapIndex ? " active" : ""));
     const n = el("input");
@@ -6787,9 +6906,16 @@ function drawCues() {
     n.step = ".01";
     n.value = Number(c.t).toFixed(2);
     n.setAttribute("aria-label", "Début de la ligne " + (i + 1) + " en secondes");
-    n.onchange = () => changeCue(tr, i, n.value);
+    n.onchange = () => {changeCue(tr,i,n.valueAsNumber);n.value=Number(c.t).toFixed(2)};
     const txt = el("span", "", c.text || "Silence");
     txt.style.overflowWrap="anywhere";
+    const issue=cueWarning(tr,i);
+    if(issue){
+      count++;
+      const label=el("small","cue-warning",issue);
+      label.id="cueIssue"+i;n.setAttribute("aria-describedby",label.id);
+      row.classList.add("flagged");txt.append(label)
+    }
     const uncertain=c.estimated || tr.cueKind==="uncertain" || tr.cueKind==="estimated" || tr.cueKind==="draft";
     const interpolated=tr.wordCues?.[i]?.filter(w=>w.estimated)?.length;
     if(uncertain || interpolated){
@@ -6820,27 +6946,38 @@ function drawCues() {
     row.append(n, txt, b);
     frag.append(row)
   });
-  box.append(frag)
+  box.append(frag);
+  const filter=on=>{
+    box.classList.toggle("flagged-only",on);
+    review.setAttribute("aria-pressed",String(on));
+    review.textContent=on?"Voir toutes les lignes":count+(count>1?" lignes":" ligne")+" à vérifier"
+  };
+  review.hidden=!count;
+  filter(count>0 && review.dataset.track===tr.id && review.getAttribute("aria-pressed")==="true");
+  review.dataset.track=tr.id;
+  review.onclick=()=>{filter(review.getAttribute("aria-pressed")!=="true");box.scrollTop=0}
 }
 
 function tapCue() {
   const tr = selected();
   if (!tr || tapIndex >= tr.cues.length) return;
   rememberLyrics(tr);himeSyncHold.delete(tr);cancelSync(tr.id);
-  const t = Math.max(tapIndex ? tr.cues[tapIndex - 1].t : 0, localCursor(tr));
-  const was = tr.cues.map(c=>c.t);
-  tr.cues[tapIndex].t = t;
-  const marked=tr.cues[tapIndex];marked.estimated=false;
-  if(marked.e!=null)marked.e=clamp(marked.e+t-was[tapIndex],t,tr.duration);
-  for (let i = tapIndex + 1;i < tr.cues.length && tr.cues[i].t < t;i++) {
-    tr.cues[i].t = t;
-    delete tr.cues[i].e
+  const lo=tr.cues[tapIndex-1]?.t??0,left=tr.cues.length-tapIndex;
+  const gap=Math.min(.04,(tr.duration-lo)/(left+1));
+  const t=clamp(localCursor(tr),tapIndex?lo+gap:0,tr.duration-gap*left);
+  // Redistribute only the overtaken lines, stopping at the first viable anchor.
+  let anchor=tapIndex+1;
+  while(anchor<tr.cues.length && tr.cues[anchor].t<t+(anchor-tapIndex)*gap)anchor++;
+  const span=((tr.cues[anchor]?.t??tr.duration)-t)/(anchor-tapIndex);
+  for(let i=anchor-1;i>=tapIndex;i--){
+    const cue=tr.cues[i],was=cue.t;
+    cue.t=t+(i-tapIndex)*span;
+    cue.estimated=i!==tapIndex;
+    fitCueSpan(tr,i,was)
   }
+  if(tapIndex)fitCueSpan(tr,tapIndex-1,lo);
   tr.cueKind = "manual";
   tr.cueMode = "manual"; delete tr.speechRetry;
-  if(marked.e!=null)marked.e=Math.min(marked.e,tr.cues[tapIndex+1]?.t??tr.duration);
-  if (tapIndex && tr.cues[tapIndex-1].e>t) tr.cues[tapIndex-1].e=t;
-  for(let i=Math.max(0,tapIndex-1);i<tr.cues.length;i++) himeMoveWords(tr,i,tr.cues[i].t-was[i]);
   tapIndex++;
   dirty();
   refreshLyrics();
@@ -6852,12 +6989,12 @@ function shiftCues(delta) {
   const tr = selected();
   if (!tr) return;
   rememberLyrics(tr);himeSyncHold.delete(tr);cancelSync(tr.id);
-  const was = tr.cues.map(c=>c.t);
-  for (const c of tr.cues) {
-    c.t = clamp(c.t + delta, 0, tr.duration);
-    if (c.e != null) c.e = clamp(c.e + delta, c.t, tr.duration)
+  const count=tr.cues.length,gap=Math.min(.01,tr.duration/(count+1));
+  for(let i=count-1;i>=0;i--){
+    const c=tr.cues[i],was=c.t;
+    c.t=clamp(was+delta,gap*i,tr.duration-gap*(count-i));
+    fitCueSpan(tr,i,was)
   }
-  tr.cues.forEach((c,i)=>himeMoveWords(tr,i,c.t-was[i]));
   tr.cueKind = "manual";
   tr.cueMode = "manual"; delete tr.speechRetry;
   dirty();
@@ -8561,6 +8698,111 @@ nativeFile("voiceImportFiles",async list => {
   } else notify("Le navigateur n’a pas pu lire ces fichiers audio.")
 });
 
+// The library is shared across projects, including the demo workspaces. Never
+// persist a project media id here. Each applied logo gets its own project file.
+function signatureSettings(s) {
+  const keys = ["signKind","signText","signFont","signStyle","signColor","signMotion","signSize","signAlpha","signPos","signX","signY"];
+  const values = Object.fromEntries(keys.map(key => [key, s[key]]));
+  cleanSignature(values);
+  return values
+}
+async function signaturePreset(settings, media) {
+  const style = signatureSettings(settings);
+  if (style.signKind === "text") {
+    if (!style.signText.trim()) throw Error("Saisis un texte de signature avant d’enregistrer le modèle.");
+    return {style}
+  }
+  const file = media.get(settings.signImageId);
+  if (!file) throw Error("Importe l’image de la signature avant d’enregistrer le modèle.");
+  if (style.signKind === "image") style.signText = "";
+  return {style, image:{name:file.name, type:file.type, bytes:await file.arrayBuffer()}}
+}
+async function loadSignaturePreset(preset, target) {
+  if (!preset?.style) throw Error("Modèle introuvable. Rouvre la section Signature.");
+  const style = signatureSettings(preset.style);
+  const image = preset.image;
+  let file;
+  if (style.signKind !== "text") {
+    if (!image?.bytes?.byteLength) throw Error("Ce modèle ne contient plus son image.");
+    file = new File([image.bytes], image.name, {type:image.type});
+    try { await readMedia(file,"image") }
+    catch { throw Error("Impossible de lire l’image du modèle. La signature actuelle est conservée.") }
+  }
+  if (target !== project || exporting) return;
+  const id = file ? uid() : null;
+  if (file) { files.set(id,file); dirtyBlobs.add(id) }
+  Object.assign(target.settings,style,{signOn:true,signImageId:id,signImageName:file?.name || ""});
+  releaseUnusedMedia(); dirty(); updateSettings(); previewFrame()
+}
+async function signatureStore(mode, action) {
+  const request = indexedDB.open("hime-studio-signatures",1);
+  request.onupgradeneeded = () => request.result.createObjectStore("presets");
+  const db = await reqResult(request);
+  try {
+    const tx = db.transaction("presets",mode);
+    const request = action(tx.objectStore("presets"));
+    // Keep the request's ConstraintError and wait for the actual disk commit.
+    const [result] = await Promise.all([reqResult(request), txDone(tx)]);
+    return result
+  } finally { db.close() }
+}
+async function listSignaturePresets(current=$("signPreset").value) {
+  const names = await signatureStore("readonly", store => store.getAllKeys());
+  const select = $("signPreset");
+  select.replaceChildren(...names.map(name => new Option(name,name)));
+  if (names.includes(current)) select.value = current;
+  $("signModels").hidden = !names.length
+}
+async function signatureAction(action) {
+  const controls = [$("saveSignPreset"),$("applySignPreset"),$("deleteSignPreset"),$("signPreset")];
+  if (controls[0].disabled) return;
+  controls.forEach(node => node.disabled = true);
+  try { await action() }
+  catch (error) {
+    const message = error.name === "QuotaExceededError" ? "Espace insuffisant pour enregistrer ce modèle." :
+      error.name === "Error" ? error.message : "Modèles de signature indisponibles. Vérifie le stockage de ce navigateur.";
+    $("signPresetHint").textContent = message;
+    notify(message)
+  } finally { controls.forEach(node => node.disabled = false) }
+}
+async function saveSignaturePreset(name, preset, replace=false) {
+  try {
+    await signatureStore("readwrite", store => replace ? store.put(preset,name) : store.add(preset,name))
+  } catch (error) {
+    if (error.name !== "ConstraintError") throw error;
+    askDialog("Remplacer ce modèle ?", "Un modèle porte déjà le nom « " + name + " ».", "Remplacer", null,
+      () => signatureAction(() => saveSignaturePreset(name,preset,true)));
+    return
+  }
+  await listSignaturePresets(name);
+  $("signPresetHint").textContent = "Modèle enregistré dans ce navigateur pour tes prochains projets.";
+  notify("Signature enregistrée sous « " + name + " ».")
+}
+$("signDetails").ontoggle = () => {
+  if ($("signDetails").open) signatureAction(() => listSignaturePresets())
+};
+$("saveSignPreset").onclick = () => {
+  const s = project.settings;
+  const label = s.signKind !== "image" && s.signText.trim() || s.signImageName || "Ma signature";
+  askDialog("Nom du modèle de signature", "La signature et ses réglages seront conservés dans ce navigateur.", "Enregistrer", label, name => {
+    if (!name) { notify("Donne un nom au modèle."); return false }
+    return signatureAction(async () => saveSignaturePreset(name,await signaturePreset(s,files)))
+  })
+};
+$("applySignPreset").onclick = () => signatureAction(async () => {
+  const name = $("signPreset").value, target = project;
+  const preset = await signatureStore("readonly", store => store.get(name));
+  await loadSignaturePreset(preset,target)
+});
+$("deleteSignPreset").onclick = () => {
+  const name = $("signPreset").value;
+  askDialog("Supprimer le modèle « " + name + " » ?", "Les signatures déjà utilisées dans tes projets resteront en place.", "Supprimer", null,
+    () => signatureAction(async () => {
+      await signatureStore("readwrite", store => store.delete(name));
+      await listSignaturePresets();
+      $("signPresetHint").textContent = "Modèle supprimé. La signature du projet reste inchangée."
+    }))
+};
 $("pickSignImage").onclick = () => $("signImageFile").click();
 nativeFile("signImageFile", async list => {
   const file = list[0], target = project;
@@ -9755,6 +9997,7 @@ async function installProject(payload) {
   pcmCache = null;
   previewAudio?.dispose();
   previewAudio = null;
+  monitor = null;
   if (previewCtx) {
     previewCtx.close().catch(() => {});
     previewCtx = null
@@ -9969,11 +10212,24 @@ $("speedNight").onclick=()=>changePlaybackSpeed(1.25);
 $("prev").onclick = () => jumpTrack(-1);
 $("next").onclick = () => jumpTrack(1);
 $("seek").oninput = e => seekTo(Number(e.target.value));
+showPreviewVolume();
+$("previewVolume").oninput = e => {
+  const value = clamp(Math.round(finite(e.target.value)), 0, 100);
+  if (value) previewLevel = value;
+  previewMuted = value === 0;
+  showPreviewVolume()
+};
+$("previewVolume").onchange = savePreviewVolume;
 $("mute").onclick = () => {
-  muted = !muted;
-  if (monitor) monitor.gain.value = muted ? 0 : 1;
-  $("mute").replaceChildren(icon(muted ? "mute" : "volume"));
-  $("mute").setAttribute("aria-label", muted ? "Rétablir le son de l’aperçu" : "Couper le son de l’aperçu")
+  previewMuted = !previewMuted;
+  showPreviewVolume();
+  savePreviewVolume()
+};
+$("previewLoop").onclick = () => {
+  previewRepeat = !previewRepeat;
+  if (previewAudio) previewAudio.repeatPlaylist = previewRepeat;
+  $("previewLoop").setAttribute("aria-pressed", String(previewRepeat));
+  $("previewLoop").title = previewRepeat ? "Désactiver la boucle de l’aperçu" : "Lire tout l’aperçu en boucle"
 };
 $("fullscreen").onclick = async() => {
   const screen = $("screen");
@@ -10023,6 +10279,7 @@ function panel(name) {
   }
   $("screen").classList.toggle("framing", name === "framing" && !!selected());
   if (name === "framing") refreshFraming();
+  if (name === "clips") himeBeatStatus(selected());
   refreshVisualEditor()
 }
 for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => panel(b.dataset.panel);
@@ -10045,7 +10302,7 @@ $("applySize").onclick = () => {
   notify("Dimensions appliquées.")
 };
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","fxAccent","fxInk","fxSize","fxPlace","barsOn","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signX","signY","signAlpha"];
+const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","fxAccent","fxInk","fxSize","fxPlace","barsOn","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signX","signY","signAlpha"];
 for (const id of montageInputs) {
   const node = $(id);
   node.addEventListener(["range","text","color"].includes(node.type) ? "input" : "change", () => {
@@ -10228,7 +10485,8 @@ function syncedLrc(tr){
         if(s.chars<=at||s.chars>=text.length||Math.round(t*1000)<=ms||Math.round(t*1000)>=Math.round(w.e*1000))continue;
         body+=text.slice(at,s.chars)+"<"+stamp(t)+">";at=s.chars;ms=Math.round(t*1000)
       }
-      body+=text.slice(at);last=m.index+text.length
+      body+=text.slice(at);last=m.index+text.length;
+      if(n<row.length && Math.round(w.e*1000)<Math.round(row[n].t*1000))body+="<"+stamp(w.e)+">"
     }
     return line+body+clean(cue.text.slice(last))+"<"+stamp(row.at(-1).e)+">"
   }).join("\n")+"\n"
@@ -10577,6 +10835,10 @@ function updateSettings() {
   const image = files.get(s.signImageId);
   $("removeSignImage").hidden = !image;
   $("signText").disabled = s.signKind === "image";
+  $("signTypeFields").hidden = s.signKind === "image";
+  $("signText").style.font = signatureFont(s.signFont, s.signFont === "serif" || s.signFont === "italic" ? 20 : 16);
+  $("signColorField").hidden = s.signStyle === "glass" || (s.signKind === "image" && s.signStyle !== "glow");
+  $("signColorLabel").textContent = s.signKind === "image" ? "Couleur du halo" : s.signStyle === "glow" ? "Texte et halo" : "Couleur du texte";
   $("signImageName").textContent = image ? (image.name || "Image de signature") : s.signKind !== "text" ? "Choisis une image pour ta signature." : "";
   refreshFraming(); refreshVisualEditor();
   $("textSizeValue").value = s.textSize+" %";
@@ -10642,7 +10904,7 @@ defaultArt.onload = () => { galleryKey=""; previewFrame();refreshVisualEditor() 
 async function studioFonts() {
   if(!document.fonts) return;
   await Promise.all(['400 16px "DM Sans"','400 16px "Instrument Serif"','italic 400 16px "Instrument Serif"','400 16px "IBM Plex Mono"'].map(f=>document.fonts.load(f).catch(()=>{})));
-  lineCache.clear(); discLabels.clear(); galleryKey="";
+  lineCache.clear(); discLabels.clear(); galleryKey=""; signMaskKey=""; glassCache=null;
 }
 // The workshop is a separate project. Its file tiles share the ordinary import paths.
 const practiceItems=new Map();
@@ -11350,8 +11612,17 @@ const himeControl=id=>$(id);
 function himeClips(track) {
   return Array.isArray(track?.clips) ? track.clips : [];
 }
+// Cadence, motion and typography are chosen together. These profiles also
+// work in an existing horizontal project without applying a vertical look.
+const himeAutoProfiles={
+  amv:{title:"Anime",note:"Accents rapides, fouettés et zooms sur les impacts.",stride:[4,2,1],ramp:.40,grade:"night",lyricMotion:"ink",fxAccent:"#ffcf70"},
+  cinema:{title:"Cinéma",note:"Plans longs, coupes franches et fondus sur les reprises.",stride:[8,6,4],ramp:0,grade:"peach",lyricMotion:"fade",fxAccent:"#ffe6bd"},
+  velocity:{title:"Velocity",note:"Accélération aux raccords, ralenti au cœur du plan.",stride:[4,2,2],ramp:.68,grade:"iris",lyricMotion:"focus",fxAccent:"#b7f4ff"},
+  lyrics:{title:"Paroles",note:"Priorité aux phrases et aux mots calés. Le rythme prend le relais dans les silences.",stride:[8,4,4],ramp:0,grade:"raw",lyricMotion:"sweep",fxAccent:"#ffdb8d"}
+};
+function himeAutoMode(mode){return Object.hasOwn(himeAutoProfiles,mode)}
 function himeCutMode(track) {
-  return ["2","4","8","strong","flow","rise","line"].includes(track?.clipMode) ? track.clipMode : "4"
+  return ["2","4","8","strong","flow","rise","line"].includes(track?.clipMode) || himeAutoMode(track?.clipMode) ? track.clipMode : "4"
 }
 function himeHasEdit(track) {return track?.clipsOn!==false && himeClips(track).length>0}
 function himeWindow(c) {
@@ -11368,7 +11639,9 @@ function himeEditState(tr){
     if(!c||!Number.isFinite(c.duration)||l.t<0||l.length<=0||l.t+l.length>tr.duration+1e-7||last&&l.t<last.t+last.length-1e-7)continue;
     const {start,end}=himeWindow(c);
     if(l.source<start-1e-7||l.source+l.length>end+1e-7)continue;
-    clipLocks.push({id:l.id,t:l.t,length:l.length,source:l.source})
+    const lock={id:l.id,t:l.t,length:l.length,source:l.source};
+    if(Number.isFinite(l.ramp) && l.ramp>0)lock.ramp=Math.min(.68,l.ramp);
+    clipLocks.push(lock)
   }
   if(Array.isArray(tr.manualCuts)){
     for(const t of tr.manualCuts.slice(0,2000).filter(Number.isFinite).sort((a,b)=>a-b)){
@@ -11413,7 +11686,7 @@ function himeOverlay(base,locks,clips){
     const index=clips.findIndex(c=>c.id===l.id);if(index<0)continue;
     while(i<base.length&&base[i].t+base[i].duration<=l.t+1e-7)out.push(base[i++]);
     if(i<base.length&&base[i].t<l.t-1e-7)out.push({...base[i],duration:l.t-base[i].t});
-    out.push({t:l.t,duration:l.length,clip:index,indexInClip:l.source-himeWindow(clips[index]).start,locked:true});
+    out.push({t:l.t,duration:l.length,clip:index,indexInClip:l.source-himeWindow(clips[index]).start,locked:true,...(l.ramp?{ramp:l.ramp}:{})});
     const end=l.t+l.length;
     while(i<base.length&&base[i].t+base[i].duration<=end+1e-7)i++;
     if(i<base.length&&base[i].t<end){
@@ -11441,20 +11714,23 @@ function himeOverlay(base,locks,clips){
   }
   return out
 }
-function himeSmart(mode){return mode==="flow"||mode==="rise"||mode==="line"}
+function himeSmart(mode){return mode==="flow"||mode==="rise"||mode==="line"||himeAutoMode(mode)}
 function himeSceneState(clip){
   if(!Array.isArray(clip.scenes))return {};
   const scenes=[];
   for(const s of clip.scenes.slice(0,32)){
     if(!s || !Number.isFinite(s.start) || !Number.isFinite(s.end) ||
       s.start<(scenes.at(-1)?.end??0) || s.end>clip.duration || s.end-s.start<.12-1e-8)continue;
-    scenes.push({start:s.start,end:s.end,motion:clamp(finite(s.motion,.5),0,1)})
+    const scene={start:s.start,end:s.end,motion:clamp(finite(s.motion,.5),0,1)};
+    if(Number.isFinite(s.peak) && s.peak>s.start && s.peak<s.end)scene.peak=s.peak;
+    scenes.push(scene)
   }
-  return scenes.length?{scenes}:{}
+  return scenes.length?{scenes,...(clip.sceneVersion===2?{sceneVersion:2}:{})}:{}
 }
 function himeVariants(track){
   const clips=himeClips(track);
-  return himeSmart(track?.clipMode)?clips.reduce((n,c)=>n+Math.max(1,c.scenes?.length||0),0):clips.length
+  const count=himeSmart(track?.clipMode)?clips.reduce((n,c)=>n+Math.max(1,c.scenes?.length||0),0):clips.length;
+  return count===1 && himeAutoMode(track?.clipMode) && clips[0].duration>1 ? 8 : count
 }
 function himeLower(times,t){
   let a=0,b=times.length;
@@ -11478,15 +11754,21 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
   const add=(t,rank,reason)=>{if(Number.isFinite(t) && t>0 && t<duration)marks.push({t,rank,reason})};
   for(const l of locks){add(l.t,9);add(l.t+l.length,9)}
   for(const t of manual)add(t,8,"manuel");
-  const phrases=mode==="line" && lines.length;
+  const profile=himeAutoMode(mode)?himeAutoProfiles[mode]:null;
+  const phrases=(mode==="line" || profile) && lines.length;
+  let lastLine=-Infinity;
   if(phrases)for(const l of lines){
     const nearest=himeNearest(beats,l.t);
-    add(nearest && Math.abs(nearest.t-l.t)<=.12?nearest.t:l.t,6,"paroles")
+    // Keep an emotional shot across short successive lines in cinema mode.
+    if(mode==="cinema" && l.t-lastLine<Math.max(1.35,period*3))continue;
+    add(nearest && Math.abs(nearest.t-l.t)<=.12?nearest.t:l.t,6,"paroles");
+    lastLine=l.t
   }
   const drops=beats.filter(b=>b.drop);
   let last=0;
   if(beats.length<2 && !phrases){
-    for(let t=period*4;t<duration;t+=period*4)add(t,1,"régulier");
+    const step=period*(profile?.stride[1]||4);
+    for(let t=step;t<duration;t+=step)add(t,1,"régulier");
   }
   for(const [i,b] of beats.entries()){
     if(b.t<0 || b.t>=duration)continue;
@@ -11498,6 +11780,11 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
     const p=intervals.length?intervals.sort((x,y)=>x-y)[intervals.length>>1]:period;
     const energy=b.energy??.5;
     let stride=energy<.32?8:energy>.72?2:4;
+    if(profile){
+      stride=profile.stride[energy<.32?0:energy>.72?2:1];
+      const drop=drops[himeLower(drops,b.t)];
+      if((mode==="amv"||mode==="velocity") && drop && drop.t-b.t<=2.1*p)stride=1
+    }
     if(mode==="rise"){
       const next=drops[himeLower(drops,b.t)];
       const left=next?(next.t-b.t)/p:Infinity;
@@ -11512,7 +11799,8 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
     if(b.drop){add(b.t,7,"impact");last=b.t;continue}
     if(phrases){
       const close=himeNearest(lines,b.t);
-      if(close && Math.abs(close.t-b.t)<Math.max(.7,p*2))continue;
+      const protect=(mode==="amv"||mode==="velocity") ? .36 : mode==="cinema"?Math.max(1.35,p*3):Math.max(.7,p*2);
+      if(close && Math.abs(close.t-b.t)<protect)continue;
     }
     const restart=i===0||b.t-beats[i-1].t>Math.max(1.3,2.4*p);
     if((restart && gap>=.45)||gap>=Math.max(.32,p*(stride-(b.strong ? .28 : .12)))){
@@ -11592,14 +11880,51 @@ function himeStorySplits(marks,beats,sources,clips,pins){
   out.push(marks.at(-1));
   return {marks:out,primary,other,longest}
 }
-function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[]){
+// Integrate a positive rate over a shot. The area is exactly its duration,
+// so the cut, its source bounds and the audio clock all stay put.
+function himeRampTime(elapsed,duration,ramp){
+  return elapsed+duration*ramp*Math.sin(2*Math.PI*elapsed/duration)/(2*Math.PI)
+}
+function himeWordMarks(cues,words,kind){
+  if(kind==="draft"||kind==="silent"||!Array.isArray(words))return [];
+  const marks=[];
+  for(const [i,row] of words.entries()){
+    const line=cues?.[i];
+    if(!line?.text || line.estimated || !Array.isArray(row))continue;
+    for(const word of row){
+      if(word && !word.estimated && Number.isFinite(word.t) && word.t>=line.t &&
+        word.t<(cues[i+1]?.t??Infinity) && word.t>(marks.at(-1)?.t??-1))marks.push({t:word.t})
+    }
+  }
+  return marks
+}
+// Look for a sung onset or musical accent inside the shot. Use the same
+// time curve for choosing a source offset and for sampling during playback.
+function himeActionTarget(beats,words,t,end,mode,impact){
+  if(impact)return t;
+  const mid=(t+end)*.5;
+  let score=-Infinity,target;
+  for(const list of [beats,words]){
+    for(let i=himeLower(list,t);i<list.length && list[i].t<end-.04;i++){
+      const point=list[i],word=list===words;
+      const weight=word?(mode==="lyrics"?1.5:.7):point.drop?2:point.strong?1.15:.45;
+      const pair=himeNearest(word?beats:words,point.t);
+      const value=weight+(pair && Math.abs(pair.t-point.t)<.1 ? .45 : 0)-.5*Math.abs(point.t-mid)/(end-t);
+      if(value>score){target=point.t;score=value}
+    }
+  }
+  return target
+}
+function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],words=[]){
   if(!clips.length||!(duration>0)||!Number.isFinite(duration))return [];
+  const profile=himeAutoMode(mode)?himeAutoProfiles[mode]:null;
   const sources=[];
   for(const [clip,c] of clips.entries()){
     const win=himeWindow(c),before=sources.length;
     for(const scene of himeSceneState(c).scenes||[]){
       const start=Math.max(win.start,scene.start),end=Math.min(win.end,scene.end);
-      if(end-start>=.12-1e-8)sources.push({clip,offset:start-win.start,length:end-start,motion:scene.motion})
+      if(end-start>=.12-1e-8)sources.push({clip,offset:start-win.start,length:end-start,motion:scene.motion,
+        peak:scene.peak>start && scene.peak<end?scene.peak-start:null})
     }
     if(sources.length===before && win.end>win.start)sources.push({clip,offset:0,length:win.end-win.start,motion:.5})
   }
@@ -11627,7 +11952,7 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[])
       if(pin){
         const clip=clips.findIndex(c=>c.id===pin.id);
         if(clip>=0){
-          cuts.push({t,duration:pin.length,clip,indexInClip:pin.source-himeWindow(clips[clip]).start,locked:true,...meta});
+          cuts.push({t,duration:pin.length,clip,indexInClip:pin.source-himeWindow(clips[clip]).start,locked:true,...meta,...(pin.ramp?{ramp:pin.ramp}:{})});
           use[clip]++;break
         }
       }
@@ -11641,14 +11966,19 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[])
            b.t<=t+longest && end-b.t<=(parts-1)*longest)finish=b.t
       }
       const span=finish-t;
+      const ramp=profile && span>=.38 && span<=4 ? profile.ramp*(mode==="amv"&&!drop&&energy<.45 ? .5 : 1) : 0;
+      const target=profile?himeActionTarget(beats,words,t,finish,mode,drop):undefined;
+      const offset=target==null?null:himeRampTime(target-t,span,ramp);
       let chosen=null,best=Infinity;
       const prev=cuts.at(-1)?.clip;
       for(const s of sources){
         if(s.length+1e-7<span)continue;
         // Score distinct passages by movement and recency. A stable rotation
         // breaks ties, so a saved edit is identical after a seek or reload.
+        const sync=offset!==null && s.peak!==null && s.peak>=offset && s.peak-offset+span<=s.length;
         const cost=(s.clip===prev?8:0)+(finish===end && s.clip===reserved?6:0)+
-          Math.min(4,use[s.clip]*.33)+Math.abs(energy-s.motion)*1.25+
+          Math.min(4,use[s.clip]*.33)+Math.abs((profile && drop?1:energy)-s.motion)*(profile?2.1:1.25)-
+          (sync && !s.usedPeak ? .85 : 0)+
           (s.last<0?0:s.last===cuts.length-1?2:1/(cuts.length-s.last))+.23*s.rot/sources.length;
         if(cost<best){best=cost;chosen=s}
       }
@@ -11658,6 +11988,18 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[])
         // Changing the variation should also change the take when a single
         // long scene is a much better fit than any alternate clip.
         chosen.cursor=Math.max(0,chosen.length-span)*((seed*.61803398875)%1)
+      }
+      if(ramp)meta.ramp=ramp;
+      if(offset!==null && chosen.peak!==null && !chosen.usedPeak && chosen.peak>=offset && chosen.peak-offset+span<=chosen.length){
+        chosen.cursor=chosen.peak-offset;chosen.usedPeak=true;meta.syncAt=target
+      }else if(profile && chosen.last>=0 && chosen.length>span && (!chosen.cursor || chosen.last===cuts.length-1)){
+        // A single continuous take still needs real jump cuts. Prefer a
+        // non-overlapping excerpt, then a different part of a very short take.
+        const room=chosen.length-span,previous=cuts.at(-1);
+        const candidate=room*(((cuts.length+seed)*.61803398875)%1);
+        const before=previous.indexInClip-chosen.offset;
+        if(chosen.last!==cuts.length-1 || candidate+span<=before || candidate>=before+previous.duration+.08)chosen.cursor=candidate;
+        else chosen.cursor=before>room/2?0:room
       }
       cuts.push({t,duration:span,clip:chosen.clip,indexInClip:chosen.offset+chosen.cursor,...meta});
       chosen.cursor+=span;chosen.last=cuts.length-1;use[chosen.clip]++;t=finish
@@ -11669,15 +12011,16 @@ function himePlan(track){
   if(!himeHasEdit(track))return [];
   const clips=track.clips, map=himeGrid(track,rhythmFor(track)?.map), mode=himeCutMode(track), duration=track.duration;
   const seed=track.clipSeed||0,locks=track.clipLocks,manual=track.manualCuts;
-  const cues=mode==="line"?track.cues:null,kind=mode==="line"?track.cueKind:null;
+  const auto=himeAutoMode(mode),lyricCuts=mode==="line"||auto;
+  const cues=lyricCuts?track.cues:null,kind=lyricCuts?track.cueKind:null,words=auto?track.wordCues:null;
   const old=himePlans.get(track);
-  if(old && old.map===map && old.mode===mode && old.clips===clips && old.duration===duration && old.seed===seed && old.locks===locks && old.manual===manual && old.cues===cues && old.kind===kind)return old.cuts;
+  if(old && old.map===map && old.mode===mode && old.clips===clips && old.duration===duration && old.seed===seed && old.locks===locks && old.manual===manual && old.cues===cues && old.kind===kind && old.words===words)return old.cuts;
   const lengths=clips.map(c=>{const {start,end}=himeWindow(c);return end-start});
   const edges=locks?.length?[...manual||[],...locks.flatMap(l=>[l.t,l.t+l.length])].sort((a,b)=>a-b):manual;
   const cuts=himeSmart(mode)
-    ? himeStoryCuts(map,duration,clips,mode,seed,manual,locks,himePhrase(cues,kind))
+    ? himeStoryCuts(map,duration,clips,mode,seed,manual,locks,himePhrase(cues,kind),himeWordMarks(cues,words,kind))
     : himeOverlay(himeMakeCuts(map,duration,lengths,mode,seed,edges),locks,clips);
-  himePlans.set(track,{map,mode,clips,duration,seed,locks,manual,cues,kind,cuts});
+  himePlans.set(track,{map,mode,clips,duration,seed,locks,manual,cues,kind,words,cuts});
   return cuts
 }
 function himeFindCut(cuts,t){
@@ -11695,6 +12038,12 @@ function himeSource(track,t){
   // The photobooth shutter holds the first frame and catches up inside the
   // same source window. A seek or offline render samples exactly the same time.
   const s=typeof project!=="undefined" ? project.settings : null;
+  if(cut.ramp && !s?.calmCuts){
+    const elapsed=clamp(t-cut.t,0,cut.duration);
+    const time=himeRampTime(elapsed,cut.duration,cut.ramp);
+    const shutterRate=1+cut.ramp*Math.cos(2*Math.PI*elapsed/cut.duration);
+    return {...video,start,end,shutterRate,sourceTime:clamp(start+cut.indexInClip+time,start,end-.001)}
+  }
   if(s?.cutFx==="booth" && s.cutPower>0 && !s.calmCuts && !cut.locked && cut.t>0){
     const elapsed=t-cut.t,hold=Math.min(.16,.18*cut.duration)*s.cutPower/100;
     const span=Math.min(.5,.60*cut.duration);
@@ -11895,6 +12244,28 @@ function himeOpenCredits(){
   himeRefreshCredits();$("credits").showModal()
 }
 let himePending=false,himeUndo=null;
+let himeAutoTrack,himeAutoChoice="amv",himeAutoJob=false,himeAutoConfigured=false;
+function himeAutoUI(tr,clips,can){
+  if(himeAutoTrack!==tr){
+    if(himeAutoTrack || !himeAutoConfigured){
+      himeAutoChoice=himeAutoMode(tr?.clipMode)?tr.clipMode:"amv";
+      $("autoLook").checked=project.tracks.length<=1
+    }
+    himeAutoTrack=tr;
+    himeAutoConfigured=false
+  }
+  const active=himeAutoProfiles[himeAutoChoice],n=clips.length;
+  for(const button of $("autoStyles").querySelectorAll("button")){
+    button.setAttribute("aria-pressed",String(button.dataset.edit===himeAutoChoice));
+    button.disabled=himePending
+  }
+  $("autoCount").textContent=n?n+" vidéo"+(n>1?"s":""):"";
+  $("autoLook").disabled=himePending;
+  $("autoNote").textContent=active.note+($("autoLook").checked?" Couleurs, transitions et texte inclus.":" Le format et les effets actuels sont conservés.");
+  $("autoBuild").disabled=!himeAutoJob && (himePending || importing || !n || !can || !clips.every(c=>files.has(c.id)));
+  $("autoBuild").querySelector("span").textContent=himeAutoJob?"Arrêter l’analyse":"Créer le montage";
+  $("clipDropHint").textContent=tr?"MP4, WebM, MOV · son des clips coupé":"Sans morceau, la première vidéo fournit le son."
+}
 function himeRefresh(){
   const tr=selected(),s=project.settings,clips=himeClips(tr);
   const can=!!tr && files.has(playbackFileId(tr));
@@ -11902,7 +12273,8 @@ function himeRefresh(){
   const dims=dimensions(s);
   himeControl("quickInfo").textContent=!tr?"Dépose tes sons pour commencer":!can?"Son à réassocier":clips.length?clips.length+" clip"+(clips.length>1?"s":"")+" · "+tr.title.slice(0,28):dims.join(" × ")+" px · "+s.fps+" i/s";
   himeControl("clipTotal").hidden=!clips.length;$("clipTotal").textContent=clips.length;
-  himeControl("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute un morceau pour commencer";
+  himeControl("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute une vidéo ou un morceau";
+  himeAutoUI(tr,clips,can);
   const view=himeRecordView(s);
   himeControl("recordView").value=view;
 
@@ -11914,7 +12286,7 @@ function himeRefresh(){
   himeControl("pulseAmount").disabled=$("pulseMode").value==="off";
   himeControl("useClips").checked=himeHasEdit(tr);
   himeControl("clipMode").value=himeCutMode(tr);
-  himeControl("clipDrop").disabled=himePending || !tr;
+  himeControl("clipDrop").disabled=himePending || importing;
   himeControl("clipMode").disabled=!tr;
   himeControl("useClips").disabled=!clips.length;
 
@@ -11924,7 +12296,7 @@ function himeRefresh(){
   scan.disabled=!himeSceneJob && (!clips.length || himePending || !clips.some(c=>files.has(c.id)));
   scan.textContent=himeSceneJob?"Arrêter l’analyse des scènes":"Analyser les scènes";
   const dynamic=himeSmart(tr?.clipMode);
-  const choice=tr?.clipMode==="rise"?"Les plans raccourcissent avant les impacts, puis respirent.":
+  const choice=himeAutoMode(tr?.clipMode)?himeAutoProfiles[tr.clipMode].note:tr?.clipMode==="rise"?"Les plans raccourcissent avant les impacts, puis respirent.":
     tr?.clipMode==="line"?"Les coupes suivent les débuts de lignes calées, à 120 ms près du rythme. Sans repères, le montage suit l’énergie.":
     "Les plans s’allongent dans les passages calmes et accélèrent quand l’énergie monte.";
   $("cutStyleHint").textContent=dynamic?choice+" L’analyse privilégie les scènes en mouvement sur les passages forts.":"L’analyse des scènes passe en énergie adaptative. Les plans verrouillés sont conservés.";
@@ -11971,7 +12343,7 @@ function himeBeatStatus(tr){
   const entry=tr && rhythmFiles.get(files.get(playbackFileId(tr))),map=tr && himeGrid(tr,entry?.map);
   const cuts=map?himePlan(tr):[],reel=$("cutReel");
   himeControl("beatStatus").textContent=entry?.error?"Analyse impossible. Vérifie le fichier audio.":!entry?"Analyse locale du morceau sélectionné.":!map?"Analyse du rythme…":
-    [map.bpm?map.bpm+(tr.cutBpm?" BPM manuels":" BPM estimés"):"Tempo incertain",map.beats.length+(tr.cutBpm?" pulsations":" attaques"),cuts.length?cuts.length+" plans":"",!map.beats.length?(tr.clipMode==="line" && himePhrase(tr.cues,tr.cueKind).length?"Paroles sans pulsation":"Coupes régulières sans pulsation"):himeSmart(tr.clipMode)?map.beats.filter(b=>b.drop).length+" reprises fortes":""].filter(Boolean).join(" · ");
+    [map.bpm?map.bpm+(tr.cutBpm?" BPM manuels":" BPM estimés"):"Tempo incertain",map.beats.length+(tr.cutBpm?" pulsations":" attaques"),cuts.length?cuts.length+" plans":"",!map.beats.length?((tr.clipMode==="line" || himeAutoMode(tr.clipMode)) && himePhrase(tr.cues,tr.cueKind).length?"Paroles sans pulsation":"Coupes régulières sans pulsation"):himeSmart(tr.clipMode)?map.beats.filter(b=>b.drop).length+" reprises fortes":""].filter(Boolean).join(" · ");
   reel.replaceChildren();
   himeControl("cutEdit").hidden=!cuts.length;
   if($("cutPanel").hidden||!cuts.length)return;
@@ -11984,7 +12356,9 @@ function himeBeatStatus(tr){
     reel.append(b);
     if(c===current)reel.scrollLeft=Math.max(0,b.offsetLeft-reel.clientWidth/3)
   }
-  himeControl("cutDetails").textContent="Plan "+(i+1)+" / "+cuts.length+" · clip "+(current.clip+1)+" · "+current.t.toFixed(2)+" à "+(current.t+current.duration).toFixed(2)+" s"+(current.locked?" · verrouillé":current.reason?" · "+current.reason:"");
+  himeControl("cutDetails").textContent="Plan "+(i+1)+" / "+cuts.length+" · clip "+(current.clip+1)+" · "+current.t.toFixed(2)+" à "+(current.t+current.duration).toFixed(2)+" s"+(current.locked?" · verrouillé":current.reason?" · "+current.reason:"")+
+    (current.syncAt!=null && !project.settings.calmCuts?" · geste à "+current.syncAt.toFixed(2)+" s":"")+
+    (current.ramp && !project.settings.calmCuts?" · "+(1-current.ramp).toFixed(2)+"–"+(1+current.ramp).toFixed(2)+"×":"");
   himeControl("pinCut").textContent=current.locked?"Déverrouiller ce plan":"Verrouiller ce plan";
   himeControl("prevCut").disabled=!i;himeControl("nextCut").disabled=i===cuts.length-1;
   himeControl("rollCuts").disabled=himeVariants(tr)<2||cuts.every(c=>c.locked);
@@ -11996,7 +12370,8 @@ function himeRemember(tr){
   const clips=himeClips(tr),stack=himeHistory.get(tr)||[];
   stack.push({state:{...himeEditState(tr),clips,clipsOn:tr.clipsOn,clipMode:himeCutMode(tr)},media:clips.map(c=>[c.id,files.get(c.id)])});
   if(stack.length>15)stack.shift();
-  himeHistory.set(tr,stack)
+  himeHistory.set(tr,stack);
+  return stack.at(-1)
 }
 function himeApplyEdit(tr,patch){
   himeRemember(tr);Object.assign(tr,patch);pauseMotion();dirty();himeRefresh();previewFrame()
@@ -12013,6 +12388,7 @@ function himePin(tr,c){
   if(c.locked){himeApplyEdit(tr,{clipLocks:locks.filter(l=>l.t!==c.t)});return}
   if(locks.length>=2000){notify("Limite de 2 000 plans verrouillés atteinte.");return}
   const pin={t:c.t,length:c.duration,id:clip.id,source:himeWindow(clip).start+c.indexInClip};
+  if(c.ramp)pin.ramp=c.ramp;
   himeApplyEdit(tr,{clipLocks:[...locks,pin].sort((a,b)=>a.t-b.t)})
 }
 function himeEditBindings(){
@@ -12037,6 +12413,7 @@ function himeEditBindings(){
     const edit=himeHistory.get(tr)?.pop();if(!edit)return;
     for(const [id,file] of edit.media)if(file&&!files.has(id)){files.set(id,file);dirtyBlobs.add(id)}
     Object.assign(tr,edit.state);himeTempoTrack=null;
+    if(edit.look)restorePresentation(project.settings,edit.look);
     pauseMotion();releaseUnusedMedia();dirty();updateUI()
   });
   $("tapBpm").onclick=act(()=>{
@@ -12108,12 +12485,15 @@ function himeScenes(samples,duration){
     }
   }
   if(a!==null&&end-a>=.35)steps.push({start:a,end});
-  return choices.concat(steps.filter(s=>s.start!==start||s.end!==end).slice(0,30))
+  const usable=steps.filter(s=>s.start!==start||s.end!==end);
+  // Keep the overview bounded without dropping the ending of a long film.
+  return choices.concat(usable.length<=30?usable:
+    Array.from({length:30},(_,i)=>usable[Math.round(i*(usable.length-1)/29)]))
 }
 async function himeScanScenes(video,duration,signal,report,forMontage=false){
   const canvas=document.createElement("canvas");canvas.width=32;canvas.height=18;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
-  const stop=duration-.01,n=clamp(Math.ceil(duration/.2),3,80),times=new Set();
+  const stop=duration-.01,n=forMontage?clamp(Math.ceil(duration/.125),3,160):clamp(Math.ceil(duration/.2),3,80),times=new Set();
   for(let i=0;i<=n;i++)times.add(Math.round(stop*i/n*1000)/1000);
   for(const t of [.1,.25,.5,1,1.5,2])if(t<stop){times.add(t);times.add(stop-t)}
   const samples=[];let prev;
@@ -12151,7 +12531,17 @@ function himeSceneRanges(samples,duration){
     if(inner.some(s=>s.black))continue;
     const movement=inner.map(s=>Math.min(48,s.change)).sort((a,b)=>a-b);
     const motion=movement.length?clamp(movement[Math.floor(.65*movement.length)]/22,0,1):.5;
-    out.push({start,end,motion:Math.round(motion*1000)/1000})
+    const scene={start,end,motion:Math.round(motion*1000)/1000};
+    // Keep only a prominent local maximum, excluding cuts and dark edges.
+    // The change is measured between frames, so use their midpoint.
+    let best=Math.max(5,(movement[Math.floor(.5*movement.length)]||0)*1.25);
+    for(let i=1;i<inner.length-1;i++){
+      const {change,t}=inner[i],prev=inner[i-1];
+      if(change<48 && change>best && change>=inner[i+1].change && change>prev.change){
+        best=change;scene.peak=(prev.t+t)/2
+      }
+    }
+    out.push(scene)
   }
   return out
 }
@@ -12176,41 +12566,78 @@ async function himeInspectClip(clip,signal,report){
   }
 }
 let himeSceneJob=null;
-async function himeInspectClips(){
+async function himeInspectClips(auto=null){
   if(himeSceneJob){himeSceneJob.abort();return}
   const tr=selected(),owner=project,clips=himeClips(tr);
   if(!tr || !clips.length || exporting || himePending)return;
   const ctl=new AbortController(),staged=[];
   himeSceneJob=ctl;himePending=true;
-  const stale=()=>ctl.signal.aborted || owner!==project || selected()!==tr || tr.clips!==clips;
+  const audio=auto && files.get(playbackFileId(tr));
+  const stale=()=>ctl.signal.aborted || owner!==project || selected()!==tr || tr.clips!==clips ||
+    (auto && (audio!==files.get(playbackFileId(tr)) || exporting));
   const status=$("clipStatus");
-  let done=0,count=0;
+  let done=0,count=0,summary="";
+  if(auto)himeAutoJob=true;
   stopPlay();himeRefresh();
   try{
+    const rhythm=auto && rhythmFor(tr);
     for(const [i,c] of clips.entries()){
       if(stale())return;
       const msg="Scènes · clip "+(i+1)+" / "+clips.length;
       status.textContent=msg;
       let scenes;
       try{
-        if(files.has(c.id))scenes=await himeInspectClip(c,ctl.signal,(n,total)=>{
+        if(auto && c.sceneVersion===2 && c.scenes?.length)scenes=c.scenes;
+        else if(files.has(c.id))scenes=await himeInspectClip(c,ctl.signal,(n,total)=>{
           if(stale())ctl.abort();
           else status.textContent=msg+" · "+n+" / "+total+" images"
         })
       }catch{ /* Un clip illisible conserve sa fenêtre et ses réglages. */ }
       if(stale())return;
-      if(scenes?.length){staged.push({...c,scenes});done++;count+=scenes.length}
+      if(scenes?.length){staged.push({...c,scenes,sceneVersion:2});done++;count+=scenes.length}
       else staged.push(c)
     }
-    if(!done || stale())return;
+    if(stale())return;
+    if(auto){
+      status.textContent="Analyse du rythme et des paroles…";
+      await rhythm?.ready;
+      if(stale())return;
+      if(!rhythm?.map){summary="Rythme indisponible. Le montage est conservé.";return}
+      const patch={clips:staged,clipsOn:true,clipMode:auto.mode};
+      const cuts=himePlan({...tr,...patch});
+      if(!cuts.length){summary="Aucun plan utilisable. Le montage est conservé.";return}
+      const edit=himeRemember(tr);
+      if(auto.look){
+        const s=project.settings,look=himeAutoLook(auto.mode);
+        edit.look={before:Object.fromEntries(Object.keys(look).map(k=>[k,s[k]])),patch:look};
+        himeUndo=null;
+        Object.assign(s,look)
+      }
+      Object.assign(tr,patch);
+      const part=lineup.parts.find(p=>p.track===tr);
+      himeCursor.set(tr,part?.fade||0);
+      if(part)seekTo(part.start+part.fade,false);
+      dirty();updateUI();
+      const synced=cuts.filter(c=>c.syncAt!=null).length;
+      summary=himeAutoProfiles[auto.mode].title+" · "+cuts.length+" plans · "+count+" passages détectés"+
+        (synced && !project.settings.calmCuts?" · "+synced+" pics de mouvement calés":"")+
+        (done<clips.length?" · "+(clips.length-done)+" vidéo(s) sans scène détectée, utilisées telles quelles.":"")+
+        (!himePhrase(tr.cues,tr.cueKind).length?" Sans paroles calées.":"");
+      return
+    }
+    if(!done)return;
     const clipMode=himeSmart(tr.clipMode)?tr.clipMode:"flow";
     himeApplyEdit(tr,{clips:staged,clipsOn:true,clipMode})
+  }catch(error){
+    summary="Montage interrompu. "+error.message
   }finally{
     himeSceneJob=null;himePending=false;
+    if(auto)himeAutoJob=false;
     if($("exportDialog").open&&!exporting)probeExport();
     himeRefresh();
     if(owner===project && selected()===tr){
       if(ctl.signal.aborted)status.textContent="Analyse arrêtée. Ton montage est conservé.";
+      else if(summary)status.textContent=summary;
       else if(!done)status.textContent="Aucune scène exploitable. Le montage est conservé.";
       else{
         status.textContent=count+" passage"+(count>1?"s":"")+" sur "+done+" / "+clips.length+" clips. Vérifie les raccords à l’écoute.";
@@ -12347,8 +12774,9 @@ async function himeMixedDrop(items){
 }
 async function himeAddClips(input,inspect=false){
   if(himePending || exporting)return;
-  const tr=selected(),owner=project;
-  if(!tr){notify("Dépose le morceau à utiliser avant tes clips.");return}
+  const owner=project,initial=selected();
+  let tr=initial;
+  const stale=()=>signal.aborted || project!==owner || selected()!==initial || (initial && !owner.tracks.includes(initial));
   himeClipImport=new AbortController();
   const {signal}=himeClipImport;
   himePending=true;stopPlay();himePanel();
@@ -12356,34 +12784,54 @@ async function himeAddClips(input,inspect=false){
   try{
     if(typeof input==="function")input=await input(signal);
     const filesIn=(await himeReadTypes(input,signal)).filter(f=>f.type.startsWith("video/")||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
-    if(signal.aborted||project!==owner||!project.tracks.includes(tr))return;
+    if(stale())return;
     if(!filesIn.length){notify("Sélectionne une vidéo compatible avec ce navigateur.");return}
     for(const [index,file] of filesIn.entries()){
       himeControl("clipStatus").textContent="Lecture des clips · "+(index+1)+" / "+filesIn.length;
       const clip={kind:"video",name:file.name,id:uid()};
       const e=await himeProbeClip(file,signal);
-      if(signal.aborted||project!==owner||!project.tracks.includes(tr))return;
+      if(stale())return;
       if(!e.ready||!Number.isFinite(e.duration)||e.duration<.12){
         rejected.push(file.name);dropMotion(clip.id);continue
       }
       const item={...clip,duration:e.duration,file};
-      if(inspect || (item.duration>=6 && ["flow","rise","line"].includes(tr.clipMode))){
+      if(inspect || (item.duration>=6 && (["flow","rise","line"].includes(tr?.clipMode) || himeAutoMode(tr?.clipMode)))){
         try{
           item.scenes=await himeInspectClip(item,signal,(n,total)=>{
             $("clipStatus").textContent="Plan "+(index+1)+" / "+filesIn.length+" · détection des scènes "+n+" / "+total
-          })
+          });
+          item.sceneVersion=2
         }catch{ /* Une vidéo lisible sans scène détectée reste utilisable. */ }
-        if(signal.aborted||project!==owner||!project.tracks.includes(tr))return;
+        if(stale())return;
       }
       staged.push(item);
     }
     if(staged.length){
+      if(!tr){
+        // One asset, two uses. Keep its continuous soundtrack as the master
+        // clock while seeking the muted video independently for each shot.
+        const first=staged[0];
+        $("clipStatus").textContent="Vérification de la piste audio de "+first.name+"…";
+        let duration;
+        try{duration=(await decodeBlob(first.file,12000)).duration}catch{}
+        if(stale())return;
+        if(!(duration>0)){
+          notify("Aucune piste audio lisible dans la première vidéo. Dépose un son avec tes vidéos.");return
+        }
+        tr=trackRecord(first.file,duration);
+        tr.fileId=first.id;owner.tracks.push(tr);owner.selected=tr.id
+      }
       himeRemember(tr);
       for(const clip of staged){files.set(clip.id,clip.file);delete clip.file;dirtyBlobs.add(clip.id)}
       tr.clips=himeClips(tr).concat(staged);tr.clipsOn=true;
       himeClipImport=null;$("cancelClips").hidden=true;
       if(inspect)tr.clipMode="flow";
       else if(!tr.clipMode)tr.clipMode=himeLookData.find(row=>row[4]===project.settings.cutFx)?.[3] || "4";
+      if(!initial){
+        if(await matchLyricFiles([]))$("importStatus").textContent="Paroles associées à la vidéo.";
+        if(project!==owner || !owner.tracks.includes(tr))return;
+        rebuildTimeline(false);queueLyricSync(tr)
+      }
       dirty();updateUI();await himeScan(tr)
     }
   }catch(error){
@@ -12407,7 +12855,7 @@ async function himeScan(tr=selected()){
 }
 // The same timeline is sampled by playback, scrubbing and offline export.
 // Never sample the previous frame: seeking to an impact must be repeatable.
-const himeTransitions=["none","dip","punch","panels","split","light","push","spin","pan","mist","dawn","mirror","tunnel","aperture","scope","booth","tape","vertical"];
+const himeTransitions=["none","dip","punch","panels","split","light","push","spin","pan","mist","dawn","mirror","tunnel","aperture","scope","booth","tape","vertical","whip","crash","shutter","adaptive"];
 const himeLenses=himeTransitions.slice(himeTransitions.indexOf("mist"));
 const himeTones={
   raw:null,ash:["#181922","#abaab5"],ember:["#4c121c","#ff6f54"],iris:["#2c163f","#b681fc"],
@@ -12420,10 +12868,30 @@ function himeStyleDefaults(s){
   s.cutPower=clamp(finite(s.cutPower,75),0,100);
   s.calmCuts=s.calmCuts===true;s.filmTitles=s.filmTitles!==false
 }
+// Select by the incoming cut on both sides of the boundary. Transitions
+// without an accent stay sparse, so a busy vocal line remains legible.
+function himeAdaptiveFx(track,t){
+  if(!himeHasEdit(track))return "none";
+  const cuts=himePlan(track),current=himeFindCut(cuts,t);
+  if(!current)return "none";
+  const edge=t-current.t<current.duration*.5?current.t:current.t+current.duration;
+  if(edge<.001 || edge>=track.duration-.001)return "none";
+  const next=himeFindCut(cuts,edge+.00001);
+  const accent=next.drop || next.reason==="accent" || next.reason==="reprise";
+  const line=next.reason==="paroles";
+  if(next.locked || next.reason==="manuel")return "none";
+  switch(track.clipMode){
+    case "amv": return next.drop?"crash":accent?"whip":line?"shutter":"none";
+    case "cinema": return next.drop || next.reason==="reprise"?"dip":"none";
+    case "velocity": return accent?"crash":line?"mist":"whip";
+    case "lyrics": return next.drop?"shutter":line?"light":"none";
+    default: return accent?"punch":line?"light":"none"
+  }
+}
 function himeCutEnvelope(track,t,s){
   const cut=himeHasEdit(track)?himeFindCut(himePlan(track),t):null;
   if(!cut){
-    if(s.cutFx==="vertical")return {gain:0,dir:1};
+    if(["vertical","whip","crash","shutter"].includes(s.cutFx))return {gain:0,dir:1};
     const map=s.pulseMode!=="off" && himeGrid(track,rhythmFor(track)?.map);
     return {gain:map?himePulse(map,t,true,s.pulseMode==="major")*.63:0,dir:1}
   }
@@ -12431,13 +12899,15 @@ function himeCutEnvelope(track,t,s){
   if(enter?cut.t<.001:track.duration-cut.t-cut.duration<.001)return {gain:0,dir:1};
   const lens=himeLenses.includes(s.cutFx);
   const dist=Math.max(0,enter?elapsed:left);
-  const span=s.cutFx==="vertical"?Math.min(.42*cut.duration,enter?.24:.18):
+  const span=s.cutFx==="whip"||s.cutFx==="crash"?Math.min(.4*cut.duration,enter?.20:.13):
+    s.cutFx==="vertical"?Math.min(.42*cut.duration,enter?.24:.18):
     lens?Math.min(.44*cut.duration,enter?.44:.235):Math.min(.36*cut.duration,enter?.205:.13);
   const a=clamp(1-dist/Math.max(.001,span),0,1);
   const gain=a*a*(lens ? 3-2*a : 1)*(cut.drop?1:.76+.24*clamp(finite(cut.energy,.6),0,1));
   return {gain,dir:enter?1:-1}
 }
 function himeCutDraw(c,w,h,track,t,s,paint){
+  if(s.cutFx==="adaptive")s={...s,cutFx:himeAdaptiveFx(track,t)};
   const power=clamp(finite(s.cutPower,75)/100,0,1),mode=s.cutFx;
   if(!power || (mode==="none" && s.grade==="raw")){paint();return}
   const {gain,dir}=mode==="none"?{gain:0,dir:1}:himeCutEnvelope(track,t,s);
@@ -12449,7 +12919,23 @@ function himeCutDraw(c,w,h,track,t,s,paint){
     const scale=Math.max(cover,k);c.scale(scale,scale);c.translate(-w/2,-h/2);paint();c.restore()
   }
   if(a<.003||s.calmCuts)paint();
-  else if(mode==="vertical"){
+  else if(mode==="whip"){
+    const slide=dir*w*a;
+    layer(1+.48*a,.23*slide);
+    if(a>.08)layer(1+.54*a,.13*slide,0,0,.4*a);
+    if(a>.24)layer(1+.7*a,.32*slide,0,0,.3*a)
+  }else if(mode==="crash"){
+    layer(1+.66*a,0,0,dir*.045*a);
+    if(a>.06)layer(1+.94*a,0,0,dir*.065*a,.44*a);
+    if(a>.23)layer(1+1.25*a,0,0,dir*.08*a,.3*a)
+  }else if(mode==="shutter"){
+    layer(1+.14*a,dir*u*.04*a);
+    c.save();c.fillStyle="#110f1b";
+    const d=Math.hypot(w,h),gap=d*(1-a)*.5;
+    c.translate(w/2,h/2);c.rotate(-.27);
+    c.fillRect(-d,-d-gap,2*d,d);c.fillRect(-d,gap,2*d,d);
+    c.restore()
+  }else if(mode==="vertical"){
     // Keep horizontal detail. Pull the outgoing frame upwards, then bring
     // the incoming frame up from below. No previous-frame or GPU readback.
     const streak=(extra,shift,opacity)=>{
@@ -12583,6 +13069,11 @@ const himePresets={
     textSize:140,capPlace:"middle",pulseMode:"off",backVeil:38,shakeOn:false,discOn:false,showTemplateProgress:false,templateInk:"#fffaf7",templateBack:""},
   short:{...himeQuickChanges,textSize:100}
 };
+function himeAutoLook(mode){
+  const {grade,lyricMotion,fxAccent}=himeAutoProfiles[mode];
+  return {...himePresets.short,cutFx:"adaptive",grade,lyricMotion,fxAccent,fxPlace:mode==="amv"?"center":"low",
+    fxInk:"#ffffff",fxSize:100,pulseMode:mode==="cinema"?"off":"major",filmTitles:false,backVeil:10,particleKind:"none",tintAmount:0}
+}
 const himeLookData=[
   ["eclipse","Éclipse","Clair-obscur · fondu noir","line","dip","ash","verse","#eef1ff","low","major",2],
   ["impact","Impact","Poussée · écho rouge","rise","punch","ember","echo","#ff6f65","center","strong",7],
@@ -12607,8 +13098,7 @@ for(const [id,title,note,pace,cutFx,grade,lyricMotion,fxAccent,fxPlace,pulseMode
   himePresets[id]={...himePresets.short,cutFx,grade,lyricMotion,fxAccent,fxPlace,pulseMode,pulseAmount,
     fxInk:"#ffffff",filmTitles:false,backVeil:8,fxSize:100,motion:true,particleKind:"none",tintAmount:0}
 }
-function himeApplyPace(undo,mode,tracks){
-  const next=himeLooks[mode]?.pace;
+function himeApplyPace(undo,mode,tracks,next=himeLooks[mode]?.pace){
   if(!next)return;
   undo.pace=[];
   for(const tr of tracks){
@@ -12623,6 +13113,7 @@ function himeRestorePace(undo){
 }
 function himeLookUI(s){
   const tr=selected();
+  $("applyStylePreset").disabled=exporting || himePending || importing;
   let active;
   for(const [id,look] of Object.entries(himeLooks)){
     const patch=himePresets[id],button=$("look-"+id);
@@ -12638,7 +13129,88 @@ function himeLookUI(s){
   $("lookInfo").textContent=active?active.title+" · "+({line:"Coupes sur les paroles",rise:"Montée avant les impacts",flow:"Coupes selon l’énergie"})[active.pace]+
     (tr && !himeHasEdit(tr)?" · Ajoute tes vidéos dans l’onglet Montage.":" · Sur toute la playlist."):"Choisis un style vertical pour la playlist ou règle les effets sans changer de format."
 }
+// Accept presentation controls only, on both save and recall. Never copy a
+// project, track, arbitrary text, media id, export setting or time marker.
+function himePersonalStyle(settings,pace){
+  const patch={};
+  const keys=[
+    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","lyricMotion","fxAccent","fxInk","fxSize","fxPlace","capPlace",
+    "cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
+    "templateAccent","templateInk","templateBack","showTemplateMeter","showTemplateProgress","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
+    "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsOn","barsColor","barsSides","barsSize","barsBeat",
+    "particleKind","particleColor","particleCustom","particleBeat","particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"
+  ];
+  for(const key of keys){
+    const node=$(key),value=settings?.[key];
+    if(!node || value==null)continue;
+    if(node.type==="select-one" && Array.from(node.options).some(option=>option.value===value))patch[key]=value;
+    if(node.type==="range" && Number.isFinite(value))patch[key]=clamp(value,Number(node.min),Number(node.max));
+    if(node.type==="checkbox" && typeof value==="boolean")patch[key]=value;
+    if(node.type==="color" && typeof value==="string" && (/^#[0-9a-f]{6}$/i.test(value) || (value==="" && defaults[key]==="")))patch[key]=value
+  }
+  for(const key of ["spinOn","discOn"])if(typeof settings?.[key]==="boolean")patch[key]=settings[key];
+  if(typeof settings?.theme==="string" && Object.hasOwn(themes,settings.theme))patch.theme=settings.theme;
+  return {patch,pace:typeof pace==="string" && himeCutMode({clipMode:pace})===pace?pace:null}
+}
+function himePersonalBindings(){
+  const storageKey="hime-studio-styles-v1",select=$("stylePreset"),hint=$("stylePresetHint");
+  function library(action){
+    try {
+      const entries=JSON.parse(localStorage.getItem(storageKey)||"[]");
+      if(!Array.isArray(entries) || !entries.every(item=>Array.isArray(item) && typeof item[0]==="string" && item[0].trim()))throw Error();
+      const styles=new Map(entries);
+      const save=()=>localStorage.setItem(storageKey,JSON.stringify([...styles]));
+      action(styles,save)
+    }catch(error){
+      hint.textContent=error.name==="QuotaExceededError"?"Espace insuffisant pour enregistrer ce style.":"Styles indisponibles. Vérifie le stockage de ce navigateur."
+    }
+  }
+  function list(styles,current=select.value){
+    select.replaceChildren(...[...styles.keys()].sort((a,b)=>a.localeCompare(b,"fr")).map(name=>new Option(name,name)));
+    if(styles.has(current))select.value=current;
+    $("styleModels").hidden=!styles.size
+  }
+  function store(name,model,replace=false){
+    library((styles,save)=>{
+      if(styles.has(name) && !replace){
+        // The name dialog closes after its submit callback returns.
+        queueMicrotask(()=>askDialog("Remplacer le style « "+name+" » ?","Les projets existants resteront inchangés.","Remplacer",null,()=>store(name,model,true)));
+        return
+      }
+      styles.set(name,model);save();list(styles,name);
+      hint.textContent="Style enregistré dans ce navigateur pour tes prochains projets."
+    })
+  }
+  $("styleDetails").ontoggle=()=>{
+    if($("styleDetails").open)library(styles=>list(styles))
+  };
+  $("saveStylePreset").onclick=()=>{
+    const tr=selected(),model=himePersonalStyle(project.settings,tr?himeCutMode(tr):null);
+    askDialog("Nom du style","Seuls les réglages visuels et la cadence sont enregistrés dans ce navigateur.","Enregistrer","Mon style",name=>{
+      if(!name){notify("Donne un nom au style.");return false}
+      store(name,model)
+    })
+  };
+  $("applyStylePreset").onclick=()=>library(styles=>{
+    if(exporting || himePending || importing)return;
+    const name=select.value,model=styles.get(name);
+    const {patch,pace}=himePersonalStyle(model?.patch,model?.pace);
+    if(!Object.keys(patch).length){list(styles);hint.textContent="Ce style est indisponible.";return}
+    stopPlay();
+    himeUndo={p:project,...applyPresentation(project.settings,null,patch)};
+    himeApplyPace(himeUndo,null,project.tracks,pace);
+    dirty();updateUI();
+    hint.textContent="Style « "+name+" » appliqué à la playlist. Utilise « Annuler le style » sous la vidéo pour revenir en arrière."
+  });
+  $("deleteStylePreset").onclick=()=>{
+    const name=select.value;
+    askDialog("Supprimer le style « "+name+" » ?","Les projets qui utilisent ce style resteront inchangés.","Supprimer",null,()=>library((styles,save)=>{
+      styles.delete(name);save();list(styles);hint.textContent="Style supprimé de ce navigateur."
+    }))
+  }
+}
 function himeLookBindings(){
+  himePersonalBindings();
   const filter=$("lookFilter");
   filter.onchange=()=>{
     let count=0;
@@ -12669,8 +13241,7 @@ function himeBounds(s,vertical) {
   const margin=(key,auto,max)=>s[key]==null?auto:clamp(finite(s[key],auto),6,max);
   return {bottom:margin("subBottom",vertical?23:8,35),right:margin("subRight",vertical?14:6,24)}
 }
-function applyPresentation(s,mode) {
-  const patch=himePresets[mode];
+function applyPresentation(s,mode,patch=himePresets[mode]) {
   const before=Object.fromEntries(Object.keys(patch).map(k=>[k,s[k]]));
   Object.assign(s,patch);
   return {before,patch}
@@ -12687,6 +13258,7 @@ function himeRecordView(s){
 }
 function himeClipNote(track){
   if(!himeClips(track).length)return "Les clips sont facultatifs. Dépose-les aussi directement sur l’aperçu.";
+  if(himeHasEdit(track) && track.clips.some(c=>c.id===track.fileId))return "Son continu de la première vidéo. Seule l’image est découpée.";
   const n=himeClips(track).reduce((a,c)=>a+(c.scenes?.length||0),0);
   return himeHasEdit(track)?"Clips muets. "+(n && himeSmart(track.clipMode)?n+" passage"+(n>1?"s":"")+" analysé"+(n>1?"s":"")+". ":"")+"Décoche pour retrouver le fond d’origine.":"Fond d’origine actif. Coche pour réutiliser les clips et tes coupes."
 }
@@ -12748,6 +13320,20 @@ function himeGuide(c){
 function himeStudioUI(){
   himeLookBindings();
   himeEditBindings();
+  $("autoStyles").onclick=event=>{
+    const mode=event.target.closest("[data-edit]")?.dataset.edit;
+    if(!himePending && himeAutoMode(mode)){
+      himeAutoChoice=mode;himeAutoConfigured=true;
+      const tr=selected();
+      himeAutoUI(tr,himeClips(tr),!!tr && files.has(playbackFileId(tr)))
+    }
+  };
+  $("autoLook").onchange=()=>{
+    himeAutoConfigured=true;
+    const tr=selected();
+    himeAutoUI(tr,himeClips(tr),!!tr && files.has(playbackFileId(tr)))
+  };
+  $("autoBuild").onclick=()=>himeInspectClips({mode:himeAutoChoice,look:$("autoLook").checked});
 
 
   himeControl("quickBuild").addEventListener("click",himeBuild);
@@ -12785,7 +13371,12 @@ function himeStudioUI(){
   himeControl("repairFiles").accept+=",video/*,.mov,.mkv";
   const refresh=()=>{dirty();himeRefresh();previewFrame()};
   himeControl("useClips").onchange=()=>{const tr=selected();if(tr){himeRemember(tr);tr.clipsOn=$("useClips").checked;pauseMotion();refresh();refreshMotionBox();if(tr.clipsOn)himeScan(tr)}};
-  himeControl("clipMode").onchange=()=>{const tr=selected();if(tr){himeRemember(tr);tr.clipMode=$("clipMode").value;refresh();himeScan(tr)}};
+  himeControl("clipMode").onchange=()=>{
+    const tr=selected();if(!tr)return;
+    himeRemember(tr);tr.clipMode=$("clipMode").value;
+    if(himeAutoMode(tr.clipMode))himeAutoChoice=tr.clipMode;
+    refresh();himeScan(tr)
+  };
   himeControl("pulseMode").onchange=()=>{project.settings.pulseMode=$("pulseMode").value;refresh();if(project.settings.pulseMode!=="off")himeScan()};
   himeControl("pulseAmount").oninput=e=>{project.settings.pulseAmount=Number(e.target.value);$("pulseValue").textContent=e.target.value+" %";dirty();previewFrame()};
   himeControl("capPlace").onchange=e=>{const s=project.settings;s.capPlace=e.target.value;s.layout="caption-film";s.lyricsOn=true;if(lyricFxOn(s))s.lyricMotion="fade";dirty();updateUI()};
