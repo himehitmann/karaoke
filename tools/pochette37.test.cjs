@@ -112,3 +112,19 @@ test("Sans pochette, le résultat est identique à la position en haut à droite
     assert.deepEqual(v.rgba,render(layout,{signPos:"tr"}).rgba)
   }
 });
+test("Présence en secondes de sortie et retour arrière sur un fondu",()=>{
+  for(const playbackSpeed of [.7,1,1.5]){
+    const settings={playbackSpeed,signWindow:"both",signSpan:2,signMotion:"orbit",signDrift:"wave",signEdge:"rise",transition:"fade",fade:1};
+    const at=time=>render("sleeve-player",settings,320,180,time*playbackSpeed);
+    const end=11/playbackSpeed;
+    const first=at(.35);
+    assert.ok(first.calls.length);
+    assert.equal(at(end/2).calls.length,0);
+    assert.ok(at(end-.35).calls.length);
+    assert.deepEqual(at(.35).rgba,first.rgba);
+    settings.signWindow="outro";
+    assert.equal(at(1).calls.length,0);
+    settings.signWindow="intro";
+    assert.equal(at(end-1).calls.length,0)
+  }
+});

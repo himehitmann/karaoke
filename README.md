@@ -3,7 +3,7 @@
 Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Styles → Brume** et lance la lecture. Quatre clips accompagnent trois instrumentaux avec des sous-titres d’illustration. Chaque démo se sauvegarde séparément de ta playlist.
 ## Retrouver un réglage
 
-Ouvre **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
+Écris directement dans **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
 
 **Modèles** organise le lecteur et ses éléments. **Styles** applique un montage vertical ou uniquement la couleur. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
 
@@ -49,7 +49,7 @@ Si le navigateur peut lire la vidéo mais manque de mémoire pour analyser toute
 
 ## Composer une playlist de plusieurs morceaux
 
-Dans **Modèles → Mise en page**, choisis l’un des 18 modèles. Le menu donne accès aux mêmes compositions que la galerie.
+Dans **Modèles → Mise en page**, choisis l’un des 19 modèles. Le menu donne accès aux mêmes compositions que la galerie.
 
 - **Veillée de Noël** place un lecteur et un disque sous verre en bas de ta vidéo. Ses lumières s’allument au fil du morceau. Désactive **Mouvement du fond** pour figer la neige.
 - **Lecteur brume** garde la pochette à gauche en paysage. Choisis **Défilement** pour faire remonter les paroles en douceur. Les phrases les plus éloignées s’estompent.
@@ -79,7 +79,9 @@ Dans l’onglet **Signature**, active la signature puis choisis du texte, un log
 
 Dans **Position**, choisis **Sur la pochette · en haut à droite**. Le texte ou le logo suit le coin de la pochette, même inclinée. Sans pochette, il se place dans le coin supérieur droit de la vidéo.
 
-**Reflet de lumière**, **Tracé lumineux**, **Cascade**, **Écho de mouvement**, **Orbite étoilée** et **Prisme RVB** fonctionnent sur le texte et les logos. Clique sur la vignette pour revoir l’effet sans déplacer la vidéo. Ajuste la durée du cycle de 2 à 12 secondes ou choisis **Une seule fois, puis signature fixe**. Le modèle garde ces réglages.
+**Reflet de lumière**, **Tracé lumineux**, **Cascade**, **Écho de mouvement**, **Orbite étoilée**, **Comète dorée**, **Ailes de lumière**, **Constellation** et **Prisme RVB** fonctionnent sur le texte et les logos. Clique sur la vignette pour revoir l’effet sans déplacer la vidéo. Ajuste la durée du cycle de 2 à 12 secondes ou choisis **Une seule fois, puis signature fixe**. Le modèle garde ces réglages.
+
+Dans **Mouvement**, ajoute une ondulation douce, un balancement ou un souffle à l’effet choisi. Pour signer uniquement les dernières secondes, choisis **Présence → À la fin**, puis règle la durée et le fondu, le glissement ou le zoom. La durée correspond au temps de la vidéo exportée, même en mode Nightcore. Si les deux apparitions se chevauchent sur un clip court, la signature reste visible entre elles.
 
 Les paroles et la signature proposent cinq nouvelles polices locales, **Manrope**, **Bebas Neue**, **Bodoni Moda**, **Caveat** et **Barlow Condensed**. Tu peux choisir une police différente dans chaque onglet.
 
@@ -169,13 +171,13 @@ Le détourage estime le premier plan à partir des contours et des couleurs sur 
 ### Comparer les animations
 
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
-Dans **Paroles → Animation → Animation des paroles**, la galerie de 25 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+Dans **Paroles → Animation → Animation des paroles**, la galerie de 26 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
 
 Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes passées rétrécissent au-dessus de la phrase chantée. Le mouvement suit aussi les mots quand une phrase occupe plusieurs lignes. **Capsule** déplace un fond coloré sous le mot chanté, **Prisme** dessine un contour irisé et **Volet** révèle le texte verticalement.
 
 ### Choisir séparément la couleur des lettres, du mot chanté et du trait
 
-Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 25 animations. Le titre du morceau garde sa couleur.
+Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 26 animations. Le titre du morceau garde sa couleur.
 
 Pour obtenir un texte blanc avec un mot rose et un trait noir dans **Négatif**, choisis du blanc dans **Couleur du texte**, active **Mot chanté** et choisis du rose, puis active **Soulignement** et choisis du noir. Si tu veux toutes les lettres blanches, désactive **Mot chanté**. Tu peux garder le trait ou le masquer séparément.
 

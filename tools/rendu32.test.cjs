@@ -61,7 +61,7 @@ function checkPair(out,label){
   assert.ok(a.alpha>b.alpha&&b.alpha>.5,label);
   return [a,b]
 }
-test('Deux traductions dans les seize modèles, en fixe, en fondu et en défilement',()=>{
+test('Deux traductions dans les dix-neuf modèles, en fixe, en fondu et en défilement',()=>{
   const tr=sample();
   for(const [w,h] of formats)for(const [layout] of api.studioLayouts)for(const mode of ['still','fade','scroll']){
     const label=[w,layout,mode].join(' ');
@@ -151,8 +151,8 @@ function checkStack(rows,h,label){
     if(above)assert.ok(row.y-above.y>(row.size+above.size)*.35,label+' '+JSON.stringify([above,row]))
   }
 }
-test('Défilement · chaque phrase visible garde ses traductions juste en dessous dans les seize modèles',()=>{
-  assert.equal(api.studioLayouts.length,16);
+test('Défilement · chaque phrase visible garde ses traductions juste en dessous dans les dix-neuf modèles',()=>{
+  assert.equal(api.studioLayouts.length,19);
   const texts=new Set(verses.flat());
   for(const languages of [2,3]){
     const tr=song(languages);

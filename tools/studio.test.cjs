@@ -23,7 +23,7 @@ test("Aucun ID HTML dupliqué et liaisons présentes pour tous les boutons stati
  const bindings=[source,...['offline-ui.js','staging.js','playlist-lyrics.js','shorts.js','publish.js'].map(name=>fs.readFileSync(path.join(path.dirname(file),name),'utf8'))].join('\n');
  const tabs=[...html.matchAll(/<button (?:id="([^"]+)" )?data-panel="([^"]+)"/g)];
  assert.equal(tabs.length,6);for(const [,id,key] of tabs)assert.ok(all.includes('panel-'+key),id||key);
- assert.ok(source.includes('b.onclick = () => panel(b.dataset.panel)'));
+ assert.match(source,/b\.onclick = \(\) => \{[^}]*next=b\.dataset\.panel[^}]*panel\(next\)/);
  assert.ok(ids.length>80);for(const id of ids)assert.ok(tabs.some(t=>t[1]===id)||bindings.includes('"'+id+'"')||bindings.includes("'"+id+"'"),id);
  for(const id of [...bindings.matchAll(/\$\(["'](\w+)["']\)/g)].map(m=>m[1]))assert.ok(all.includes(id)||source.includes('id="'+id+'"')||id.endsWith('Worker'),id)
 });
@@ -457,7 +457,7 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack'];
+const modes = ['scroll','fade','still','starlit','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -639,7 +639,7 @@ for(const file of scripts){
     save('motion-list')(page.toBuffer('image/png'))
   });
   test(scenario+' · Inventaire et rendu sans média',()=>{
-    assert.equal(new Set(layouts).size,16);
+    assert.equal(new Set(layouts).size,19);
     assert.deepEqual([...api.lyricFxModes],modes.slice(3));
     for(const format of formats){
       const cv=frame({format},0,[]);
@@ -669,7 +669,7 @@ for(const file of scripts){
       }
       sheet.save();fx.save();
       assert.equal(distinct.size,modes.length-3,'Deux effets plein écran sont identiques');
-      t.diagnostic((10*modes.length)+' combinaisons comparées avec la version sans paroles, à 1,12 s.');
+      t.diagnostic((layouts.length*modes.length)+' combinaisons comparées avec la version sans paroles, à 1,12 s.');
       assert.deepEqual(failures,[],'Paroles sans effet visible');
     });
     test(scenario+' · '+format+' · ligne longue et silence',t=>{

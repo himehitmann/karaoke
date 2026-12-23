@@ -37,7 +37,7 @@ api.project.tracks=[tr];
 const ink="#fc1a6a",accent="#21fa54",line="#1665fe",other="#ecd732";
 const palette={fxInk:ink,fxAccent:accent,fxLine:line,lyricsOn:true,fxSize:120,karaokeOn:true,
   fxPlace:"center",filmTitles:false,showTemplateProgress:false,layout:"caption-film"};
-const modes=Object.keys(api.motionNames),bars=["glitch","negative","kinetic","shutter","label","verse","ink","type","whisper"];
+const modes=Object.keys(api.motionNames),bars=["starlit","glitch","negative","kinetic","shutter","label","verse","ink","type","whisper"];
 function image(mode,patch={},t=1.57,scene=false){
   // Compact players need HD for the smallest glyphs to include opaque pixels.
   const hd=scene&&patch.layout?.startsWith("sky-");
@@ -74,8 +74,8 @@ test("Négatif · blanc, noir ou encre choisie, mot chanté et ligne ont des pix
   assert.ok(inverse.equals(image("negative",{fxInk:"",fxNegativeAuto:null})));
   assert.ok(matches(inverse,line,0)>15)
 });
-test("Les 25 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
-  assert.equal(modes.length,25);
+test("Les 26 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
+  assert.equal(modes.length,26);
   for(const mode of modes){
     const patch={fxHighlight:false,karaokeOn:false,fxLineOn:false};
     const pic=image(mode,patch);

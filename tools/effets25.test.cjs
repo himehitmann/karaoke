@@ -52,7 +52,7 @@ const sample=(text,translation='Night follows day')=>({
 test(modes.length+' animations · la traduction reste unique, visible et liée au vers courant',()=>{
   const lyric='Une pluie de lumière',tr=sample(lyric);
   const sheet=createCanvas(1200,240*Math.ceil(modes.length/3)),c=sheet.getContext('2d');
-  assert.equal(modes.length,22);
+  assert.equal(modes.length,23);
   for(const [j,mode] of modes.entries()){
     const {cv,words}=draw(tr,1.9,mode);
     const lines=words.filter(r=>r.text==='Night follows day');
@@ -180,4 +180,19 @@ test('Animations de montage · police imposée, mise en pause et retour précis 
     assert.ok(calm(.46).equals(calm(.66)),mode)
   }
   assert.equal(JSON.stringify(tr),snapshot)
+});
+test('Repères partiels · conserver chaque mot et les départs connus du refrain rapide',()=>{
+ const track={duration:1,cues:[{t:0,e:.6,text:"Un deux trois quatre"},{t:.6,e:1,text:"Cinq six"}],
+   wordCues:[[{text:"Un",t:0,e:.1},{text:"trois",t:.3,e:.425}]]};
+ const snap=JSON.stringify(track);
+ for(const speed of [.7,.85,1,1.25,1.5]){
+   const seen=new Set();
+   for(let frame=0;frame<30/speed;frame++){
+     const t=frame*speed/30,fx=api.fxState(track,t);
+     if(fx)seen.add(fx.words.findLast(w=>w.t<=t)?.text)
+   }
+   assert.deepEqual([...seen],["Un","deux","trois","quatre","Cinq","six"]);
+   assert.equal(api.fxWords(track,0,0,.6)[2].t,.3)
+ }
+ assert.equal(JSON.stringify(track),snap)
 });

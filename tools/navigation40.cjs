@@ -39,7 +39,7 @@ const assert=require("node:assert/strict");
       await p.click("#speedToggle");
       assert.ok(await p.evaluate(()=>[document.documentElement,$("inspectorScroll"),document.querySelector(".transport")].every(e=>e.scrollWidth<=e.clientWidth+1)),String(width))
     }
-    await p.click("#findSetting");
+    await p.click("#settingQuery");
     await p.fill("#settingQuery","zzzzzz");
     assert.equal(await p.locator("#settingResults button").count(),0);
     await p.keyboard.press("Escape");

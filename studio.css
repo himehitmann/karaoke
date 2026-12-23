@@ -1338,3 +1338,19 @@ body .topbar{background:#141519;border-bottom:1px solid #303136}
  #energyView:not([hidden])+#seek::-moz-range-track{background:#45464d}
  #energyView:not([hidden])+#seek::-moz-range-thumb{height:14px;width:14px;border-radius:50%}
 }
+
+/* Search stays in the inspector and leaves the preview interactive. */
+#findSetting{cursor:text;padding:0 10px;min-height:38px;min-width:0}
+#findSetting:focus-within{border-color:var(--lav)}
+#findSetting #settingQuery{border:0;outline:none;background:none;min-width:0;flex:1;margin:0;padding:7px 0;font-size:14px}
+#findSetting #settingQuery::placeholder{color:#c3c4ca}
+#findSetting:focus-within kbd,#findSetting:has(input:not(:placeholder-shown)) kbd{display:none}
+#settingsFinder:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1;width:auto;max-width:none;grid-area:2/1;padding:8px 10px;background:var(--panel);border:0}
+#settingsFinder:not([hidden])~#inspectorScroll{display:none}
+#settingsFinder #settingResults{overflow:auto;max-height:none;min-height:0}
+#settingsFinder #finderCount{margin:4px 8px}
+#settingResults button:first-child{background:#ffffff09}
+@media(max-width:1199px),(max-height:639px){
+ #settingsFinder:not([hidden])~.edit-tabs{display:none}
+ #findSetting #settingQuery{font-size:16px}
+}

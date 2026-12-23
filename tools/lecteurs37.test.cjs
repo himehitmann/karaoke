@@ -26,7 +26,7 @@ const api=vm.runInContext([
   part('// EXPRESS-BEGIN','// EXPRESS-END').replace(/^himeBindDetection\(\);?$/gm,''),
   '({defaults,project,drawScene,drawMusicTemplate,trackRecord,studioLayouts,lyricFxModes,drawLyricFx,himeCaptionLines})'
 ].join('\n;\n'),context);
-const models=['winter-player','mist-player','petal-player','sky-player','sky-deck','cd-mint','cd-night','rose-desktop'];
+const models=['winter-player','mist-player','petal-player','sky-player','sky-deck','cd-mint','cd-night','cd-astral','rose-desktop'];
 const tracks=Array.from({length:31},(_,i)=>Object.assign(api.trackRecord({name:'Voyage.wav'},200),{
   id:String(i),title:'Piste '+String(i+1).padStart(2,'0'),artist:'Artiste '+(i+1),duration:200,cues:[{t:0,e:100,text:'Un peu de lumière'}]}));
 function render(layout,i,change={},w=960,h=540,items=tracks,at=40){
@@ -69,7 +69,7 @@ test('Tous les modèles peuvent masquer titre, artiste, disque et progression in
     }
   }
 });
-test('Les quatre variantes de progression se dessinent dans les seize compositions et disparaissent au même endroit',()=>{
+test('Les quatre variantes de progression se dessinent dans les dix-neuf compositions et disparaissent au même endroit',()=>{
   const keys=['lights','stars','wave','segments'];
   for(const [layout] of api.studioLayouts){
     const sample=(progressStyle,on=true)=>render(layout,1,{progressStyle,showTemplateProgress:on},480,270).cv.data();
@@ -97,7 +97,7 @@ test('La guirlande allume chaque ampoule dans l’ordre et revient à son état 
   assert.equal(lit(0),1)
 });
 test('Lecteurs CD · le trait vertical se règle indépendamment des paroles',()=>{
-  for(const layout of ['cd-mint','cd-night']){
+  for(const layout of ['cd-mint','cd-night','cd-astral']){
     const snap=change=>render(layout,3,{fxInk:'#cf301a',...change}).cv.data();
     const red=snap({fxLine:'#ff0000'}),blue=snap({fxLine:'#0000ff'});
     assert.ok(!red.equals(blue));

@@ -19,8 +19,8 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=ed2379bb0c3e" as="script">
-<link rel="stylesheet" href="./studio.css?v=637f6a27b032">
+<link rel="preload" href="./studio.js?v=933d50f8448b" as="script">
+<link rel="stylesheet" href="./studio.css?v=7783ea337be3">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -177,7 +177,8 @@
 <div class="quick-summary"><span id="quickInfo" role="status"></span><button id="revertStyle" title="Annuler le dernier changement de style" hidden>Annuler le style</button></div>
 <div id="previewStatus"><span id="currentTrack"></span><span id="captionStatus"></span></div><div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
 </section>
-<section class="card inspector"><button type="button" id="findSetting" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Trouver un réglage<kbd>Ctrl K</kbd></button>
+<section class="card inspector"><div id="findSetting"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="settingQuery" type="search" aria-label="Trouver un réglage" aria-controls="settingResults" aria-keyshortcuts="Control+k Meta+k" autocomplete="off" placeholder="Trouver un réglage"><kbd>Ctrl K</kbd></div>
+<section id="settingsFinder" hidden aria-label="Résultats de recherche"><p id="finderCount" role="status"></p><div id="settingResults"></div></section>
 <div class="edit-tabs" role="group" aria-label="Réglages du montage">
 <button data-panel="style" aria-pressed="true" aria-controls="panel-style"><i data-i="sliders"></i>Modèles</button>
 <button id="quickLyrics" data-panel="lyrics" aria-pressed="false" aria-controls="panel-lyrics"><i data-i="lyrics"></i>Paroles</button>
@@ -226,7 +227,7 @@
       <option value="booth">Photomaton et arrêt sur image</option><option value="tape">Bande analogique</option>
       <option value="vertical">Filé vertical</option>
       <option value="whip">Panoramique fouetté</option><option value="crash">Zoom éclair</option>
-      <option value="shutter">Rideau diagonal</option><option value="adaptive">Selon le montage</option>
+      <option value="flare">Éclair de lumière</option><option value="shutter">Rideau diagonal</option><option value="adaptive">Selon le montage</option>
     </select></label>
     <label class="field">Couleur du fond<select id="grade">
       <option value="raw">Originale</option><option value="ash">Argent</option><option value="ember">Braise</option><option value="iris">Iris</option>
@@ -499,7 +500,7 @@
 </section>
 </div>
 <label class="face-row">Police des paroles<select id="lyricFace"><option value="auto">Selon le style</option><option value="manrope">Manrope · moderne</option><option value="bebas">Bebas Neue · affiche</option><option value="bodoni">Bodoni Moda · italique</option><option value="caveat">Caveat · manuscrite</option><option value="barlow">Barlow Condensed · sport</option><option value="sans">DM Sans</option><option value="serif">Instrument Serif</option><option value="mono">IBM Plex Mono</option></select></label>
-<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option></optgroup></select></label>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="starlit">Fil étoilé</option><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option></optgroup></select></label>
 <div id="fxPalette" role="group" aria-label="Couleurs des paroles">
   <div class="fx-color-heading"><strong>Couleurs des paroles</strong><button class="textbtn" type="button" id="fxColorsReset">Réinitialiser</button></div>
   <button class="textbtn" type="button" id="fxUniform">Une seule couleur pour tous les mots</button>
@@ -573,7 +574,7 @@
 </div></details>
 </div>
 </div>
-<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><button id="prevLayout" type="button" aria-label="Modèle précédent">‹</button><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label><button id="nextLayout" type="button" aria-label="Modèle suivant">›</button></div>
+<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><button id="prevLayout" type="button" aria-label="Modèle précédent">‹</button><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="cd-astral">Orbite solaire</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label><button id="nextLayout" type="button" aria-label="Modèle suivant">›</button></div>
 <div class="layout-samples" role="group" aria-label="Modèles voisins"><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button></div>
 <details class="fold" id="compositionList"><summary><span class="fold-title">Galerie des modèles</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><div class="model-display"><h3>Éléments visibles</h3>
   <div class="model-items">
@@ -652,12 +653,20 @@
 </div>
 <div class="two-fields">
 <label class="field">Rendu<select id="signStyle"><option value="plain">Classique</option><option value="glow">Halo lumineux</option><option value="glass">Verre 3D</option></select></label>
-<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="iris">Iris de lumière</option><option value="silk">Vague de soie</option><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
+<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="comet">Comète dorée</option><option value="wings">Ailes de lumière</option><option value="nova">Constellation</option><option value="iris">Iris de lumière</option><option value="silk">Vague de soie</option><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
+</div>
+<div class="two-fields">
+<label class="field">Mouvement<select id="signDrift"><option value="off">Fixe</option><option value="wave">Ondulation douce</option><option value="sway">Balancement</option><option value="pulse">Souffle</option></select></label>
+<label class="field">Présence<select id="signWindow"><option value="all">Toute la vidéo</option><option value="intro">Au début</option><option value="outro">À la fin</option><option value="both">Début et fin</option></select></label>
+</div>
+<div class="two-fields" id="signEdges" hidden>
+<label class="field">Durée par apparition<select id="signSpan"><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5">5 s</option><option value="6">6 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option></select></label>
+<label class="field">Entrée et sortie<select id="signEdge"><option value="fade">Fondu</option><option value="rise">Glissement</option><option value="zoom">Zoom doux</option></select></label>
 </div>
 <canvas id="signDemo" role="button" tabindex="0" width="600" height="144" aria-label="Rejouer l’aperçu de la signature" title="Rejouer l’aperçu"></canvas>
 <div id="signTiming" hidden>
 <label class="field">Durée du cycle<span class="inline-range"><input id="signPeriod" type="range" min="2" max="12" step=".5" value="5"><output id="signPeriodValue" for="signPeriod"></output></span></label>
-<label class="switch-label"><input id="signOnce" type="checkbox"><span class="switch"></span>Une seule fois, puis signature fixe</label>
+<label class="switch-label"><input id="signOnce" type="checkbox"><span class="switch"></span>Un seul cycle par apparition</label>
 </div>
 <label id="signColorField" class="field"><span id="signColorLabel">Couleur du texte</span><input id="signColor" type="color"></label>
 <label class="field">Position<select id="signPos"><option value="br">En bas à droite</option><option value="bl">En bas à gauche</option><option value="tr">En haut à droite</option><option value="tl">En haut à gauche</option><option value="free">Position libre</option><option value="center">Au centre</option><option value="disc">Sur le disque (tourne avec lui)</option><option value="sleeve">Sur la pochette · en haut à droite</option></select></label>
@@ -921,11 +930,7 @@
 
 
 
-<dialog id="settingsFinder" aria-labelledby="finderTitle">
-<form method="dialog"><h2 id="finderTitle">Trouver un réglage</h2><button aria-label="Fermer" value="close">×</button></form>
-<input id="settingQuery" type="search" aria-label="Rechercher un réglage" placeholder="Paroles, disque, voix, vitesse…" autocomplete="off" autofocus>
-<p id="finderCount" role="status"></p><div id="settingResults"></div>
-</dialog>
+
 <script src="./enhancement.js?v=39e0ed4e0ecd"></script>
 <script src="./tracking.js?v=c7a7137571ca"></script>
 <script src="./foreground.js?v=a2a546cc35ff"></script>
@@ -939,5 +944,5 @@
 <script src="./publish.js?v=8dee09fd4404"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=ed2379bb0c3e"></script>
+<script src="./studio.js?v=933d50f8448b"></script>
 </body></html>
