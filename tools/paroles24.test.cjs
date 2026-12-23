@@ -175,3 +175,95 @@ if(fs.existsSync(path.join(fixture,'soprano.wav')))test('Vrai chant · du fichie
   assert.ok(model.lyricWindow(tr,6.6).until<6.6);
   t.diagnostic('Secondes '+tr.wordCues.flat().map(w=>w.t.toFixed(2)).join(' / ')+'. Silence sans sous-titres à 6,60 s.')
 });
+
+function lightEditor(tracks,speech,matches){
+  const report={reads:0,heavy:0,scheduled:0,released:0,notices:[],matches};
+  const api=Function('tracks','speech','acoustic','report',[
+    core,part('function parseStamp(','function trackRecord('),
+    part('function queueLyricSync(','function refreshLyrics('),
+    part('async function alignTrack(','function localCursor('),
+    `let activeSync=null,syncWorkerURL='acoustic-worker.js',speechIdle,speechWorker={terminate:()=>report.released++};
+    const noop=()=>{},ui={},project={tracks,lightSync:true},files=new Map(tracks.map(t=>[t.fileId,{}]));
+    const syncQueue=new Map(),isolatedVocals=new WeakMap(),attemptedSpeech=new WeakSet(),himeSyncHold=new WeakSet();
+    const previewFrame=noop,refreshLyrics=noop,nextSync=()=>report.scheduled++,drawMediaList=noop,dirty=noop;
+    const notify=s=>report.notices.push(s),$=id=>ui[id]??={},syncMessage=noop,warmSpeech=()=>report.heavy++;
+    const alignmentVersion=7,deepCopy=structuredClone,isolateVocal16k=async()=>{report.heavy++;return null};
+    const recognizeWords=async()=>{report.heavy++;if(report.matches)return report.matches;throw Error('Modèle absent')};
+    const pcmFor=async()=>{ report.reads++;
+      return {pcm:Float32Array.from({length:speech.length/2},(_,i)=>(speech[2*i]+speech[2*i+1])*.5),speech}
+    };
+    class Worker{
+      postMessage({id,lines,samples,sampleRate,language}){
+        const result=acoustic.alignRecording(samples,sampleRate,lines,language,noop);
+        this.onmessage({data:{...result,id,type:'result'}})
+      }
+      terminate(){}
+    }`,
+    part('$("lightSync").onchange=', '$("language").onchange ='),
+    `return {syncQueue,queueProjectLyrics,statusFor,alignTrack,himeSyncHold,project,
+      toggle:on=>{$('lightSync').checked=on;$('lightSync').onchange()}}`
+  ].join('\n'))(tracks,speech,acoustic(),report);
+  return {...api,report}
+}
+const plainTrack=id=>({id,fileId:id,duration:8,lyrics:'Locus iste\na…',cueKind:'draft',lang:'auto',cues:[]});
+test('Calage complet · une phrase ne doit pas démarrer 2,77 s trop tôt après une pause',async()=>{
+  const sample=Buffer.from(JSON.parse(read('exemples/sons-demo.json')).speech,'base64');
+  const data=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-ac','1','-ar','16000','-f','f32le','pipe:1'],{input:sample});
+  const speech=new Float32Array(data.buffer,data.byteOffset,data.length/4);
+  const lyrics='The moon is shining on the sea\nWe sing together in the night\nFollow the river home';
+  const tr={...plainTrack('moon'),duration:speech.length/16000,lyrics};
+  // Recorded sound and acoustic worker, with the early decoder onset observed in Chrome.
+  const matches=[[1.52,2.95],[2.76,3.8],[9.32,10.45]].map(([t,e],i)=>({i,t,e,attack:true}));
+  const editor=lightEditor([tr],speech,matches);
+  editor.project.lightSync=false;await editor.alignTrack(tr);
+  assert.equal(tr.cueKind,'aligned');assert.equal(tr.forceCount,2);
+  near(tr.cues[0].t,1.52);near(tr.cues[1].t,5.527,.06);near(tr.cues[2].t,9.32);
+  assert.equal(tr.cues[1].estimated,true);assert.equal(tr.wordCues[1],null);
+  assert.ok(model.lyricWindow(tr,4).until<4);
+  matches[1].t=5.52;matches[1].e=7;
+  await editor.alignTrack(tr);assert.equal(tr.forceCount,3);near(tr.cues[1].t,5.52);
+  assert.equal(tr.cues[1].estimated,false)
+});
+test('Calage complet · conserver les entrées sur un fond continu ou des repères manuels',()=>{
+  const guard=Function(core+'\nreturn guardLyricPauses')();
+  const pcm=new Float32Array(8000*6).fill(.07),guide=[{t:.1,e:1},{t:4,e:5}];
+  const tr={duration:6,cues:[{t:.1,e:1},{t:2,e:3}],recognitionCount:1};
+  const check=()=>guard(tr,guide,pcm,null,new Set([1]));
+  check();assert.equal(tr.cues[1].t,2);
+  pcm.fill(0,8000,4*8000);tr.cueMode='manual';check();assert.equal(tr.cues[1].t,2);
+  tr.cueMode='auto';check();assert.equal(tr.cues[1].t,4);assert.equal(tr.recognitionCount,0)
+});
+test('Calage léger · chant réel, estimation sans modèle et reprise de l’analyse complète',async()=>{
+  const data=execFileSync('ffmpeg',['-v','error','-i',path.join(fixture,'soprano.wav'),'-ac','1','-ar','16000','-f','f32le','pipe:1']);
+  const tr=plainTrack('chant'),e=lightEditor([tr],new Float32Array(data.buffer,data.byteOffset,data.length/4));
+  await e.alignTrack(tr);
+  assert.equal(e.report.heavy,0);assert.equal(tr.alignMode,'light');assert.equal(tr.speechRetry,false);
+  assert.match(e.statusFor(tr),/estimés/);assert.ok(tr.wordCues.flat().every(w=>w.estimated));
+  near(tr.wordCues[0][1].t,3.30,.08);near(tr.wordCues[1][0].t,7.28,.08);
+  e.queueProjectLyrics();assert.equal(e.syncQueue.size,0);
+  e.toggle(false);assert.equal(e.syncQueue.size,1);assert.equal(tr.alignVersion,undefined);
+  await e.alignTrack(tr);assert.ok(e.report.heavy>0);assert.equal(tr.speechRetry,true)
+});
+test('Calage léger · 200 pistes, une seule planification et aucune transcription sans texte',async()=>{
+  const tracks=Array.from({length:200},(_,i)=>plainTrack('t'+i));
+  for(let i=0;i<190;i++)tracks[i].lyrics='';
+  const e=lightEditor(tracks);
+  e.queueProjectLyrics();assert.equal(e.report.scheduled,1);assert.equal(e.syncQueue.size,10);
+  await e.alignTrack(tracks[0]);assert.match(e.statusFor(tracks[0]),/désactivée/);
+  assert.equal(e.report.reads,0);assert.equal(e.report.heavy,0);
+  e.toggle(false);assert.equal(e.syncQueue.size,200);
+  e.toggle(true);assert.equal(e.syncQueue.size,10);assert.equal(e.report.released,1)
+});
+test('Calage léger · conserver les fichiers horodatés, corrections et pistes en pause',async()=>{
+  const tracks=['lrc','manuel','pause','enLigne'].map(plainTrack);
+  const [a,b,c,d]=tracks;
+  Object.assign(a,{cueKind:'timed',lyrics:'[00:02]Locus iste',cues:[{t:2,text:'Locus iste'}]});
+  Object.assign(b,{cueKind:'manual',cueMode:'manual',cues:[{t:2.33,text:'Locus iste'}]});
+  d.onlineCues=[{t:1,text:'Locus iste'},{t:6,text:'a…'}];
+  const e=lightEditor(tracks);e.himeSyncHold.add(c);e.queueProjectLyrics();
+  assert.deepEqual([...e.syncQueue.keys()],['enLigne']);
+  await e.alignTrack(a);await e.alignTrack(b);await e.alignTrack(d);
+  assert.deepEqual(d.cues,d.onlineCues);assert.equal(e.report.reads,0);
+  e.toggle(false);
+  assert.deepEqual([...e.syncQueue.keys()],['enLigne']);assert.equal(b.cues[0].t,2.33);assert.equal(a.cues[0].t,2)
+});

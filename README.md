@@ -34,6 +34,10 @@ Dans **Styles → Mes styles**, enregistre l’apparence de la playlist et la ca
 
 ## Écouter et relire
 
+Pour monter une longue playlist ou travailler sur un appareil moins puissant, active **Paroles → Calage léger** avant d’ajouter les sons. Le studio laisse les morceaux sans texte tranquilles. Pour les paroles collées, il estime les départs sur le son sans charger les modèles vocaux. Les repères importés et les corrections manuelles sont conservés.
+
+Le choix s’applique à toute la playlist et reste enregistré dans le fichier `.hime`. Désactive l’option pour affiner les estimations avec la reconnaissance vocale, activée par défaut. Vérifie les entrées à l’écoute, surtout quand l’accompagnement couvre la voix.
+
 Sur les longues chansons, **Paroles → Ajuster les repères** affiche 40 lignes à la fois. Utilise **Au curseur** pour revenir au passage que tu écoutes. La navigation fonctionne aussi avec le filtre des passages à vérifier.
 
 Le studio prépare le plan suivant pendant la lecture, même si les deux extraits viennent du même fichier vidéo. Pour comparer plusieurs styles de montage, garde tes vidéos dans le projet. Le studio réutilise les scènes déjà analysées tant que les mêmes fichiers sont disponibles.

@@ -99,9 +99,9 @@ const onlineLyricsReachable=()=>true,selected=()=>project.tracks[0],localCursor=
 const noop=()=>{},refreshLyrics=noop,previewFrame=noop,dirty=noop,drawMediaList=noop,drawSequence=noop,cancelSync=noop,queueLyricSync=t=>syncQueue.set(t.id,1);
 const pcmFor=async()=>({speech:new Float32Array(500000).fill(.2)});
 const $=id=>{if(!items.has(id))items.set(id,{});return items.get(id)};
-return {himeDetect,himeDetection,himeLoudPart,fxWords,matchSpokenLines,shiftCues,tapCue,setTime:t=>cursor=t,changeCue,findOnlineLyrics,textOverlap,syncQueue};
+return {himeDetect,himeDetection,himeMessages,himeLoudPart,fxWords,matchSpokenLines,shiftCues,tapCue,setTime:t=>cursor=t,changeCue,findOnlineLyrics,textOverlap,syncQueue};
 `)(fetch,project,items);
-  return api
+  return {...api,project}
 }
 function track(text='') {
   return {id:1,fileId:'audio',fileName:'Singer - Melody.mp3',title:'Singer - Melody',artist:'',duration:75,lyrics:text,cues:text?[{text,t:1,e:3}]:[],cueKind:text?'draft':'empty'}
@@ -112,6 +112,12 @@ test('ID3 absent, nom exploitable, titre et artiste sur LRCLIB, aucun audio envo
   const tr=track(), a=app(tr,async(url,params)=>{assert.match(url,/^https:\/\/lrclib.net\/api\/search/);assert(!params.body);return ok([song])});
   const result=await a.himeDetect();
   assert.equal(result.status,'ok'); assert.equal(tr.artist,'Singer'); assert.equal(tr.title,'Melody'); assert.equal(tr.cues[1].t,5.58); assert(a.syncQueue.has(1));
+});
+test('Calage léger · recherche sans résultat, aucune transcription annoncée ou planifiée',async()=>{
+  const tr=track(),a=app(tr,async()=>ok([]));a.project.lightSync=true;
+  const result=await a.himeDetect();
+  assert.equal(result.status,'ok');assert.equal(result.queued,false);assert.equal(a.syncQueue.size,0)
+  assert.match(a.himeMessages.get(tr),/désactive le calage léger/)
 });
 test('Les champs corrigés restent prioritaires',async()=>{
   const tr=track('Mon texte'); tr.title='Mélodie';tr.artist='Auteur';tr.cueMode='manual';

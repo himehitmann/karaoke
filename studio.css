@@ -756,6 +756,9 @@ main{flex:1 1 0;min-height:0;display:flex}
 #cuePages #cuePageStatus{font-size:.82rem;font-variant-numeric:tabular-nums}
 #cuePages :is(#cuePrevious,#cueNext){font:1.28rem/1 system-ui;min-width:34px;padding:4px}
 #cuePages #cueHere{margin-left:auto}
+.sync-light{padding:9px 0;border-bottom:1px solid var(--line);margin-bottom:10px}
+.sync-light .switch-label{min-height:30px;font-weight:600}
+.sync-light .hint{margin:2px 0 0}
 #panel-lyrics #fxControls{margin:6px 0}
 #inspectorScroll #fxControls>details>summary{min-height:28px}
 #speedStrip:has(#speedNormal[aria-pressed=true]) #speedHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

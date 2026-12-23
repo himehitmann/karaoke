@@ -12,6 +12,24 @@ function part(a,b){
 function run(code,env){
   return Function(...Object.keys(env),'"use strict";\n'+code)(...Object.values(env))
 }
+test('Décodage · mono, stéréo, opposition de phase et trame impaire, résultat identique par blocs',async()=>{
+  const left=Float32Array.from({length:524315},(_,i)=>Math.sin(i*.012));
+  const half=a=>Float32Array.from({length:a.length>>1},(_,i)=>(a[2*i]+a[2*i+1])*.5);
+  for(const right of [null,left.map((s,i)=>s*.25+Math.cos(i*.007)),left.map(s=>-s)]){
+    let runs=0,yields=0,now=0;
+    const decodeBlob=async()=>{runs++;return {numberOfChannels:right?2:1,getChannelData:i=>i?right:left}};
+    const get=run('let pcmCache=null;'+part('async function pcmFor(','// Speech models stretch')+';return pcmFor',{
+      files:new Map([['media',{}]]),decodeBlob,performance:{now:()=>now+=9},
+      globalThis:{scheduler:{yield:async()=>yields++}}
+    });
+    const a=await get({fileId:'media'});
+    const stereo=right && right[1]!==-left[1],side=stereo?left.map((s,i)=>(s-right[i])*.5):null;
+    const mid=stereo?left.map((s,i)=>(s+right[i])*.5):left;
+    assert.deepEqual(a.speech,mid);assert.deepEqual(a.pcm,half(mid));
+    assert.deepEqual(a.speechSide,side);assert.deepEqual(a.side,side && half(side));
+    assert.ok(yields>=2);assert.equal(await get({fileId:'media'}),a);assert.equal(runs,1)
+  }
+});
 test('Démarrage · sons à la demande, préchargement versionné et autonomie de la page intégrée',async()=>{
   const html=read('index.html'),single=read('Hime-Lyrics-Studio.html'),samples=read('exemples/sons-demo.json');
   const inline=single.match(/<script id="demoSounds" type="application\/json">([\s\S]*?)<\/script>/)[1];

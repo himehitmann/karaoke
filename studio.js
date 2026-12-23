@@ -756,6 +756,7 @@ function normalize(p) {
   return {
     v: 2,
     savedAt: finite(p.savedAt),
+    lightSync: p.lightSync===true,
     playhead: Number.isFinite(p.playhead) ? Math.max(0,p.playhead) : null,
     pendingLyrics: Array.isArray(p.pendingLyrics) ? p.pendingLyrics.filter(l => typeof l?.name === "string" && typeof l.text === "string") : [],
     title: String(p.title || "Ma playlist").slice(0, 120),
@@ -5952,15 +5953,17 @@ const lyricDialogChanges = new MutationObserver(() => {
 });
 for(const id of ["voiceDialog"]) lyricDialogChanges.observe($(id),{attributes:true,attributeFilter:["open"]});
 
-function queueLyricSync(tr, delay=0) {
+function queueLyricSync(tr, delay=0, schedule=true) {
+  if(project.lightSync && !tr?.lyrics?.trim())return;
   if (!tr || himeSyncHold.has(tr) || (!tr.lyrics.trim() && tr.autoLyricsOff) || !files.has(tr.fileId) || tr.cueKind==="timed" || tr.cueMode==="manual" || activeSync?.id === tr.id) return;
   if (tr.alignVersion===alignmentVersion && (!tr.speechRetry || attemptedSpeech.has(tr))) return;
   syncQueue.set(tr.id,Date.now()+delay);
-  nextSync()
+  if(schedule)nextSync()
 }
 
 function queueProjectLyrics() {
-  for (const tr of project.tracks) queueLyricSync(tr);
+  for (const tr of project.tracks) queueLyricSync(tr,0,false);
+  if(syncQueue.size)nextSync();
   refreshLyrics()
 }
 
@@ -5979,6 +5982,9 @@ function cancelSync(id) {
 function statusFor(track) {
   if (!track) return "";
   if (!files.has(track.fileId)) return "Son à réassocier dans la médiathèque. Le calage démarrera dès son retour.";
+  if(project.lightSync && !track.lyrics.trim())return "Colle ou importe les paroles. La transcription automatique est désactivée.";
+  if(project.lightSync && track.alignMode==="light" && ["estimated","uncertain"].includes(track.cueKind))
+    return "Repères estimés sur le son. Vérifie les départs à l’écoute ou désactive le calage léger pour affiner sur la voix.";
   if(track.cueKind==="aligned"){
     const direct=track.recognitionCount || 0,forced=track.forceCount || 0,rest=Math.max(0,track.cues.length-direct-forced);
     const source=track.lyricsSource ? "Paroles trouvées en ligne. " : "";
@@ -6006,6 +6012,7 @@ function statusFor(track) {
 
 function refreshLyrics() {
   const tr = selected();
+  $("lightSync").checked=project.lightSync===true;
   $("lyricSelection").textContent = tr ? "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title : "Sélectionne un morceau dans la médiathèque.";
   $("lyricControls").hidden = !tr;
   himeDetectionUI(tr);himeSelectionNote(tr);himeTranslationUI(tr);refreshWordEditor(tr);
@@ -6014,6 +6021,8 @@ function refreshLyrics() {
   $("syncStatus").textContent = himeSyncHold.has(tr) ? "Calage interrompu. Les repères disponibles sont conservés." : activeSync?.id === tr.id ? activeSync.status : syncQueue.has(tr.id) ? "Calage automatique en attente…" : statusFor(tr);
   $("syncStatus").title=tr.speechError || "";
   $("sync").disabled = !tr.lyrics.trim() || !files.has(tr.fileId) || activeSync?.id === tr.id;
+  if(project.lightSync && (tr.cueKind==="timed" || tr.cueMode==="manual"))$("sync").disabled=true;
+  $("sync").title=project.lightSync?"Désactive le calage léger pour recaler sur la voix.":"";
   $("cueDetails").hidden = !tr.lyrics.trim();
   $("useManualCues").hidden = !tr.manualCues?.length || tr.cueMode==="manual";
   if(tr.clipMode==="line" || himeAutoMode(tr.clipMode)){
@@ -6663,6 +6672,34 @@ function fitSungPhrases(tr,vocal,guide=null){
   limitLyricSpans(tr)
 }
 
+// A decoder can join a phrase to the previous one across a long pause.
+// Check the original mix only at disputed boundaries, never the isolated
+// vocal (separation can introduce artificial silences).
+function guardLyricPauses(tr,guide,pcm,heard,known){
+  if(!guide || guide===tr.cues || guide.length!==tr.cues.length || tr.cueMode==="manual")return;
+  const power=(from,to)=>{
+    const a=Math.round(from*8000),b=Math.min(pcm.length,Math.round(to*8000));
+    let sum=0;
+    for(let j=a;j<b;j++)sum+=pcm[j]*pcm[j];
+    return sum/Math.max(1,b-a)
+  };
+  let changed=false;
+  for(let i=guide.length-1;i>0;i--){
+    const c=tr.cues[i],prev=tr.cues[i-1],ref=guide[i],end=guide[i-1].e;
+    if(!(ref.t-end>.95 && ref.e>ref.t+.24 && c.t<ref.t-.85 &&
+         prev.t<end && ref.t+.20<(tr.cues[i+1]?.t??tr.duration)))continue;
+    const quiet=power(ref.t-.80,ref.t-.18),on=power(ref.t,Math.min(ref.e,ref.t+.52));
+    if(!(on>.00001 && quiet<.000004 && quiet<on*.0025))continue;
+    if(prev.e!=null && prev.e>=c.t-.04)prev.e=end;
+    tr.cues[i]={...ref,estimated:true};
+    if(tr.wordCues)tr.wordCues[i]=null;
+    if(heard?.has(i))tr.forceCount=Math.max(0,tr.forceCount-1);
+    if(known?.has(i))tr.recognitionCount=Math.max(0,tr.recognitionCount-1);
+    changed=true
+  }
+  if(changed)limitLyricSpans(tr)
+}
+
 function syncMessage(job, text) {
   job.status = text;
   if (selected()?.id === job.id) $("syncStatus").textContent = text
@@ -6671,19 +6708,42 @@ function syncMessage(job, text) {
 async function pcmFor(tr) {
   const blob = files.get(tr.fileId);
   if (pcmCache?.blob === blob) return pcmCache;
-  const b = await decodeBlob(blob,16000), speech = new Float32Array(b.getChannelData(0));
-  let side = null;
-  if (b.numberOfChannels > 1) {
-    // Stereo files are the norm for music: keep the centre (voice) and the sides separately.
-    side = new Float32Array(speech.length);
-    const right = b.getChannelData(1);
-    for (let i=0;i<speech.length;i++) { side[i] = (speech[i]-right[i])*.5; speech[i] = (speech[i]+right[i])*.5 }
-    let midPower = 0, sidePower = 0;
-    for (let i=0;i<speech.length;i+=16) { midPower+=speech[i]*speech[i]; sidePower+=side[i]*side[i] }
-    if (sidePower > midPower*24) { speech.set(b.getChannelData(0)); side = null }
+  const b=await decodeBlob(blob,16000),left=b.getChannelData(0);
+  const right=b.numberOfChannels>1 ? b.getChannelData(1) : null;
+  const speech=new Float32Array(left.length),pcm=new Float32Array(left.length>>1);
+  let speechSide=null,side=null,last=performance.now();
+  // Process long songs in slices. Allocate the exact 8 kHz buffers once
+  // and avoid a callback per sample on the main thread.
+  const chunk=262144;
+  const yieldUI=async()=>{
+    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    else await new Promise(resolve=>setTimeout(resolve,0));
+    last=performance.now()
+  };
+  if(right){
+    speechSide=new Float32Array(left.length);
+    let midPower=0,sidePower=0;
+    for(let start=0;start<left.length;start+=chunk){
+      const end=Math.min(start+chunk,left.length);
+      for(let i=start;i<end;i++){
+        speechSide[i]=(left[i]-right[i])*.5;speech[i]=(left[i]+right[i])*.5
+      }
+      for(let i=start;i<end;i+=16){
+        midPower+=speech[i]*speech[i];sidePower+=speechSide[i]*speechSide[i]
+      }
+      if(performance.now()-last>=8)await yieldUI()
+    }
+    if(sidePower>midPower*24)speechSide=null;
+    else side=new Float32Array(pcm.length)
   }
-  const half = samples=>Float32Array.from({length:Math.floor(samples.length/2)},(_,i)=>(samples[i*2]+samples[i*2+1])*.5);
-  return pcmCache = {blob, pcm:half(speech), side:side && half(side), speech,speechSide:side}
+  for(let start=0;start<left.length;start+=chunk){
+    const end=Math.min(start+chunk,left.length);
+    if(!speechSide)speech.set(left.subarray(start,end),start);
+    for(let i=start;i+1<end;i+=2)pcm[i>>1]=(speech[i]+speech[i+1])*.5;
+    if(side)for(let i=start;i+1<end;i+=2)side[i>>1]=(speechSide[i]+speechSide[i+1])*.5;
+    if(end<left.length && performance.now()-last>=8)await yieldUI()
+  }
+  return pcmCache={blob,pcm,side,speech,speechSide}
 }
 
 // Speech models stretch the first word of a phrase back over the preceding rest. On the
@@ -6744,6 +6804,10 @@ async function isolateVocal16k(tr, speech, speechSide, signal, report) {
 
 async function alignTrack(tr=selected()) {
   if (!tr || (!tr.lyrics.trim() && tr.autoLyricsOff) || !files.has(tr.fileId)) return;
+  const light=project.lightSync===true;
+  if(light && (!tr.lyrics.trim() || tr.cueKind==="timed" || tr.cueMode==="manual")){
+    syncQueue.delete(tr.id);nextSync();return
+  }
   if (activeSync) {
     syncQueue.set(tr.id,Date.now());
     return
@@ -6793,9 +6857,19 @@ async function alignTrack(tr=selected()) {
   }
   const keepManual = tr.cueKind==="manual" && tr.manualCues?.length;
   try {
+    // Supplied timestamps already beat an acoustic guess. Avoid even
+    // decoding the audio for these files in the lightweight mode.
+    if(light && (supplied || keepManual || !lines.length)){
+      if(supplied && !keepManual)restoreGuide();
+      if(keepManual)tr.cueMode="manual";
+      tr.alignVersion=alignmentVersion;tr.alignMode="light";tr.speechRetry=false;
+      delete tr.speechError;dirty();previewFrame();return
+    }
+    if(tr.alignMode==="light")delete tr.alignMode;
     const {pcm,side,speech,speechSide} = await pcmFor(tr);
     if (activeSync !== job) return;
     let local=supplied ? supplied.map(c => ({...c})) : lines.map((text,i)=>({text,t:i*tr.duration/lines.length}));
+    let pauseGuide;
     if (lines.length && !supplied) {
       if (!syncWorkerURL) syncWorkerURL = $("acousticWorker") ? URL.createObjectURL(new Blob([$("acousticWorker").textContent], {type: "text/javascript"})) : new URL("./acoustic-worker.js?v=9", document.baseURI).href;
       const worker = new Worker(syncWorkerURL);
@@ -6826,10 +6900,17 @@ async function alignTrack(tr=selected()) {
           // One isolated passage per supplied phrase. Show acoustic word
           // estimates immediately, even when the optional models are offline.
           if(result.method==="activity" && lines.length>=2)fitSungPhrases(tr,speech);
+          if(!light && (result.method==="activity" || result.confidence==="medium"))pauseGuide=local;
           previewFrame()
         }
       } else if (!keepManual) { tr.cueKind="silent"; tr.cues=[] }
       job.worker.terminate(); job.worker=null; job.cancel=null;
+      if(light && result.reason!=="silence"){
+        tr.alignMode="light";tr.alignVersion=alignmentVersion;tr.speechRetry=false;
+        delete tr.speechError;
+        if(tr.cueKind!=="silent" && !tr.wordCues?.some(row=>row?.length))fitSungPhrases(tr,speech);
+        dirty();previewFrame();return
+      }
       if(result.reason==="silence"){
         // Zero useful energy. Do not warm the neural models or hallucinate
         // timestamps for a silent backing track.
@@ -6858,6 +6939,7 @@ async function alignTrack(tr=selected()) {
           const step=combineVocalCues(local,[],found,source,tr.duration);
           tr.cues=step.cues;tr.wordCues=lines.map((_,i)=>step.wordCues[i]);
           if(trusted)keepOnlineTimes(tr,supplied,step.heard,guideWords);
+          if(pauseGuide)guardLyricPauses(tr,pauseGuide,pcm);
           previewFrame()
         };
         let matches=[];
@@ -6875,7 +6957,8 @@ async function alignTrack(tr=selected()) {
           if(trusted && !tr.forceCount)restoreGuide();
           else {
             limitLyricSpans(tr);
-            if(vocal)fitSungPhrases(tr,vocal,supplied)
+            if(vocal)fitSungPhrases(tr,vocal,supplied);
+            if(pauseGuide)guardLyricPauses(tr,pauseGuide,pcm,aligned.heard)
           }
           tr.speechRetry=false;delete tr.speechError;
           attemptedSpeech.add(tr);tr.alignVersion=alignmentVersion;dirty();previewFrame();
@@ -6932,6 +7015,7 @@ async function alignTrack(tr=selected()) {
       if(lines.length){
         if(result){tr.cues=result.cues;tr.wordCues=result.wordCues;tr.cueKind="recognized";tr.recognitionCount=result.matched;tr.cueMode="auto"}
         const known=result?.known || [],guide=result?.cues || local;
+        let forced;
         if(known.length<lines.length){
           try{
             // The isolated voice gives the decoder clean consonant attacks, and the onset
@@ -6946,6 +7030,7 @@ async function alignTrack(tr=selected()) {
             if(activeSync!==job || tr.lyrics!==raw || !project.tracks.includes(tr))return;
             const aligned=combineVocalCues(guide,known,matches,source,tr.duration);
             if(aligned.count){
+              forced=aligned.heard;
               const words=(result?.wordCues || lines.map(()=>undefined)).slice();
               aligned.wordCues.forEach((timed,i)=>{if(timed)words[i]=timed});
               tr.cues=aligned.cues;tr.wordCues=words;tr.cueKind="aligned";tr.recognitionCount=known.length;tr.forceCount=aligned.count;tr.cueMode="auto"
@@ -6959,6 +7044,7 @@ async function alignTrack(tr=selected()) {
           // long silence. Keep acoustic estimates visibly marked as such.
           placeEstimatedPhrases(tr,vocal);fitSungPhrases(tr,vocal)
         }
+        if(pauseGuide)guardLyricPauses(tr,pauseGuide,pcm,forced,new Set(known));
       }else{
         tr.wordCues=result.map(c=>forcedWordCues(c.text,c.heard,c.t,c.e));
         tr.cues=result.map(({heard,...cue})=>cue);
@@ -10590,6 +10676,25 @@ nativeFile("lyricFile", async list => {
   } else {rememberLyrics(tr);storeText(tr,text)}
 });
 himeTranslationBind();
+$("lightSync").onchange=()=>{
+  const enabled=$("lightSync").checked;
+  if(enabled===!!project.lightSync)return;
+  cancelSync();
+  project.lightSync=enabled;
+  if(enabled){
+    // warmSpeech may still be fetching weights during vocal separation.
+    clearTimeout(speechIdle);
+    speechWorker?.terminate();speechWorker=null
+  }else{
+    for(const tr of project.tracks){
+      if(tr.alignMode==="light" && tr.cueMode!=="manual"){
+        delete tr.alignVersion;delete tr.alignMode
+      }
+    }
+  }
+  dirty();queueProjectLyrics();
+  notify(enabled?"Calage léger activé. Les titres sans texte restent sans transcription.":"Calage vocal complet réactivé pour la playlist.")
+};
 $("language").onchange = () => {
   const tr = selected();
   if (tr) {
@@ -11448,13 +11553,15 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       attemptedSpeech.delete(tr)
     }
     if (!keep)himeSyncHold.delete(tr);
-    if (blob && tr.cueKind!=="timed" && tr.cueMode!=="manual") {
+    const needsText=project.lightSync && !tr.lyrics.trim();
+    if (!needsText && blob && tr.cueKind!=="timed" && tr.cueMode!=="manual") {
       queueLyricSync(tr,150);
       queued = true
     }
     dirty(); drawMediaList("audio"); drawSequence(); refreshLyrics(); previewFrame();
     const who = (match ? "AudD · " + label + ". " : tags.title && raw ? "Métadonnées du fichier. " : raw ? "Nom du fichier. " : "") + (!keep && !found && himeWaitMessage() ? himeWaitMessage()+" " : "");
     report(who + (keep ? "Texte existant conservé." : found ? "Paroles trouvées sur LRCLIB." :
+      needsText ? "Aucune parole trouvée. Colle le texte ou désactive le calage léger pour transcrire la voix." :
       !blob ? "Réassocie le son pour transcrire la voix." : "Pas de résultat sûr en ligne. Écoute locale du chant."));
     return {status:"ok", source:match ? "AudD" : "metadata", lyrics:!!found, queued}
   } catch {
