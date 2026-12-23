@@ -139,3 +139,31 @@ test('Les polices de signature ne modifient ni les paroles ni la restauration de
   const old=a.normalize({tracks:[],settings:{}}).settings;
   assert.equal(old.lyricFace,'auto');assert.equal(old.enhanceMode,'off')
 });
+test('Signatures animées · cadence, maintien final et modèles texte ou logo, sans dérive au retour arrière',{skip:!canvas},async()=>{
+  const a=app(),logo=canvas.createCanvas(190,72),g=logo.getContext("2d");
+  g.fillStyle="#fe66b3";g.fillRect(20,15,150,44);
+  const draw=Function("document","logo",`
+    const files=new Map([["img",logo]]),getImage=()=>logo,canDraw=x=>!!x;
+    ${part("function signatureFont(","// The preview is drawn")}
+    return drawSignature
+  `)({createElement:()=>canvas.createCanvas(2,2)},logo);
+  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism"]){
+    const params={...a.project.settings,signMotion,signPeriod:4,signOnce:true,signText:"Hime",signPos:"center"};
+    const style=a.signatureSettings(params);
+    assert.equal(style.signMotion,signMotion);
+    assert.equal(style.signPeriod,4);assert.equal(style.signOnce,true);
+    for(const signStyle of ["plain","glow","glass"]){
+      const cv=canvas.createCanvas(540,230),ctx=cv.getContext("2d");
+      function snap(t){
+        ctx.fillStyle="#17355b";ctx.fillRect(0,0,540,230);
+        draw(ctx,cv,{...params,signKind:signStyle==="glow"?"both":"text",signImageId:"img",signStyle},t);
+        assert.equal(ctx.globalAlpha,1);assert.equal(ctx.globalCompositeOperation,'source-over');
+        return require("node:crypto").createHash("sha256").update(cv.data()).digest("hex")
+      }
+      const early=snap(.28);
+      assert.notEqual(early,snap(.72),signMotion+" "+signStyle);
+      assert.equal(snap(7),snap(10),signMotion);
+      assert.equal(early,snap(.28),signMotion)
+    }
+  }
+});

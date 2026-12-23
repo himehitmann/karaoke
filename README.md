@@ -39,15 +39,34 @@ Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable,
 
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
+## Composer une playlist de plusieurs morceaux
+
+Dans **Apparence → Composition**, choisis l’un des 16 modèles. Le menu donne accès aux mêmes compositions que la galerie.
+
+- **Veillée de Noël** place un lecteur et un disque sous verre en bas de ta vidéo. Ses lumières s’allument au fil du morceau. Désactive **Mouvement du fond** pour figer la neige.
+- **Lecteur brume** garde la pochette à gauche en paysage. Choisis **Défilement** pour faire remonter les paroles en douceur. Les phrases les plus éloignées s’estompent.
+- **Vinyle pastel** glisse le disque derrière la pochette. Passe au format 4:5 pour disposer le titre et les commandes juste en dessous.
+- **Baladeur azur** place le lecteur au milieu, avec une liste de morceaux et deux disques. **Platine azur** reprend cette idée avec un lecteur horizontal.
+- La liste affiche le nom du projet et suit l’ordre des sons. La ligne active est mise en couleur. Quand la liste déborde, la page s’adapte au morceau en cours. **Liste compacte** affiche davantage de titres à la fois, jusqu’à 16 en paysage. Le lecteur garde sa position aux changements de morceaux, même avec une transition de pochette.
+- **Bureau rose** utilise la pochette du morceau, son fond et la pochette suivante dans des fenêtres disposées autour du disque. Ajoute les pochettes dans **Images** pour personnaliser ces fenêtres.
+
+Avec chaque composition, tu peux masquer le titre du morceau, l’artiste et la barre de lecture séparément. Règle **Disque** sur **Masqué**, **Immobile** ou **En rotation**. Sur les modèles sans disque d’origine, un petit disque apparaît en haut de l’image quand tu l’actives. Les réglages s’appliquent à l’aperçu et à la vidéo exportée.
+
+Active **Barre de lecture** et choisis **Progression** pour garder celle du modèle ou essayer **Ligne simple**, **Guirlande de Noël**, **Étoiles**, **Onde sonore** ou **Segments**. La barre suit la position dans le morceau. L’onde est décorative. Pour suivre le signal du son, active aussi **Spectre audio** sur les modèles qui le proposent.
+
 ## Améliorer l’image et animer les bandes
 Dans **Image → Netteté et agrandissement**, les nouveaux projets démarrent en **Auto**. Le studio adapte le traitement des images, GIF et vidéos à leur définition, à leur grain et à l’agrandissement demandé. Une source déjà nette peut rester intacte.
 
 Pour régler toi-même le rendu, essaie **Douceur** pour atténuer le bruit, **Relief** pour préciser les détails ou **Anime** pour renforcer les contours. Ajuste **Intensité** et compare avec **Avant**. La comparaison change seulement l’aperçu. L’export conserve le traitement choisi. Tout se fait sur ton appareil, sans IA générative. Les détails absents de la source ne peuvent pas être récupérés et une intensité excessive peut accentuer les traces de compression.
 
-Dans **Apparence → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Règle l’épaisseur au repos et l’intensité du mouvement séparément. À zéro, le mouvement s’arrête.
+Dans **Apparence → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
 
 ## Réutiliser une signature et un style
 Dans l’onglet **Signature**, active la signature puis choisis du texte, un logo ou les deux. Règle la police, la couleur, le rendu, l’emplacement, la taille et l’opacité. Choisis **Aucune** pour une signature fixe, ou essaie **Flottement**, **Respiration** ou **Sur les basses**. **Enregistrer comme modèle** conserve aussi le logo. Dans un autre projet, choisis le modèle et clique sur **Appliquer**.
+
+Dans **Position**, choisis **Sur la pochette · en haut à droite**. Le texte ou le logo suit le coin de la pochette, même inclinée. Sans pochette, il se place dans le coin supérieur droit de la vidéo.
+
+**Reflet de lumière**, **Tracé lumineux**, **Cascade**, **Écho de mouvement**, **Orbite étoilée** et **Prisme RVB** fonctionnent sur le texte et les logos. Clique sur la vignette pour revoir l’effet sans déplacer la vidéo. Ajuste la durée du cycle de 2 à 12 secondes ou choisis **Une seule fois, puis signature fixe**. Le modèle garde ces réglages.
 
 Les paroles et la signature proposent cinq nouvelles polices locales, **Manrope**, **Bebas Neue**, **Bodoni Moda**, **Caveat** et **Barlow Condensed**. Tu peux choisir une police différente dans chaque onglet.
 
@@ -70,6 +89,16 @@ Le studio prépare le plan suivant pendant la lecture, même si les deux extrait
 Sous l’aperçu, règle le volume de 0 à 100 % ou utilise le haut-parleur pour couper et rétablir le son. Le niveau et le mode muet sont mémorisés dans ce navigateur. **Boucle** rejoue la playlist. Pendant le calage d’un mot, la boucle de la phrase est prioritaire. Ces commandes ne modifient ni le volume ni la durée de l’export.
 
 Dans **Paroles → Synchro → Ajuster les repères**, le filtre des lignes à vérifier signale les phrases très courtes, les chevauchements, les mots hors de leur ligne et les passages difficiles à lire. Les alertes de vitesse sont indicatives.
+
+### Écouter en 3D ou en 8D
+
+À côté du volume, ouvre **3D / 8D**. Essaie les effets au casque sur un passage avec une voix bien centrée.
+
+- **Original** conserve le son du montage. C’est le réglage de départ.
+- **Scène 3D** élargit la stéréo avec de légères réflexions, même sur une source mono.
+- **Orbite 8D** fait tourner le son autour de toi. Règle **Un tour en** de 4 à 30 secondes. Un tour de 20 secondes est plus lent qu’un tour de 8 secondes.
+
+Ajuste **Profondeur** pour doser l’effet. À 0 %, tu retrouves le son d’origine. Tu peux aussi basculer sur **Original** pendant la lecture sans perdre tes réglages. Le projet enregistre ton choix pour toute la playlist, les extraits et la vidéo exportée. La sortie reste stéréo.
 
 ## Préparer toute une playlist
 
@@ -97,13 +126,15 @@ Si l’introduction est bruyante, la détection automatique de la langue peut co
 
 À la réouverture d’un projet, une ancienne transcription automatique entièrement répétitive et jamais retouchée peut être mise de côté. Dans **Paroles → Texte et langues → Ancienne transcription écartée**, tu peux relire cette copie et récupérer les phrases utiles dans **Texte**. La copie reste hors de l’aperçu, des traductions et de la vidéo. Les paroles importées et les corrections manuelles sont conservées.
 
-## Afficher une ou deux traductions
+## Afficher deux ou trois langues ensemble
 
-1. Dans **Paroles → Texte et langues → Sous-titres multilingues**, vérifie la langue proposée pour le chant. Choisis la traduction principale, puis éventuellement **Autre langue**. Une seule pression sur **Traduire** lance les deux pistes.
+1. Dans **Paroles → Texte et langues → Sous-titres multilingues**, vérifie la langue proposée pour le chant. Choisis la traduction principale, puis éventuellement une **3e langue**. Une seule pression sur **Traduire** lance les deux pistes.
 2. **Sur cet appareil** utilise le [traducteur du navigateur](https://developer.chrome.com/docs/ai/translator-api). Le premier usage peut télécharger les langues. La disponibilité dépend de l’appareil et de la paire choisie. Le studio passe par l’anglais si nécessaire et si les deux paires sont disponibles.
 3. **MyMemory en ligne** est facultatif. **Envoyer et traduire** et **Renvoyer les titres à vérifier** transmettent les phrases et les langues à ce service. Aucun audio n’est joint. Évite les textes privés et vérifie que tu peux transmettre les paroles. Consulte les [conditions de conservation et de partage](https://mymemory.translated.net/terms-and-conditions) et la [limite de 5 000 caractères par jour](https://mymemory.translated.net/doc/usagelimits.php). Dans le studio installé hors connexion, il faut aussi autoriser les services en ligne pour cet onglet.
 4. **Corriger ou saisir une traduction** sert à rectifier les tournures, les noms et les jeux de mots, ou à ajouter de la phonétique à la main. Garde une ligne par phrase chantée. Une ligne vide laisse passer la phrase. Le bouton **Rétablir** annule la dernière modification des traductions du morceau.
 5. Les pistes suivent les repères de l’original, y compris si tu ajustes les horaires. Le surlignage mot à mot reste sur le chant. Les traductions longues changent de page pendant la phrase. Si les paroles changent, le studio masque les pistes qui ne correspondent plus. **Afficher les traductions** les masque ou les réactive sans les effacer.
+
+Dans **Sous l’original**, choisis l’une des deux traductions ou les deux ensemble. Le studio garde ce choix pour le morceau sans effacer les autres langues. Avec **Défilement**, les paroles et leurs traductions montent ensemble. Les traductions de la phrase suivante apparaissent sous celle-ci, même si une traduction manque sur la phrase précédente.
 
 Les traductions appliquées sont conservées dans le projet et s’affichent à l’export vidéo. **Exporter .srt** télécharge les lignes du morceau aux temps d’origine, ensemble ou dans une seule langue. Pour le montage complet avec sa vitesse et ses fondus, ouvre **Description**, coche **Inclure les traductions dans le SRT de la playlist**, puis choisis **Sous-titres .srt**.
 
@@ -117,13 +148,24 @@ Dans **Paroles → Animation → Mouvement et profondeur**, les flèches passent
 4. Active **Paroles derrière le sujet** et mets la lecture en pause sur une phrase. **Voir le masque** colore en turquoise le premier plan détecté dans l’aperçu. Si le sujet cache trop de lettres, réduis **Masquage**. Essaie **Reflet de la scène** pour faire apparaître la lumière du décor dans les lettres, ou **Ombre décalée** pour les doubler sur les accents. Ces options s’appliquent à la playlist. Les placements restent propres à chaque morceau.
 
 Le détourage estime le premier plan à partir des contours et des couleurs sur une image réduite. Un sujet flou ou très proche du décor peut rester difficile à isoler. Sans contour fiable, le texte reste visible. Une disparition brève du point peut être compensée si le mouvement reste régulier. Si le détail reste invisible, le studio conserve sa dernière position fiable. Refais le suivi après un recadrage ou un changement du plan. Le suivi d’un GIF, WebP animé ou APNG nécessite un navigateur doté d’ImageDecoder.
-### Choisir une animation
+
+### Comparer les animations
+
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
 Dans **Paroles → Animation → Animation des paroles**, la galerie de 25 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
 
 Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes passées rétrécissent au-dessus de la phrase chantée. Le mouvement suit aussi les mots quand une phrase occupe plusieurs lignes. **Capsule** déplace un fond coloré sous le mot chanté, **Prisme** dessine un contour irisé et **Volet** révèle le texte verticalement.
 
-**Négatif** inverse les couleurs à l’intérieur des lettres et souligne le mot en cours. **Encre** fait apparaître des capitales avec un trait dessiné. Pour surligner progressivement le chant, choisis **Défilement**, **Fondu** ou **Direct**, puis active **Surlignage karaoké**. Les animations plein écran gèrent leur propre mise en avant.
+### Choisir séparément la couleur des lettres, du mot chanté et du trait
+
+Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 25 animations. Le titre du morceau garde sa couleur.
+
+Pour obtenir un texte blanc avec un mot rose et un trait noir dans **Négatif**, choisis du blanc dans **Couleur du texte**, active **Mot chanté** et choisis du rose, puis active **Soulignement** et choisis du noir. Si tu veux toutes les lettres blanches, désactive **Mot chanté**. Tu peux garder le trait ou le masquer séparément.
+
+Dans **Négatif**, le studio passe aux couleurs fixes avec un fin contour inversé dès que tu choisis la couleur des lettres ou du mot chanté. Réactive **Inverser le fond dans les lettres** pour que le remplissage suive à nouveau la vidéo. **Réinitialiser** rétablit la palette de départ et conserve l’animation, la police et le décor.
+
+Pour **Défilement**, **Fondu** et **Direct**, active **Surlignage karaoké** pour suivre le chant. Ailleurs, le nom de la deuxième couleur indique l’élément qu’elle modifie, par exemple **Mots clés**, **Halo** ou **Capsule**. Le réglage du trait apparaît sur les animations qui le dessinent. Dans **Saisie**, il s’appelle **Curseur**.
+
 Les repères internes LRC et VTT peuvent placer une syllabe au milieu d’un mot. Sans repères fournis, vérifie le calage à l’écoute dans **Ajuster les repères**. Les corrections restent possibles à la main.
 
 ## Recaler une phrase à l’oreille
@@ -140,6 +182,8 @@ Dans **Paroles → Synchro → Caler un mot**, choisis une ligne et clique sur l
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
 ## Comparer les 22 styles verticaux
+Par défaut, un style règle le format vertical, la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Appliquer le filtre seul** avant de choisir une vignette. Dans **Apparence → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
+
 Dans **Styles**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
@@ -149,9 +193,21 @@ Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secon
 
 Pour un vinyle, choisis **Playlist → Apparence → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Image → Cadrage du morceau**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×) et le curseur de 0,70× à 1,50× modifient localement la vitesse et la hauteur du son. Les repères restent en temps d’origine. La vidéo, les paroles, les chapitres et le SRT suivent la vitesse choisie.
+
 ## Essayer une autre voix
+
 Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
-Pour ton morceau, ouvre **Sons → Remplacer la voix → IA sur cet appareil**. Importe une référence autorisée avec une seule voix chantée, puis choisis **Proposer un passage → Écouter la sélection → Garder cet extrait**. Compare l’original, le chant traité et le mix sur quelques secondes avant de valider. Le timbre dépend de la prise et de la mélodie. La séparation peut laisser des traces du chant initial.
+
+Dans **Sons → Remplacer la voix**, sélectionne le morceau à transformer, puis **IA sur cet appareil**. Utilise une référence que tu es autorisé à employer, avec une seule personne qui chante dans un registre proche du morceau.
+
+1. Clique sur **Importer un extrait de voix** ou **Utiliser un son de la playlist**. À l’ouverture d’une nouvelle référence de plus de 4 secondes, le studio cherche un passage de 4 à 12 secondes avec des notes tenues, peu de pauses et peu de bruit de fond.
+2. Clique sur **Écouter la sélection**. Déplace les bords sur l’onde ou règle le début et la fin. Tu peux garder de 0,5 à 25 secondes. **Proposer un passage** retrouve la sélection automatique. **Rétablir ma sélection** permet de revenir à celle que tu avais avant la proposition.
+3. Si la référence contient de la musique, clique sur **Isoler la voix**. Le calcul se fait sur ton appareil. Compare avec **Revenir à l’original**, puis **Utiliser la voix isolée**. Si tu modifies les bornes, relance l’isolation. Clique sur **Garder cet extrait** avec la version souhaitée. Coche **Inclure la source complète dans le projet pour redécouper plus tard** si tu veux pouvoir déplacer la sélection hors de cet extrait.
+4. Dans **Audio du morceau**, indique si le morceau à transformer contient un accompagnement ou si le chant est déjà isolé. Ce choix est indépendant du traitement de la référence.
+5. Avant de remplacer la voix, compare **Écouter l’original**, **Écouter le chant seul** et **Écouter le mix** sur le même passage. Dans **Réglages du timbre et de la hauteur**, ajuste l’intensité du transfert ou la hauteur si nécessaire. **Rétablir l’original** permet ensuite d’annuler le remplacement.
+
+La conversion adapte le timbre de l’interprétation. La ressemblance dépend de la voix, de la mélodie et de la qualité de la référence. Une prise parlée, des chœurs ou un accompagnement très présent peuvent laisser des traces. Si le résultat est peu convaincant, essaie d’abord une autre phrase chantée, sans saturation.
+
 ## Préparer une publication
 
 Après le rendu d’un projet ou d’un extrait, clique sur **Publier ou partager**. Choisis **YouTube**, **TikTok** ou **Instagram**, puis relis le titre, la description et les hashtags. Chaque plateforme garde son brouillon pour cet export. Utilise **Enregistrer le texte** avant de passer à un autre export.

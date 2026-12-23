@@ -61,7 +61,7 @@ function checkPair(out,label){
   assert.ok(a.alpha>b.alpha&&b.alpha>.5,label);
   return [a,b]
 }
-test('Deux traductions dans les dix modèles, en fixe, en fondu et en défilement',()=>{
+test('Deux traductions dans les seize modèles, en fixe, en fondu et en défilement',()=>{
   const tr=sample();
   for(const [w,h] of formats)for(const [layout] of api.studioLayouts)for(const mode of ['still','fade','scroll']){
     const label=[w,layout,mode].join(' ');
@@ -127,5 +127,125 @@ test('La dernière page traduite finit avec la voix mesurée avant une longue pa
     assert.ok(last.out.some(r=>r.text.endsWith('crimson')),mode+' '+JSON.stringify(last.out));
     const silent=frame(tr,4,mode,opts);
     assert.equal(silent.out.length,0,mode)
+  }
+});
+
+// Inspect the vertical coordinates after every canvas transform. A translation
+// drawn in a fixed footer can have the correct text and still be on the wrong line.
+const verses=[
+  ['Aube','Dawn','Alba'],['Nuit','Night','Noche'],['Mer','Sea','Mar'],
+  ['Feu','Fire','Fuego'],['Brise','Breeze','Brisa']
+];
+function song(languages){
+  const source=verses.map(v=>v[0]);
+  return Object.assign(api.trackRecord({name:'Voyage.wav'},10),{
+    duration:10,cues:source.map((text,i)=>({text,t:i*2,e:i*2+2})),
+    translation:{source,lines:verses.map(v=>v[1])},
+    translation2:languages===3?{source,lines:verses.map(v=>v[2])}:null
+  })
+}
+function checkStack(rows,h,label){
+  for(const [i,row] of rows.entries()){
+    assert.ok(row && row.alpha>0 && row.size>0 && row.y>0 && row.y<h,label+' '+JSON.stringify(rows));
+    const above=rows[i-1];
+    if(above)assert.ok(row.y-above.y>(row.size+above.size)*.35,label+' '+JSON.stringify([above,row]))
+  }
+}
+test('Défilement · chaque phrase visible garde ses traductions juste en dessous dans les seize modèles',()=>{
+  assert.equal(api.studioLayouts.length,16);
+  const texts=new Set(verses.flat());
+  for(const languages of [2,3]){
+    const tr=song(languages);
+    for(const [w,h] of formats)for(const [layout] of api.studioLayouts){
+      const label=[layout,w,languages].join(' ');
+      const {get,out}=frame(tr,5,'scroll',{layout},w,h);
+      for(const [original] of verses.slice(1,4))assert.ok(get(original),label+' '+original);
+      const rows=out.filter(r=>texts.has(r.text)).sort((a,b)=>a.y-b.y);
+      const expected=verses.filter(([original])=>get(original)).flatMap(v=>v.slice(0,languages));
+      assert.deepEqual(rows.map(r=>r.text),expected,label);
+      checkStack(rows,h,label)
+    }
+  }
+});
+test('Défilement · les deux blocs remontent ensemble, sans saut au changement de phrase',()=>{
+  for(const languages of [2,3]){
+    const tr=song(languages),before=JSON.stringify(tr);
+    const keys=verses.slice(1,3).flatMap(v=>v.slice(0,languages));
+    for(const [w,h] of formats)for(const [layout] of api.studioLayouts)for(const karaokeOn of [false,true]){
+      // The wipe can hold the old verse until its last word. Without the
+      // wipe the new verse can enter early. Both paths must travel smoothly.
+      const switchAt=karaokeOn?4:3.75,after=switchAt+.00001;
+      let prev;
+      for(const t of [3.7,switchAt-.00001,after,4.08,4.2]){
+        const label=[layout,w,languages,karaokeOn,t].join(' ');
+        const rows=keys.map(frame(tr,t,'scroll',{layout,karaokeOn},w,h).get);
+        checkStack(rows,h,label);
+        if(prev)for(const [i,row] of rows.entries()){
+          const dy=prev[i].y-row.y;
+          if(t===after)assert.ok(Math.abs(dy)<.05,label+' saut de '+row.text+' '+dy);
+          else assert.ok(dy>0,label+' '+row.text+' reste à '+row.y)
+        }
+        prev=rows
+      }
+    }
+    assert.equal(JSON.stringify(tr),before)
+  }
+});
+test('Défilement · un vers sans traduction ne décale ni ses voisins ni la seconde langue',()=>{
+  const tr=song(3);
+  tr.translation.lines[1]='';
+  tr.translation.lines[2]='';
+  tr.translation2.lines[2]='';
+  tr.translation2.lines[3]='FIRE';
+  for(const [w,h] of formats)for(const layout of ['mist-player','caption-film']){
+    const label=[layout,w].join(' ');
+    const {get}=frame(tr,5,'scroll',{layout},w,h);
+    checkStack(['Nuit','Noche','Mer','Feu','Fire'].map(get),h,label);
+    for(const text of ['Night','Sea','Mar','FIRE'])assert.equal(get(text),undefined,label+' '+text)
+  }
+});
+test('Défilement · une troisième langue partielle ne fait pas sauter les phrases voisines',()=>{
+  const tr=song(3);
+  tr.translation2.lines=['','','','Fuego','Brisa'];
+  // At 4 s the first Spanish line enters the queue. At 6 s it takes focus.
+  // Neither change may shift the two blocks that were already on screen.
+  for(const [w,h] of formats)for(const [layout] of api.studioLayouts)for(const karaokeOn of [false,true]){
+    for(const i of [2,3]){
+      const start=tr.cues[i].t-(karaokeOn?0:.25);
+      const at=t=>frame(tr,t,'scroll',{layout,karaokeOn},w,h);
+      const before=at(start-.00001),after=at(start+.00001);
+      const keys=verses.slice(i-1,i+1).flat().filter(key=>key!=='Noche'&&key!=='Mar');
+      const label=[layout,w,karaokeOn,start].join(' ');
+      checkStack(keys.map(before.get),h,label);
+      checkStack(keys.map(after.get),h,label);
+      for(const key of keys){
+        const dy=after.get(key).y-before.get(key).y;
+        assert.ok(Math.abs(dy)<.05,label+' saut de '+key+' '+dy)
+      }
+    }
+  }
+});
+test('Défilement · les longues phrases et leurs traductions se lisent dans le même ordre après un saut',()=>{
+  const words=[
+    'Soleil sur la ville au bord de la mer tandis que les barques reviennent une à une au petit port près du phare dans les dernières lueurs du crépuscule',
+    'Sunlight over the town by the sea as the little fishing boats return one by one to the harbour under the lighthouse in the last light of twilight',
+    'Atardecer sobre la ciudad junto al mar mientras los pequeños barcos vuelven uno a uno al puerto bajo el faro en las últimas luces del ocaso'
+  ];
+  for(const languages of [2,3]){
+    const tr=sample(words[0],words[1],languages===3?words[2]:'');
+    for(const [w,h] of formats)for(const [layout] of api.studioLayouts){
+      const label=[layout,w,languages].join(' ');
+      const at=t=>{
+        const {out}=frame(tr,t,'scroll',{layout,textSize:150},w,h);
+        // Some discs print the artist name one letter at a time.
+        const rows=words.slice(0,languages).map(text=>out.find(r=>r.text===text||
+          (t<1?text.startsWith(r.text+' '):text.endsWith(' '+r.text))));
+        checkStack(rows,h,label+' '+t);
+        return rows
+      };
+      const early=at(.05);
+      at(3.95);
+      assert.deepEqual(at(.05),early,label)
+    }
   }
 });
