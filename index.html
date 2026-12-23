@@ -11,8 +11,9 @@
 <link rel="preload" href="./foreground.js?v=a2a546cc35ff" as="script">
 <link rel="preload" href="./follow.js?v=2dd0e2835f54" as="script">
 <link rel="preload" href="./staging.js?v=9c72ae3f1b2e" as="script">
-<link rel="preload" href="./studio.js?v=8a4834dda0c8" as="script">
-<link rel="stylesheet" href="./studio.css?v=8083a3cdc5a7">
+<link rel="preload" href="./translation.js?v=7ac795313a9f" as="script">
+<link rel="preload" href="./studio.js?v=84f83955a79e" as="script">
+<link rel="stylesheet" href="./studio.css?v=93db357d1b35">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -266,6 +267,84 @@
 </div>
 <div class="edit-body" id="panel-lyrics" hidden>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
+<div id="songLookup" hidden>
+  <div id="lyricActions">
+    <button id="findLyrics" class="btn small tint" type="button" aria-describedby="lookupPrivacy" aria-controls="himeOfferBox lyricsText" title="Rechercher sur LRCLIB à partir du titre et de l’artiste"><i data-i="wave"></i>Trouver les paroles</button>
+    <button id="pickLyrics" class="btn small" type="button"><i data-i="upload"></i>Importer</button>
+    <button id="himeStopDetect" class="btn small" type="button" hidden>Annuler</button>
+  </div>
+  <details id="searchOptions" class="fold">
+    <summary><span>Titre et artiste</span><small id="lookupPrivacy">LRCLIB · sans envoi du son</small></summary>
+    <div class="fold-body">
+      <div class="two-fields">
+        <label class="field">Titre<input id="trackTitle" placeholder="Titre du morceau" maxlength="160" dir="auto" enterkeyhint="search"></label>
+        <label class="field">Artiste<input id="trackArtist" placeholder="Nom de l’artiste" maxlength="160" dir="auto" enterkeyhint="search"></label>
+      </div>
+      <p class="hint">LRCLIB reçoit le titre et l’artiste. Appuie sur Entrée pour relancer la recherche.</p>
+      <div class="toolrow"><select id="language" aria-label="Langue des paroles"><option value="auto">Langue automatique</option><option value="fr">Français</option><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="es">Espagnol</option><option value="other">Autre langue</option></select>
+        <button id="himeDetect" class="btn small" type="button" aria-label="Détecter le titre et les paroles" title="Lire le fichier, chercher en ligne et écouter la voix en local si nécessaire">Détecter</button>
+      </div>
+      <label class="switch-label online-switch"><input type="checkbox" id="onlineLyrics"><span class="switch"></span>Chercher sur LRCLIB à l’import</label>
+      <label class="switch-label"><input id="quickLookup" type="checkbox"><span class="switch"></span>Chercher sur LRCLIB en appliquant un style</label>
+    </div>
+  </details>
+  <div id="lookupFeedback">
+    <p role="status" class="hint" id="himeDetectionStatus"></p>
+    <button class="textbtn" type="button" id="himeUndoLookup" hidden>Annuler l’import</button>
+  </div>
+</div>
+<details id="himeTranslationDetails" class="fold" hidden>
+  <summary><span class="fold-title" id="himeTranslationLabel">Sous-titres multilingues</span><span id="trBadge">Traduire</span></summary>
+  <div class="fold-body">
+    <div class="tr-pair">
+      <label class="field">Paroles en<select id="trFrom" aria-label="Langue source de la traduction"><option value="auto">Automatique</option></select></label>
+      <span aria-hidden="true">→</span>
+      <label class="field">Traduire en<select id="trTo" aria-label="Première traduction"></select></label>
+    </div>
+    <div class="tr-inline">
+      <label for="trExtra">Autre langue</label>
+      <select id="trExtra"><option value="">Aucune</option></select>
+    </div>
+    <div class="tr-inline">
+      <label for="trEngine">Traduction</label>
+      <select id="trEngine" autocomplete="off" aria-describedby="trNotice">
+        <option value="local">Sur cet appareil</option>
+        <option value="mymemory">MyMemory en ligne</option>
+      </select>
+    </div>
+    <p id="trNotice" class="hint"></p>
+    <div class="tr-actions">
+      <button type="button" class="btn small tint" id="trStart">Traduire</button>
+      <button type="button" class="textbtn" id="trStop" hidden>Annuler</button>
+      <button type="button" class="textbtn" id="trUndo" hidden>Rétablir</button>
+    </div>
+    <progress id="trProgress" aria-label="Avancement de la traduction" max="100" value="0" hidden></progress>
+    <p class="hint" id="trFeedback" role="status" aria-live="polite"></p>
+    <div id="trResult" hidden>
+      <label class="switch-label"><input id="trShow" type="checkbox" checked><span class="switch"></span>Afficher les traductions</label>
+      <div class="tr-inline">
+        <select id="trExport" aria-label="Sous-titres à télécharger pour ce morceau">
+          <option value="all">Toutes les lignes</option>
+          <option value="translation" id="trExport1">Traduction 1</option>
+          <option value="translation2" id="trExport2">Traduction 2</option>
+          <option value="original">Original</option>
+        </select>
+        <button id="trSave" type="button" class="btn small" title="Télécharger les sous-titres de ce morceau">Exporter .srt</button>
+      </div>
+    </div>
+    <details id="trManual">
+      <summary>Corriger ou saisir une traduction</summary>
+      <label class="field">Traduction ou phonétique<select id="trSlot" aria-label="Piste à modifier">
+        <option value="translation" id="trFirst">Traduction 1</option>
+        <option value="translation2" id="trSecond">Traduction 2</option>
+      </select></label>
+      <textarea id="himeTranslationText" rows="5" aria-label="Texte des sous-titres" dir="auto" aria-describedby="himeTranslationHelp himeTranslationStatus" placeholder="Une traduction par ligne chantée"></textarea>
+      <p class="hint" id="himeTranslationHelp">Garde une ligne par phrase chantée, sans horaires. Laisse une ligne vide pour passer une phrase.</p>
+      <div class="tr-actions"><button id="himeTranslationApply" class="btn small tint" type="button" disabled>Appliquer</button><button id="himeTranslationRemove" class="textbtn" type="button" disabled>Retirer cette piste</button></div>
+      <p class="hint" id="himeTranslationStatus" role="status"></p>
+    </details>
+  </div>
+</details>
 <button type="button" id="openMotions" aria-expanded="false" aria-controls="motionPicker"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
 <div hidden id="motionPicker" role="region" aria-labelledby="motionHeading">
 <section class="motion-sheet">
@@ -354,12 +433,7 @@
   <button type="button" class="btn small" id="cueHere" aria-controls="cueList" title="Afficher la ligne à la position de lecture">Au curseur</button>
 </div>
 <div id="cueList" class="cue-list"></div></details>
-<details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
-<div class="fold-body">
-<label class="field">Seconde ligne du morceau<textarea id="himeTranslationText" rows="4" dir="auto" aria-describedby="himeTranslationHelp himeTranslationStatus" placeholder="Colle ta traduction ou la prononciation, ligne par ligne."></textarea></label>
-<p class="hint" id="himeTranslationHelp">Une ligne par phrase chantée, sans les horaires. Laisse une ligne vide pour passer une phrase. Pour les deux langues à l’écran, choisis un style vertical ou Film sous-titré et Fondu par ligne.</p>
-<div class="toolrow"><button id="himeTranslationApply" class="btn small tint" type="button" disabled>Appliquer au morceau</button><button id="himeTranslationRemove" class="btn small" type="button" disabled>Retirer la seconde ligne</button></div>
-<p class="hint" id="himeTranslationStatus" role="status"></p></div></details>
+
 
 <details class="fold"><summary><span class="fold-title">Cadrage des paroles</span></summary><div class="fold-body">      <label class="switch-label"><input type="checkbox" id="filmTitles"><span class="switch"></span>Titre et artiste sur le film</label>
       <label class="field" id="classicPosition">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label>
@@ -369,10 +443,7 @@
       <label class="field">Espace à droite <span class="inline-range"><input id="subRight" type="range" min="6" max="24" step="1"><output id="subRightOut" for="subRight"></output></span></label>
       <button id="resetMargins" class="textbtn">Marges automatiques</button></details>
 </div></details>
-<details class="fold" id="searchOptions"><summary><span class="fold-title">Titre, artiste et recherche en ligne</span></summary><div class="fold-body"><div class="two-fields"><label class="field">Titre<input id="trackTitle" placeholder="Titre du morceau"></label><label class="field">Artiste<input id="trackArtist" placeholder="Nom de l’artiste"></label></div>
-<div class="toolrow"><button id="pickLyrics" class="btn small"><i data-i="upload"></i>Importer</button><button id="findLyrics" class="btn small tint" type="button"><i data-i="wave"></i>Trouver les paroles officielles</button><select id="language" aria-label="Langue des paroles"><option value="auto">Langue automatique</option><option value="fr">Français</option><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="es">Espagnol</option><option value="other">Autre langue</option></select></div><label class="switch-label online-switch"><input type="checkbox" id="onlineLyrics"><span class="switch"></span>À l’import, chercher les paroles officielles en ligne (seuls le titre, l’artiste et la durée sont envoyés à LRCLIB)</label>
-      <label class="switch-label"><input id="quickLookup" type="checkbox"><span class="switch"></span>Chercher sur LRCLIB en appliquant un style</label>
-</div></details>
+
 </div>
 </div>
 <div id="panel-style" class="edit-body" hidden><div class="setting heading-setting"><h2>Composition</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold" id="compositionList"><summary><span class="fold-title">Aperçu des compositions</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><details class="fold"><summary><span class="fold-title">Couleurs<small>Une teinte pour tout le modèle, accent, texte et fond</small></span></summary><div class="fold-body"><div class="two-fields tint-row"><label class="field" >Couleur du modèle<input type="color" id="tintColor"></label><label class="field" >Intensité du filtre couleur<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">La même couleur teinte l’image, le fond et le disque, quel que soit le modèle.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
@@ -580,6 +651,7 @@
 <label class="field">Introduction<input id="creditsIntro" maxlength="400" placeholder="Nom de la playlist"></label></div>
 <label class="switch-label" id="clipsCreditRow"><input id="creditClips" type="checkbox"><span class="switch"></span>Inclure les noms des clips muets</label>
 <label class="field">Texte prêt à copier<textarea id="creditsText" rows="9" spellcheck="false"></textarea></label>
+<label class="switch-label" id="trPlaylistRow" hidden><input type="checkbox" id="trPlaylist"><span class="switch"></span>Inclure les traductions dans le SRT de la playlist</label>
 <p class="hint" role="status" id="creditsHint"></p>
 <div class="cut-actions"><button class="textbtn" id="refreshCredits" hidden>Recalculer la liste</button><button class="btn accent" id="copyCredits">Copier le texte</button><button class="btn" id="saveCredits">Enregistrer .txt</button><button class="textbtn" id="saveSrt">Sous-titres .srt</button></div>
 </div></dialog>
@@ -607,5 +679,6 @@
 <script src="./foreground.js?v=a2a546cc35ff"></script>
 <script src="./follow.js?v=2dd0e2835f54"></script>
 <script src="./staging.js?v=9c72ae3f1b2e"></script>
-<script src="./studio.js?v=8a4834dda0c8"></script>
+<script src="./translation.js?v=7ac795313a9f"></script>
+<script src="./studio.js?v=84f83955a79e"></script>
 </body></html>

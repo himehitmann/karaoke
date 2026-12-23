@@ -2330,11 +2330,31 @@ var drawMusicTemplate = (() => {
     const field=box(area.x + indent, area.y, area.w - indent * 1.2, area.h);
     if(scroll)drawLyricScroll(c,d.track,d.t,d.s,cue.win,field,{size,family:d.family,
       style:d.type==="serif"?"italic 400":"500",left:true,ink:p.ink,sung:p.lightInk?p.accent:p.mark});
-    else write(c, cue.text, field,
-      {size, min: size * .63, lines: book || d.tall ? 4 : 3, leading: 1.18, family: d.family,
+    else {
+      const opt={size, min: size * .63, lines: book || d.tall ? 4 : 3, leading: 1.18, family: d.family,
         style: d.type === "serif" ? "italic 400" : "400", ...studioFace(d.s.lyricFace), color: p.ink, centerY: true, offsetY: cue.shift * size * .32,
-        karaoke: lyricKaraoke(d, cue, p.lightInk ? p.accent : p.mark)});
+        karaoke: lyricKaraoke(d, cue, p.lightInk ? p.accent : p.mark)};
+      if(!translatedText(c,d,field,opt))write(c,cue.text,field,opt)
+    }
     c.restore();
+  }
+
+  // In the compact player layouts, give the translation the space normally
+  // used by a preview of the next verse. Keep the whole block inside its card.
+  function translatedText(c,d,area,opt){
+    const cue=d.lyric;
+    if(!cue || !(cue.alpha>0) || !(area.w>0 && area.h>0))return false;
+    const lines=himeCaptionLines(d.track,cue.index);
+    if(!lines.length)return false;
+    const size=Math.min(opt.size,area.h/(1.2+.92*lines.length));
+    const extra=size*.92*lines.length,available=area.h-extra;
+    const run=typeset(c,cue.text,box(0,0,area.w,available),opt);
+    const y=area.y+(available-run.height)/2;
+    const left=opt.align!=="center",x=left?area.x+size*.07:area.x+area.w/2;
+    write(c,cue.text,box(area.x,y,area.w,available),{...opt,centerY:false,offsetY:0});
+    himeTranslationDraw(c,d.track,cue.index,d.s,x,y+run.height+extra/2,area.w*.975,size*.64,
+      {captions:lines,t:d.t,win:cue.win,left,ink:opt.color});
+    return true
   }
 
   function lyricKaraoke(d, cue, color) {
@@ -2706,9 +2726,10 @@ var drawMusicTemplate = (() => {
     if (cue && cue.alpha > 0) {
       c.save(); c.globalAlpha *= cue.alpha;
       const karaoke = lyricKaraoke(d, cue, d.ui.ink);
-      used = write(c, cue.text, box(area.x, area.y + cue.shift * size * .3, area.w, area.h * (next ? .68 : 1)),
-        {size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", ...studioFace(d.s.lyricFace), color: karaoke ? dim : d.ui.ink,
-          glow: karaoke ? null : alpha(d.ui.ink, .25), karaoke});
+      const opt={size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", ...studioFace(d.s.lyricFace), color: karaoke ? dim : d.ui.ink,
+        glow: karaoke ? null : alpha(d.ui.ink, .25), karaoke};
+      if(translatedText(c,d,area,opt)){c.restore();return}
+      used = write(c, cue.text, box(area.x, area.y + cue.shift * size * .3, area.w, area.h * (next ? .68 : 1)),opt);
       c.restore();
     }
     if (next) {
@@ -2871,12 +2892,13 @@ var drawMusicTemplate = (() => {
     const next=upcomingText(d);
     let used = 0;
     if (cue && cue.alpha > 0) {
-      const run = typeset(c, cue.text, box(0, 0, area.w, area.h * .7), {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, ...studioFace(d.s.lyricFace)});
-      const y = area.y + (area.h * .62 - run.height) / 2;
       c.save(); c.globalAlpha *= cue.alpha;
-      used = write(c, cue.text, box(area.x, y + cue.shift * size * .3, area.w, area.h * .7),
-        {size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: ink, glow: halo,
-          karaoke: lyricKaraoke(d, cue, sung)});
+      const opt={size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: ink, glow: halo,
+        karaoke: lyricKaraoke(d, cue, sung)};
+      if(translatedText(c,d,area,opt)){c.restore();return}
+      const run = typeset(c, cue.text, box(0, 0, area.w, area.h * .7),opt);
+      const y = area.y + (area.h * .62 - run.height) / 2;
+      used = write(c, cue.text, box(area.x, y + cue.shift * size * .3, area.w, area.h * .7),opt);
       c.restore();
       if (next) write(c, next, box(area.x, y + used + size * .35, area.w, size * 1.2),
         {size: size * .62, min: size * .4, lines: 1, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: alpha(ink, .42), glow: halo});
@@ -3332,8 +3354,10 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
   const {i,current,end}=win,cues=tr.cues;
   const chosen=studioFace(s.lyricFace);
   if(chosen)opt={...opt,...chosen};
-  const px=Math.min(opt.size,area.h/3.38),pitch=px*1.16;
-  const count=area.h>=px*5.4?2:1,cy=area.y+area.h/2;
+  const subtitles=opt.subtitles??himeCaptionLines(tr,i);
+  const extra=.92*subtitles.length;
+  const px=Math.min(opt.size,area.h/(3.38+extra)),pitch=px*1.16;
+  const height=area.h-extra*px,count=height>=px*5.4?2:1,cy=area.y+height/2;
   const x=area.x+(opt.left?0:area.w/2);
   c.save();
   c.font=(opt.style||"500")+" "+px+"px "+opt.family;
@@ -3409,6 +3433,11 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
     }
     c.restore()
   }
+  if(subtitles.length){
+    c.globalAlpha*=win.progress*win.exit;
+    himeTranslationDraw(c,tr,i,s,x,cy+Math.min(height/2,px*2.78)+px*extra/2,area.w*.97,px*.62,
+      {captions:subtitles,t,win,left:opt.left,ink:opt.ink})
+  }
   c.restore()
 }
 
@@ -3417,19 +3446,22 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
   if (!win || !win.current.text || bottom-top < 12) return;
   const {i, current, end, until} = win;
   if (t >= until) return;
-  const size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/1.2);
+  const subtitles=himeCaptionLines(track,i);
+  const extra=subtitles.length*.94;
+  const size = Math.min((s.layout === "type" ? 45 : 32)*s.textSize/100, (bottom-top)/(1.2+extra));
   const motion = s.lyricMotion;
   const lyricInk = /^#[0-9a-f]{6}$/i.test(s.templateInk) ? s.templateInk : "#fff8fc";
   if(motion==="scroll"){
     const area={x:left?x:x-maxWidth/2,y:top,w:maxWidth,h:bottom-top};
-    return drawLyricScroll(c,track,t,s,win,area,{size,family,left,style:s.font==="serif"?"italic 400":"500",
+    return drawLyricScroll(c,track,t,s,win,area,{size,family,left,subtitles,style:s.font==="serif"?"italic 400":"500",
       ink:lyricInk,sung:karaokeColor(s)})
   }
-  const maxLines = Math.max(1,Math.min(4,Math.floor((bottom-top)/(size*1.17))));
+  const maxLines = Math.max(1,Math.min(4,Math.floor(((bottom-top)/size-extra)/1.17)));
   const chosen=studioFace(s.lyricFace);
   const font=chosen?faceAt(chosen,size):(s.font==="serif"?"italic ":"")+size+"px "+family;
   c.save();
   c.font = font;
+  c.textAlign=left?"left":"center";c.textBaseline="top";
   if(!s.karaokeOn){
     c.beginPath(); c.rect(left ? x-4 : x-maxWidth/2-4,top-2,maxWidth+8,bottom-top+2); c.clip()
   }
@@ -3451,7 +3483,13 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
     c.restore()
   };
   const active = rows(current);
-  paint(active,top,1,motion==="still"?1:win.progress*win.exit,i)
+  const alpha=motion==="still"?1:win.progress*win.exit;
+  paint(active,top,1,alpha,i);
+  if(subtitles.length){
+    c.globalAlpha*=alpha;
+    himeTranslationDraw(c,track,i,s,x,top+(active.length*1.17+extra/2)*size,maxWidth,size*.67,
+      {captions:subtitles,t,win,left,ink:lyricInk})
+  }
   c.restore()
 }
 
@@ -3646,9 +3684,8 @@ function fxState(track, t) {
   if (!win || !win.current?.text || t >= win.until) return null;
   const words = fxWords(track, win.i, win.current.t, win.end);
   if (!words.length) return null;
-  const line=himeTranslation(track,win.i);
-  const translation=line.trim().toLocaleLowerCase()===win.current.text.trim().toLocaleLowerCase()?"":line;
-  return {win, words, t, i: win.i, alpha: win.progress*win.exit,translation,track}
+  const captions=typeof himeCaptionLines==="function"?himeCaptionLines(track,win.i):[];
+  return {win, words, t, i: win.i, alpha: win.progress*win.exit,captions,track}
 }
 const fxEase = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3;
 const fxBack = p => { if (p <= 0) return 0; if (p >= 1) return 1; const k = 1.9; return 1 + (k + 1) * (p - 1) ** 3 + k * (p - 1) ** 2 };
@@ -3742,7 +3779,7 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
   const active=Math.max(0,words.findLastIndex(word=>word.t<=t));
   const page=2*Math.floor(rows.findIndex(row=>row.items.some(it=>it.word===words[active]))/2);
   const lines=rows.slice(page,page+2),lead=px*1.36;
-  const tr=fx.translation,extra=tr?px*.9:0;
+  const extra=px*.9*fx.captions.length;
   const height=lines.length*lead+extra;
   const mid=s.fxPlace==="high"?top+height/2+boxH*.07:s.fxPlace==="low"?lower-height/2-boxH*.05:h*.48;
   const y=clamp(mid,top+height/2,lower-height/2)-height/2+lead/2;
@@ -3752,7 +3789,8 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
   const contrast=rgb && rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>152?"#120e20":"#ffffff";
   if(mode==="focus"){
     const current=words[active];
-    const center=clamp(mid,top+px*1.45,lower-px*1.94);
+    const gap=fx.captions.length===2?px*.45*1.28:0;
+    const center=clamp(mid,top+px*1.45,lower-px*1.94-gap);
     // Keep an article or a preposition attached to its phrase, never alone as a headline.
     let first=active,last=active;
     if(!current.key && !himeKeyword(current.text)){
@@ -3778,7 +3816,7 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
       c.font=fxBold(fxFit(c,text,fxBold,boxW*.88,px*.52));c.fillStyle=ink;
       c.lineWidth=px*.045;c.strokeText(text,cx,center+px*.83,boxW*.89);c.fillText(text,cx,center+px*.83,boxW*.89);
     }
-    if(tr)himeTranslationDraw(c,track,i,s,cx,center+px*(text?1.53:.85),boxW*.90,px*.45);
+    if(extra)himeTranslationDraw(c,track,i,s,cx,center+px*(text?1.53:.85)+gap/2,boxW*.90,px*.45,fx);
     return
   }
   for(const [j,row] of lines.entries()){
@@ -3868,7 +3906,7 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
     }
     c.restore()
   }
-  if(tr){c.globalAlpha=alpha;himeTranslationDraw(c,track,i,s,cx,y+lead*(lines.length-.5)+extra*.5,boxW*.92,px*.53)}
+  if(extra){c.globalAlpha=alpha;himeTranslationDraw(c,track,i,s,cx,y+lead*(lines.length-.5)+extra*.5,boxW*.92,px*.53,fx)}
 }
 
 // Fixed ink texture for a given word. Only the reveal distance follows the clock.
@@ -3889,10 +3927,10 @@ function fxInkCaps(c,w,h,u,fx,s,col,beat,track){
   const {words,t,i}=fx,baseAlpha=c.globalAlpha*fx.alpha;
   const {bottom,right}=himeBounds(s,h>w*1.1);
   const W=w*(.94-right/100),H=h*(.90-bottom/100),cx=w*.06+W/2,top=.10*h;
-  const translated=!!fx.translation;
-  // Size the entire two-row block, including rotation, underline, and secondary line.
-  const px=Math.min(.135*u,W*.17,H/(translated?4.28:3.55));
-  const lead=px*1.62,extra=translated?.77*px:0;
+  const translated=fx.captions.length;
+  // Size the two-row block, including rotation, underline, and subtitles.
+  const px=Math.min(.135*u,W*.17,H/(3.55+.77*translated));
+  const lead=px*1.62,extra=.77*px*translated;
   const rowWidth=W*.89-px*.33;
   let rows=fxRows(c,words,fxHeavy(px),rowWidth,px*.31,true);
   // Give an isolated article or preposition room to stay with its phrase.
@@ -3962,7 +4000,7 @@ function fxInkCaps(c,w,h,u,fx,s,col,beat,track){
   }
   if(translated){
     c.globalAlpha=baseAlpha;
-    himeTranslationDraw(c,track,i,s,cx,start+height-extra*.5,W*.90,px*.49)
+    himeTranslationDraw(c,track,i,s,cx,start+height-extra*.5,W*.90,px*.49,fx)
   }
 }
 
@@ -3991,12 +4029,13 @@ function fxCutLyrics(c,w,h,u,fx,s,col){
   const calm=s.calmCuts,mode=s.lyricMotion,dir=i%2?1:-1;
   c.beginPath();c.rect(left,top,W,H);c.clip();
   function place(above,below){
-    const tr=fx.translation?Math.min(u*.05,H*.084,width*.085):0;
-    const lower=below+tr*1.58;
+    const tr=fx.captions.length?Math.min(u*.05,H*.084,width*.085):0;
+    const extra=tr*1.58*fx.captions.length;
+    const lower=below+extra;
     const k=centered?Math.min(1,(h*.5-top)/above,(top+H-h*.5)/lower):Math.min(1,H*.92/(above+lower));
     const cy=centered?h*.5:s.fxPlace==="high"?top+H*.04+above*k:top+H*.96-lower*k;
     c.globalAlpha=alpha;
-    if(tr)himeTranslationDraw(c,track,i,s,cx,cy+(below+tr*.78)*k,width*.93,tr*k);
+    if(tr)himeTranslationDraw(c,track,i,s,cx,cy+(below+extra*.5)*k,width*.93,tr*k,fx);
     c.translate(cx,cy);c.scale(k,k)
   }
   if(mode==="whisper"){
@@ -4151,7 +4190,7 @@ function fxEditorial(c,w,h,u,fx,s,col,track){
   const index=rows.findIndex(row=>row.items.some(it=>it.word===words[active]));
   if(index<0)return;
   const page=index-index%2,lines=rows.slice(page,page+2);
-  const translated=fx.translation,extra=translated?px*.91:0;
+  const extra=px*.91*fx.captions.length;
   const block=lead*lines.length+extra;
   const mid=s.fxPlace==="high"?top+height*.065+block*.5:s.fxPlace==="low"?top+height*.94-block*.5:fxCentre(h,s);
   const y=clamp(mid,top+block*.5,top+height-block*.5)-block*.5+lead*.5;
@@ -4197,7 +4236,7 @@ function fxEditorial(c,w,h,u,fx,s,col,track){
     }
     c.restore()
   }
-  if(translated){c.globalAlpha=alpha;himeTranslationDraw(c,track,i,s,cx,y+lead*(lines.length-.5)+extra*.5,limit,px*.48)}
+  if(extra){c.globalAlpha=alpha;himeTranslationDraw(c,track,i,s,cx,y+lead*(lines.length-.5)+extra*.5,limit,px*.48,fx)}
 }
 
 // Neon lines on a plane tilted back in 3D, scrolling as the song goes.
@@ -4233,10 +4272,10 @@ function fxNeonLine(text, size, W, lineH, color, glow) {
 function fxNeon(c, w, h, u, fx, s, col, beat, track) {
   // Compose one readable active row with immediate neighbours. The safe
   // rectangle accounts for perspective, glow, rotation and the secondary row.
-  const {win,words,t,translation}=fx;
+  const {win,words,t,captions}=fx;
   const {right,bottom}=himeBounds(s,h>w*1.1);
   const wide=w*(.94-right/100),tall=h*(.90-bottom/100),cx=w*.06+wide/2,top=h*.1;
-  const q=Math.min(1,2400/wide),px=Math.min(u*.114,tall/(translation?6.75:5.7),wide*.148)*q;
+  const q=Math.min(1,2400/wide),px=Math.min(u*.114,tall/(5.7+1.05*captions.length),wide*.148)*q;
   const lineH=px*1.75, W=Math.ceil(wide*q), H=Math.ceil(lineH*4.85);
   if (!fxPlane) fxPlane = document.createElement("canvas");
   if (fxPlane.width !== W || fxPlane.height !== H) { fxPlane.width = W; fxPlane.height = H }
@@ -4268,7 +4307,7 @@ function fxNeon(c, w, h, u, fx, s, col, beat, track) {
   g.globalAlpha=1;
   const tiltX=.78,sin=Math.sin(tiltX),cos=Math.cos(tiltX),focal=H*1.9,strips=w<320?36:110;
   const angle=Math.min(.14,px*1.1/W);
-  const extra=translation?px*1.04/q:0;
+  const extra=px*1.04*captions.length/q;
   const slot=px*5.45/q;
   const center=clamp(fxCentre(h,s)-extra*.5,top+slot*.5,top+tall-slot*.5-extra);
   c.save();
@@ -4281,9 +4320,9 @@ function fxNeon(c, w, h, u, fx, s, col, beat, track) {
     c.drawImage(fxPlane, 0, y0, W, y1 - y0, -dw / 2, a.y, dw, Math.max(.5, b.y - a.y) + .6);
   }
   c.restore();
-  if(translation){
+  if(extra){
     c.globalAlpha=fx.alpha;
-    himeTranslationDraw(c,track,win.i,s,cx,center+slot*.5+extra*.45,wide*.92,px*.59/q)
+    himeTranslationDraw(c,track,win.i,s,cx,center+slot*.5+extra*.45,wide*.92,px*.59/q,fx)
   }
 }
 
@@ -4298,14 +4337,14 @@ function fxBoundedRows(c,w,h,u,fx,s,mode){
   const all=fxRows(c,fx.words,blur?fxBold(px):fxHeavy(px),maxW,px*.3,!blur);
   const active=fx.words[Math.max(0,fx.words.findLastIndex(word=>word.t<=fx.t))];
   const page=2*Math.floor(all.findIndex(row=>row.items.some(it=>it.word===active))/2);
-  const rows=all.slice(page,page+2),extra=fx.translation?px*.94:0,block=lead*rows.length+px*.5+extra;
+  const rows=all.slice(page,page+2),extra=px*.94*fx.captions.length,block=lead*rows.length+px*.5+extra;
   const mid=s.fxPlace==="high"?top+height*.065+block*.5:s.fxPlace==="low"?top+height*.94-block*.5:fxCentre(h,s);
   const cy=clamp(mid,top+block*.5,top+height-block*.5)-extra*.5;
   const scale=Math.min(1,maxW/Math.max(1,...rows.map(row=>row.width)));
   c.beginPath();c.rect(x,top,width,height);c.clip();
   if(extra){
     c.save();c.globalAlpha=fx.alpha;
-    himeTranslationDraw(c,fx.track,fx.i,s,x+width/2,cy+block*.5,width*.91,px*.52);
+    himeTranslationDraw(c,fx.track,fx.i,s,x+width/2,cy+block*.5,width*.91,px*.52,fx);
     c.restore()
   }
   c.translate(x+width/2,cy);c.scale(scale,scale);c.translate(-w/2,-cy);
@@ -4960,25 +4999,21 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
       if(s.lyricMotion==="scroll"){
         const {bottom,right}=himeBounds(s,h>w*1.1),limit=h*(1-bottom/100);
         const width=w*(.94-right/100),head=h*(s.filmTitles===false?.10:.27);
-        const extra=tr.translation?.lines?.length?px*.92:0;
-        const height=Math.min(px*5.55,limit-head-extra);
-        const ideal=s.capPlace==="high"?head:s.capPlace==="middle"?(h-height-extra)/2:limit-height-extra;
-        const y=clamp(ideal,head,limit-height-extra);
+        const subtitles=himeCaptionLines(tr,win.i);
+        const height=Math.min(px*(5.55+.92*subtitles.length),limit-head);
+        const ideal=s.capPlace==="high"?head:s.capPlace==="middle"?(h-height)/2:limit-height;
+        const y=clamp(ideal,head,limit-height);
         c.save();c.beginPath();c.rect(w*.06,head,width,limit-head);c.clip();
         drawLyricScroll(c,tr,t,s,win,{x:w*.06,y,w:width,h:height},
-          {size:px,family,style:"600",ink,sung:karaokeColor(s),outline:true});
-        if(extra){
-          c.globalAlpha*=win.progress*win.exit;
-          himeTranslationDraw(c,tr,win.i,s,w*.06+width/2,y+height+extra*.48,width*.97,px*.62)
-        }
+          {size:px,family,subtitles,style:"600",ink,sung:karaokeColor(s),outline:true});
         c.restore()
       }else{
         const chosen=studioFace(s.lyricFace);
         c.font=chosen?faceAt(chosen,px):"600 "+px+"px "+family;
-        const {lines,x,base,words,skip,part,translationY,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
+        const {lines,x,base,words,skip,part,translationY,subtitles,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
         c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
         if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
-        if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68);
+        if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68,{captions:subtitles,t,win});
         lines.forEach((v,i)=>{c.strokeText(v,x,base+i*px*1.18);c.fillText(v,x,base+i*px*1.18);});
         if(s.karaokeOn){
           const cursor={n:skip,part},sung=karaokeColor(s);
@@ -6520,7 +6555,7 @@ function cancelSync(id) {
 function statusFor(track) {
   if (!track) return "";
   if (!files.has(track.fileId)) return "Son à réassocier dans la médiathèque. Le calage démarrera dès son retour.";
-  if(project.lightSync && !track.lyrics.trim())return "Colle ou importe les paroles. La transcription automatique est désactivée.";
+  if(project.lightSync && !track.lyrics.trim())return "Trouve les paroles en ligne ou importe ton texte. La transcription automatique est désactivée.";
   if(project.lightSync && track.alignMode==="light" && ["estimated","uncertain"].includes(track.cueKind))
     return "Repères estimés sur le son. Vérifie les départs à l’écoute ou désactive le calage léger pour affiner sur la voix.";
   if(track.cueKind==="aligned" || track.cueKind==="recognized"){
@@ -6535,7 +6570,7 @@ function statusFor(track) {
     const check=rest>1?"les "+rest+" autres lignes":rest?"l’autre ligne":"les mots";
     return source+label+method+detail+". Vérifie "+check+" à l’écoute."
   }
-  if (track.cueKind==="transcribed") return "Paroles reconnues à l’oreille sur cet appareil. Pour un texte exact, vérifie le titre et l’artiste puis « Chercher sur LRCLIB », ou colle les paroles.";
+  if (track.cueKind==="transcribed") return "Paroles reconnues à l’oreille sur cet appareil. Pour un texte exact, vérifie le titre et l’artiste puis « Trouver les paroles », ou colle les paroles.";
   if (track.cueKind==="noWords") return "Aucune parole suffisamment distincte détectée. Tu peux aussi coller le texte.";
   if (track.speechRetry && !track.lyrics.trim()) return "Reconnaissance vocale indisponible pour le moment. Tu peux coller le texte pour lancer le calage acoustique.";
   if (track.speechRetry && (track.cueKind==="online" || track.cueKind==="timed"))return "Reconnaissance indisponible. Horodatages d’origine conservés.";
@@ -6580,9 +6615,8 @@ function refreshLyrics() {
   if ($("cueDetails").open) drawCues()
 }
 
-// Paroles en ligne (LRCLIB, base libre et sans compte). Seuls le titre, l'artiste et la
-// durée du morceau sont envoyés. Les horodatages trouvés s'affichent tout de suite, puis le calage
-// sur la voix isolée les affine au mot près.
+// Send only the title and artist to LRCLIB. Duration, album, edits and audio
+// stay on the device. Word alignment can refine the published timestamps.
 const onlineLyricsKey = "hime.onlineLyrics";
 const onlineLyricsOn = () => { try { return localStorage.getItem(onlineLyricsKey) !== "0" } catch { return true } };
 function onlineLyricsReachable() {
@@ -6595,7 +6629,7 @@ function cleanSongTitle(text) {
     .replace(/\.(mp3|m4a|wav|flac|ogg|opus|aac|webm|mp4)$/i, "")
     .replace(/_+/g, " ")
     .replace(/\[[A-Za-z0-9_-]{11}\]/g, "")
-    .replace(/^\s*\d{1,3}\s*[.)\-–]\s*/, "").replace(/^\s*\d{1,2}\s+(?=\D)/, "")
+    .replace(/^\s*\d{1,3}\s*[.)]\s*(?=\D)/, "").replace(/^\s*0\d\s+(?:[-–—]\s*)?(?=\D)/, "")
     .replace(/[\[(【「（][^\])】」）]*\b(official|officiel(le)?|video|vid[ée]o|clip|audio|lyrics?|paroles|mv|m\/v|hd|hq|4k|visuali[sz]er|remaster(ed)?|sped|speed|slowed|reverb|nightcore|tiktok|version|extended|live|karaoke|instrumental)\b[^\])】」）]*[\])】」）]/gi, "")
     .replace(/\b(sped[\s._-]*up|speed[\s._-]*up|slowed(\s*(\+|and|&)\s*reverb)?|nightcore|tiktok version|official (music )?video|lyrics? video)\b/gi, "")
     .replace(/\s*[\[(（](feat|ft|featuring)\.?\s[^\])）]*[\])）]/gi, "")
@@ -6648,13 +6682,18 @@ async function audioTags(blob) {
 }
 
 function songQuery(tr, tags = {}) {
-  const source = [tr.title, tr.fileName].join(" ");
-  let title = cleanSongTitle(tags.title || tr.title), artist = cleanSongTitle(tags.artist || tr.artist);
-  if (!artist) {
-    const parts = title.split(/\s+[-–—|]\s+|\s*[｜]\s*/).filter(Boolean);
-    if (parts.length >= 2) { artist = parts[0]; title = parts.slice(1).join(" ") }
+  const source = [tr.title, tr.fileName, tags.title].join(" ");
+  let title = cleanSongTitle(tags.title || tr.title || tr.fileName), artist = cleanSongTitle(tags.artist || tr.artist);
+  const parts = title.split(/\s+[-–—|]\s+|\s*[｜]\s*/).filter(Boolean);
+  let split=false;
+  if(parts.length>=2){
+    // Avoid searching for "Artist Artist Title" after an artist was filled in
+    // manually. Only try reversed file names when no artist was specified.
+    if(!artist){artist=parts[0];split=true}
+    if(lyricKey(artist)===lyricKey(parts[0]))title=parts.slice(1).join(" ");
+    else if(lyricKey(artist)===lyricKey(parts.at(-1)))title=parts.slice(0,-1).join(" ")
   }
-  return {title, artist, album:tags.album||"", offset:tags.offset, variant: songVariant.test(source + " " + (tags.title || ""))}
+  return {title,artist,split,album:tags.album||"",offset:tags.offset,variant:songVariant.test(source)}
 }
 
 let himeRetryLyrics = 0, himeNextLyrics = 0, lyricSearchQueue=Promise.resolve();
@@ -6698,13 +6737,29 @@ function restoreLyrics(tr,entry){
     if(restored)tr.wordCues=restored;
     else delete tr.wordCues
   }
+  if(edit.lookup){
+    for(const k of ["title","artist"]){
+      if(tr[k]===edit.lookup.applied[k])tr[k]=edit.lookup.before[k]
+    }
+  }
   Object.assign(tr,edit.before);
   tapIndex=edit.tap;
   if(edit.held)himeSyncHold.add(tr);else himeSyncHold.delete(tr)
 }
+function rememberLookup(tr){
+  rememberLyrics(tr);
+  const before={title:tr.title,artist:tr.artist};
+  const lookup={before,applied:before};
+  himePrevious.get(tr).lookup=lookup;
+  return ()=>{lookup.applied={title:tr.title,artist:tr.artist}}
+}
 function offerLyrics(tr, choices){
-  himeOffers.set(tr,{choices,index:0,title:tr.title,artist:tr.artist});
+  himeOffers.set(tr,{choices,index:0,title:tr.title,artist:tr.artist,duration:tr.duration,fileId:tr.fileId});
   if(tr===selected())himeDetectionUI(tr)
+}
+function validLyricOffer(tr,offer){
+  return !!offer && tr.title===offer.title && tr.artist===offer.artist && tr.duration===offer.duration &&
+    tr.fileId===offer.fileId && !!offer.choices[offer.index]
 }
 function fileLyricsChoice(name,text,parsed){
   return {name,raw:text,lines:parsed.cues.map(c=>c.text),cues:parsed.kind==="timed"?parsed.cues:[],wordCues:parsed.wordCues,notice:parsed.notice}
@@ -6718,8 +6773,9 @@ function commitLyricChoice(tr,choice,timesOnly=false) {
   if(!project.tracks.includes(tr) || (timesOnly && !sameLyricLines(tr,choice)))return false;
   cancelSync(tr.id);
   himeDetection.get(tr)?.abort();
-  himeOffers.delete(tr);himeMessages.delete(tr);himeSyncHold.delete(tr);
-  rememberLyrics(tr);
+  himeOffers.delete(tr);himeMessages.delete(tr);
+  const finish=rememberLookup(tr);
+  himeSyncHold.delete(tr);
   if(timesOnly){
     tr.cues=choice.cues.map((c,i)=>({...c,text:tr.cues[i].text}));
     tr.wordCues=choice.wordCues?.map((row,i)=>row?.length===(tr.cues[i].text.match(karaokeWord)||[]).length?row:null);
@@ -6731,89 +6787,148 @@ function commitLyricChoice(tr,choice,timesOnly=false) {
     applyOnlineLyrics(tr,choice);tr.onlineTried=true;delete tr.alignVersion;
     attemptedSpeech.delete(tr);queueLyricSync(tr,150);refreshLyrics()
   }
+  finish();
   return true
 }
 function himeWaitMessage(){
   return himeRetryLyrics>Date.now() ? "LRCLIB demande une pause. Réessaie dans "+Math.ceil((himeRetryLyrics-Date.now())/1000)+" s." : ""
 }
 
+// Let users cancel a queued request, a pending file read or a response body
+// immediately. An older request may still own the serial queue.
+function awaitLyricSearch(task,signal) {
+  if(!signal)return task;
+  return new Promise((resolve,reject)=>{
+    const stop=()=>reject(signal.reason||new DOMException("Abandon","AbortError"));
+    if(signal.aborted)stop();else signal.addEventListener("abort",stop,{once:true});
+    task.then(value=>{signal.removeEventListener("abort",stop);resolve(value)},
+      error=>{signal.removeEventListener("abort",stop);reject(error)})
+  })
+}
+const lyricResults=new Map();
 function searchLyricsSite(params, signal) {
+  const key=String(new URLSearchParams(params));
   const run=async()=>{
-    signal?.throwIfAborted?.();
+    if(signal?.aborted)throw signal.reason;
+    const cached=lyricResults.get(key);
+    if(cached && cached.until>Date.now())return cached.list;
     if(Date.now()<himeRetryLyrics)return [];
     if(Date.now()<himeNextLyrics)await new Promise(ok=>setTimeout(ok,himeNextLyrics-Date.now()));
-    signal?.throwIfAborted?.();
+    if(signal?.aborted)throw signal.reason;
+    if(!onlineLyricsReachable())throw Error("Mode local");
     himeNextLyrics=Date.now()+720;
-    const response=await fetch("https://lrclib.net/api/search?"+new URLSearchParams(params),{
-      signal,credentials:"omit",referrerPolicy:"no-referrer",
-      headers:{"Lrclib-Client":"Hime Lyrics Studio v2 (https://github.com/himehitmann/karaoke)"}
-    });
-    if([429,503].includes(response.status)){
-      const retry=response.headers?.get("Retry-After");
-      const ms=retry && /^\d+$/.test(retry.trim()) ? Number(retry)*1000 : Date.parse(retry)-Date.now();
-      himeRetryLyrics=Date.now()+(Number.isFinite(ms)?Math.max(1000,ms):10000)
-    }
-    if(!response.ok)return [];
-    const list=await response.json();
-    return Array.isArray(list)?list:[]
+    try{
+      const response=await awaitLyricSearch(fetch("https://lrclib.net/api/search?"+key,{
+        signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",
+        headers:{"Lrclib-Client":"Hime Lyrics Studio v2 (https://github.com/himehitmann/karaoke)"}
+      }),signal);
+      if([429,503].includes(response.status)){
+        const retry=response.headers?.get("Retry-After");
+        const ms=retry && /^\d+$/.test(retry.trim()) ? Number(retry)*1000 : Date.parse(retry)-Date.now();
+        const delay=Number.isFinite(ms)?Math.max(1000,ms):10000;
+        himeRetryLyrics=Date.now()+delay+Math.ceil(Math.random()*Math.min(1500,.2*delay));
+        return []
+      }
+      if(response.status===404)return [];
+      if(!response.ok)throw Error("LRCLIB");
+      const data=await awaitLyricSearch(response.json(),signal);
+      if(!Array.isArray(data))throw Error("LRCLIB");
+      // Cache a few successful queries in memory only, never raw metadata or
+      // unknown payloads. Matching is recomputed for the current cut each time.
+      const list=[];
+      let size=0;
+      for(const row of data.slice(0,20)){
+        if(!row||row.instrumental||typeof row.trackName!=="string"||!row.trackName.trim())continue;
+        const text=(x,n)=>typeof x==="string" && x.length<=n ? x.trim():"";
+        const syncedLyrics=text(row.syncedLyrics,180000),plainLyrics=text(row.plainLyrics,120000);
+        if(!syncedLyrics && !plainLyrics)continue;
+        size+=syncedLyrics.length+plainLyrics.length;
+        list.push({id:Number.isSafeInteger(row.id)?row.id:undefined,trackName:text(row.trackName,512),
+          artistName:text(row.artistName,512),albumName:text(row.albumName,512),
+          duration:Number.isFinite(row.duration)&&row.duration>0?row.duration:0,syncedLyrics,plainLyrics})
+      }
+      if(list.length && size<=350000){
+        lyricResults.set(key,{list,until:Date.now()+300000});
+        if(lyricResults.size>8)lyricResults.delete(lyricResults.keys().next().value)
+      }
+      return list
+    }finally{himeNextLyrics=Math.max(himeNextLyrics,Date.now()+230)}
   };
   const task=lyricSearchQueue.then(run);
   lyricSearchQueue=task.catch(()=>{});
-  return task
+  return awaitLyricSearch(task,signal)
 }
 
 async function findOnlineLyrics(tr, query, signal) {
-  const {title, artist, variant} = query;
-  if (!title || lyricKey(title).length < 2) return null;
-  const tries = [];
-  if (artist) tries.push({track_name: title, artist_name: artist});
-  tries.push({q: (artist ? artist + " " : "") + title});
-  if (artist) tries.push({track_name: title});
-  const candidates = new Map();
-  const version = label => (lyricKey(label).match(/\b(remix|live|acoustic|acoustique|instrumental|karaoke|cover|demo)\b/g)||[]).sort().join(" ");
+  const {title,artist,variant}=query,duration=tr.duration;
+  if(!lyricKey(title) || (!artist && lyricKey(title).length<2))return null;
+  const tries=[];
+  if(artist)tries.push({track_name:title,artist_name:artist});
+  tries.push({q:(artist?artist+" ":"")+title});
+  if(artist)tries.push({track_name:title});
+  const candidates=new Map();
+  const version=label=>(lyricKey(label).match(/\b(remix|live|acoustic|acoustique|instrumental|karaoke|cover|demo)\b/g)||[]).sort().join(" ");
   const wantedVersion=version(tr.title)||version(tr.fileName);
   let bestScore=-Infinity;
-  for (const params of tries) {
-    let list = [];
-    try { list = await searchLyricsSite(params, signal) } catch (error) { if (signal?.aborted || error.name === "AbortError") throw error; break }
+  for(const params of tries){
+    let list;
+    try{list=await searchLyricsSite(params,signal)}
+    catch(error){if(signal?.aborted || !candidates.size)throw error;break}
+    if(tr.duration!==duration)return null;
     if(himeRetryLyrics>Date.now())break;
-    for (const item of list.slice(0, 20)) {
-      if (!item || item.instrumental || !(item.syncedLyrics || item.plainLyrics)) continue;
-      const titleMatch = textOverlap(title, item.trackName);
-      const artistMatch = artist ? textOverlap(artist, item.artistName) : textOverlap(title, item.trackName + " " + item.artistName) * .6;
-      if (titleMatch < .7 || (artist && artistMatch < .45)) continue;
-      if (!artist && (titleMatch<.95 || !(item.duration>0) || Math.abs(item.duration-tr.duration)>2)) continue;
-      const gap = Math.abs((item.duration || 0) - tr.duration);
+    for(const item of list){
+      const reversed=query.split && lyricKey(item.artistName)===lyricKey(title) && lyricKey(item.trackName)===lyricKey(artist);
+      const titleMatch=reversed?1:textOverlap(title,item.trackName);
+      const artistMatch=reversed?1:artist?textOverlap(artist,item.artistName):.6;
+      if(titleMatch<.7 || (artist && artistMatch<.45) || (!artist && titleMatch<.95))continue;
+      const gap=Math.abs(item.duration-tr.duration);
       const wrongVersion=version(item.trackName)!==wantedVersion;
       const albumMatch=query.album && item.albumName ? textOverlap(query.album,item.albumName) : 0;
-      const score=titleMatch*3+artistMatch*1.6+(item.syncedLyrics ? .7 : 0)+albumMatch*.6
+      const exact=reversed || (lyricKey(title)===lyricKey(item.trackName) && (!artist || lyricKey(artist)===lyricKey(item.artistName)));
+      const score=titleMatch*3+artistMatch*1.6+(item.syncedLyrics ? .7 : 0)+albumMatch*.6+(exact ? .25 : 0)
         -(variant?0:Math.min(2.5,Math.max(0,gap-2)/12))-(wrongVersion?1:0);
-      if(score>=2.6){
+      // A credible title with the wrong length can be a short video excerpt.
+      // Offer it on request, never import it automatically or stretch its clock.
+      if((score>=2.6 && (artist || gap<=2)) || (query.manual && exact)){
         const id=item.id??[item.trackName,item.artistName,item.duration,item.albumName].join("|");
-        candidates.set(id,{item,score,wrongVersion});
+        candidates.set(id,{item,score,wrongVersion,exact});
         bestScore=Math.max(bestScore,score)
       }
     }
-    if (bestScore>=3.4) break
+    if(bestScore>=3.4)break
   }
-  const ranked=[...candidates.values()].sort((a,b)=>b.score-a.score).slice(0,5);
-  const options=ranked.map(({item,wrongVersion})=>lyricCandidate(tr,item,variant,wrongVersion,query.offset)).filter(Boolean);
-  if(!options.length)return null;
-  const ambiguous=!!options[0].excerpt || options[0].wrongVersion || ranked.slice(1).some(({item,score})=>bestScore-score<=.4 &&
-    (lyricKey(item.artistName)!==lyricKey(ranked[0].item.artistName) || (item.plainLyrics||item.syncedLyrics)!==(ranked[0].item.plainLyrics||ranked[0].item.syncedLyrics)));
-  return {...options[0],choices:options,ambiguous}
+  const ranked=[...candidates.values()].sort((a,b)=>b.score-a.score);
+  const options=[];
+  let first,ambiguous=false;
+  for(const result of ranked){
+    const option=lyricCandidate(tr,result.item,variant,result.wrongVersion,query.offset);
+    if(!option)continue;
+    if(!first){
+      first=result;
+      ambiguous=!!option.excerpt || option.wrongVersion || !result.exact || !option.duration ||
+        (!option.scaled && Math.abs(option.duration-tr.duration)>2)
+    }else{
+      const namesDiffer=lyricKey(option.artist)!==lyricKey(options[0].artist);
+      if(!artist && namesDiffer && Math.abs(option.duration-tr.duration)<=2)ambiguous=true;
+      if(first.score-result.score<=.4 && (namesDiffer || option.lines.join("\n")!==options[0].lines.join("\n")))ambiguous=true
+    }
+    options.push(option);
+    if(options.length===5)break
+  }
+  return options.length?{...options[0],choices:options,ambiguous}:null
 }
 function lyricCandidate(tr,best,variant,wrongVersion,offset){
   // Version accélérée ou ralentie : même texte, temps proportionnels à la durée.
   const lengthRatio = best.duration > 0 ? tr.duration / best.duration : 1;
-  const sameCut = Math.abs((best.duration || 0) - tr.duration) <= 2 && !variant && !wrongVersion;
+  const sameCut = best.duration>0 && Math.abs(best.duration-tr.duration)<=2 && !variant && !wrongVersion;
   const scaled = !wrongVersion && !sameCut && variant && best.syncedLyrics && best.duration > 0 && lengthRatio > .55 && lengthRatio < 1.7;
   const excerpt=Number.isFinite(offset) && offset>=-1 && !wrongVersion && !variant && best.duration>tr.duration+2 && offset+tr.duration<=best.duration+2;
   let cues = [],wordCues=[];
   if (best.syncedLyrics && (sameCut || scaled || excerpt)) {
     const raw = parseLyrics(best.syncedLyrics, Math.max(tr.duration, best.duration || 0) + 5);
     const scale=scaled ? lengthRatio : 1, convert=t=>t*scale-(excerpt?offset:0);
-    for (const [i,c] of raw.cues.entries()) {
+    // Plain text mislabeled as synchronized must never acquire trusted times.
+    if(raw.kind==="timed" && !raw.missing)for (const [i,c] of raw.cues.entries()) {
       const t=convert(c.t),text=c.text.replace(/\s+/g," ").trim();
       if(t<0)continue;
       if(cues.length && cues.at(-1).e==null)cues.at(-1).e=Math.min(t,tr.duration);
@@ -6830,9 +6945,9 @@ function lyricCandidate(tr,best,variant,wrongVersion,offset){
   }
   if(excerpt && !cues.length)return null;
   const lines = cues.length ? cues.map(c => c.text)
-    : String(best.plainLyrics || best.syncedLyrics || "").replace(/\[[^\]]*\]/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+    : String(best.plainLyrics || best.syncedLyrics || "").replace(/\[[^\]\[\r\n]*\]|<[^<>\r\n]+>/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
   if (!lines.length) return null;
-  return {lines,cues,wordCues:wordCues.some(Boolean)?wordCues:undefined,excerpt,notice:excerpt?"Extrait repéré vers "+Math.max(0,offset).toFixed(1)+" s dans le morceau. Vérifie le début à l’écoute.":"",album:String(best.albumName||"").slice(0,80),duration:Number(best.duration)||0,wrongVersion,trusted: sameCut && cues.length > 0, scaled: !!scaled, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
+  return {lines,cues,wordCues:wordCues.some(Boolean)?wordCues:undefined,excerpt,notice:excerpt?"Extrait repéré vers "+Math.max(0,offset).toFixed(1)+" s dans le morceau. Vérifie le début à l’écoute.":"",album:String(best.albumName||"").slice(0,80),duration:Number(best.duration)||0,wrongVersion,trusted: sameCut && cues.length > 0, scaled: !!scaled && cues.length>0, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
     track: String(best.trackName || "").slice(0, 120), artist: String(best.artistName || "").slice(0, 120)}
 }
 
@@ -10220,6 +10335,9 @@ async function probeExport() {
     $("exportInfo").textContent = "Ajoute au moins un morceau, ou essaie la démo, pour créer une vidéo.";
     return
   }
+  if(settings.lyricsOn && typeof himeTranslationDrafts!=="undefined" && project.tracks.some(t=>himeTranslationDrafts.get(t)?.job)){
+    $("exportInfo").textContent="Traduction en cours. L’export sera disponible à la fin du traitement.";return
+  }
   if(himePending || project.tracks.some(t=>himeDetection.has(t))){
     $("exportInfo").textContent="Import ou détection en cours. Termine le traitement avant l’export.";return
   }
@@ -10866,6 +10984,13 @@ function configureOffline() {
     const cached=navigator.serviceWorker?.controller?.scriptURL===new URL("sw.js",document.baseURI).href;
     $("cachedWebOptions").hidden=local||!cached;
     const available=!local && onlineLyricsReachable();
+    if(himeSubtitleOwner){
+      const ui=himeSubtitleState(himeSubtitleOwner);
+      if(!available && ui.engine==="mymemory"){
+        himeStopTranslation(ui,"Connexion interrompue. Traductions existantes conservées.")
+      }
+      if($("himeTranslationDetails").open)himeTranslationUI(himeSubtitleOwner)
+    }
     if(onlineMode)onlineMode.disabled=!available;
     if(!available){
       refSearchController?.abort();
@@ -12221,33 +12346,42 @@ async function initialise() {
 // Identification is optional. Only the dedicated AudD button can send audio.
 const himeDetection = new WeakMap(), himeMessages = new WeakMap();
 function himeDetectionUI(tr) {
-  if (!$("himeDetect")) return;
-  const busy = himeDetection.has(tr);
-  $("himeDetect").disabled = $("findLyrics").disabled = busy;
-  $("himeListen").disabled = busy || !files.has(tr?.fileId);
-  $("himeStopDetect").hidden = !busy;
-  $("himeDetectionStatus").textContent = himeMessages.get(tr) || "";
+  if (!$("himeDetect") || !$("himeListen")) return;
+  const busy=himeDetection.has(tr),undo=himePrevious.get(tr);
+  $("songLookup").hidden=!tr;
+  $("himeDetect").disabled=$("findLyrics").disabled=busy;
+  $("himeListen").disabled=busy || !files.has(tr?.fileId);
+  $("himeStopDetect").hidden=!busy;
+  $("pickLyrics").hidden=busy;
+  $("himeDetectionStatus").textContent=himeMessages.get(tr)||"";
   if(!$("himeOfferList")?.replaceChildren)return;
-  $("himeUndoText").hidden=!himePrevious.has(tr);
+  $("himeUndoText").hidden=!undo || !!undo.lookup;
+  $("himeUndoLookup").hidden=!undo?.lookup || busy;
   const queued=!!tr && (activeSync?.id===tr.id || syncQueue.has(tr.id));
   $("himePauseSync").hidden=!queued;
   $("himeResumeSync").hidden=!tr || !himeSyncHold.has(tr);
   $("himeParseStatus").textContent=tr?.lyricNotice || "";
   const offer=himeOffers.get(tr);
-  const show=!!offer && offer.title===tr.title && offer.artist===tr.artist;
+  const show=validLyricOffer(tr,offer) && !busy;
   $("himeOfferBox").hidden=!show;
   if(!show)return;
-  const list=$("himeOfferList"), choice=offer.choices[offer.index];
+  const list=$("himeOfferList"), choice=offer.choices[offer.index],existing=!!tr.lyrics.trim() || !!tr.cues?.some(c=>c.text?.trim());
   list.replaceChildren(...offer.choices.map((item,k)=>{
-    const label=[item.name,item.album,item.duration?timeLabel(item.duration):"",item.wrongVersion?"autre version":item.trusted?"horodaté":item.cues.length?"avec repères":"texte"].filter(Boolean).join(" · ");
+    const label=[item.name,item.duration?timeLabel(item.duration):"",item.wrongVersion?"autre version":item.trusted?"horodaté":item.cues.length?"avec repères":"texte",item.album].filter(Boolean).join(" · ");
     return new Option(label,String(k))
   }));
   list.value=String(offer.index);
-  $("himeSample").textContent=choice.lines.slice(0,4).join("\n") || "Aucune ligne utilisable";
-  $("himeExisting").textContent=tr.cues.slice(0,4).map(c=>c.text).join("\n") || "Texte vide";
-  $("himeApplyTimes").disabled=!sameLyricLines(tr,choice) || busy;
-  $("himeApplyText").disabled=!choice.lines.length || busy;
-  $("himeChoiceHint").textContent=choice.notice || (choice.wrongVersion?"Version différente. Le texte sera recalé sur ce son.":tr.cues.length && !sameLyricLines(tr,choice)?"La fusion requiert les mêmes lignes, dans le même ordre, avec des repères.":"Tu peux revenir à la version précédente pendant cette session.");
+  $("himeSample").textContent=choice.lines.slice(0,3).join("\n") || "Aucune ligne utilisable";
+  $("himeExistingBox").hidden=!existing;
+  $("himeExisting").textContent=tr.cues.slice(0,3).map(c=>c.text).join("\n") || tr.lyrics.slice(0,260);
+  $("himeApplyTimes").hidden=$("himeApplyTimes").disabled=!sameLyricLines(tr,choice);
+  $("himeApplyText").disabled=!choice.lines.length;
+  $("himeApplyText").textContent=existing?"Remplacer les paroles":"Utiliser cette version";
+  $("himeDismissOffer").textContent=existing?"Garder mon texte":"Fermer";
+  $("himeChoiceHint").textContent=choice.notice || (choice.wrongVersion?"Autre version. Le texte sera recalé sur ce son.":
+    choice.scaled?"Repères adaptés à la vitesse du morceau.":choice.cues.length?"Le texte et ses repères sont prêts.":
+    choice.duration && Math.abs(tr.duration-choice.duration)>2?"Durée différente. Vérifie que le texte convient à cet extrait.":
+    "Ce texte sera calé sur ton morceau.")
 }
 function himeLoudPart(pcm, rate = 16000) {
   // Avoid sending a silent intro. Favour sustained energy over isolated spikes.
@@ -12288,22 +12422,28 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
   const pending = himeDetection.get(tr);
   if (pending) return {status:"busy"};
   const controller = new AbortController(), {signal} = controller, blob = files.get(tr.fileId);
-  const original = [tr.title,tr.artist,tr.lyrics,tr.cues,tr.cueKind,tr.cueMode,tr.lang];
-  const unchanged = () => !signal.aborted && project.tracks.includes(tr) && files.get(tr.fileId) === blob &&
-    original.every((v,i) => v === [tr.title,tr.artist,tr.lyrics,tr.cues,tr.cueKind,tr.cueMode,tr.lang][i]);
+  const stamp=()=>[tr.title,tr.artist,tr.lyrics,tr.cues,tr.cueKind,tr.cueMode,tr.lang,tr.duration,tr.fileId,tr.wordCues];
+  const original=stamp();
+  const unchanged=()=>{
+    const now=stamp();
+    return !signal.aborted && project.tracks.includes(tr) && files.get(tr.fileId)===blob && original.every((v,i)=>v===now[i])
+  };
   const report = msg => {
     himeMessages.set(tr,msg);
     if (tr === selected()) himeDetectionUI(tr)
   };
   const cancel = () => { report("Détection interrompue. Modifications conservées."); return {status:"cancelled"} };
-  const keep = tr.lyrics.trim() && !replace;
+  const existing=!!tr.lyrics.trim() || !!tr.cues?.some(c=>c.text?.trim());
+  const keep=existing && !replace && !lookupOnly;
   const paused = !keep && (activeSync?.id === tr.id || syncQueue.has(tr.id));
   if (paused) cancelSync(tr.id);
   himeDetection.set(tr,controller);
   let timer, queued = false;
   try {
     report("Lecture des informations du fichier…");
-    const tags = blob ? await audioTags(blob) : {};
+    timer=setTimeout(()=>controller.abort("timeout"),9000);
+    const tags=blob?await awaitLyricSearch(audioTags(blob),signal):{};
+    clearTimeout(timer);
     if (!unchanged()) return cancel();
     const online = onlineLyricsReachable();
     let match = null;
@@ -12318,43 +12458,54 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
     }
     const raw = himeRawTitle(tr);
     const query = songQuery(tr, match || {title:raw ? tags.title : "",artist:tr.artist || tags.artist,album:tags.album});
+    query.manual=lookupOnly;
     const label = [query.artist,query.title].filter(Boolean).join(" — ");
     if (match && ((!raw && textOverlap(tr.title,query.title)<.7) || (tr.artist && textOverlap(tr.artist,query.artist)<.5))) {
       report("AudD propose « "+label+" ». Les informations actuelles sont conservées. Corrige-les si nécessaire.");
       return {status:"conflict"}
     }
-    let found = null;
-    if(lookupOnly && !online && !keep && navigator.onLine && navigator.serviceWorker?.controller){
+    let found=null,searchError="";
+    if(lookupOnly && !online && navigator.onLine && navigator.serviceWorker?.controller){
       report("Mode local. Dans Projet puis Utiliser hors connexion, autorise les services en ligne pour cet onglet.");return {status:"offline"}
     }
     if (!keep && online) {
-      report("Recherche sur LRCLIB…");
+      if(lookupOnly && (!lyricKey(query.title) || (!query.artist && lyricKey(query.title).length<2))){
+        report("Renseigne un titre et, si possible, l’artiste.");
+        if(tr===selected())$("searchOptions").open=true;
+        return {status:"error"}
+      }
+      report("LRCLIB · "+label+"…");
       const timeout = new AbortController();
       const stop = ()=>timeout.abort();
       signal.addEventListener("abort",stop,{once:true});
       timer = setTimeout(stop,12000);
       try { found = await findOnlineLyrics(tr,query,timeout.signal) }
-      catch { /* Continue with local speech recognition on failure. */ }
+      catch { searchError=timeout.signal.aborted?"Recherche trop longue. Réessaie dans un instant.":"LRCLIB indisponible. Vérifie la connexion puis réessaie." }
       finally { clearTimeout(timer); signal.removeEventListener("abort",stop) }
       if (!unchanged()) return cancel();
     }
-    if (found && (found.ambiguous || (lookupOnly && tr.lyrics.trim()))) {
+    if (found && (found.ambiguous || existing)) {
       if(match){
         if(raw)tr.title=match.title;
         if(!tr.artist)tr.artist=match.artist;
         dirty();drawMediaList("audio");drawSequence();previewFrame()
       }
       offerLyrics(tr,found.choices);
-      report("Compare les propositions ci-dessous. Ton texte actuel reste en place.");
+      report(existing?"Tes paroles sont conservées jusqu’à ton choix.":"Vérifie la version trouvée avant de l’utiliser.");
       return {status:"choice"}
     }
     if (lookupOnly && !found) {
-      report(himeWaitMessage() || (online ? "Aucun résultat sûr sur LRCLIB. Vérifie le titre et l’artiste." : "Recherche indisponible hors connexion."));
+      if(online && !himeWaitMessage() && !searchError && tr===selected())$("searchOptions").open=true;
+      report(himeWaitMessage() || searchError || (online ? "Aucun résultat sûr. Vérifie le titre et l’artiste." : "Recherche indisponible hors connexion."));
       return {status:"error"}
     }
+    const finish=found?rememberLookup(tr):null;
     if (raw && query.title) tr.title = (match?.title || found?.track || query.title).slice(0,120);
     if (!tr.artist && (match?.artist || found?.artist || query.artist)) tr.artist = (match?.artist || found?.artist || query.artist).slice(0,120);
-    if (found) applyOnlineLyrics(tr, found);
+    if (found){
+      himeOffers.delete(tr);
+      applyOnlineLyrics(tr,found);finish()
+    }
     if (!keep) {
       tr.onlineTried = true;
       tr.autoLyricsOff = false;
@@ -12369,7 +12520,9 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
     }
     dirty(); drawMediaList("audio"); drawSequence(); refreshLyrics(); previewFrame();
     const who = (match ? "AudD · " + label + ". " : tags.title && raw ? "Métadonnées du fichier. " : raw ? "Nom du fichier. " : "") + (!keep && !found && himeWaitMessage() ? himeWaitMessage()+" " : "");
-    report(who + (keep ? "Texte existant conservé." : found ? "Paroles trouvées sur LRCLIB." :
+    report(found ? "LRCLIB · "+found.lines.length+(found.lines.length>1?" lignes":" ligne")+
+      (found.scaled?" · vitesse adaptée":found.cues.length?" · avec repères":" · texte seul") :
+      who + (keep ? "Texte existant conservé." :
       needsText ? "Aucune parole trouvée. Colle le texte ou désactive le calage léger pour transcrire la voix." :
       !blob ? "Réassocie le son pour transcrire la voix." : "Pas de résultat sûr en ligne. Écoute locale du chant."));
     return {status:"ok", source:match ? "AudD" : "metadata", lyrics:!!found, queued}
@@ -12381,32 +12534,29 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
     clearTimeout(timer);
     himeDetection.delete(tr);
     if($("exportDialog")?.open && !exporting)probeExport();
-    if (paused && !queued && !signal.aborted && project.tracks.includes(tr) && tr.lyrics===original[2] && tr.cues===original[3]) queueLyricSync(tr);
+    if (paused && !queued && project.tracks.includes(tr) && tr.lyrics===original[2] && tr.cues===original[3] && files.get(tr.fileId)===blob)queueLyricSync(tr);
     if (tr === selected()) { himeDetectionUI(tr); refreshLyrics() }
   }
 }
 function himeBindDetection() {
   const box = document.createElement("div");
-  box.innerHTML = `<div class="toolrow" id="lyricActions"><button id="himeDetect" class="btn small tint" type="button" aria-label="Détecter le titre et les paroles" title="Détecter le titre et les paroles">Détecter</button><button id="himeStopDetect" class="btn small" type="button" hidden>Annuler</button></div>
-    <p class="hint">Détection via le fichier et LRCLIB (titre et artiste). Ton texte est conservé.</p>
-    <details id="audioIdService"><summary>Reconnaître un son inconnu avec AudD</summary>
+  box.innerHTML = `<details id="audioIdService"><summary>Reconnaître un son inconnu avec AudD</summary>
       <p class="hint">Ce bouton envoie à AudD un extrait du morceau original de 12 secondes maximum avec ta clé. Un crédit peut être décompté. Le titre et l’artiste servent ensuite à chercher les paroles sur LRCLIB.</p>
       <label class="field">Clé personnelle AudD, utilisée une seule fois<input type="password" id="himeAudDKey" autocomplete="off" spellcheck="false"></label>
       <button id="himeListen" class="btn small" type="button">Envoyer l’extrait à AudD</button>
-    </details><p role="status" class="hint" id="himeDetectionStatus"></p>
+    </details>
     <div id="himeOfferBox" class="ref-box" hidden>
-      <label class="field">Comparer les versions<select id="himeOfferList"></select></label>
+      <label class="field">Version proposée<select id="himeOfferList"></select></label>
       <div class="two-fields">
-        <div><strong>Ton texte</strong><p id="himeExisting" class="hint" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:8em;overflow:auto"></p></div>
-        <div><strong>Proposition</strong><p id="himeSample" class="hint" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:8em;overflow:auto"></p></div>
+        <div id="himeExistingBox"><strong>Ton texte</strong><p id="himeExisting" class="hint" dir="auto"></p></div>
+        <div><strong>Proposition</strong><p id="himeSample" class="hint" dir="auto"></p></div>
       </div>
       <p class="hint" id="himeChoiceHint"></p>
       <div class="toolrow"><button id="himeApplyText" class="btn small tint">Utiliser cette version</button>
       <button id="himeApplyTimes" class="btn small">Prendre les repères seuls</button>
       <button id="himeDismissOffer" class="textbtn">Garder mon texte</button></div>
     </div>`;
-  $("lyricControls").prepend(box);
-  $("lyricActions").prepend($("pickLyrics"));
+  $("songLookup").append(box);
   $("searchOptions").append($("audioIdService"));
   const tools=el("div","toolrow");
   tools.innerHTML=`<button id="himePauseSync" hidden class="btn small">Arrêter le calage</button>
@@ -12420,12 +12570,14 @@ function himeBindDetection() {
   };
   const useOffer=only=>{
     const tr=selected(), offer=himeOffers.get(tr);
-    if(offer && offer.title===tr.title && offer.artist===tr.artist && commitLyricChoice(tr,offer.choices[offer.index],only))$("lyricsText").focus()
+    if(validLyricOffer(tr,offer) && !himeDetection.has(tr) && commitLyricChoice(tr,offer.choices[offer.index],only)){
+      $(only?"lyricsText":"findLyrics").focus({preventScroll:true})
+    }
   };
   $("himeApplyText").onclick=()=>useOffer(false);
   $("himeApplyTimes").onclick=()=>useOffer(true);
   $("himeDismissOffer").onclick=()=>{
-    const tr=selected(); himeOffers.delete(tr);himeMessages.delete(tr);himeDetectionUI(tr);$("lyricsText").focus()
+    const tr=selected(); himeOffers.delete(tr);himeMessages.delete(tr);himeDetectionUI(tr);$("findLyrics").focus({preventScroll:true})
   };
   $("himePauseSync").onclick=()=>{
     const tr=selected();if(!tr)return;
@@ -12446,9 +12598,10 @@ function himeBindDetection() {
     dirty();
     if(!entry.history){drawMediaList("audio");drawSequence()}
     refreshLyrics();previewFrame();
-    if(!himePrevious.has(tr))$("lyricsText").focus()
+    if(!himePrevious.has(tr))$(entry.lookup?"findLyrics":"lyricsText").focus({preventScroll:true})
   };
   $("himeDetect").onclick = () => himeDetect();
+  $("himeUndoLookup").onclick=()=>$("himeUndoText").click();
   $("himeListen").onclick = () => {
     const field = $("himeAudDKey"), token = field.value.trim();
     if (!token) { notify("Renseigne ta clé AudD pour cette détection."); field.focus(); return }
@@ -12462,13 +12615,16 @@ function himeBindDetection() {
       if(id==="trackArtist"||id==="trackTitle")himeOffers.delete(tr);
       himeDetectionUI(tr)
     });
-  $("findLyrics").textContent = "Chercher sur LRCLIB";
+  for(const id of ["trackTitle","trackArtist"])$(id).addEventListener("keydown",event=>{
+    if(event.key==="Enter" && !event.isComposing){
+      event.preventDefault();$("findLyrics").click()
+    }
+  });
   $("lyricsText").placeholder = "Colle le texte, une phrase par ligne, ou colle des sous-titres LRC, SRT ou VTT.";
-  $("onlineLyrics").closest("label").lastChild.textContent = "À l’import, chercher les paroles sur LRCLIB avec le titre et l’artiste";
   $("findLyrics").onclick = () => {
     const tr = selected();
     if (!tr) return;
-    himeDetect(tr,{replace:true,lookupOnly:true})
+    return himeDetect(tr,{replace:true,lookupOnly:true})
   };
 }
 himeBindDetection();
@@ -13315,16 +13471,17 @@ function himeZoom(track,t,s){
   }
   return 1+pulse
 }
-// Optional second caption. The original lyrics and every audio timestamp stay
+// Optional translations. The original lyrics and every audio timestamp stay
 // independent. Bind to the ordered nonempty phrases so rests need no filler.
 const himeTranslationDrafts=new WeakMap();
 const himeTranslationIndexes=new WeakMap();
+const himeExtraIndexes=new WeakMap();
 function himeTranslationRows(track) {
   return (track?.cues || []).map(c=>c?.text || "").filter(Boolean)
 }
-function himeTranslationValid(track) {
-  const d=track?.translation;
-  himeTranslationIndexes.delete(track);
+function himeTranslationValid(track,key="translation") {
+  const d=track?.[key],cache=key==="translation"?himeTranslationIndexes:himeExtraIndexes;
+  cache.delete(track);
   if(!Array.isArray(d?.source) || !Array.isArray(d.lines) || !d.lines.length || d.source.length!==d.lines.length)return false;
   // Number only the sung cues. Keep a direct lookup for playback and export
   // instead of validating and recounting the whole song on every frame.
@@ -13337,22 +13494,26 @@ function himeTranslationValid(track) {
     rows[i]=++row
   }
   valid=valid && row===d.source.length;
-  himeTranslationIndexes.set(track,{cues,source:d.source,lines:d.lines,count:d.lines.length,rows,valid});
+  cache.set(track,{cues,source:d.source,lines:d.lines,count:d.lines.length,rows,valid});
   return valid
 }
-function himeTranslation(track,index) {
-  const d=track?.translation,current=track?.cues?.[index]?.text;
-  if(!d || !current)return "";
-  let entry=himeTranslationIndexes.get(track);
+function himeTranslation(track,index,key="translation",includeHidden=false) {
+  const d=track?.[key],current=track?.cues?.[index]?.text;
+  if(!d || !current || (!includeHidden && track.translationsHidden===true))return "";
+  const cache=key==="translation"?himeTranslationIndexes:himeExtraIndexes;
+  let entry=cache.get(track);
   if(!entry || entry.cues!==track.cues || entry.rows.length!==track.cues.length ||
      entry.source!==d.source || entry.lines!==d.lines || entry.count!==d.lines.length || entry.count!==d.source.length ||
      (entry.valid && d.source[entry.rows[index]-1]!==current)){
-    if(!himeTranslationValid(track))return "";
-    entry=himeTranslationIndexes.get(track)
+    if(!himeTranslationValid(track,key))return "";
+    entry=cache.get(track)
   }
   if(!entry.valid)return "";
   const text=d.lines[entry.rows[index]-1];
   return typeof text==="string"?text:""
+}
+function himeSecondaryTranslation(track,index){
+  return himeTranslation(track,index,"translation2")
 }
 function himeTranslationInput(track,value) {
   const source=himeTranslationRows(track);
@@ -13364,64 +13525,351 @@ function himeTranslationInput(track,value) {
   const valid=!!source.length && lines.length===source.length;
   return {source,lines,valid}
 }
+const himeLanguages={
+  fr:"Français",en:"Anglais",es:"Espagnol",it:"Italien",pt:"Portugais",de:"Allemand",
+  ja:"Japonais",ko:"Coréen",zh:"Chinois",ar:"Arabe",tr:"Turc",ru:"Russe",uk:"Ukrainien",
+  nl:"Néerlandais",pl:"Polonais",el:"Grec",he:"Hébreu",hi:"Hindi",id:"Indonésien",
+  vi:"Vietnamien",th:"Thaï",sv:"Suédois",ro:"Roumain",cs:"Tchèque",da:"Danois",fi:"Finnois"
+};
+const himeSubtitleKeys=["translation","translation2"];
+let himeSubtitleOwner=null;
+function himeSubtitleState(tr){
+  if(!himeTranslationDrafts.has(tr)){
+    himeTranslationDrafts.set(tr,{slot:"translation",drafts:{},from:"auto",to:"",extra:null,
+      engine:"local",job:null,undo:null,feedback:"",source:null,guess:""})
+  }
+  return himeTranslationDrafts.get(tr)
+}
+function himeSubtitleLabel(t,slot){
+  return Object.hasOwn(himeLanguages,t?.target)?himeLanguages[t.target]:"Traduction "+(slot+1)
+}
+function himeSubtitleSnapshot(tr,ui){
+  return {values:himeSubtitleKeys.map(key=>tr[key]),hidden:tr.translationsHidden,
+    drafts:{...ui.drafts},slot:ui.slot,to:ui.to,extra:ui.extra,from:ui.from}
+}
+function himeSubtitleChange(tr,ui,message=""){
+  ui.feedback=message;
+  dirty();himeTranslationUI(tr);previewFrame()
+}
+function himeStopTranslation(ui,message){
+  if(!ui?.job)return;
+  const task=ui.job;
+  ui.job=null;ui.feedback=message;
+  task.controller.abort()
+}
+function himeSameRows(a,b){
+  return !!a && a.length===b.length && b.every((s,i)=>a[i]===s)
+}
 function himeTranslationUI(tr) {
   const field=$("himeTranslationText");
-  if(!field || !tr)return;
-  const saved=Array.isArray(tr.translation?.lines) ? tr.translation.lines.join("\n") : "";
-  const value=himeTranslationDrafts.get(tr)??saved;
+  if(!field)return;
+  if(himeSubtitleOwner!==tr){
+    if(himeSubtitleOwner){
+      const last=himeSubtitleState(himeSubtitleOwner);
+      himeStopTranslation(last,"Traduction interrompue au changement de morceau.");
+      last.engine="local"
+    }
+    himeSubtitleOwner=tr;
+    $("trManual").open=false;
+    $("trExport").value="all"
+  }
+  $("himeTranslationDetails").hidden=!tr;
+  if(!tr)return;
+  const ui=himeSubtitleState(tr),slot=ui.slot;
+  const ok=himeSubtitleKeys.map(k=>himeTranslationValid(tr,k));
+  const stale=himeSubtitleKeys.some((key,i)=>tr[key]&&!ok[i]);
+  const active=ok.some(Boolean);
+  const known=code=>Object.hasOwn(himeLanguages,code)?code:"";
+  const setBadge=()=>{
+    $("trBadge").textContent=ui.job?"En cours":stale?"À vérifier":!active?"Traduire":tr.translationsHidden?"Masquées":
+      himeSubtitleKeys.filter((k,i)=>ok[i]).map(k=>known(tr[k].target).toUpperCase()||"Texte").join(" + ")
+  };
+  if($("himeTranslationDetails").open===false && !ui.job){
+    setBadge();return
+  }
+  const saved=Array.isArray(tr[slot]?.lines)?tr[slot].lines.map(v=>typeof v==="string"?v:"").join("\n"):"";
+  const value=ui.drafts[slot]??saved;
   if(field.value!==value)field.value=value;
   const {source,lines,valid}=himeTranslationInput(tr,value);
-  const ready=himeTranslationValid(tr),same=ready && lines.join("\n")===saved;
-  $("himeTranslationApply").disabled=!valid || same;
-  $("himeTranslationRemove").disabled=!tr.translation && !value;
+  if(!himeSameRows(ui.source,source)){
+    ui.feedback="";
+    himeStopTranslation(ui,"Les paroles ont changé. Relance la traduction.");
+    ui.engine="local";
+    ui.source=source;
+    ui.guess=typeof HimeTranslate!=="undefined"?HimeTranslate.suggest(source):"";
+  }
+  const ready=ok[slot==="translation"?0:1],same=ready && lines.join("\n")===saved;
+  const busy=!!ui.job;
+  const maybe=known(tr.lang)||known(ui.guess);
+  const from=ui.from==="auto"?maybe:ui.from;
+  const to=ui.to || known(tr.translation?.target) || (from==="fr"?"en":"fr");
+  const extra=ui.extra??known(tr.translation2?.target);
+  const online=ui.engine==="mymemory";
+  const local=typeof HimeTranslate!=="undefined"&&HimeTranslate.local();
+  const offline=online && typeof onlineLyricsReachable==="function" && !onlineLyricsReachable();
+  const enabled=online?!offline:local;
+  const labels=himeSubtitleKeys.map((key,i)=>himeSubtitleLabel(tr[key],i));
+  $("trFrom").value=ui.from;
+  if($("trFrom").options?.length)$("trFrom").options[0].textContent=maybe?"Auto · "+himeLanguages[maybe]:"Automatique";
+  $("trTo").value=to;
+  $("trExtra").value=extra;
+  $("trEngine").value=ui.engine;
+  $("trSlot").value=slot;
+  $("trResult").hidden=!active;
+  $("trShow").checked=tr.translationsHidden!==true;
+  $("trFirst").textContent=$("trExport1").textContent=labels[0];
+  $("trSecond").textContent=$("trExport2").textContent=labels[1];
+  $("trExport1").disabled=!ok[0];$("trExport2").disabled=!ok[1];
+  if(himeSubtitleKeys.includes($("trExport").value)&&!ok[himeSubtitleKeys.indexOf($("trExport").value)])$("trExport").value="all";
+  $("trSecond").disabled=!tr.translation;
+  for(const id of ["trSlot","trEngine","trFrom","trTo","trExtra","himeTranslationText","trShow"])$(id).disabled=busy;
+  $("trStop").hidden=$("trProgress").hidden=!busy;
+  $("trUndo").hidden=!ui.undo||busy;
+  $("trUndo").title="Annuler la dernière modification des traductions";
+  $("trStart").disabled=busy || !enabled || !source.length || to===extra;
+  $("trStart").textContent=busy?"Traduction…":online?"Envoyer et traduire":extra?"Traduire en 2 langues":"Traduire en "+himeLanguages[to].toLocaleLowerCase("fr");
+  const notice=$("trNotice");
+  if(notice.dataset)notice.dataset.online=String(online);
+  notice.textContent=offline?"MyMemory est indisponible en mode local. En ligne, vérifie les autorisations dans Projet → Utiliser hors connexion.":online?
+    "MyMemory recevra les paroles et les langues, sans audio. Le service peut conserver et partager le texte. Évite les textes privés. Limite de 5 000 caractères par jour.":
+    local?"Les paroles restent ici. Le premier usage peut télécharger un modèle de langue.":
+    "Traduction locale indisponible sur ce navigateur. Choisis MyMemory en ligne ou saisis ta traduction.";
+  const replacement=active&&himeSubtitleKeys.some(key=>tr[key]&&![to,extra].includes(tr[key].target));
+  const warning=!source.length?"Trouve ou importe les paroles de ce morceau.":to===extra?"Choisis deux langues différentes.":stale?"Paroles modifiées. Toute traduction décalée reste masquée jusqu’à vérification.":"";
+  $("trFeedback").textContent=busy?ui.job.message:ui.feedback || warning || (replacement?"Ces langues remplaceront les traductions actuelles. Tu pourras rétablir les précédentes.":active?"Tu peux corriger les lignes ci-dessous.":"");
+  setBadge();
+  $("himeTranslationApply").disabled=busy||!valid||same;
+  $("himeTranslationRemove").disabled=busy||(!tr[slot]&&!value);
   const count=lines.length+" / "+source.length+(source.length===1?" ligne":" lignes");
-  const stale=tr.translation && !ready;
-  const message=!source.length ? "Ajoute d’abord les paroles du morceau." :
-    !valid ? "Respecte le nombre de lignes chantées." :
-    same ? "Seconde ligne active sur les modèles compatibles." :
-    stale ? "Vérifie les correspondances avant d’appliquer." : "Prêt à appliquer au morceau.";
-  $("himeTranslationStatus").textContent=count+" · "+(stale?"Paroles modifiées, seconde ligne masquée. ":"")+message;
-  $("himeTranslationLabel").textContent=stale?"Traduction ou phonétique · à vérifier":ready?"Traduction ou phonétique · active":"Traduction ou phonétique"
+  $("himeTranslationStatus").textContent=count+" · "+(tr[slot]&&!ready?"Paroles modifiées, traduction masquée. ":
+    !source.length?"Ajoute les paroles.":!valid?"Vérifie le nombre de lignes.":same?"Traduction enregistrée.":"Prête à appliquer.")
+}
+async function himeTranslateSong(tr){
+  if(!tr || typeof HimeTranslate==="undefined" || tr!==selected())return;
+  const ui=himeSubtitleState(tr);
+  if(ui.job || (typeof exporting!=="undefined" && exporting))return;
+  const rows=himeTranslationRows(tr),targets=[$("trTo").value,$("trExtra").value].filter(Boolean);
+  if(!rows.length || !targets.length || new Set(targets).size!==targets.length)return;
+  if(Object.keys(ui.drafts).length){
+    ui.feedback="Applique ou retire la saisie en cours avant de traduire.";
+    $("trManual").open=true;
+    ui.slot=Object.keys(ui.drafts)[0];himeTranslationUI(tr);return
+  }
+  const task={controller:new AbortController(),message:"Préparation des langues…"};
+  const signal=task.controller.signal,engine=ui.engine;
+  if(engine==="mymemory" && typeof onlineLyricsReachable==="function" && !onlineLyricsReachable()){
+    himeTranslationUI(tr);return
+  }
+  const before=himeSubtitleSnapshot(tr,ui);
+  ui.job=task;
+  $("trProgress").value=0;
+  himeTranslationUI(tr);
+  const progress=targets.map(()=>0);
+  function step(i,{percent,message,phase}){
+    if(ui.job!==task)return;
+    if(phase==="translate")progress[i]=percent;
+    task.message=message;
+    if(selected()!==tr)return;
+    $("trProgress").value=phase==="download"?percent:progress.reduce((n,x)=>n+x,0)/targets.length;
+    $("trFeedback").textContent=message
+  }
+  try{
+    let source=ui.from;
+    if(source==="auto"){
+      source=(Object.hasOwn(himeLanguages,tr.lang)?tr.lang:"")||ui.guess||
+        await HimeTranslate.detect(rows,{signal,engine,onProgress:info=>step(0,info)})
+    }
+    if(signal.aborted || ui.job!==task)return;
+    if(!source)throw Error("Langue incertaine. Choisis la langue des paroles.");
+    if(targets.includes(source))throw Error("La langue d’origine est déjà à l’écran. Choisis une autre traduction.");
+    // Keep an existing translation, including the author's corrections, when
+    // adding a second language. Do not send an unchanged track a second time.
+    const reuse=targets.map(target=>himeSubtitleKeys.find(key=>{
+      const saved=tr[key];
+      return saved?.target===target && saved.from===source && himeTranslationValid(tr,key)
+    }));
+    if(engine==="mymemory"){
+      const chars=[...new Set(rows.map(text=>text.trim()))].reduce((n,s)=>n+[...s].length,0);
+      if(chars*reuse.filter(key=>!key).length>5000)
+        throw Error("Plus de 5 000 caractères à envoyer. Choisis une seule langue ou utilise la traduction locale.")
+    }
+    async function run(target,i){
+      if(reuse[i]){progress[i]=100;return tr[reuse[i]]}
+      const lines=await HimeTranslate.translate(rows,{source,target,engine,signal,onProgress:info=>step(i,info)});
+      if(!Array.isArray(lines)||lines.length!==rows.length||lines.some(s=>typeof s!=="string"||!s.trim()))
+        throw Error("Traduction incomplète. Les pistes précédentes sont conservées.");
+      return {source:rows,lines,from:source,target}
+    }
+    // Local creation must start while the click is still active. The external
+    // service receives requests in series, only after an explicit selection.
+    let result=[];
+    if(engine==="local")result=await Promise.all(targets.map(run));
+    else for(const [i,target] of targets.entries()){
+      if(signal.aborted)return;
+      result.push(await run(target,i))
+    }
+    if(signal.aborted || ui.job!==task || tr!==selected())return;
+    if((typeof exporting!=="undefined"&&exporting)||!himeSameRows(rows,himeTranslationRows(tr))||
+      himeSubtitleKeys.some((key,i)=>tr[key]!==before.values[i]))
+      throw Error("Le texte ou le projet a changé. Relance la traduction.");
+    // Commit both languages together. A failed or cancelled second translation
+    // must not replace the first or leave half a song on screen.
+    ui.undo=before;
+    tr.translation=result[0];
+    if(result[1])tr.translation2=result[1];else delete tr.translation2;
+    delete tr.translationsHidden;
+    ui.slot="translation";ui.extra=targets[1]||"";ui.to=targets[0];ui.job=null;
+    const label=targets.map(t=>himeLanguages[t]).join(" + ");
+    himeSubtitleChange(tr,ui,(himeLanguages[source]||source)+" → "+label+" · "+rows.length+(rows.length===1?" phrase synchronisée.":" phrases synchronisées."))
+  }catch(error){
+    if(ui.job===task){
+      const reason=error?.name==="AbortError"?"Traduction annulée.":error.message||"Traduction indisponible.";
+      himeStopTranslation(ui,reason)
+    }
+  }finally{
+    if(ui.job===task)ui.job=null;
+    if(selected()===tr)himeTranslationUI(tr);
+    if($("exportDialog")?.open && typeof probeExport==="function")probeExport()
+  }
 }
 function himeTranslationBind() {
   const field=$("himeTranslationText");
   if(!field)return;
+  // Called before the project has been loaded. Populate the language lists
+  // on first opening, never at the expense of the first frame.
+  $("himeTranslationDetails").ontoggle=()=>{
+    if(!$("himeTranslationDetails").open)return;
+    if(!$("trTo").options.length){
+      for(const [code,label] of Object.entries(himeLanguages)){
+        for(const id of ["trFrom","trTo","trExtra"])$(id).append(new Option(label,code))
+      }
+    }
+    himeTranslationUI(selected())
+  };
+  for(const [id,key] of [["trFrom","from"],["trTo","to"],["trExtra","extra"],["trSlot","slot"],["trEngine","engine"]]){
+    $(id).onchange=()=>{
+      const tr=selected();if(!tr)return;
+      const ui=himeSubtitleState(tr);
+      if(ui.job)return;
+      ui[key]=$(id).value;ui.feedback="";himeTranslationUI(tr)
+    }
+  }
+  $("trStart").onclick=()=>himeTranslateSong(selected());
+  $("trStop").onclick=()=>{
+    const tr=selected();if(!tr)return;
+    himeStopTranslation(himeSubtitleState(tr),"Traduction annulée. Les pistes existantes sont conservées.");
+    himeTranslationUI(tr)
+  };
+  $("trShow").onchange=()=>{
+    const tr=selected();if(!tr)return;
+    if($("trShow").checked)delete tr.translationsHidden;else tr.translationsHidden=true;
+    himeSubtitleChange(tr,himeSubtitleState(tr))
+  };
+  $("trUndo").onclick=()=>{
+    const tr=selected();if(!tr)return;
+    const ui=himeSubtitleState(tr),undo=ui.undo;
+    if(!undo||ui.job)return;
+    himeSubtitleKeys.forEach((key,i)=>{if(undo.values[i])tr[key]=undo.values[i];else delete tr[key]});
+    if(undo.hidden)tr.translationsHidden=true;else delete tr.translationsHidden;
+    ui.undo=null;
+    for(const key of ["drafts","slot","to","extra","from"])ui[key]=undo[key];
+    himeSubtitleChange(tr,ui,"Modification annulée.")
+  };
   field.oninput=()=>{
     const tr=selected();if(!tr)return;
-    himeTranslationDrafts.set(tr,field.value);
+    const ui=himeSubtitleState(tr);
+    if(ui.job)return;
+    if(field.value===(tr[ui.slot]?.lines||[]).join("\n"))delete ui.drafts[ui.slot];
+    else ui.drafts[ui.slot]=field.value;
+    ui.feedback="";
     himeTranslationUI(tr)
   };
   $("himeTranslationApply").onclick=()=>{
     const tr=selected();if(!tr)return;
+    const ui=himeSubtitleState(tr),key=ui.slot;
+    if(ui.job)return;
     const {source,lines,valid}=himeTranslationInput(tr,field.value);
     if(!valid){himeTranslationUI(tr);return}
-    tr.translation={source,lines};
-    himeTranslationDrafts.delete(tr);
-    dirty();himeTranslationUI(tr);previewFrame()
+    ui.undo=himeSubtitleSnapshot(tr,ui);
+    tr[key]={source,lines,...(tr[key]?.target?{target:tr[key].target,from:tr[key].from}:{})};
+    delete tr.translationsHidden;
+    delete ui.drafts[key];
+    himeSubtitleChange(tr,ui,"Traduction appliquée.")
   };
   $("himeTranslationRemove").onclick=()=>{
     const tr=selected();if(!tr)return;
-    const saved=!!tr.translation;
-    delete tr.translation;himeTranslationDrafts.delete(tr);
+    const ui=himeSubtitleState(tr),key=ui.slot;
+    if(ui.job)return;
+    const saved=!!tr[key];
+    ui.undo=himeSubtitleSnapshot(tr,ui);
+    delete tr[key];delete ui.drafts[key];
+    if(key==="translation"){
+      if(tr.translation2){tr.translation=tr.translation2;delete tr.translation2}
+      if(ui.drafts.translation2!==undefined){ui.drafts.translation=ui.drafts.translation2;delete ui.drafts.translation2}
+      ui.to=""
+    }
+    ui.extra="";ui.slot="translation";ui.feedback="";
+    if(!tr.translation)delete tr.translationsHidden;
     if(saved)dirty();
     himeTranslationUI(tr);previewFrame()
+  };
+  $("trSave").onclick=()=>{
+    const tr=selected();if(!tr)return;
+    const mode=$("trExport").value;
+    const srt=himeSrt({parts:[{track:tr,start:0,end:tr.duration}],duration:tr.duration,speed:1},mode);
+    if(!srt){$("trFeedback").textContent="Aucune ligne calée à enregistrer.";return}
+    const lang=tr[mode]?.target;
+    const suffix=mode==="all"?"multilingue":mode==="original"?"original":Object.hasOwn(himeLanguages,lang)?lang:mode;
+    downloadBlob(new Blob([srt],{type:"application/x-subrip;charset=utf-8"}),safeName(tr.title)+"-"+suffix+".srt")
   }
 }
-function himeTranslationDraw(c,track,i,s,x,y,maxW,px){
-  const text=himeTranslation(track,i);
-  if(!text || !(maxW>0) || !(px>0))return false;
+// Keep one entry per distinct subtitle, including when a language has a
+// deliberate blank. The original lyric, its timings and its wipe stay intact.
+function himeCaptionLines(track,index){
+  const first=himeTranslation(track,index).trim();
+  const second=himeSecondaryTranslation(track,index).trim();
+  if(!first&&!second)return [];
+  const key=text=>text.trim().normalize("NFC").toLowerCase();
+  const original=key(track.cues[index]?.text||""),a=key(first),b=key(second);
+  const lines=[];
+  if(first && a!==original)lines.push(first);
+  if(second && b!==original && b!==a)lines.push(second);
+  return lines
+}
+function himeTranslationDraw(c,track,i,s,x,y,maxW,px,opt={}){
+  const lines=opt.captions??himeCaptionLines(track,i);
+  if(!lines.length || !(maxW>0) || !(px>0))return false;
   c.save();
-  c.textAlign="center";c.textBaseline="middle";
-  c.direction=/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)?"rtl":"ltr";
+  c.textAlign=opt.left?"left":"center";c.textBaseline="middle";
   const family=' "DM Sans",Arial,sans-serif';
-  c.font="500 "+px+"px"+family;
-  const natural=c.measureText(text).width;
-  if(natural>maxW)c.font="500 "+(px*Math.max(.7,maxW/natural))+"px"+family;
-  c.globalAlpha*=.94;
-  c.lineJoin="round";c.lineWidth=px*.12;
-  c.strokeStyle="#161320";c.fillStyle=s?.templateInk || "#fff";
-  c.shadowColor="rgba(0,0,0,.8)";c.shadowBlur=px*.13;c.shadowOffsetY=px*.04;
-  c.strokeText(text,x,y,maxW);c.fillText(text,x,y,maxW);
+  const ink=opt.ink||s?.templateInk||"#fff",rgb=ink.match(/[0-9a-f]{2}/ig)?.map(v=>parseInt(v,16));
+  const dark=rgb && rgb[0]*.299+rgb[1]*.587+rgb[2]*.114<116;
+  const alpha=c.globalAlpha;
+  c.lineJoin="round";c.fillStyle=ink;
+  c.strokeStyle=dark?"#ffffffad":"#161320";
+  c.shadowColor=dark?"#ffffff99":"#000000cc";c.shadowBlur=px*.13;c.shadowOffsetY=px*.04;
+  for(let n=0;n<lines.length;n++){
+    let text=lines[n];
+    c.direction=/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)?"rtl":"ltr";
+    const size=n?px*.95:px;
+    c.font="500 "+size+"px"+family;
+    const natural=c.measureText(text).width;
+    const adjusted=natural>maxW?size*Math.max(.70,maxW/natural):size;
+    if(adjusted!==size)c.font="500 "+adjusted+"px"+family;
+    // Page a dense translation with its own verse, never across a silence.
+    // wrapped() caches the fit so seeking does not change the page breaks.
+    if(natural>maxW*1.72 && Number.isFinite(opt.t)){
+      const cue=track.cues[i],end=opt.win?.end??Math.min(cue.e??Infinity,track.cues[i+1]?.t??Infinity,track.duration??Infinity);
+      if(end>cue.t+1.25 && Number.isFinite(end)){
+        const pages=wrapped(c,text,maxW,Infinity);
+        const progress=Math.max(0,Math.min(1,(opt.t-cue.t)/(end-cue.t)));
+        text=pages[Math.min(pages.length-1,Math.floor(progress*pages.length))]||text
+      }
+    }
+    const baseline=y+(n-(lines.length-1)*.5)*px*1.28;
+    c.globalAlpha=alpha*(n?.84:.94);c.lineWidth=adjusted*.12;
+    c.strokeText(text,x,baseline,maxW);c.fillText(text,x,baseline,maxW)
+  }
   c.restore();
   return true
 }
@@ -13449,11 +13897,12 @@ function himeCaptionPage(c,tr,win,t,s,w,h,px) {
   const pos=Object.hasOwn(fractions,s.capPlace)?fractions[s.capPlace]:fractions.low;
   // Reserve the secondary row inside the same safe area as the lead text.
   // High captions keep their original top edge to avoid the title and byline.
-  const second=!!himeTranslation(tr,win.i);
-  const lift=second ? (s.capPlace==="high"?0:s.capPlace==="middle"?.5:1)*px*1.04 : 0;
+  const subtitles=himeCaptionLines(tr,win.i);
+  const gap=subtitles.length>1?px*.68*1.28:0;
+  const lift=subtitles.length ? (s.capPlace==="high"?0:s.capPlace==="middle"?.5:1)*(px*1.04+gap) : 0;
   const base=h*pos-(lines.length-1)*px*1.18-lift;
-  const translationY=second ? h*pos-lift+px*1.04 : null;
-  return {x,base,lines,skip,part,words,translationY,maxWidth:width}
+  const translationY=subtitles.length ? h*pos-lift+px*1.04+gap/2 : null;
+  return {x,base,lines,skip,part,words,translationY,subtitles,maxWidth:width}
 }
 function himeStamp(time,sub=false) {
   const millis=Math.floor(Math.max(0,time)*1000+.00001),sec=Math.floor(millis/1000);
@@ -13475,7 +13924,7 @@ function himeDescription(seq,mode,intro) {
   const heading=mode==="youtube" ? (valid?"Chapitres":"Liste des morceaux"):"";
   return {valid,text:[safe(intro),heading,lines.join("\n")].filter(Boolean).join("\n\n")}
 }
-function himeSrt(seq){
+function himeSrt(seq,mode="original"){
   const events=[],speed=seq.speed||1;
   for(const [i,p] of seq.parts.entries()){
     const cues=p.track.cues||[],limit=seq.parts[i+1]?.start??seq.duration;
@@ -13483,7 +13932,15 @@ function himeSrt(seq){
       const text=String(c.text||"").replace(/\s+/gu," ").trim();
       const a=p.start+Math.max(0,c.t),b=Math.min(limit,p.end,p.start+Math.min(c.e??Infinity,cues[j+1]?.t??Infinity));
       if(!text||!(b-a>=.001*speed))continue;
-      events.push([events.length+1,himeStamp(a/speed,true)+" --> "+himeStamp(b/speed,true),text].join("\r\n"))
+      const lines=mode==="all"||mode==="original"?[text]:[];
+      if(mode!=="original"){
+        for(const key of ["translation","translation2"]){
+          if(mode!=="all" && key!==mode)continue;
+          const line=himeTranslation(p.track,j,key,true).replace(/\s+/gu," ").trim();
+          if(line&&!lines.some(s=>s.toLowerCase()===line.toLowerCase()))lines.push(line)
+        }
+      }
+      if(lines.length)events.push([events.length+1,himeStamp(a/speed,true)+" --> "+himeStamp(b/speed,true),...lines].join("\r\n"))
     }
   }
   return events.join("\r\n\r\n")+(events.length?"\r\n":"")
@@ -13506,12 +13963,14 @@ function himeRefreshCredits(){
     missing ? "Artistes à compléter dans Paroles · "+missing+".":"",
     text.length>5000?"Texte long, vérifie la limite de la plateforme.":""
   ].filter(Boolean).join(" ");
-  himeControl("saveSrt").disabled=!seq.parts.some(p=>p.track.cues?.length)
+  himeControl("saveSrt").disabled=!seq.parts.some(p=>p.track.cues?.length);
+  $("trPlaylistRow").hidden=!seq.parts.some(p=>himeSubtitleKeys.some(key=>himeTranslationValid(p.track,key)))
 }
 function himeOpenCredits(){
   if(!project.tracks.length){notify("Ajoute un son pour générer la description.");return}
   himeControl("creditsIntro").value=project.title;
   $("creditClips").checked=false;
+  $("trPlaylist").checked=false;
   himeRefreshCredits();$("credits").showModal()
 }
 let himePending=false,himeUndo=null;
@@ -14704,7 +15163,7 @@ function himeStudioUI(){
   };
   himeControl("saveCredits").onclick=()=>downloadBlob(new Blob([$("creditsText").value],{type:"text/plain;charset=utf-8"}),safeName(project.title)+".txt");
   himeControl("saveSrt").onclick=()=>{
-    const srt=himeSrt(makeTimeline());
+    const srt=himeSrt(makeTimeline(),$("trPlaylist").checked?"all":"original");
     if(!srt){$("creditsHint").textContent="Aucune ligne horodatée à enregistrer.";return}
     downloadBlob(new Blob([srt],{type:"application/x-subrip;charset=utf-8"}),safeName(project.title)+".srt")
   };
