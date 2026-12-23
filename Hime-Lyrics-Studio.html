@@ -495,36 +495,304 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 #look-tape span{background:repeating-linear-gradient(0deg,#17152566 0 1px,transparent 2px 4px),linear-gradient(166deg,#272044,#7747a7 54%,#174967 56%,#06101f);color:#fff7cc;text-shadow:2px 0 #f01b6b,-2px 0 #25d6ea;font:750 1.06rem monospace;letter-spacing:.02em}
 @media(max-width:1190px){#lookGrid{max-height:min(480px,54vh);overflow-y:auto;scrollbar-color:#625570 #201e28;scrollbar-width:thin;padding:4px;margin:0 10px 12px}}
 @media(max-width:690px){.look-browser{display:grid;grid-template-columns:1fr auto;gap:4px;padding:2px 12px 8px}#lookFilter{grid-row:2;grid-column:1/-1;width:100%}#lookGrid{max-height:min(385px,49vh);margin:0 4px 10px;grid-auto-rows:max-content}#lookGrid button span{font-size:.92rem}}
+
+/* Vitesse de la playlist */
+#speedStrip{display:grid;grid-template-columns:auto auto minmax(75px,1fr) auto;align-items:center;gap:4px 12px;border-top:1px solid #ffffff14;padding:11px 16px 7px;font-size:.81rem}
+#speedStrip .speedKeys{display:grid;grid-template-columns:repeat(3,auto);gap:3px;border-radius:10px;background:#15151d;padding:3px}
+#speedStrip button{min-height:32px;padding:4px 10px;border:1px solid transparent;border-radius:7px;line-height:1.2;font-size:inherit;color:#ddd9ee;background:transparent}
+#speedStrip button:hover{background:#ffffff12}
+#speedStrip button[aria-pressed=true]{color:#241832;background:#d8c3ff}
+#speedStrip label{color:#eae5f5;font-weight:600}
+#speedStrip input{width:100%;margin:0;min-width:0;accent-color:#cdb3fc}
+#speedStrip output{min-width:4.8em;font-weight:600;color:#f0dfff;text-align:right;font-variant-numeric:tabular-nums}
+#speedStrip #speedHelp{grid-column:1/-1;color:#c1bcd0;font-size:.75rem;line-height:1.4}
+@media(max-width:980px){
+  #speedStrip{grid-template-columns:auto minmax(40px,1fr) auto;row-gap:6px;padding-inline:10px}
+  #speedStrip .speedKeys{grid-column:1/-1}
+  #speedStrip button{padding-inline:3px;min-height:36px}
+}
+
+/* Espace de montage. Seules les listes latérales défilent. */
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body>header{flex:none}
+.topinner,main{width:100%;margin:0 auto;max-width:2340px;padding:10px clamp(10px,1vw,20px)}
+.topinner{min-height:60px;gap:18px}
+.topinner .branddesc,.topinner .brandrule{display:none}
+.project-heading{flex:1;justify-content:flex-start;gap:18px;min-width:0;margin:0}
+.title-row h1{font:600 clamp(1.05rem,1.3vw,1.32rem)/1.2 "DM Sans",sans-serif;letter-spacing:-.03em}
+.project-meta{font-size:.8rem;margin:0}
+.topactions,.title-row{gap:7px}
+.topactions .btn{min-height:38px;padding:7px 12px}
+#clearProject{color:#ffb5af;border-top:1px solid #ffffff15}
+main{flex:1 1 0;min-height:0;display:flex}
+.workspace{flex:1;min-width:0;min-height:0;align-items:stretch;grid-template-areas:"library preview inspector";grid-template-columns:clamp(246px,20vw,354px) minmax(0,1fr) clamp(350px,30vw,510px);grid-template-rows:minmax(0,1fr);gap:clamp(8px,.86vw,17px)}
+.workspace>.editor-column{display:contents}
+.workspace .card{min-width:0;min-height:0}
+.workspace .library{grid-area:library;max-height:none;position:static;padding:14px;overflow:auto;overscroll-behavior:contain}
+.media-tabs button{display:flex;align-items:center;justify-content:center;gap:6px}
+.media-tabs .counter{margin:0;font:500 .72rem "IBM Plex Mono",monospace}
+.library .media-tabs{margin:12px 0}
+.library .media-list{max-height:none}
+.library .empty{padding:10px;border:none}
+.library #emptyTracks .textbtn{min-height:31px}
+.library .dropaction{min-height:80px}
+.library #practice{margin:10px 0;padding:10px;font-size:.81rem}
+.library .practice-head span,.library #practiceTray>p:first-child{display:none}
+.library .practice-tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.library .practice-tiles button{font-size:.8rem;padding:7px}
+.library .practice-tiles small{font-size:.7rem}
+.library #sampleMix{grid-column:1/-1}
+.workspace .preview{grid-area:preview;position:relative;display:flex;flex-direction:column;container-type:inline-size}
+.preview>:not(#screen){flex:none}
+.preview-head{padding:10px;gap:9px}
+.preview-head .format-wrap{flex-shrink:0;max-width:38%;padding-left:6px}
+.preview-head #format{font-size:.81rem;min-height:36px;width:100%;min-width:0}
+#quickBar{flex:1;min-width:0;display:flex;border:0;background:none;margin:0;padding:0}
+#quickBar .presets{min-width:0;gap:5px}
+#quickBar .presets button{justify-content:center;gap:6px;padding:7px 5px;min-width:0;min-height:36px;font-size:.84rem;text-align:center;border-radius:8px;white-space:nowrap}
+#quickBar .presets button small{display:none}
+#quickBar .presets .ico{width:17px;height:17px}
+#screen:not(.expanded):not(:fullscreen){flex:1 1 0;min-height:0;height:auto;max-height:none;aspect-ratio:auto!important;background:radial-gradient(ellipse at center,#252433,#100f15)}
+#screen.expanded,#screen:fullscreen{max-height:none}
+.preview .transport{padding:4px 12px 7px;gap:7px}
+.preview .scrubber{margin:0;padding:3px 14px 0}
+.preview .sequence{margin:0 12px 10px}
+#previewStatus{margin:0;padding:5px 12px 7px;min-width:0;font-size:.78rem}
+#previewStatus span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#speedStrip{padding:6px 12px;gap:4px 10px;background:#1f1f29}
+#speedStrip button{min-height:30px}
+#speedHelp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-summary{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 12px;font-size:.77rem;min-height:23px}
+.quick-summary #quickInfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0;font-size:.77rem}
+#revertStyle{color:var(--lav);background:none;border:none;font-size:.79rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.workspace .inspector{grid-area:inspector;display:flex;flex-direction:column;overflow:hidden}
+.edit-tabs{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px;background:#1f1e28}
+.edit-tabs button{gap:5px;padding:6px 2px;min-width:0;min-height:35px;font-size:.84rem;border-radius:8px}
+.edit-tabs button[aria-pressed=true]{color:#efdfff;background:#403452;border-color:#695580}
+#clipTotal{font-size:.68rem}
+#inspectorScroll{flex:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding-top:8px;container-type:inline-size}
+#inspectorScroll:focus-visible{outline:2px solid #ccb4fa;outline-offset:-3px}
+#inspectorScroll .edit-body{padding:14px}
+#inspectorScroll .fold-body{padding:12px 9px}
+#inspectorScroll .fold-title small{display:none}
+#inspectorScroll .fold summary{min-height:42px}
+#inspectorScroll .setting{flex-wrap:wrap;gap:6px 10px}
+#inspectorScroll .field,#inspectorScroll .toolrow>*,#inspectorScroll .inline-range{min-width:0;max-width:100%}
+#inspectorScroll .two-fields,#inspectorScroll .layout-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#inspectorScroll .layout-gallery{margin-top:8px}
+#inspectorScroll select{max-width:100%;text-overflow:ellipsis}
+#inspectorScroll .toolrow{flex-wrap:wrap;gap:7px}
+#inspectorScroll .toolrow button{white-space:normal}
+#lookGrid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible;margin:0 1px 5px}
+#lookGrid span{font-size:1.04rem;height:56px}
+#looks,#cutPanel{border:0;margin:0;background:none;padding:0;box-shadow:none}
+.styleTitle{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:12px}
+#lookName{font-size:.79rem;color:#d2beff}
+#looks .look-browser{display:flex;gap:9px;padding:0;margin:0 0 8px}
+.look-browser label{display:none}
+#looks #lookFilter{width:auto;min-width:0;flex:1}
+#looks .look-controls{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px}
+#looks #lookInfo{margin:10px 0 14px;padding:0}
+#cutPanel .cut-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+#cutPanel .cut-grid>div{grid-column:auto;border:0;padding:0}
+#cutPanel .cut-title{margin:0 0 10px}
+#cutPanel .cut-drop{margin:0}
+#cutPanel .cut-actions{flex-wrap:wrap}
+#clipRows{max-height:none}
+#switchPane{display:none}
+#voiceDetail{margin:8px 0}
+#voiceDetail[open] .fold-body{display:grid;gap:12px}
+@container(max-width:420px){
+  #inspectorScroll .two-fields:has(.inline-range),#inspectorScroll .signature-assets,#inspectorScroll .pin-layout,#inspectorScroll .scene-settings{grid-template-columns:minmax(0,1fr)}
+}
+@container(max-width:620px){
+  #quickBar .presets .ico,.format-wrap .ico,#speedStrip label{display:none}
+  .preview-head #format{font-size:.76rem}
+  #quickBar .presets button{font-size:.79rem}
+  #speedStrip{grid-template-columns:auto minmax(40px,1fr) auto;gap:6px}
+  #speedStrip button{font-size:.78rem;padding-inline:6px}
+  #speedStrip .speedKeys{grid-column:auto}
+}
+@container(max-width:480px){
+  .preview-head{flex-wrap:wrap;padding:6px;gap:5px}
+  #quickBar{flex-basis:100%}
+  .preview-head .format-wrap{flex:1;max-width:none}
+  #quickBar .presets button,.preview-head #format{min-height:31px;padding-block:4px}
+  .preview .transport{gap:4px;padding:2px 6px}
+  #speedStrip{padding:4px 7px;gap:3px;font-size:.76rem}
+  #speedStrip button{font-size:.71rem;padding:4px}
+  #speedStrip output{min-width:3.5em}
+}
+@media(min-width:1040px) and (max-width:1230px){
+  .edit-tabs .ico{display:none}
+}
+@media(max-width:1150px){
+ .topinner{gap:10px}
+ .project-meta,.save-state,.wide,#quickDesc span{display:none}
+ .topactions .btn{padding:6px 9px}
+}
+@media(max-width:1039px){
+ .workspace{grid-template-areas:"preview inspector";grid-template-columns:minmax(0,1fr) clamp(320px,40vw,388px)}
+ .workspace .library{grid-area:inspector;display:none}
+ .workspace.show-media .library{display:block}
+ .workspace.show-media .inspector{display:none}
+ #switchPane{display:inline-flex;min-width:84px;justify-content:center}
+ .edit-tabs .ico{display:none}
+}
+@media(max-width:760px) and (min-height:521px){
+ .workspace{grid-template-areas:"preview" "inspector";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,51fr) minmax(0,49fr);gap:6px}
+ .workspace .preview-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;padding:5px;gap:4px}
+ .preview-head #switchPane{grid-column:3;grid-row:1;min-height:29px;min-width:0;padding:3px 6px;font-size:.75rem}
+ #quickBar{grid-column:1;grid-row:1}
+ #quickBar .presets{gap:2px}
+ #quickBar .presets button{padding:4px 2px;font-size:clamp(.65rem,2.7vw,.76rem);min-height:29px}
+ .preview-head .format-wrap{position:relative;max-width:100%;width:32px;padding:0}
+ .preview-head .format-wrap .ico{display:block;position:absolute;left:8px;pointer-events:none}
+ .preview-head #format{width:100%;min-height:28px;opacity:0}
+ .preview-head .format-wrap:focus-within{outline:2px solid var(--lav)}
+ .workspace .sequence,#previewStatus,#speedStrip #speedHelp{display:none}
+ .preview .quick-summary{position:absolute;bottom:0;left:0;right:0;pointer-events:none;padding:0}
+ .quick-summary #quickInfo{position:absolute;width:1px;height:1px;overflow:hidden}
+ #revertStyle{position:absolute;right:7px;bottom:109px;pointer-events:auto;background:#20202a;padding:3px 6px}
+ .preview .transport .playbtn{width:34px;height:34px}
+ #speedStrip button{min-height:26px}
+ .edit-tabs{padding:4px;gap:2px}
+ .edit-tabs button{min-height:30px;font-size:.78rem}
+ main{padding:5px}
+}
+@media(max-width:760px){
+ .brand .wordmark,.topactions .save-state,.topactions .btn>.wide,.topactions .btn#openExport .ico,.topactions .btn#projectMenuButton .ico{display:none}
+ .brandmark{width:29px;height:29px}
+ .topinner{padding:5px 7px;min-height:44px;gap:5px}
+ .topactions{gap:4px}
+ .topactions .btn{min-height:32px;font-size:.76rem;padding:4px 6px}
+ .title-row h1{font-size:.85rem}
+ .title-row .iconbtn{width:24px}
+}
+@media(max-height:680px){
+ #speedHelp,.preview .sequence{display:none}
+ .preview-head{padding-block:5px}
+ .preview .transport{padding-block:2px}
+}
+@media(max-height:520px){
+ .workspace{grid-template-areas:"preview inspector";grid-template-columns:minmax(0,1fr) minmax(248px,41%)}
+ .preview .quick-summary,#previewStatus,.preview .sequence{display:none}
+ .preview .transport{padding:1px 5px}
+ .preview-head{padding:3px;gap:4px}
+ .preview-head .btn,.preview-head #format,#quickBar .presets button{min-height:27px;font-size:.71rem;padding-block:3px}
+ #speedStrip{padding-block:1px}
+}
 </style>
 </head>
 <body>
 <header class="topbar"><div class="topinner">
 <div class="brand"><span class="brandmark" aria-hidden="true">h</span><span class="wordmark">hime<span>.</span></span><i class="brandrule"></i><span class="branddesc">Lyrics Studio</span></div>
-<div class="topactions"><span id="saveState" class="save-state" role="status"><i data-i="drive"></i><span>Sur cet appareil</span></span>
-<div class="menuwrap"><button id="projectMenuButton" class="btn" aria-haspopup="true" aria-expanded="false"><i data-i="folder"></i> Projet <i data-i="chevron"></i></button>
-<div id="projectMenu" class="menu" hidden><button id="backup"><i data-i="save"></i>Sauvegarder le projet</button><button id="restore"><i data-i="folderOpen"></i>Ouvrir un projet</button><button id="offlineMenu"><i data-i="download"></i>Utiliser hors connexion</button><button id="help"><i data-i="info"></i>Mode d’emploi</button></div></div>
-<button id="openExport" class="btn accent"><i data-i="export"></i>Exporter<span class="wide"> la vidéo</span></button><button id="clearProject" class="iconbtn trash-btn" aria-label="Vider le studio" title="Vider le studio"><i data-i="trash"></i></button></div>
-</div></header>
-<main>
 <section class="project-heading">
 <div><div class="title-row"><h1 id="projectTitle">Ma playlist</h1><button id="renameProject" class="iconbtn quiet" aria-label="Renommer la playlist" title="Renommer la playlist"><i data-i="pencil"></i></button></div></div>
 <div class="project-meta"><span><i data-i="music"></i><span id="totalTracks">0 morceau</span></span><span class="meta-sep"></span><span><i data-i="clock"></i><span id="totalDuration">0:00</span></span></div>
 </section>
-<section id="quickBar" aria-label="Raccourcis de montage">
+<div class="topactions"><span id="saveState" class="save-state" role="status"><i data-i="drive"></i><span>Sur cet appareil</span></span>
+<div class="menuwrap"><button id="projectMenuButton" class="btn" aria-haspopup="true" aria-expanded="false"><i data-i="folder"></i> Projet <i data-i="chevron"></i></button>
+<div id="projectMenu" class="menu" hidden><button id="backup"><i data-i="save"></i>Sauvegarder le projet</button><button id="restore"><i data-i="folderOpen"></i>Ouvrir un projet</button><button id="offlineMenu"><i data-i="download"></i>Utiliser hors connexion</button><button id="help"><i data-i="info"></i>Mode d’emploi</button><button id="clearProject"><i data-i="trash"></i>Vider le studio</button></div></div>
+<button id="quickDesc" class="btn" title="Description et chapitres" aria-label="Description et chapitres"><i data-i="queue"></i><span>Description</span></button>
+<button id="openExport" class="btn accent"><i data-i="export"></i>Exporter<span class="wide"> la vidéo</span></button></div>
+</div></header>
+<main>
+<div class="workspace" id="workspace">
+<aside class="card library">
+<div class="panel-title"><span class="panelicon"><i data-i="library"></i></span><h2>Médiathèque</h2></div>
+<section id="practice" hidden aria-labelledby="practiceTitle">
+  <div class="practice-head"><strong id="practiceTitle">Atelier d’essai</strong><span>Projet séparé de ta playlist</span></div>
+  <div id="practiceTray" hidden>
+    <p class="hint">Glisse les fichiers vers Sons, Images ou l’aperçu. Sur écran tactile, appuie sur une carte pour importer directement.</p>
+    <div class="practice-tiles">
+      <button id="sampleAudio" draggable="true" disabled>Audio + paroles<small>MP3 et LRC · vers Sons</small></button>
+      <button id="sampleArt" draggable="true" disabled>Pochette<small>PNG · vers Images</small></button>
+      <button id="sampleMix" draggable="true" disabled>Montage complet<small>Son, texte, image et 4 vidéos · vers l’aperçu</small></button>
+    </div>
+    <p class="hint" id="sampleStatus" role="status">Préparation des fichiers de démonstration…</p>
+    <details><summary>Exercices d’import et de récupération</summary>
+      <div class="toolrow"><a class="btn small" href="./exemples/Afterglow.lrc" download="Afterglow.lrc">Paroles d’Afterglow · LRC</a>
+      <button id="importReels" type="button" class="btn small">Importer les deux films et détecter les scènes</button>
+      <button id="compareDemo" type="button" class="btn small">Comparer les repères d’Afterglow</button>
+      <a class="btn small" href="./exemples/Styles-Hime.mp4" download="Styles-Hime.mp4">Vidéo des styles · MP4</a>
+      <a class="btn small" href="?essai=reprise" target="_blank" rel="noopener">Récupérer un modèle sans médias</a></div>
+      <p class="hint">Essaie la démo des deux sons avant de comparer les repères. Dans cet atelier uniquement, l’ancien jeton proposé à la suppression est un exemple inactif.</p>
+    </details>
+  </div>
+  <div id="practiceRecovery" hidden>
+    <p>Les coupes et les paroles sont prêtes. Réassocie les médias en bas de la médiathèque, ou choisis ta sauvegarde.</p>
+    <button id="repairLocal" class="btn small">Choisir une sauvegarde</button> <a class="btn small" href="./exemples/Les-heures-bleues.hime" download="Les-heures-bleues.hime">Télécharger les médias du modèle</a>
+  </div>
+  <div id="practiceSong" hidden>
+    <p>Deux voix de « Locus iste » enregistrées simultanément. Écoute les pistes séparément. Dans Remplacer la voix, prends l’autre voix comme référence et conserve la hauteur d’origine.</p>
+    <div class="toolrow"><button id="songCompare" class="btn small" type="button">Comparer les repères du chant</button><button id="songTry" class="btn tint small" type="button">Essayer avec l’autre voix</button>
+    <a href="https://github.com/himehitmann/karaoke/blob/claude/great-ride-bo764p/exemples/chant/CREDITS.md" target="_blank" rel="noopener noreferrer">Crédits et repères</a></div>
+    <p class="hint">Dagstuhl ChoirSet · S. Rosenzweig et al. · Extraits de 8 s, CC BY-NC-SA 4.0 · usage non commercial. Ne publie pas un résultat vocal sans les autorisations nécessaires.</p>
+  </div>
+</section>
+<div class="media-tabs" aria-label="Médias à afficher"><button data-library="audio" aria-pressed="true">Sons <span id="audioCount" class="counter">0</span></button><button data-library="images" aria-pressed="false">Images <span id="imageCount" class="counter">0</span></button></div><div class="library-panes">
+<section id="audioPane">
+
+<div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Sons + paroles · même nom</small></button></div>
+<button class="folderlink" id="pickAudioFolder"><i data-i="folderOpen"></i>Choisir un dossier de sons</button>
+<button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
+<p id="duplicateHint" class="hint" hidden></p><div class="listhead"><h3>Ordre de lecture</h3><span id="trackCountDetail"></span></div>
+<div id="tracks" class="media-list"></div>
+<div id="emptyTracks" class="empty"><strong>Pour découvrir le studio</strong><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button><a class="textbtn" href="?essai=clip" target="_blank" rel="noopener">Ouvrir un clip déjà monté</a> <a class="textbtn" href="?essai=chant" target="_blank" rel="noopener">Essayer deux voix chantées</a></div>
+</section>
+<section id="imagesPane" hidden>
+
+<div class="droparea" id="imageDrop"><button class="dropaction" id="pickImages"><span class="dropicon"><i data-i="imagePlus"></i></span><strong>Ajouter des images</strong><small>Glisse tes images ou clique ici</small></button></div>
+<button class="folderlink" id="pickImageFolder"><i data-i="folderOpen"></i>Choisir un dossier d’images</button>
+<label class="field image-type">Catégorie des images<select id="imageKind"><option value="cover">Pochettes des morceaux</option><option value="back">Arrière-plans</option></select></label>
+<label class="field image-target">Associer au morceau<select id="imageTarget" aria-label="Morceau pour l’image"></select></label>
+<div class="listhead"><h3 id="imageListTitle">Pochettes</h3><span id="imageCountDetail"></span></div><div id="images" class="media-list"></div>
+<div id="emptyImages" class="empty compact"><i data-i="image"></i><strong>Aucune image ici</strong><span>JPG, PNG, WebP et autres formats lisibles par ton navigateur.</span></div>
+<button class="btn stretch" id="assignImages"><i data-i="layers"></i>Associer dans l’ordre</button><p class="hint" id="imageHint">Clique sur une image pour l’associer au morceau sélectionné.</p>
+<button class="btn small stretch" id="openFraming"><i data-i="frame"></i>Cadrer l’image</button>
+</section>
+</div>
+<div id="importStatus" role="status" class="import-notice" hidden></div>
+<div id="repairBox" class="notice" hidden><p id="missingMediaNames"></p><button id="repairPick" class="btn small"><i data-i="folderOpen"></i>Réassocier les fichiers</button><input id="repairFiles" type="file" multiple accept="audio/*,image/*,.hime,.mp4,.m4a,.flac,.webm" hidden></div>
+</aside>
+<div class="editor-column">
+<section class="card preview">
+<div class="preview-head"><button id="switchPane" class="btn small" aria-controls="workspace" aria-pressed="false">Médias</button><section id="quickBar" aria-label="Raccourcis de montage">
   <div class="presets" role="group" aria-label="Montage express de la playlist">
     <button id="buildList" title="Playlist 16:9 avec vinyle et titres" aria-pressed="false"><i data-i="queue"></i><span>Playlist<small>Vinyle · 16:9</small></span></button>
     <button id="buildSing" title="Karaoké 16:9 avec surlignage du chant" aria-pressed="false"><i data-i="lyrics"></i><span>Karaoké<small>Paroles · 16:9</small></span></button>
     <button id="quickBuild" title="Montage express vertical sur les temps forts" aria-pressed="false"><i data-i="wave"></i><span>Clip vertical<small>Rythme · 9:16</small></span></button>
   </div>
-  <div class="quick-tools">
-  <button id="quickClips" aria-expanded="false" aria-controls="cutPanel"><i data-i="layers"></i>Clips et rythme <span id="clipTotal" hidden></span></button>
-  <button id="quickLyrics"><i data-i="lyrics"></i>Paroles</button>
-  <button id="quickDesc"><i data-i="queue"></i>Description</button>
-  </div>
-  <div class="quick-summary"><span id="quickInfo" role="status"></span><button id="revertStyle" hidden>Annuler le style</button></div>
 </section>
-<details id="looks">
-  <summary><span class="look-mark" aria-hidden="true"></span>Styles de montage<span id="lookName">16 styles</span><small>Transitions, couleurs et paroles</small></summary>
+<div class="format-wrap"><i data-i="frame"></i><select id="format" aria-label="Format de la vidéo"><option value="wide">YouTube · 16:9</option><option value="tall">TikTok / Shorts · 9:16</option><option value="square">Carré · 1:1</option><option value="portrait">Portrait · 4:5</option><option value="custom">Personnalisé</option></select></div></div>
+<div id="customBox" class="custom-box" hidden><label>Largeur <input id="customW" type="number" min="64" max="4096" step="2" value="1920"></label><span>×</span><label>Hauteur <input id="customH" type="number" min="64" max="4096" step="2" value="1080"></label><span>px</span><button class="btn small" id="applySize">Appliquer</button></div>
+<div class="screen" id="screen"><canvas id="previewCanvas" width="1280" height="720" aria-label="Aperçu du montage vidéo"></canvas></div>
+<div class="scrubber"><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div><div class="transport"><div class="transport-buttons"><button id="prev" class="iconbtn" aria-label="Morceau précédent" title="Morceau précédent"><i data-i="prev"></i></button><button id="play" class="playbtn" aria-label="Lire la playlist" title="Lire la playlist"><i data-i="play"></i></button><button id="next" class="iconbtn" aria-label="Morceau suivant" title="Morceau suivant"><i data-i="next"></i></button></div><span class="time" id="playtime">0:00</span><span id="endtime" class="time muted">0:00</span><button class="iconbtn" id="mute" aria-label="Couper le son de l’aperçu" title="Couper le son de l’aperçu"><i data-i="volume"></i></button><button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button></div>
+  <div id="speedStrip" role="group" aria-label="Vitesse de la playlist et de la vidéo exportée">
+  <div class="speedKeys">
+    <button id="speedSlow" type="button" aria-pressed="false" title="Ralentir à 0,85 × et baisser la voix">Ralenti</button>
+    <button id="speedNormal" type="button" aria-pressed="true" title="Retrouver la vitesse et la hauteur d’origine">Normale</button>
+    <button id="speedNight" type="button" aria-pressed="false" title="Accélérer à 1,25 × et monter la voix">Nightcore</button>
+  </div>
+  <label for="playbackSpeed">Vitesse</label>
+  <input id="playbackSpeed" type="range" min="0.7" max="1.5" step="0.01" value="1" aria-describedby="speedHelp">
+  <output id="speedValue" for="playbackSpeed">1,00 ×</output>
+  <span id="speedHelp">La hauteur suit la vitesse, y compris à l’export.</span>
+</div>
+<div class="quick-summary"><span id="quickInfo" role="status"></span><button id="revertStyle" hidden>Annuler</button></div>
+<div id="previewStatus"><span id="currentTrack"></span><span id="captionStatus"></span></div><div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
+</section>
+<section class="card inspector"><div class="edit-tabs" role="group" aria-label="Réglages du montage">
+<button data-panel="looks" aria-pressed="true" aria-controls="panel-looks"><i data-i="layers"></i>Styles</button>
+<button id="quickClips" data-panel="clips" aria-pressed="false" aria-controls="panel-clips"><i data-i="wave"></i>Montage<span id="clipTotal" hidden></span></button>
+<button id="quickLyrics" data-panel="lyrics" aria-pressed="false" aria-controls="panel-lyrics"><i data-i="lyrics"></i>Paroles</button>
+<button data-panel="style" aria-pressed="false" aria-controls="panel-style"><i data-i="sliders"></i>Apparence</button>
+<button data-panel="framing" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Cadrage</button>
+<button data-panel="thumbnail" aria-pressed="false" aria-controls="panel-thumbnail"><i data-i="image"></i>Miniature</button>
+</div>
+<div id="inspectorScroll" role="region" aria-label="Options du montage" tabindex="0">
+<div id="panel-looks" class="edit-body"><section id="looks"><div class="styleTitle"><h2>Styles verticaux</h2><span id="lookName"></span></div>
   <div class="look-browser">
     <label for="lookFilter">Filtrer par cadence</label>
     <select id="lookFilter" aria-controls="lookGrid">
@@ -535,7 +803,6 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
     </select>
     <span id="lookCount" role="status">16 styles</span>
   </div>
-  <div id="lookGrid" role="group" aria-label="Styles verticaux de la playlist"></div>
   <div class="look-controls">
     <label class="field">Transition entre les plans<select id="cutFx">
       <option value="none">Coupe franche</option><option value="dip">Passage au noir</option><option value="punch">Double zoom</option>
@@ -555,9 +822,11 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
     <label class="switch-label" title="Remplacer les mouvements de coupe par un fondu léger et réduire le zoom rythmique"><input id="calmCuts" type="checkbox"><span class="switch"></span>Coupes douces</label>
   </div>
   <p id="lookInfo" class="hint" role="status"></p>
-</details>
+  <div id="lookGrid" role="group" aria-label="Styles verticaux de la playlist"></div>
+</section></div>
+<div id="panel-clips" class="edit-body" hidden>
 <section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
-  <div class="cut-title"><h2 id="cutHeading">Montage du morceau</h2><button class="iconbtn" id="closeCuts" aria-label="Fermer les réglages du montage"><i data-i="close"></i></button></div>
+  <div class="cut-title"><h2 id="cutHeading">Montage du morceau</h2></div>
   <div class="cut-grid">
     <div>
       <button id="clipDrop" class="cut-drop"><i data-i="layers"></i><strong>Dépose tes vidéos ou clique ici</strong><small>MP4, WebM, MOV · son des clips coupé</small></button>
@@ -574,7 +843,7 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
       </div>
       <label class="field">Intensité du zoom<span class="inline-range"><input id="pulseAmount" type="range" min="0" max="12" step=".5"><output for="pulseAmount" id="pulseValue"></output></span></label>
       <p class="hint" id="cutStyleHint"></p>
-      <div class="cut-actions"><button class="btn small" id="scanClips" type="button">Analyser les scènes</button><button class="btn small tint" id="scanBeat">Analyser le rythme</button><button class="textbtn" id="alignWords">Paroles et détection</button></div>
+      <div class="cut-actions"><button class="btn small" id="scanClips" type="button">Analyser les scènes</button><button class="btn small tint" id="scanBeat">Analyser le rythme</button></div>
       <p class="hint" id="beatStatus" role="status"></p>
       <div class="cut-reel" id="cutReel" aria-label="Aller à un changement de plan"></div>
       <div id="cutEdit" hidden>
@@ -598,104 +867,35 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
         <p id="tapStatus" class="hint" role="status"></p>
       </details>
     </div>
-    <div>
-      <div class="two-fields"><label class="field">Disque<select id="recordView"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label>
-      <label class="switch-label"><input type="checkbox" id="filmTitles"><span class="switch"></span>Titre et artiste sur le film</label>
-      <label class="field">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label></div>
+  </div>
+</section>
+</div>
+<div class="edit-body" id="panel-lyrics" hidden>
+<div class="setting heading-setting"><div><h2>Paroles du morceau</h2><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher les paroles</label></div>
+<div id="lyricControls"><div class="two-fields"><label class="field">Titre<input id="trackTitle" placeholder="Titre du morceau"></label><label class="field">Artiste<input id="trackArtist" placeholder="Nom de l’artiste"></label></div>
+<label class="field">Texte<textarea id="lyricsText" rows="4" placeholder="Colle les paroles, une ligne par phrase. Le calage démarre automatiquement."></textarea></label>
+<details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
+<div class="fold-body">
+<label class="field">Seconde ligne du morceau<textarea id="himeTranslationText" rows="4" dir="auto" aria-describedby="himeTranslationHelp himeTranslationStatus" placeholder="Colle ta traduction ou la prononciation, ligne par ligne."></textarea></label>
+<p class="hint" id="himeTranslationHelp">Une ligne par phrase chantée, sans les horaires. Laisse une ligne vide pour passer une phrase. Pour les deux langues à l’écran, choisis un style vertical ou Film sous-titré et Fondu par ligne.</p>
+<div class="toolrow"><button id="himeTranslationApply" class="btn small tint" type="button" disabled>Appliquer au morceau</button><button id="himeTranslationRemove" class="btn small" type="button" disabled>Retirer la seconde ligne</button></div>
+<p class="hint" id="himeTranslationStatus" role="status"></p></div></details>
+<label class="field">Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Typo cinétique · mots clés en grand</option><option value="negative">Mot géant en négatif</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les effets suivent les repères des mots, estimés si nécessaire. Pour changer le mot mis en avant, ouvre Paroles.</p></div>
+<label id="karaokeToggle" class="switch-label karaoke-toggle"><input type="checkbox" id="karaokeOn"><span class="switch"></span>Mode karaoké · surligner les mots en direct</label>
+<details class="fold"><summary><span class="fold-title">Position et marges du film</span></summary><div class="fold-body">      <label class="switch-label"><input type="checkbox" id="filmTitles"><span class="switch"></span>Titre et artiste sur le film</label>
+      <label class="field">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label>
       <label class="switch-label"><input id="safeGuides" type="checkbox"><span class="switch"></span>Repères de cadrage dans l’aperçu</label>
       <details class="guide-settings"><summary>Marges des sous-titres du film</summary>
       <label class="field">Espace en bas <span class="inline-range"><input id="subBottom" type="range" min="6" max="35" step="1"><output id="subBottomOut" for="subBottom"></output></span></label>
       <label class="field">Espace à droite <span class="inline-range"><input id="subRight" type="range" min="6" max="24" step="1"><output id="subRightOut" for="subRight"></output></span></label>
       <button id="resetMargins" class="textbtn">Marges automatiques</button></details>
-      <label class="switch-label"><input id="quickLookup" type="checkbox"><span class="switch"></span>Compléter les paroles avec LRCLIB</label>
-      <p class="hint">Le clip vertical passe toute la playlist en 9:16. Les plans et leur cadence restent propres au morceau. Si tu coches LRCLIB, le titre, l’artiste et la durée du morceau sélectionné servent à la recherche.</p>
-      <div class="cut-actions"><button id="applyQuick" class="btn small accent">Créer le clip vertical</button><button id="undoQuick" class="textbtn" hidden>Annuler le style express</button></div>
-    </div>
-  </div>
-</section>
-<section id="practice" hidden aria-labelledby="practiceTitle">
-  <div class="practice-head"><strong id="practiceTitle">Atelier d’essai</strong><span>Projet séparé de ta playlist</span></div>
-  <div id="practiceTray" hidden>
-    <p class="hint">Glisse les fichiers vers Sons, Images ou l’aperçu. Sur écran tactile, appuie sur une carte pour importer directement.</p>
-    <div class="practice-tiles">
-      <button id="sampleAudio" draggable="true" disabled>Audio + paroles<small>MP3 et LRC · vers Sons</small></button>
-      <button id="sampleArt" draggable="true" disabled>Pochette<small>PNG · vers Images</small></button>
-      <button id="sampleMix" draggable="true" disabled>Montage complet<small>Son, texte, image et 4 vidéos · vers l’aperçu</small></button>
-    </div>
-    <p class="hint" id="sampleStatus" role="status">Préparation des fichiers de démonstration…</p>
-    <details><summary>Exercices d’import et de récupération</summary>
-      <div class="toolrow"><a class="btn small" href="./exemples/Afterglow.lrc" download="Afterglow.lrc">Paroles d’Afterglow · LRC</a>
-      <button id="compareDemo" type="button" class="btn small">Comparer les repères d’Afterglow</button>
-      <a class="btn small" href="./exemples/Styles-Hime.mp4" download="Styles-Hime.mp4">Vidéo des styles · MP4</a>
-      <a class="btn small" href="?essai=reprise" target="_blank" rel="noopener">Récupérer un modèle sans médias</a></div>
-      <p class="hint">Essaie la démo des deux sons avant de comparer les repères. Dans cet atelier uniquement, l’ancien jeton proposé à la suppression est un exemple inactif.</p>
-    </details>
-  </div>
-  <div id="practiceRecovery" hidden>
-    <p>Ce modèle contient les coupes, les titres et les paroles. Télécharge les médias puis utilise « Réassocier les fichiers » dans la médiathèque avec ce fichier .hime.</p>
-    <a class="btn small" href="./exemples/Les-heures-bleues.hime" download="Les-heures-bleues.hime">Télécharger les médias du modèle</a>
-  </div>
-  <div id="practiceSong" hidden>
-    <p>Deux voix de « Locus iste » enregistrées simultanément. Écoute les pistes séparément. Dans Remplacer la voix, prends l’autre voix comme référence et conserve la hauteur d’origine.</p>
-    <div class="toolrow"><button id="songCompare" class="btn small" type="button">Comparer les repères du chant</button><button id="songTry" class="btn tint small" type="button">Essayer avec l’autre voix</button>
-    <a href="https://github.com/himehitmann/karaoke/blob/claude/great-ride-bo764p/exemples/chant/CREDITS.md" target="_blank" rel="noopener noreferrer">Crédits et repères</a></div>
-    <p class="hint">Dagstuhl ChoirSet · S. Rosenzweig et al. · Extraits de 8 s, CC BY-NC-SA 4.0 · usage non commercial. Ne publie pas un résultat vocal sans les autorisations nécessaires.</p>
-  </div>
-</section>
-<div class="workspace">
-<aside class="card library">
-<div class="panel-title"><span class="panelicon"><i data-i="library"></i></span><h2>Médiathèque</h2></div>
-<div class="media-tabs" aria-label="Médias à afficher"><button data-library="audio" aria-pressed="true">Sons</button><button data-library="images" aria-pressed="false">Images</button></div><div class="library-panes">
-<section id="audioPane">
-<h3 class="media-heading"><i data-i="music"></i>Sons <span id="audioCount" class="counter">0</span></h3>
-<div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Sons + paroles · même nom</small></button></div>
-<button class="folderlink" id="pickAudioFolder"><i data-i="folderOpen"></i>Choisir un dossier de sons</button>
-<button class="btn tint voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
-<p id="duplicateHint" class="hint" hidden></p><div class="listhead"><h3>Ordre de lecture</h3><span id="trackCountDetail"></span></div>
-<div id="tracks" class="media-list"></div>
-<div id="emptyTracks" class="empty"><i data-i="queue"></i><strong>La playlist est vide</strong><span>Ajoute un son pour commencer.</span><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button><a class="textbtn" href="?essai=clip" target="_blank" rel="noopener">Ouvrir un clip déjà monté</a> <a class="textbtn" href="?essai=chant" target="_blank" rel="noopener">Essayer deux voix chantées</a></div>
-</section>
-<section id="imagesPane" hidden>
-<h3 class="media-heading"><i data-i="image"></i>Images <span id="imageCount" class="counter">0</span></h3>
-<div class="droparea" id="imageDrop"><button class="dropaction" id="pickImages"><span class="dropicon"><i data-i="imagePlus"></i></span><strong>Ajouter des images</strong><small>Glisse tes images ou clique ici</small></button></div>
-<button class="folderlink" id="pickImageFolder"><i data-i="folderOpen"></i>Choisir un dossier d’images</button>
-<label class="field image-type">Catégorie des images<select id="imageKind"><option value="cover">Pochettes des morceaux</option><option value="back">Arrière-plans</option></select></label>
-<label class="field image-target">Associer au morceau<select id="imageTarget" aria-label="Morceau pour l’image"></select></label>
-<div class="listhead"><h3 id="imageListTitle">Pochettes</h3><span id="imageCountDetail"></span></div><div id="images" class="media-list"></div>
-<div id="emptyImages" class="empty compact"><i data-i="image"></i><strong>Aucune image ici</strong><span>JPG, PNG, WebP et autres formats lisibles par ton navigateur.</span></div>
-<button class="btn stretch" id="assignImages"><i data-i="layers"></i>Associer dans l’ordre</button><p class="hint" id="imageHint">Clique sur une image pour l’associer au morceau sélectionné.</p>
-<button class="btn small stretch" id="openFraming"><i data-i="frame"></i>Cadrer l’image</button>
-</section>
-</div>
-<div id="importStatus" role="status" class="import-notice" hidden></div>
-<div id="repairBox" class="notice" hidden><p id="missingMediaNames"></p><button id="repairPick" class="btn small"><i data-i="folderOpen"></i>Réassocier les fichiers</button><input id="repairFiles" type="file" multiple accept="audio/*,image/*,.hime,.mp4,.m4a,.flac,.webm" hidden></div>
-</aside>
-<div class="editor-column">
-<section class="card preview">
-<div class="preview-head"><div class="panel-title"><span class="panelicon"><i data-i="monitor"></i></span><h2>Aperçu vidéo</h2></div><div class="format-wrap"><i data-i="frame"></i><select id="format" aria-label="Format de la vidéo"><option value="wide">YouTube · 16:9</option><option value="tall">TikTok / Shorts · 9:16</option><option value="square">Carré · 1:1</option><option value="portrait">Portrait · 4:5</option><option value="custom">Personnalisé</option></select></div></div>
-<div id="customBox" class="custom-box" hidden><label>Largeur <input id="customW" type="number" min="64" max="4096" step="2" value="1920"></label><span>×</span><label>Hauteur <input id="customH" type="number" min="64" max="4096" step="2" value="1080"></label><span>px</span><button class="btn small" id="applySize">Appliquer</button></div>
-<div class="screen" id="screen"><canvas id="previewCanvas" width="1280" height="720" aria-label="Aperçu du montage vidéo"></canvas></div>
-<div class="scrubber"><input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Position dans la playlist"></div><div class="transport"><div class="transport-buttons"><button id="prev" class="iconbtn" aria-label="Morceau précédent" title="Morceau précédent"><i data-i="prev"></i></button><button id="play" class="playbtn" aria-label="Lire la playlist" title="Lire la playlist"><i data-i="play"></i></button><button id="next" class="iconbtn" aria-label="Morceau suivant" title="Morceau suivant"><i data-i="next"></i></button></div><span class="time" id="playtime">0:00</span><span id="endtime" class="time muted">0:00</span><button class="iconbtn" id="mute" aria-label="Couper le son de l’aperçu" title="Couper le son de l’aperçu"><i data-i="volume"></i></button><button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button></div>
-<div id="previewStatus"><span id="currentTrack"></span><span id="captionStatus"></span></div><div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
-</section>
-<section class="card inspector"><div class="edit-tabs" aria-label="Réglages du montage"><button data-panel="lyrics" aria-pressed="false"><i data-i="lyrics"></i>Paroles</button><button data-panel="style" aria-pressed="true"><i data-i="sliders"></i>Style &amp; mouvement</button><button data-panel="framing" aria-pressed="false"><i data-i="frame"></i>Cadrage</button><button data-panel="thumbnail" aria-pressed="false"><i data-i="image"></i>Miniature</button><button data-panel="signature" aria-pressed="false"><i data-i="pen"></i>Signature</button></div>
-<div class="edit-body" id="panel-lyrics" hidden>
-<div class="setting heading-setting"><div><h2>Paroles du morceau</h2><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher les paroles</label></div>
-<div id="lyricControls"><div class="two-fields"><label class="field">Titre<input id="trackTitle" placeholder="Titre du morceau"></label><label class="field">Artiste<input id="trackArtist" placeholder="Nom de l’artiste"></label></div>
-<label class="field">Texte<textarea id="lyricsText" rows="4" placeholder="À l’import, les paroles officielles sont cherchées en ligne, sinon la voix est écoutée. Tu peux aussi coller tes paroles, une ligne par phrase."></textarea></label>
-<details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
-<div class="fold-body">
-<label class="field">Seconde ligne du morceau<textarea id="himeTranslationText" rows="4" dir="auto" aria-describedby="himeTranslationHelp himeTranslationStatus" placeholder="Colle ta traduction ou la prononciation, ligne par ligne."></textarea></label>
-<p class="hint" id="himeTranslationHelp">Une ligne par phrase chantée, sans les horaires. Laisse une ligne vide pour passer une phrase. Pour les deux langues à l’écran, choisis un des huit styles de montage ou Film sous-titré et Fondu par ligne.</p>
-<div class="toolrow"><button id="himeTranslationApply" class="btn small tint" type="button" disabled>Appliquer au morceau</button><button id="himeTranslationRemove" class="btn small" type="button" disabled>Retirer la seconde ligne</button></div>
-<p class="hint" id="himeTranslationStatus" role="status"></p></div></details>
-<label class="field">Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Typo cinétique · mots clés en grand</option><option value="negative">Mot géant en négatif</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les effets suivent les repères des mots, estimés si nécessaire. Pour changer le mot mis en avant, ouvre Paroles.</p></div>
-<label class="switch-label karaoke-toggle"><input type="checkbox" id="karaokeOn"><span class="switch"></span>Mode karaoké · surligner les mots en direct</label>
+</div></details>
 <div class="toolrow"><button id="pickLyrics" class="btn small"><i data-i="upload"></i>Importer des paroles</button><button id="findLyrics" class="btn small tint" type="button"><i data-i="wave"></i>Trouver les paroles officielles</button><select id="language" aria-label="Langue des paroles"><option value="auto">Langue automatique</option><option value="fr">Français</option><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="es">Espagnol</option><option value="other">Autre langue</option></select></div><label class="switch-label online-switch"><input type="checkbox" id="onlineLyrics"><span class="switch"></span>À l’import, chercher les paroles officielles en ligne (seuls le titre, l’artiste et la durée sont envoyés à LRCLIB)</label><p id="syncStatus" role="status" class="hint"></p>
+      <label class="switch-label"><input id="quickLookup" type="checkbox"><span class="switch"></span>Chercher sur LRCLIB en appliquant un style</label>
 <details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details></div>
 </div>
-<div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Modèles vidéo</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div><div class="layout-shortcut"><label class="field">Composition<select id="layout"><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold"><summary><span class="fold-title">Couleurs<small>Une teinte pour tout le modèle, accent, texte et fond</small></span></summary><div class="fold-body"><div class="two-fields tint-row"><label class="field" >Couleur du modèle<input type="color" id="tintColor"></label><label class="field" >Intensité du filtre couleur<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">La même couleur teinte l’image, le fond et le disque, quel que soit le modèle.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
-<details class="fold" id="discBox"><summary><span class="fold-title">Disque vinyle<small id="discBoxState">Matière, vitesse et étiquette</small></span></summary><div class="fold-body"><label class="field">Affichage du vinyle<select id="styleRecord"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label><div class="two-fields"><label class="field">Style du disque<select id="discStyle"><option value="auto">Celui du modèle</option><option value="black">Noir classique</option><option value="color">Vinyle de couleur</option><option value="crystal">Transparent cristal</option><option value="marble">Marbré</option><option value="glitter">Pailleté</option><option value="gold">Métallique (doré par défaut)</option><option value="picture">Picture disc (pochette sur tout le disque)</option></select></label><label class="field" id="discColorField">Couleur du disque<input type="color" id="discColor"></label></div><label class="field">Vitesse de rotation<span class="inline-range"><input id="discSpeed" type="range" min="0" max="100" step="1"><output id="discSpeedValue" for="discSpeed"></output></span></label><div class="two-fields"><label class="field">Étiquette centrale<select id="discLabel"><option value="cover">Pochette du morceau</option><option value="color">Couleur du disque avec le titre</option></select></label><div class="toolrow"><button type="button" class="btn small" id="discReset">Disque d’origine</button></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div></div></details>
+<div id="panel-style" class="edit-body" hidden><div class="setting heading-setting"><h2>Composition</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><label class="field"><select id="layout" aria-label="Composition"><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label></div><details class="fold" id="compositionList"><summary><span class="fold-title">Aperçu des compositions</span></summary><div id="layoutGallery" class="layout-gallery" role="group" aria-label="Modèles de composition"></div></details><details class="fold"><summary><span class="fold-title">Couleurs<small>Une teinte pour tout le modèle, accent, texte et fond</small></span></summary><div class="fold-body"><div class="two-fields tint-row"><label class="field" >Couleur du modèle<input type="color" id="tintColor"></label><label class="field" >Intensité du filtre couleur<span class="inline-range"><input id="tintAmount" type="range" min="0" max="100" step="1"><output id="tintAmountValue" for="tintAmount"></output></span></label></div><p class="hint">La même couleur teinte l’image, le fond et le disque, quel que soit le modèle.</p><div class="field palette-field">Thèmes prêts à l’emploi<div id="swatches" class="swatches"></div></div><div class="two-fields"><label class="field" >Couleur d’accent<input type="color" id="templateAccent"></label><label class="field" >Couleur du texte<input type="color" id="templateInk"></label></div><div class="two-fields"><label class="field" >Couleur du fond<input type="color" id="templateBack"></label><div class="toolrow"><button type="button" class="btn small" id="templateColorsReset">Reprendre les couleurs du thème</button></div></div></div></details>
+<details class="fold" id="discBox"><summary><span class="fold-title">Disque vinyle<small id="discBoxState">Matière, vitesse et étiquette</small></span></summary><div class="fold-body"><label class="field">Affichage du vinyle<select id="recordView"><option value="spin">En rotation</option><option value="still">Immobile</option><option value="hide">Masqué</option></select></label><div class="two-fields"><label class="field">Style du disque<select id="discStyle"><option value="auto">Celui du modèle</option><option value="black">Noir classique</option><option value="color">Vinyle de couleur</option><option value="crystal">Transparent cristal</option><option value="marble">Marbré</option><option value="glitter">Pailleté</option><option value="gold">Métallique (doré par défaut)</option><option value="picture">Picture disc (pochette sur tout le disque)</option></select></label><label class="field" id="discColorField">Couleur du disque<input type="color" id="discColor"></label></div><label class="field">Vitesse de rotation<span class="inline-range"><input id="discSpeed" type="range" min="0" max="100" step="1"><output id="discSpeedValue" for="discSpeed"></output></span></label><div class="two-fields"><label class="field">Étiquette centrale<select id="discLabel"><option value="cover">Pochette du morceau</option><option value="color">Couleur du disque avec le titre</option></select></label><div class="toolrow"><button type="button" class="btn small" id="discReset">Disque d’origine</button></div></div><div id="discControls" class="disc-controls"><label class="switch-label"><input id="discTitleOn" type="checkbox" checked><span class="switch"></span>Titre sur le vinyle</label><label class="switch-label"><input id="glowOn" type="checkbox"><span class="switch"></span>Halo lumineux du vinyle</label><div class="disc-light"><label for="glowColor">Couleur</label><input id="glowColor" type="color" value="#b798ff"><label for="glowPower">Intensité</label><input id="glowPower" type="range" min="0" max="100" step="1"><output id="glowValue" for="glowPower"></output></div></div></div></details>
 <details class="fold"><summary><span class="fold-title">Texte du modèle<small>Police, taille, artiste et barre de lecture</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field" >Typographie<select id="font"><option value="serif">Éditoriale · Serif</option><option value="sans">Minimaliste · Sans serif</option><option value="mono">Studio · Monospace</option></select></label><label class="field" >Taille des paroles<span class="inline-range"><input id="textSize" type="range" min="65" max="150" step="5"><output id="textSizeValue" for="textSize"></output></span></label></div><div id="templateDetails"><div class="two-fields"><label class="field" >Artiste par défaut<input id="templateArtist" type="text" maxlength="120" placeholder="Si le morceau n’en indique pas"></label><label class="field" >Texte secondaire<input id="templateTagline" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="toolrow"><label class="switch-label" id="meterField"><input id="showTemplateMeter" type="checkbox"><span class="switch"></span>Spectre audio</label><label class="switch-label" ><input id="showTemplateProgress" type="checkbox"><span class="switch"></span>Barre de lecture</label></div></div></div></details>
 <details class="fold"><summary><span class="fold-title">Fond · image, vidéo ou GIF<small>Pochette, fond animé, flou, grain et voile</small></span></summary><div class="fold-body"><div class="toolrow"><button id="coverCurrent" class="btn small"><i data-i="imagePlus"></i>Pochette du morceau</button><button id="backCurrent" class="btn small"><i data-i="image"></i>Fond du morceau</button><button id="clearArt" class="textbtn">Retirer ses images</button></div><div id="motionBox" class="motion-box"><h3 class="sub-label">Vidéo ou GIF en fond</h3><div class="toolrow"><button id="motionPick" class="btn small" type="button"><i data-i="image"></i>Choisir une vidéo ou un GIF</button><button id="motionAll" class="textbtn" type="button" hidden>Utiliser pour tous les morceaux</button><button id="motionClear" class="textbtn" type="button" hidden>Retirer le fond animé</button></div><p id="motionName" class="hint" role="status"></p><div id="motionTrim" hidden><div class="two-fields"><label class="field">Début de l’extrait<span class="inline-range"><input id="motionStart" type="range" min="0" max="10" step="0.05"><output id="motionStartValue" for="motionStart"></output></span></label><label class="field">Fin de l’extrait<span class="inline-range"><input id="motionEnd" type="range" min="0" max="10" step="0.05"><output id="motionEndValue" for="motionEnd"></output></span></label></div><label class="field">Durée<select id="motionMode"><option value="loop">Extrait en boucle sur tout le morceau</option><option value="stretch">Extrait étiré sur toute la durée du morceau</option></select></label></div><input id="motionFile" type="file" accept="video/*,image/gif,image/webp,image/apng,.gif,.mp4,.webm,.mov,.m4v,.mkv" hidden></div><h3 class="sub-label">Texture</h3><div class="three-fields"><label class="field" >Flou du fond<span class="inline-range"><input id="backBlur" type="range" min="0" max="28" step="1"><output id="backBlurValue" for="backBlur"></output></span></label><label class="field" >Grain argentique<span class="inline-range"><input id="backGrain" type="range" min="0" max="100" step="1"><output id="backGrainValue" for="backGrain"></output></span></label><label class="field" >Voile de couleur<span class="inline-range"><input id="backVeil" type="range" min="0" max="100" step="1"><output id="backVeilValue" for="backVeil"></output></span></label></div></div></details>
 <details class="fold"><summary><span class="fold-title">Particules et paillettes<small>Type, couleur libre, taille et éclat</small></span></summary><div class="fold-body"><div class="particle-settings"><label class="field">Effet de particules<select id="particleKind"><option value="none">Aucun effet</option><option value="sparkle">Paillettes scintillantes</option><option value="dust">Poussière lumineuse</option><option value="stars">Pluie d’étoiles filantes</option><option value="bokeh">Bokeh doux</option><option value="fireflies">Lucioles</option><option value="snow">Flocons</option><option value="petals">Pétales de sakura</option><option value="hearts">Cœurs brillants</option></select></label>
@@ -712,19 +912,21 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 <details class="fold"><summary><span class="fold-title">Secousse et basses<small>Faire vibrer le fond sur la musique</small></span></summary><div class="fold-body"><label class="switch-label" ><input id="shakeOn" type="checkbox"><span class="switch"></span>Animer l’arrière-plan</label><div id="shakeControls"><div class="toolrow"><button class="btn small" type="button" data-shake="gentle">Doux</button><button class="btn small" type="button" data-shake="hard">Énergique</button><label class="switch-label" ><input id="shakeBass" type="checkbox"><span class="switch"></span>Suivre les basses</label></div><div class="two-fields"><label class="field" >Amplitude<span class="inline-range"><input id="shakeAmount" type="range" min="0" max="100" step="1"><output id="shakeAmountValue" for="shakeAmount"></output></span></label><label class="field" >Vitesse<span class="inline-range"><input id="shakeSpeed" type="range" min="0.3" max="12" step="0.1"><output id="shakeSpeedValue" for="shakeSpeed"></output></span></label><label class="field" >Direction · 0° horizontal, 90° vertical<span class="inline-range"><input id="shakeAngle" type="range" min="-180" max="180" step="1"><output id="shakeAngleValue" for="shakeAngle"></output></span></label></div></div></div></details>
 <details class="fold" id="pointDetails" ><summary><span class="fold-title">Animer des points de l’image<small>Faire bouger une zone de l’image en boucle</small></span></summary><div class="fold-body"><p class="hint" id="pinStatus" role="status"></p><canvas id="pinCanvas" width="800" height="420" tabindex="0" aria-label="Image à animer. Clique pour placer le départ puis l’arrivée. Au clavier, Entrée place le point au centre, puis règle ses coordonnées."></canvas><div class="toolrow"><button type="button" class="btn small" id="pinAdd">Ajouter un point</button><button type="button" class="btn small" id="pinCancel">Annuler le point</button><button type="button" class="btn small" id="pinPlay">Voir la boucle</button></div><div class="two-fields"><label class="field" >Point sélectionné<select id="pinChoice"></select></label><div class="toolrow"><button type="button" class="btn small" id="pinDelete">Retirer ce point</button></div></div><div id="pinValues"><div class="two-fields"><label class="field" >Rayon de la zone<span class="inline-range"><input id="pinRadius" type="range" min="1" max="32" step="0.5"><output id="pinRadiusValue" for="pinRadius"></output></span></label><label class="field" >Intensité<span class="inline-range"><input id="pinStrength" type="range" min="0" max="150" step="1"><output id="pinStrengthValue" for="pinStrength"></output></span></label><label class="field" >Durée de l’aller-retour<span class="inline-range"><input id="pinDuration" type="range" min="0.3" max="12" step="0.1"><output id="pinDurationValue" for="pinDuration"></output></span></label><label class="field" >Pause entre deux mouvements<span class="inline-range"><input id="pinRest" type="range" min="0" max="20" step="0.1"><output id="pinRestValue" for="pinRest"></output></span></label></div><details class="fold" ><summary>Coordonnées précises</summary><div class="fold-body"><div class="two-fields"><label class="field" >Départ horizontal<span class="inline-range"><input id="pinX" type="range" min="0" max="100" step="0.1"><output id="pinXValue" for="pinX"></output></span></label><label class="field" >Départ vertical<span class="inline-range"><input id="pinY" type="range" min="0" max="100" step="0.1"><output id="pinYValue" for="pinY"></output></span></label><label class="field" >Arrivée horizontale<span class="inline-range"><input id="pinToX" type="range" min="0" max="100" step="0.1"><output id="pinToXValue" for="pinToX"></output></span></label><label class="field" >Arrivée verticale<span class="inline-range"><input id="pinToY" type="range" min="0" max="100" step="0.1"><output id="pinToYValue" for="pinToY"></output></span></label></div></div></details></div></div></details>
 <details class="fold"><summary><span class="fold-title">Transitions<small>Passage d’un morceau à l’autre</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field">Entre les morceaux<select id="transition"><option value="sleeve">Vinyle dans la pochette</option><option value="fade">Fondu audio et vidéo</option><option value="cut">Coupe directe</option></select></label><label class="field">Durée de la transition <span class="inline-range"><input id="fade" type="range" min="0.25" max="8" step="0.25"><output id="fadeValue"></output></span></label></div></div></details>
+<details class="fold"><summary><span class="fold-title">Signature</span></summary>
+<div id="panel-signature" class="fold-body"><div class="setting heading-setting"><div><h2>Ta signature</h2><p class="hint">Ta signature apparaît dans l’aperçu et la vidéo.</p></div><label class="switch-label"><input id="signOn" type="checkbox"><span class="switch"></span>Afficher la signature</label></div>
+<div class="signature-assets"><label class="field">Type de signature<select id="signKind"><option value="text">Texte</option><option value="image">Image</option><option value="both">Texte et image</option></select></label><div class="toolrow"><button id="pickSignImage" class="btn small"><i data-i="imagePlus"></i>Importer une signature</button><button id="removeSignImage" class="textbtn" hidden>Retirer l’image</button></div></div>
+<p id="signImageName" class="hint" role="status"></p><input id="signImageFile" type="file" accept="image/*" hidden>
+<div class="two-fields"><label class="field">Texte de la signature<input id="signText" maxlength="120" placeholder="@tonnom"></label><label class="field">Position<select id="signPos"><option value="br">En bas à droite</option><option value="bl">En bas à gauche</option><option value="tr">En haut à droite</option><option value="tl">En haut à gauche</option><option value="free">Position libre</option><option value="center">Au centre, en arrière-plan</option><option value="disc">Sur le disque (tourne avec lui)</option></select></label><label class="field">Rendu<select id="signStyle"><option value="plain">Classique · texte blanc</option><option value="glass">Verre 3D transparent · effet loupe</option></select></label></div><div class="two-fields" id="signFree" hidden><label class="field">Position horizontale<input id="signX" type="range" min="0" max="100"></label><label class="field">Position verticale<input id="signY" type="range" min="0" max="100"></label></div><label class="field">Opacité <span class="inline-range"><input id="signAlpha" type="range" min="10" max="100" step="5"><output id="alphaValue"></output></span></label>
+<label class="field">Taille de la signature<span class="inline-range"><input id="signSize" type="range" min="50" max="200" step="5"><output id="signSizeValue" for="signSize"></output></span></label></div>
+</details>
 </div>
 <div id="panel-thumbnail" class="edit-body" hidden><div class="heading-setting"><h2>Miniature de la playlist</h2></div><canvas id="thumbPreview" width="960" height="540" aria-label="Miniature de la playlist, fais glisser pour placer le texte"></canvas><div class="two-fields"><label class="field" >Image de fond<select id="thumbSource"><option value="background">Fond du morceau sélectionné</option><option value="cover">Pochette du morceau sélectionné</option><option value="frame">Image de la vidéo</option><option value="file">Importer une autre image</option></select></label><label class="field" >Composition du texte<select id="thumbStyle"><option value="editorial">Éditoriale</option><option value="simple">Texte seul</option><option value="band">Bandeau</option></select></label></div><div id="thumbnailFileField"><div class="toolrow"><button type="button" class="btn small" id="pickThumb">Choisir une image</button><span id="thumbFileName" class="hint"></span></div><input type="file" id="thumbnailFile" accept="image/*" hidden></div><div id="thumbnailFrameField"><div class="toolrow"><button type="button" class="btn small" id="captureThumbTime">Prendre l’instant de l’aperçu</button><span id="thumbTimeLabel" class="time"></span></div></div><div class="two-fields"><label class="field" >Titre<input id="thumbTitle" type="text" maxlength="120" placeholder="Nom de la playlist"></label><label class="field" >Sous-titre<input id="thumbSub" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="two-fields"><label class="field" >Alignement<select id="thumbAlign"><option value="left">Gauche</option><option value="center">Centré</option><option value="right">Droite</option></select></label><label class="field" >Couleur du texte<input type="color" id="thumbInk"></label></div><details class="fold" ><summary>Position et taille du texte</summary><div class="fold-body"><div class="two-fields"><label class="field" >Position horizontale<span class="inline-range"><input id="thumbX" type="range" min="0" max="100" step="1"><output id="thumbXValue" for="thumbX"></output></span></label><label class="field" >Position verticale<span class="inline-range"><input id="thumbY" type="range" min="0" max="100" step="1"><output id="thumbYValue" for="thumbY"></output></span></label><label class="field" >Taille du texte<span class="inline-range"><input id="thumbSize" type="range" min="45" max="155" step="1"><output id="thumbSizeValue" for="thumbSize"></output></span></label></div></div></details><div class="two-fields"><label class="field" >Définition du PNG<select id="thumbResolution"><option value="1280">1280 × 720</option><option value="1920">1920 × 1080</option><option value="3840">3840 × 2160 · 4K</option></select></label><div class="toolrow"><button type="button" class="btn accent" id="downloadThumb"><i data-i="download"></i>Enregistrer le PNG</button></div></div></div>
 <div id="panel-framing" class="edit-body" hidden><div class="heading-setting"><h2>Cadrage du morceau</h2><p class="hint" id="framingTrack"></p></div>
 <fieldset id="frameControls" class="voice-controls"><div class="two-fields"><label class="field">Image à cadrer<select id="frameTarget"><option value="cover">Pochette</option><option value="back">Arrière-plan</option></select></label><label class="field">Ajustement<select id="frameFit"><option value="cover">Remplir le cadre</option><option value="contain">Voir l’image entière</option></select></label></div>
 <label class="field">Zoom<span class="inline-range"><input id="frameZoom" type="range" min="25" max="300" step="1"><output id="frameZoomValue" for="frameZoom"></output></span></label>
 <div class="two-fields"><label class="field">Position horizontale<span class="inline-range"><input id="frameX" type="range" min="-100" max="100" step="1"><output id="frameXValue" for="frameX"></output></span></label><label class="field">Position verticale<span class="inline-range"><input id="frameY" type="range" min="-100" max="100" step="1"><output id="frameYValue" for="frameY"></output></span></label></div><button id="frameReset" class="btn small">Recentrer et réinitialiser le zoom</button></fieldset></div>
-<div id="panel-signature" class="edit-body" hidden><div class="setting heading-setting"><div><h2>Ta signature</h2><p class="hint">Ta signature apparaît dans l’aperçu et la vidéo.</p></div><label class="switch-label"><input id="signOn" type="checkbox"><span class="switch"></span>Afficher la signature</label></div>
-<div class="signature-assets"><label class="field">Type de signature<select id="signKind"><option value="text">Texte</option><option value="image">Image</option><option value="both">Texte et image</option></select></label><div class="toolrow"><button id="pickSignImage" class="btn small"><i data-i="imagePlus"></i>Importer une signature</button><button id="removeSignImage" class="textbtn" hidden>Retirer l’image</button></div></div>
-<p id="signImageName" class="hint" role="status"></p><input id="signImageFile" type="file" accept="image/*" hidden>
-<div class="two-fields"><label class="field">Texte de la signature<input id="signText" maxlength="120" placeholder="@tonnom"></label><label class="field">Position<select id="signPos"><option value="br">En bas à droite</option><option value="bl">En bas à gauche</option><option value="tr">En haut à droite</option><option value="tl">En haut à gauche</option><option value="free">Position libre</option><option value="center">Au centre, en arrière-plan</option><option value="disc">Sur le disque (tourne avec lui)</option></select></label><label class="field">Rendu<select id="signStyle"><option value="plain">Classique · texte blanc</option><option value="glass">Verre 3D transparent · effet loupe</option></select></label></div><div class="two-fields" id="signFree" hidden><label class="field">Position horizontale<input id="signX" type="range" min="0" max="100"></label><label class="field">Position verticale<input id="signY" type="range" min="0" max="100"></label></div><label class="field">Opacité <span class="inline-range"><input id="signAlpha" type="range" min="10" max="100" step="5"><output id="alphaValue"></output></span></label>
-<label class="field">Taille de la signature<span class="inline-range"><input id="signSize" type="range" min="50" max="200" step="5"><output id="signSizeValue" for="signSize"></output></span></label></div>
+</div>
 </section></div></div>
-<footer><span><i data-i="drive"></i> Montage enregistré sur cet appareil.</span><span>Hime Lyrics Studio</span></footer>
 </main>
 <div id="toast" class="toast" role="status" hidden></div>
 <input hidden id="audioFiles" type="file" multiple accept="audio/*,.lrc,.srt,.vtt,.txt,.mp3,.wav,.wave,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba">
@@ -767,15 +969,17 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 <details><summary>Chercher un extrait de personnage</summary><p class="hint">Tape « narrateur » pour essayer la voix intégrée. Les autres recherches transmettent le texte à Openverse. Vérifie la licence de l’extrait avant de l’utiliser.</p><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
 <p id="refStatus" class="hint" role="status">Un extrait avec une seule voix bien audible donne un timbre plus fidèle.</p>
 <label class="field">Audio du morceau<select id="refMix"><option value="mix">Chant avec accompagnement · séparation automatique</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
+<details class="fold" id="voiceDetail"><summary><span class="fold-title">Réglages du timbre et de la hauteur</span></summary><div class="fold-body">
 <label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · atténuation renforcée</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
 <label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Intensité du transfert de timbre <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="120"></label>
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
+</div></details>
 <p id="refNetwork" class="hint"></p>
 <p class="hint">La ressemblance dépend de la référence et du chant source. Aucun modèle ne garantit une copie exacte de la voix.</p>
 </section>
 <div id="studioVoiceSettings"><h3 class="voice-label" id="voicePresetLabel">Timbre de départ</h3>
 <div class="voice-presets" role="group" aria-labelledby="voicePresetLabel">
-<button type="button" data-voice-preset="deep" aria-pressed="true"><strong>Deep</strong><small>Grave et posé</small></button>
+<button type="button" data-voice-preset="deep" aria-pressed="true"><strong>Grave doux</strong><small>Voix posée</small></button>
 <button type="button" data-voice-preset="velvet" aria-pressed="false"><strong>Velours</strong><small>Chaud et intime</small></button>
 <button type="button" data-voice-preset="midnight" aria-pressed="false"><strong>Grave intense</strong><small>Bas et résonant</small></button>
 </div>
@@ -805,7 +1009,6 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 <div id="voiceProgress" hidden><label id="voiceProgressLabel" for="voiceProgressBar"></label><progress id="voiceProgressBar" value="0" max="1"></progress></div>
 <p id="voiceStatus" class="hint voice-status" role="status"></p>
 <div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
-<details class="voice-reference"><summary>Utiliser la voix Deep de Cartesia</summary><p class="hint">Les timbres de l’atelier sont des effets locaux. Pour travailler avec la voix James de Cartesia, importe dans la médiathèque un fichier déjà converti avec leur outil.</p><div class="toolrow"><a href="https://www.cartesia.ai/voice-changer/deep" target="_blank" rel="noopener noreferrer">Ouvrir Deep chez Cartesia</a><button type="button" class="btn small" id="importCartesia"><i data-i="upload"></i>Importer mes rendus Cartesia</button></div></details>
 </div></div></dialog>
 <dialog id="trimClip" aria-labelledby="trimClipTitle"><div class="dialog-body">
   <div class="dialog-head"><h2 id="trimClipTitle">Découper le clip</h2><button class="iconbtn" id="closeTrimClip" aria-label="Fermer le découpage"><i data-i="close"></i></button></div>
@@ -844,7 +1047,7 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 <dialog id="projectDialog"><form id="projectForm" class="dialog-body"><h2 id="projectDialogTitle"></h2><p class="hint" id="projectDialogText"></p><input id="projectNameInput" class="fullinput" maxlength="120"><div class="dialog-actions"><button type="button" class="btn" id="projectCancel">Annuler</button><button class="btn accent" id="projectConfirm">Enregistrer</button></div></form></dialog>
 <dialog id="offlineDialog" aria-labelledby="offlineTitle"><div class="dialog-body"><div class="dialog-head"><h2 id="offlineTitle">Utiliser hors connexion</h2><button class="iconbtn" id="closeOffline" aria-label="Fermer"><i data-i="close"></i></button></div><h3>Dans ce navigateur</h3><p class="hint">Le pack complet occupe 152 Mio. Si l’espace manque, le montage et l’export restent disponibles en mode léger (5 Mio) ou avec le studio seul (moins de 2 Mio).</p><button class="btn tint" type="button" id="offline"><i data-i="drive"></i><span data-offline-label>Préparer le hors connexion</span></button><p class="hint" id="offlineStatus" role="status"></p><button type="button" class="btn small" id="offlineUpgrade" hidden>Ajouter les modèles hors connexion</button><div id="cachedWebOptions" hidden><label class="switch-label"><input id="cachedWeb" type="checkbox" autocomplete="off"><span class="switch"></span>Autoriser les services en ligne dans cet onglet</label><p class="hint">Désactivés à chaque ouverture en mode local. Si tu les autorises, la recherche automatique peut transmettre le titre et l’artiste à LRCLIB. Les envois audio à AudD et Seed-VC restent à ta demande.</p></div><h3>Dossier autonome</h3><p class="hint">Télécharge le studio complet pour l’ouvrir depuis un disque. Extrais le ZIP puis ouvre le lanceur Windows ou macOS. Sous Linux, lance python3 lancer.py.</p><div class="toolrow"><button id="downloadKit" type="button" class="btn"><i data-i="download"></i>Télécharger le ZIP complet</button><button type="button" id="kitCancel" class="textbtn" hidden>Annuler</button></div><p class="hint" id="kitStatus" role="status"></p></div></dialog>
 <dialog id="helpDialog"><div class="dialog-body"><div class="dialog-head"><h2>Utiliser le studio</h2><button class="iconbtn" id="closeHelp" aria-label="Fermer l’aide"><i data-i="close"></i></button></div>
-<p><a class="btn small" href="?essai=1" target="_blank" rel="noopener">Paroles et voix</a> <a class="btn small" href="?essai=clip" target="_blank" rel="noopener">Montage avec quatre clips</a> <a class="btn small" href="?essai=chant" target="_blank" rel="noopener">Vrai chant · soprano et alto</a> <a class="btn small" href="?essai=atelier" target="_blank" rel="noopener">Médias à glisser</a></p><ol class="guide"><li><strong>Choisis un style après le dépôt.</strong> Playlist, Karaoké ou Clip vertical modifient la présentation de toute la playlist. Annule le style pour retrouver tes réglages. Clique sur Clips et rythme pour monter les plans du morceau courant, et sur Description pour préparer les crédits.</li><li><strong>Compose la playlist.</strong> Ajoute plusieurs sons, ou un dossier entier. Déplace un morceau avec sa poignée, ses flèches ou son numéro de position.</li><li><strong>Associe les images.</strong> Choisis Pochettes ou Arrière-plans. Clique sur une image pour le morceau sélectionné, ou utilise « Associer dans l’ordre ». Dans Cadrage, déplace-la dans l’aperçu ou ajuste le zoom.</li><li><strong>Synchronise les paroles.</strong> Le studio écoute les mots à l’import et cale aussi les paroles que tu colles. Le modèle est inclus dans le dossier autonome. Tu peux aussi importer les paroles avec le son du même nom. Les fichiers horodatés gardent leurs repères.</li><li><strong>Change la voix.</strong> Dans Sons, ouvre Remplacer la voix. Importe ta référence, règle le début et la fin, puis choisis « Garder cet extrait ». Compare les voix à l’écoute avant d’appliquer la nouvelle aux morceaux sélectionnés.</li><li><strong>Choisis ton rendu.</strong> Active les paroles, le mouvement et ta signature selon tes envies. Le fondu mélange le son et l’image entre deux morceaux.</li><li><strong>Exporte.</strong> Choisis le cadrage et la qualité. Garde le studio ouvert jusqu’à la fin du calcul.</li></ol><p class="notice">Le montage est enregistré automatiquement sur cet appareil. Le menu Projet permet de conserver une copie avec les médias et de télécharger le dossier autonome avec son lanceur et tous les modèles.</p></div></dialog>
+<p><a class="btn small" href="?essai=1" target="_blank" rel="noopener">Paroles et voix</a> <a class="btn small" href="?essai=clip" target="_blank" rel="noopener">Montage avec quatre clips</a> <a class="btn small" href="?essai=chant" target="_blank" rel="noopener">Vrai chant · soprano et alto</a> <a class="btn small" href="?essai=atelier" target="_blank" rel="noopener">Médias à glisser</a></p><ol class="guide"><li><strong>Choisis un style après le dépôt.</strong> Playlist, Karaoké ou Clip vertical modifient la présentation de toute la playlist. Annule le style pour retrouver tes réglages. Clique sur Montage pour monter les plans du morceau courant, et sur Description pour préparer les crédits.</li><li><strong>Compose la playlist.</strong> Ajoute plusieurs sons, ou un dossier entier. Déplace un morceau avec sa poignée, ses flèches ou son numéro de position.</li><li><strong>Associe les images.</strong> Choisis Pochettes ou Arrière-plans. Clique sur une image pour le morceau sélectionné, ou utilise « Associer dans l’ordre ». Dans Cadrage, déplace-la dans l’aperçu ou ajuste le zoom.</li><li><strong>Synchronise les paroles.</strong> Le studio écoute les mots à l’import et cale aussi les paroles que tu colles. Le modèle est inclus dans le dossier autonome. Tu peux aussi importer les paroles avec le son du même nom. Les fichiers horodatés gardent leurs repères.</li><li><strong>Change la voix.</strong> Dans Sons, ouvre Remplacer la voix. Importe ta référence, règle le début et la fin, puis choisis « Garder cet extrait ». Compare les voix à l’écoute avant d’appliquer la nouvelle aux morceaux sélectionnés.</li><li><strong>Choisis ton rendu.</strong> Active les paroles, le mouvement et ta signature selon tes envies. Le fondu mélange le son et l’image entre deux morceaux.</li><li><strong>Exporte.</strong> Choisis le cadrage et la qualité. Garde le studio ouvert jusqu’à la fin du calcul.</li></ol><p class="notice">Le montage est enregistré automatiquement sur cet appareil. Le menu Projet permet de conserver une copie avec les médias et de télécharger le dossier autonome avec son lanceur et tous les modèles.</p></div></dialog>
 <script id="acousticWorker" type="text/plain">/*
 Hime local acoustic aligner
 
@@ -1850,6 +2053,117 @@ function quickSinging(channels,rate,target,progress){
   return out
 }
 
+// Final colour matching is intentionally downstream of the neural model, pitch
+// correction and chunk merging. Measure the residual on the converted take, not
+// the gap between the two input singers (the model has already closed part of it).
+// Gain changes only affect existing harmonics. No phase or pitch is transplanted.
+function voiceColourProfile(samples,rate,analysis=quickSingerAnalysis(rate,[samples])){
+  const profile=singerProfile(analysis,samples.length,true);
+  // A single transient, a breath or a nearly silent recording is not a singer.
+  if(!profile || profile.counts.reduce((a,b)=>a+b,0)<6)return null;
+  let peak=0;
+  for(let i=0;i<samples.length;i+=3)peak=Math.max(peak,Math.abs(samples[i]));
+  if(peak<.0002 || !Number.isFinite(peak))return null;
+  return {...profile,rate,peak}
+}
+// RMS distance of broad, level-normalised spectral bands in dB. This is
+// not an identity score. Different vowels, ranges or microphones affect it.
+function voiceColourDistance(a,b){
+  if(!a || !b || a.rate!==b.rate || a.mean.length!==b.mean.length)return null;
+  let sum=0,n=0;
+  for(let i=0;i<a.mean.length;i++){
+    const hz=600*Math.sinh((1+i)*.11);
+    if(hz<300 || hz>6500)continue;
+    sum+=(a.mean[i]-b.mean[i])**2;n++
+  }
+  return n?20/Math.LN10*Math.sqrt(sum/n):null
+}
+function colourSinging(samples,rate,target,strength=1,progress=()=>{}){
+  if(!target || target.rate!==rate || !(strength>0))return samples;
+  const analysis=quickSingerAnalysis(rate,[samples]);
+  const source=voiceColourProfile(samples,rate,analysis);
+  if(!source || !(voiceColourDistance(source,target)>.24))return samples;
+  const {size,hop,bins,fft,window,spectra,powers,centers,band,fraction,edge,analyse}=analysis;
+  const {real,imag}=spectra[0],length=samples.length,output=samples.slice();
+  const amount=Math.max(0,Math.min(1.65,strength));
+  const gain=new Float32Array(bins),delta=new Float32Array(centers.length);
+  const smooth=new Float32Array(delta.length),prob=new Float32Array(target.shapes.length);
+  const limit=Math.LN10/20*(6+4*amount); // 10 dB at 100%, before level compensation
+  const retention=Math.exp(-hop/(rate*.044));
+  const energyFloor=(.008*source.peak)**2;
+  let active=false;
+  for(let center=0;center<length+hop;center+=hop){
+    if(center%(hop*64)===0)progress(Math.min(1,center/length));
+    const {weight,env,hz,level}=analyse(center);
+    // Exact bypass on unvoiced windows. Avoid extending the sound into gaps
+    // and avoid a treble boost on sibilants and other noisy consonants.
+    if(!(weight>.25) || level<=energyFloor){active=false;continue}
+    let total=0,sibilant=0;
+    for(let k=1;k<bins;k++){
+      total+=powers[k];
+      if(k*rate>size*4500)sibilant+=powers[k]
+    }
+    const harmonicity=Math.max(0,Math.min(1,(weight-.25)/.65,1.35-3*sibilant/(total+1e-16)));
+    if(!harmonicity){active=false;continue}
+    // Soft vowel correspondence in the centered spectrum. Large differences
+    // (e.g. speech to a sustained note) rely mainly on the average spectrum.
+    let nearest=Infinity,norm=0;
+    for(let j=0;j<prob.length;j++){
+      prob[j]=singerEnvelopeDistance(env,target.shapes[j],centers,source.mean,target.mean);
+      nearest=Math.min(nearest,prob[j])
+    }
+    for(let j=0;j<prob.length;j++){
+      prob[j]=Math.sqrt(target.counts[j])*Math.exp((nearest-prob[j])/.19);
+      norm+=prob[j]
+    }
+    const confidence=Math.min(.38,.47*Math.exp(-nearest/.8));
+    for(let b=0;b<delta.length;b++){
+      let vowel=0;
+      for(let j=0;j<prob.length;j++)vowel+=prob[j]*target.shapes[j][b];
+      const global=target.mean[b]-source.mean[b];
+      const local=(vowel/norm-target.mean[b])-(env[b]-source.mean[b]);
+      delta[b]=Math.max(-limit,Math.min(limit,amount*(global+confidence*local)))
+    }
+    // Smooth in frequency to avoid fitting a specific overtone. Relax to
+    // the current vowel over ~44 ms, instead of jumping between vowel shapes.
+    for(let b=0;b<delta.length;b++){
+      const d=(delta[Math.max(0,b-1)]+2*delta[b]+delta[Math.min(b+1,delta.length-1)])*.25;
+      smooth[b]=active?retention*smooth[b]+(1-retention)*d:d
+    }
+    active=true;
+    const drive=harmonicity*Math.min(1,(level/energyFloor-1)*.18);
+    let changed=0;
+    for(let k=1;k<bins;k++){
+      const b=band[k],d=smooth[b]+fraction[k]*(smooth[b+1]-smooth[b]);
+      const harmonic=k*rate/(size*hz);
+      // Protect the fundamental, allow more transfer on the upper partials.
+      const protect=.24+.76*Math.max(0,Math.min(1,(harmonic-1.08)/1.37,(k*rate/size-560)/1040));
+      gain[k]=Math.exp(drive*edge[k]*protect*d);
+      changed+=powers[k]*gain[k]*gain[k]
+    }
+    const balance=Math.max(.56,Math.min(1.75,Math.sqrt((total+1e-15)/(changed+1e-15))));
+    for(let k=1;k<bins;k++)gain[k]=gain[k]*balance-1;
+    for(let k=0;k<size;k++){
+      const g=gain[k<bins?k:size-k];real[k]*=g;imag[k]*=g
+    }
+    fft(real,imag,true);
+    const from=center-hop;
+    for(let j=Math.max(0,-from),end=Math.min(size,length-from);j<end;j++){
+      output[from+j]+=real[j]*window[j]
+    }
+  }
+  // An overlap at the boundary can straddle a true digital silence. Preserve
+  // flat gaps exactly, without gating ordinary zero crossings of the waveform.
+  let start=0,peak=0;
+  for(let i=0;i<=length;i++)if(i===length || samples[i]!==0){
+    if(i-start>=rate*.003)output.fill(0,start,i);
+    start=i+1;if(i<length)peak=Math.max(peak,Math.abs(output[i]))
+  }
+  if(!Number.isFinite(peak))throw Error('Correction de timbre illisible.');
+  if(peak>.995)for(let i=0;i<length;i++)output[i]*=.995/peak;
+  return output
+}
+
 const stemFFTSize=4096,stemHop=1024,stemBins=2049;
 const stemTransform=complexFFT(stemFFTSize);
 const stemWindow=Float32Array.from({length:stemFFTSize},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/stemFFTSize));
@@ -2093,8 +2407,19 @@ async function targetPrint(samples) {
   return averageEmbedding(parts)
 }
 async function sourcePrint(source) {
+  // Estimate both speakers under the same conditions. Otherwise a heavily
+  // compressed stem or a quiet lead with long gaps biases the source embedding,
+  // leaving the old voice in a transfer. Never normalise the synthesis input.
+  if(source.length<=25*modelRate)return averageEmbedding(timbreSegments(source,modelRate));
   const windows=sourceWindows(source);
-  return windows.length>1 ? await averageEmbedding(windows) : await embedding(sourceReference(source))
+  const candidates=windows.length>1?windows:[sourceReference(source)];
+  const parts=[];
+  for(const window of candidates){
+    let peak=0;for(let i=0;i<window.length;i++)peak=Math.max(peak,Math.abs(window[i]));
+    if(peak>=.00015)parts.push(timbreSegments(window,modelRate)[0])
+  }
+  if(!parts.length)throw Error('Chant source trop faible pour extraire le timbre.');
+  return averageEmbedding(parts)
 }
 async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
@@ -2147,6 +2472,10 @@ async function revoice(source,reference,profile,options={}) {
 }
 self.onmessage=async({data})=>{
   try{
+    if(data.engine==='clone-colour'){
+      const changed=colourSinging(data.source,modelRate,data.profile,data.strength,p=>announce('Ajustement des résonances de la voix…',p));
+      self.postMessage({type:'result',changed},[changed.buffer]);return
+    }
     if(data.engine==='quick-profile'){
       const profile=quickSingerProfile(data.reference,data.rate);
       self.postMessage({type:'result',profile});return
@@ -2166,6 +2495,10 @@ self.onmessage=async({data})=>{
     }
     if(data.engine==='pitch-review'){
       const profile=singingPitchReview(data.source,data.reference,data.rate,data.shift,data.lag);
+      if(data.colour && profile.median!==null){
+        profile.before=voiceColourDistance(voiceColourProfile(data.source,data.rate),data.colour);
+        profile.after=voiceColourDistance(voiceColourProfile(data.reference,data.rate),data.colour)
+      }
       self.postMessage({type:'result',profile});return
     }
     if(data.left){
@@ -2176,8 +2509,8 @@ self.onmessage=async({data})=>{
     if(data.engine==='clone-profile'){
       const tensor=await targetPrint(data.reference);
       try{
-        const profile=new Float32Array(tensor.data);
-        self.postMessage({type:'result',profile},[profile.buffer])
+        const embedding=new Float32Array(tensor.data),colour=voiceColourProfile(data.reference,modelRate);
+        self.postMessage({type:'result',profile:{embedding,colour}},[embedding.buffer])
       }finally{tensor.dispose()}
       return
     }
@@ -2748,6 +3081,10 @@ const DEMO_REFERENCE="SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAA
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const finite = (v, d=0) => Number.isFinite(Number(v)) ? Number(v) : d;
+const playbackFactor = settings => {
+  const value=Number(settings?.playbackSpeed);
+  return Number.isFinite(value) && value>0 ? clamp(Math.round(value*100),70,150)/100 : 1
+};
 const uid = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 const tick = () => new Promise(r => setTimeout(r, 0));
 const safeName = s => (String(s || "Ma playlist").replace(/[<>:"/\\|?*\x00-\x1F]/g, " ").trim().slice(0, 110) || "Ma playlist");
@@ -2886,6 +3223,7 @@ const defaults = {
   signAlpha: 75,
   resolution: 1080, uhdDefault:true,
   fps: 30,
+  playbackSpeed: 1,
   quality: "high",
   container: "mp4"
 };
@@ -2969,7 +3307,8 @@ function makeTimeline(tracks=project.tracks, settings=project.settings) {
     cursor = start + dur;
     return {track, start, end: cursor, fade, index: i}
   });
-  return {parts, duration: Math.max(0, cursor)}
+  const speed=playbackFactor(settings),duration=Math.max(0,cursor);
+  return {parts,duration,speed,outputDuration:duration/speed}
 }
 
 function atTime(t, seq=lineup) {
@@ -3052,14 +3391,37 @@ function parseLyrics(raw, duration = Infinity) {
       const groups=cue.groups;delete cue.groups;
       if(!groups?.length)return null;
       const end=Math.min(cue.e??duration,cues[i+1]?.t??duration);
-      if(groups.some(({start},k)=>!Number.isFinite(start)||start>=end||(k && start<=groups[k-1].start)) ||
-        groups.reduce((n,g)=>n+g.tokens.length,0)!==(cue.text.match(karaokeWord)||[]).length){
+      if(!Number.isFinite(end) || groups.some(({start},k)=>!Number.isFinite(start)||start>=end||(k && start<=groups[k-1].start))){
         cue.estimated=true;return null
       }
-      return groups.flatMap(({start,tokens},k)=>{
+      const fragments=groups.flatMap(({start,tokens},k)=>{
         const span=((groups[k+1]?.start??end)-start)/tokens.length;
         return tokens.map((text,j)=>({text,t:start+j*span,e:start+(j+1)*span,estimated:tokens.length>1}))
-      })
+      });
+      const tokens=cue.text.match(karaokeWord)||[];
+      if(fragments.length===tokens.length)return fragments;
+      // Enhanced LRC and WebVTT can mark a syllable inside a word. Keep one
+      // object per printed word so wrapping and word effects stay in step.
+      // Relative breakpoints survive moving a cue or stretching the recording.
+      const words=[];
+      let n=0;
+      for(const text of tokens){
+        const first=fragments[n], breaks=[];
+        let chars=0, estimated=false;
+        while(chars<text.length){
+          const part=fragments[n++];
+          if(!part || !text.startsWith(part.text,chars)){cue.estimated=true;return null}
+          chars+=part.text.length;
+          if(text[chars]==="’" || text[chars]==="'")chars++;
+          estimated ||= part.estimated;
+          if(chars<text.length)breaks.push({chars,at:part.e})
+        }
+        const word={text,t:first.t,e:fragments[n-1].e,estimated};
+        if(breaks.length)word.syllables=breaks.map(({chars,at})=>({chars,at:(at-word.t)/(word.e-word.t)}));
+        words.push(word)
+      }
+      if(n!==fragments.length){cue.estimated=true;return null}
+      return words
     });
     return {kind:"timed",cues,wordCues:wordCues.some(Boolean)?wordCues:undefined,notice:notes.join(" "),missing}
   }
@@ -3393,6 +3755,7 @@ function normalize(p) {
     s[key] = clamp(finite(s[key],defaults[key]),min,max)
   }
   s.fade = clamp(finite(s.fade, 2), .25, 8);
+  s.playbackSpeed=playbackFactor(s);
   s.customW = clamp(Math.round(finite(s.customW, 1920) / 2) * 2, 64, 4096);
   s.customH = clamp(Math.round(finite(s.customH, 1080) / 2) * 2, 64, 4096);
   s.textSize = clamp(finite(s.textSize, 100), 65, 150);
@@ -4097,7 +4460,8 @@ function motionFrame(track, local) {
   if (!(exporting && motionExact)) {
     const {a, b, len} = motionWindow(m, e);
     if ((playing || exporting) && m.shutterRate!==0) {
-      const rate = m.shutterRate ?? (m.mode === "stretch" && track.duration > 0 ? clamp(len / track.duration, .0625, 16) : 1);
+      const base = m.shutterRate ?? (m.mode === "stretch" && track.duration > 0 ? len / track.duration : 1);
+      const rate = clamp(base*(project.settings.playbackSpeed||1),.0625,16);
       if (Math.abs(v.playbackRate - rate) > .001) v.playbackRate = rate;
       if (v.paused) v.play().catch(() => {});
       if (!v.seeking && (v.currentTime < a - .05 || v.currentTime >= b || Math.abs(v.currentTime - want) > (m.sourceTime==null?.35:.085))) v.currentTime = want;
@@ -4330,9 +4694,10 @@ var drawMusicTemplate = (() => {
       align === "center" ? area.x + area.w / 2 : area.x + run.size * .07;
     const y = area.y + (opt.centerY ? (area.h - run.height) / 2 : 0) + (opt.offsetY || 0);
     c.save();
-    // Glows and karaoke halos may bleed past the box; clip with a margin so they fade instead of being cut.
-    const bleed = opt.glow || opt.karaoke ? run.size * .9 : 0;
-    c.beginPath(); c.rect(area.x - bleed, area.y - bleed, area.w + 2 * bleed, area.h + 2 * bleed); c.clip();
+    // typeset() already fits the line. Leave room for the shadow kernel, even at 4K.
+    if(!opt.glow && !opt.karaoke){
+      c.beginPath();c.rect(area.x,area.y,area.w,area.h);c.clip()
+    }
     c.font = run.font; c.textAlign = align; c.textBaseline = "middle"; c.fillStyle = opt.color;
     if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = run.size * .32; }
     for (let i = 0; i < run.rows.length; i++) c.fillText(run.rows[i], x, y + (i + .5) * run.step);
@@ -4342,11 +4707,7 @@ var drawMusicTemplate = (() => {
       for (let i = 0; i < run.rows.length; i++) {
         const row = run.rows[i], reach = karaokeReach(c, row, k.words, cursor, k.t);
         if (reach <= 0) continue;
-        const width = c.measureText(row).width, x0 = align === "right" ? x - width : align === "center" ? x - width / 2 : x;
-        const cy = y + (i + .5) * run.step;
-        c.save(); c.beginPath(); c.rect(x0 - run.size, cy - run.step * .62, reach + run.size, run.step * 1.24); c.clip();
-        c.fillStyle = k.color; c.shadowColor = k.color; c.shadowBlur = run.size * .5;
-        c.fillText(row, x, cy); c.shadowBlur = 0; c.fillText(row, x, cy); c.restore();
+        karaokePaint(c,row,x,y+(i+.5)*run.step,run.size,reach,k.color);
       }
     }
     c.restore();
@@ -4363,7 +4724,8 @@ var drawMusicTemplate = (() => {
     c.fillStyle = color; c.fill();
   }
 
-  function formatTime(value) {
+  function formatTime(value,settings) {
+    value/=settings?.playbackSpeed || 1;
     if (!Number.isFinite(value)) return "–:––";
     if (typeof timeLabel === "function") return timeLabel(value);
     const n = Math.floor(Math.max(0, value)), h = Math.floor(n / 3600);
@@ -4799,7 +5161,7 @@ var drawMusicTemplate = (() => {
     if (!d.showProgress) return;
     const valid = Number.isFinite(d.duration) && d.duration >= 0;
     const elapsed = d.placeholder ? NaN : clampTo(d.t, 0, valid ? d.duration : Infinity);
-    const a = formatTime(elapsed), b = formatTime(valid ? d.duration : NaN);
+    const a = formatTime(elapsed,d.s), b = formatTime(valid ? d.duration : NaN,d.s);
     const cy = area.y + area.h - row / 2;
     let size = Math.min(u * .022, row * .68);
     c.font = "500 " + size + "px " + fonts.mono;
@@ -5016,7 +5378,7 @@ var drawMusicTemplate = (() => {
         {size: small, family: fonts.mono, color: p.ink, centerY: true});
       write(c, clean(item?.title) || "", box(area.x + serialW, y, area.w - serialW - clockW - pad, step),
         {size: Math.min(u * .032, step * .62), family: d.family, style: current ? "600" : "400", color: p.ink, centerY: true});
-      if (clockW) write(c, formatTime(number(item?.duration, NaN)), box(area.x + area.w - clockW, y, clockW - pad, step),
+      if (clockW) write(c, formatTime(number(item?.duration, NaN),d.s), box(area.x + area.w - clockW, y, clockW - pad, step),
         {size: small, family: fonts.mono, color: p.ink, align: "right", centerY: true});
     }
   }
@@ -5126,6 +5488,8 @@ var drawMusicTemplate = (() => {
     const cues = d.track?.cues;
     if (!hasCueArea(d) || !Array.isArray(cues)) return "";
     if (d.lyric) return clean(cues[d.lyric.index + 1]?.text);
+    const live=typeof cueIndex==="function"?cueIndex(cues,d.t):-1;
+    if(live>=0 && !clean(cues[live]?.text))return "";
     const next = cues.find(cue => number(cue.t, -1) > d.t && clean(cue.text));
     return next && next.t - d.t < 8 ? clean(next.text) : "";
   }
@@ -5179,9 +5543,9 @@ var drawMusicTemplate = (() => {
     const valid = Number.isFinite(d.duration) && d.duration > 0;
     const elapsed = d.placeholder ? 0 : clampTo(d.t, 0, valid ? d.duration : Infinity);
     return {valid, elapsed, ratio: valid ? elapsed / d.duration : 0,
-      left: d.placeholder ? "0:00" : formatTime(elapsed),
-      right: valid ? "-" + formatTime(Math.max(0, d.duration - elapsed)) : "–:––",
-      total: valid ? formatTime(d.duration) : "–:––"};
+      left: d.placeholder ? "0:00" : formatTime(elapsed,d.s),
+      right: valid ? "-" + formatTime(Math.max(0, d.duration - elapsed),d.s) : "–:––",
+      total: valid ? formatTime(d.duration,d.s) : "–:––"};
   }
 
   function streamTop(c, d, x, right, y, s, family) {
@@ -5644,10 +6008,17 @@ function lyricWindow(track, t) {
   if (!Array.isArray(cues) || !cues.length) return null;
   const view = t + lyricLead;
   let i = cueIndex(cues, view);
+  const live=cueIndex(cues,t);
+  // An explicit empty timed line starts and ends a hard silence. Never let a
+  // look-ahead jump over that rest or skip the syllable just before it.
+  if(i>live){
+    if((live>=0 && !cues[live]?.text) || !cues[live+1]?.text)i=live;
+    else i=Math.min(i,live+1)
+  }
   // A following line may lead in over a rest, never over the last sung
   // syllable of this one. This also works for rapid lines shorter than 250 ms.
   if(cues[i]?.t>t && track.wordCues){
-    const live=cueIndex(cues,t),last=track.wordCues[live]?.at(-1);
+    const last=track.wordCues[live]?.at(-1);
     if(last?.e>t && (cues[live]?.e??Infinity)>t)i=live
   }
   const current = cues[i];
@@ -5656,31 +6027,96 @@ function lyricWindow(track, t) {
   const end = Math.min(current.e ?? duration, after?.t ?? duration);
   const until = Math.min(duration, Math.max(end, Math.min(end + lyricTail, (after?.t ?? Infinity) - lyricLead)));
   const seconds = Math.max(.001, until - current.t + lyricLead);
-  const enter = Math.max(.06, Math.min(lyricLead, seconds * .44));
+  const lastEnd=track.wordCues?.[i-1]?.at(-1)?.e;
+  const lead=before && !before.text?0:Math.min(lyricLead,Math.max(0,current.t-(lastEnd??-Infinity)));
+  const enter = Math.min(lead,seconds*.44);
   const previousVisible = !!before?.text && (before.e == null || before.e + lyricTail >= current.t - lyricLead - .06);
   const nextVisible = !!after?.text && until >= after.t - lyricLead - .06;
   return {i, current, before, after, end, until, view, seconds, enter, previousVisible, nextVisible,
-    progress: smoothStep((view - current.t) / enter), exit: track.wordCues?.[i]?.at(-1)?.e>t ? 1 : smoothStep((until - t) / Math.min(.22, seconds * .3))}
+    progress: enter>0?smoothStep((t-current.t+lead)/enter):1,
+    exit: track.wordCues?.[i]?.at(-1)?.e>t ? 1 : smoothStep((until - t) / Math.min(.22, seconds * .3))}
 }
 
 // Karaoke wipe: how far the sung colour has travelled through one wrapped row, in pixels.
-const karaokeWord = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+const karaokeWord = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]\p{M}*|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}][\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}\p{M}]*(?:['’′ʻ][\p{L}\p{N}\p{M}]+)*|\p{L}\p{M}*/gu;
 function karaokeTimes(track, index, t0, t1) {
   const cue = track.cues[index], timed = track.wordCues?.[index];
   if (Array.isArray(timed) && timed.length) return timed;
-  const tokens = sungTokens(cue?.text || ""), span = Math.max(.12, t1 - t0);
+  const tokens = sungTokens(cue?.text || ""), span = Math.max(.001, t1 - t0);
   return tokens.map((text, k) => ({text, t: t0 + span * k / tokens.length, e: t0 + span * (k + 1) / tokens.length}))
 }
 function karaokeReach(c, row, words, cursor, t) {
-  let reach = 0, n = cursor.n;
-  for (const match of row.matchAll(karaokeWord)) {
-    const word = words[n++];
-    if (!word) continue;
-    const f = clamp((t - word.t) / Math.max(.06, word.e - word.t), 0, 1);
-    if (f > 0) reach = c.measureText(row.slice(0, match.index)).width + c.measureText(match[0]).width * f;
+  // Traverse each inter-word space just once. The endpoint of one interval
+  // becomes the start of the next, including punctuation and kerning.
+  const matches=Array.from(row.matchAll(karaokeWord));
+  let reach=0,from=0;
+  for(let k=0;k<matches.length;k++){
+    const n=cursor.n,word=words[n];
+    if(!word)break;
+    const match=matches[k],next=matches[k+1];
+    const edge=next?next.index:row.length;
+    const to=c?Math.max(from,c.measureText(row.slice(0,edge)).width):0;
+    const begin=word.t,finish=Math.min(word.e??words[n+1]?.t??begin+.06,words[n+1]?.t??Infinity);
+    let lo=begin,hi=finish;
+    // Hard-wrapped long words keep one timing. Split that interval across
+    // the rendered fragments instead of consuming the next word on each row.
+    if((!next||cursor.part) && word.text){
+      const source=sungTokens(word.text).join(""),fragment=sungTokens(match[0]).join("");
+      const start=cursor.part||0,stop=start+fragment.length;
+      if(fragment && source.startsWith(fragment,start) && (start || stop<source.length)){
+        lo=begin+(finish-begin)*start/source.length;
+        hi=begin+(finish-begin)*stop/source.length;
+        cursor.part=stop<source.length?stop:0
+      }else cursor.part=0
+    }
+    if(!cursor.part)cursor.n++;
+    const p=t<=lo?0:t>=hi?1:(t-lo)/(hi-lo);
+    // Keep near-linear travel within the vocal, gently ease individual edges.
+    if(p>0){
+      let left=from,right=to,start=0,end=1;
+      if(c && word.text?.length===match[0].length && Array.isArray(word.syllables)){
+        for(const boundary of word.syllables){
+          if(!boundary || !Number.isInteger(boundary.chars) || boundary.chars<=0 || boundary.chars>=match[0].length ||
+             !Number.isFinite(boundary.at) || boundary.at<=start || boundary.at>=1)break;
+          const x=clamp(c.measureText(row.slice(0,match.index+boundary.chars)).width,left,to);
+          if(p<=boundary.at){end=boundary.at;right=x;break}
+          left=x;start=boundary.at
+        }
+      }
+      const q=(p-start)/(end-start);
+      reach=left+(right-left)*q*(.84+.16*q*(3-2*q))
+    }
+    from=to
   }
-  cursor.n = n;
+
   return reach
+}
+// Shade the glyphs themselves before the browser derives their shadow. A
+// rectangular clip would truncate the halo at the moving edge and on accents.
+function karaokePaint(c,text,x,y,size,reach,color,glow=.34){
+  if(!(reach>0))return;
+  const metrics=c.measureText(text),width=metrics.width;
+  if(!(width>0))return;
+  const rtl=/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text);
+  const left=x-(c.textAlign==="center"?width/2:c.textAlign==="right"||c.textAlign==="end"?width:0);
+  const feather=Math.min(width*.24,size*.18);
+  c.save();
+  c.fillStyle=color;
+  if(reach<width && c.createLinearGradient){
+    const dir=rtl?-1:1;
+    const extraL=Math.max(0,(metrics.actualBoundingBoxLeft||0)-(x-left));
+    const extraR=Math.max(0,(metrics.actualBoundingBoxRight||0)-(left+width-x));
+    const p=reach/width;
+    const edge=(rtl?left+width:left)+dir*(reach+feather*.5*(2*p-1))+(rtl?(1-p)*extraR-p*extraL:p*extraR-(1-p)*extraL);
+    const g=c.createLinearGradient(edge-dir*feather*.5,0,edge+dir*feather*.5,0);
+    g.addColorStop(0,color);
+    g.addColorStop(1,/^#[a-f0-9]{6}$/i.test(color)?color+"00":"transparent");
+    c.fillStyle=g
+  }
+  const tr=c.getTransform?.(),scale=tr?Math.hypot(tr.a,tr.b):1;
+  c.shadowOffsetX=0;c.shadowOffsetY=0;c.shadowColor=color;c.shadowBlur=size*scale*glow;
+  c.fillText(text,x,y);
+  c.restore()
 }
 function karaokeColor(s) {
   if (/^#[0-9a-f]{6}$/i.test(s.templateAccent)) return s.templateAccent;
@@ -5704,7 +6140,9 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
   const font = (s.font === "serif" ? "italic " : "") + size + "px " + family;
   c.save();
   c.font = font;
-  c.beginPath(); c.rect(left ? x-4 : x-maxWidth/2-4,top-2,maxWidth+8,bottom-top+2); c.clip();
+  if(!s.karaokeOn){
+    c.beginPath(); c.rect(left ? x-4 : x-maxWidth/2-4,top-2,maxWidth+8,bottom-top+2); c.clip()
+  }
   const lyricInk = /^#[0-9a-f]{6}$/i.test(s.templateInk) ? s.templateInk : "#fff8fc";
   c.fillStyle = lyricInk;
   const rows = cue => cue?.text ? wrapped(c,cue.text,maxWidth,maxLines) : [];
@@ -5719,10 +6157,7 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
       const reach=karaokeReach(c,line,words,cursor,t);
       c.fillStyle=lyricInk;c.fillText(line,0,baseline);
       if(reach<=0)continue;
-      const width=c.measureText(line).width,x0=left ? 0 : -width/2;
-      c.save();c.beginPath();c.rect(x0-size,baseline-size*.35,reach+size,size*1.75);c.clip();
-      c.shadowColor=sung;c.shadowBlur=size*.45;c.fillStyle=sung;c.fillText(line,0,baseline);
-      c.shadowBlur=0;c.fillText(line,0,baseline);c.restore();c.fillStyle=lyricInk
+      karaokePaint(c,line,0,baseline,size,reach,sung)
     }
     c.restore()
   };
@@ -5754,8 +6189,10 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
       const y=a.y+(b.y-a.y)*u, scale=a.scale+(b.scale-a.scale)*u, alpha=(a.alpha+(b.alpha-a.alpha)*u)*opacity;
       if (a.lines.join("\n")===b.lines.join("\n")) paint(b.lines,y,scale,alpha,n);
       else {
-        paint(a.lines,a.y,a.scale,a.alpha*(1-u)*opacity,n);
-        paint(b.lines,b.y,b.scale,b.alpha*u*opacity,n)
+        // A wrapped line and its one-line abbreviation never occupy the same
+        // pixels simultaneously. The old version leaves before the new one.
+        if(u<.5)paint(a.lines,a.y,a.scale,a.alpha*(1-smoothStep(2*u))*opacity,n);
+        else paint(b.lines,b.y,b.scale,b.alpha*smoothStep(2*u-1)*opacity,n)
       }
     }
   } else {
@@ -5925,7 +6362,7 @@ function fxState(track, t) {
   if (!win || !win.current?.text || t >= win.until) return null;
   const words = fxWords(track, win.i, win.current.t, win.end);
   if (!words.length) return null;
-  return {win, words, t, i: win.i, alpha: win.exit}
+  return {win, words, t, i: win.i, alpha: win.progress*win.exit}
 }
 const fxEase = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3;
 const fxBack = p => { if (p <= 0) return 0; if (p >= 1) return 1; const k = 1.9; return 1 + (k + 1) * (p - 1) ** 3 + k * (p - 1) ** 2 };
@@ -5983,7 +6420,7 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
   const contrast=rgb && rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>152?"#120e20":"#ffffff";
   if(mode==="focus"){
     const current=words[active],context=words.slice(Math.max(active-2,0),active+3);
-    const center=clamp(mid,top+px*1.65,lower-px*1.85);
+    const center=clamp(mid,top+px*1.45,lower-px*1.94);
     // Keep an article or a preposition attached to its phrase, never alone as a headline.
     let first=active,last=active;
     if(!current.key && !himeKeyword(current.text)){
@@ -5996,13 +6433,13 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
     c.textAlign="center";c.lineJoin="round";c.globalAlpha=alpha;
     c.font=fxHeavy(size);c.fillStyle=current.key?key:ink;
     c.shadowColor="#090615da";c.shadowBlur=size*.19;c.shadowOffsetY=size*.04;
-    const dy=(1-eased)*px*.16;
+    const dy=(1-eased)*px*.08;
     c.strokeStyle="#141024b0";c.lineWidth=size*.065;
-    c.strokeText(main,cx,center-px*.17+dy,boxW*.91);c.fillText(main,cx,center-px*.17+dy,boxW*.91);
+    c.strokeText(main,cx,center-px*.34+dy,boxW*.91);c.fillText(main,cx,center-px*.34+dy,boxW*.91);
     const text=context.map(v=>v.text).join(" ");
     c.font=fxBold(fxFit(c,text,fxBold,boxW*.88,px*.52));c.fillStyle=ink;
     c.lineWidth=px*.045;c.strokeText(text,cx,center+px*.83,boxW*.89);c.fillText(text,cx,center+px*.83,boxW*.89);
-    if(tr)himeTranslationDraw(c,track,i,s,cx,center+px*1.43,boxW*.90,px*.45);
+    if(tr)himeTranslationDraw(c,track,i,s,cx,center+px*1.53,boxW*.90,px*.45);
     return
   }
   for(const [j,row] of lines.entries()){
@@ -6020,12 +6457,13 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
       const on=word===words[active]&&t>=word.t&&t<word.e;
       const accent=word.key && t>=word.t;
       const p=fxEase((t-word.t)/.16),lift=s.calmCuts?0:1-p;
-      c.save();c.translate(x,on?-px*lift*.115:0);
+      const release=on?fxEase((word.e-t)/.08):0;
+      c.save();c.translate(x,on?-px*lift*.115*release:0);
       if(ribbon){
         c.globalAlpha=alpha*(word.t<=t?1:.72);
         c.fillStyle=j%2?contrast:accent?key:ink;
         c.fillText(text,0,0);
-        if(on){c.fillRect(0,px*.399,ww*clamp((t-word.t)/Math.max(.02,word.e-word.t),0,1),px*.043)}
+        if(on){c.globalAlpha*=release;c.fillRect(0,px*.399,ww*clamp((t-word.t)/Math.max(.001,word.e-word.t),0,1),px*.043)}
         c.restore();continue
       }
       if(typewriter){
@@ -6050,16 +6488,19 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
         c.save();c.globalAlpha*=.48;c.strokeText(text,0,px*(.11+.17*lift));c.restore()
       }else if(verse && on){
         c.fillRect(0,px*.52,ww*clamp((t-word.t)/Math.max(.001,word.e-word.t),0,1),px*.037)
-      }else if(mode==="sweep" && on){
-        c.fillStyle=ink;c.fillText(text,0,0);
-        c.beginPath();c.rect(-1,-px,1+ww*clamp((t-word.t)/Math.max(.001,word.e-word.t),0,1),px*2);c.clip();
-        c.fillStyle=key
+      }else if(mode==="sweep"){
+        c.fillStyle=ink
       }
       if(!(on && (marker||comic && accent))){
         c.shadowColor="#090615da";c.shadowBlur=px*.12;c.shadowOffsetY=px*.045;
         c.strokeStyle="#100b1f91";c.lineWidth=px*(comic?.135:.057);c.strokeText(text,0,0)
       }
-      c.fillText(text,0,0);c.restore()
+      c.fillText(text,0,0);
+      if(mode==="sweep" && t>word.t){
+        const pct=clamp((t-word.t)/Math.max(.001,word.e-word.t),0,1);
+        karaokePaint(c,text,0,0,px,ww*pct,key,.23)
+      }
+      c.restore()
     }
     c.restore()
   }
@@ -6141,8 +6582,8 @@ function fxKinetic(c, w, h, u, fx, s, col, beat) {
 function fxNegative(c, w, h, u, fx, s, col, beat) {
   const {words, t} = fx;
   let n = 0;
-  for (let k = 0; k < words.length; k++) if (words[k].t - .04 <= t) n = k;
-  const word=words[n], focus=words.slice(0,n+1).reverse().find(x=>x.key);
+  for (let k = 0; k < words.length; k++) if (words[k].t <= t) n = k;
+  const word=words[n], focus=words.slice(0,n+1).reverse().find(x=>x.key && x.t<=t);
   const text=focus?fxUpper(focus.text):"",since=Math.max(0,t-(focus||word).t+.04);
   const px = fxFit(c, text, fxHeavy, w * .9, h * .62), cy = fxCentre(h, s);
   c.save();
@@ -6161,8 +6602,8 @@ function fxNegative(c, w, h, u, fx, s, col, beat) {
   c.font = fxSerif(spx);
   c.shadowColor = "#0000008c"; c.shadowBlur = spx * .4;
   rows.forEach((row, r) => { for (const it of row.items) {
-    c.globalAlpha = fx.alpha * (it.word.t - .04 <= t ? 1 : .45);
-    c.fillStyle = it.word === word ? col.key : col.ink;
+    c.globalAlpha = fx.alpha * (.45+.55*fxEase((t-it.word.t)/.10));
+    c.fillStyle = it.word === word && t>=word.t && t<word.e ? col.key : col.ink;
     c.fillText(it.text, w / 2 + it.x, y0 + r * spx * 1.1);
   } });
 }
@@ -6172,15 +6613,16 @@ function fxNegative(c, w, h, u, fx, s, col, beat) {
 let fxPlane = null;
 const fxNeonLines = new Map();
 function fxNeonLine(text, size, W, lineH, color, glow) {
-  const key = [text, size.toFixed(1), W, color, glow].join("|");
+  const key = [text, size.toFixed(1), W, lineH, color, glow].join("|");
   let cv = fxNeonLines.get(key);
   if (cv) return cv;
-  cv = document.createElement("canvas"); cv.width = W; cv.height = Math.ceil(lineH * 1.6);
+  cv = document.createElement("canvas"); cv.width = W; cv.height = Math.ceil(lineH * 2.1);
   const g = cv.getContext("2d"), y = cv.height / 2;
   g.textBaseline = "middle"; g.textAlign = "center"; g.font = fxSerif(size);
   if (glow === "glow") {
-    g.shadowColor = color; g.shadowBlur = size * .7; g.fillStyle = color; g.fillText(text, W / 2, y);
-    g.shadowBlur = size * .3; g.fillText(text, W / 2, y);
+    const spread=Math.min(size*.64,Math.max(1,(W-g.measureText(text).width)*.23));
+    g.shadowColor = color; g.shadowBlur = spread; g.fillStyle = color; g.fillText(text, W / 2, y);
+    g.shadowBlur = spread*.45; g.fillText(text, W / 2, y);
   } else if (glow === "core") {
     g.shadowColor = "#ffffff"; g.shadowBlur = size * .08; g.fillStyle = mixHex(color, "#ffffff", .78); g.fillText(text, W / 2, y);
   } else { g.fillStyle = color; g.fillText(text, W / 2, y) }
@@ -6205,8 +6647,8 @@ function fxNeon(c, w, h, u, fx, s, col, beat, track) {
       const line = fxNeonLine(cue.text, size, W, lineH, color, kind);
       g.globalAlpha = clamp(alpha, 0, 1); g.drawImage(line, 0, y - line.height / 2);
     };
-    if (d === 0) { put("glow", col.key, win.exit * (.6 + beat * .4)); put("glow", col.key, win.exit * .4); put("core", col.key, win.exit) }
-    else put("flat", col.ink, (d < 0 ? .26 : .2) * (1 - Math.abs(d) * .3));
+    if (d === 0) { put("glow", col.key, fx.alpha * (.6 + beat * .4)); put("glow", col.key, fx.alpha * .4); put("core", col.key, fx.alpha) }
+    else put("flat", col.ink, fx.alpha * (d < 0 ? .26 : .2) * (1 - Math.abs(d) * .3));
   }
   g.globalAlpha = 1;
   const tiltX = .78, sin = Math.sin(tiltX), cos = Math.cos(tiltX), focal = H * 1.3, strips = 110;
@@ -6228,11 +6670,13 @@ function fxPop(c, w, h, u, fx, s, col, beat) {
   const lead = px * 1.08, y0 = fxCentre(h, s) - (rows.length - 1) * lead / 2;
   c.font = fxHeavy(px); c.lineWidth = px * .16; c.strokeStyle = "#000000b3";
   rows.forEach((row, r) => { for (const it of row.items) {
-    const a = clamp((t - it.word.t + .05) / .16, 0, 1);
+    const a = clamp((t - it.word.t) / Math.max(.001,Math.min(.16,it.word.e-it.word.t)), 0, 1);
     if (a <= 0) continue;
-    const now = t >= it.word.t - .05 && t < it.word.e + .02;
-    const scale = (.4 + .6 * fxBack(a)) * (now ? 1.07 + beat * .04 : 1);
-    c.save(); c.translate(w / 2 + it.x + it.w / 2, y0 + r * lead); c.scale(scale, scale);
+    const now = t>=it.word.t && t<it.word.e;
+    const scale=s.calmCuts?1:(.4+.6*fxBack(a))*(1+(.07+beat*.04)*fxEase((it.word.e-t)/.09));
+    // Reserve the gap between neighbours even for an oversized bouncing word.
+    const sx=Math.min(scale,1+px*.09/Math.max(1,it.w),maxW/Math.max(1,it.w));
+    c.save(); c.translate(w / 2 + it.x + it.w / 2, y0 + r * lead); c.scale(sx, Math.min(1.055,scale));
     c.globalAlpha = fx.alpha;
     c.strokeText(it.text, -it.w / 2, 0);
     c.fillStyle = now ? col.key : col.ink; c.fillText(it.text, -it.w / 2, 0);
@@ -6243,19 +6687,27 @@ function fxPop(c, w, h, u, fx, s, col, beat) {
 // Words come into focus from a blur and rise softly; unsung words wait, dimmed.
 // Blur is drawn from a few cached steps per word, never filtered live on the full frame.
 const fxBlurWords = new Map();
+let fxBlurPixels=0;
 function fxBlurWord(text, font, px, color, level) {
   const key = [text, font, color, level].join("|");
   let cv = fxBlurWords.get(key);
   if (cv) return cv;
   const probe = fxPlane?.getContext?.("2d") || document.createElement("canvas").getContext("2d");
   probe.font = font;
-  const pad = Math.ceil(px * .4), tw = Math.ceil(probe.measureText(text).width);
+  const pad = Math.ceil(px * (level>0?1.06:.25)), tw = Math.ceil(probe.measureText(text).width);
   cv = document.createElement("canvas"); cv.width = tw + pad * 2; cv.height = Math.ceil(px * 1.5) + pad * 2;
   const g = cv.getContext("2d");
   g.font = font; g.textBaseline = "middle"; g.fillStyle = color;
   if (level > 0 && "filter" in g) g.filter = "blur(" + (level / 5 * px * .3).toFixed(1) + "px)";
   g.fillText(text, pad, cv.height / 2);
-  if (fxBlurWords.size > 240) fxBlurWords.clear();
+  // Bound memory independently of the 360p preview or 4K export size.
+  const pixels=cv.width*cv.height;
+  while(fxBlurWords.size && (fxBlurWords.size>=240 || fxBlurPixels+pixels>8e6)){
+    const [old,tile]=fxBlurWords.entries().next().value;
+    fxBlurPixels-=tile.width*tile.height;
+    fxBlurWords.delete(old)
+  }
+  fxBlurPixels+=pixels;
   fxBlurWords.set(key, cv);
   return cv
 }
@@ -6264,11 +6716,14 @@ function fxBlur(c, w, h, u, fx, s, col) {
   const rows = fxRows(c, words, font, maxW, px * .3, false), lead = px * 1.2;
   const y0 = fxCentre(h, s) - (rows.length - 1) * lead / 2;
   rows.forEach((row, r) => { for (const it of row.items) {
-    const a = fxEase(clamp((t - it.word.t + .3) / .45, 0, 1)), level = Math.round((1 - a) * 5);
-    const img = fxBlurWord(it.text, font, px, it.word.key && a >= 1 ? col.key : col.ink, level);
-    const pad = (img.width - Math.ceil(it.w)) / 2;
-    c.globalAlpha = fx.alpha * (.18 + .82 * a);
-    c.drawImage(img, w / 2 + it.x - pad, y0 + r * lead + (1 - a) * px * .28 - img.height / 2);
+    const a=fxEase(clamp((t-it.word.t+.3)/.45,0,1)),blur=(1-a)*5,lo=Math.floor(blur);
+    const opacity=fx.alpha*(.18+.82*a);
+    for(let level=lo;level<=Math.ceil(blur);level++){
+      const img=fxBlurWord(it.text,font,px,it.word.key && a>=1?col.key:col.ink,level);
+      const pad=(img.width-Math.ceil(it.w))/2;
+      c.globalAlpha=opacity*(1-Math.abs(blur-level));
+      c.drawImage(img,w/2+it.x-pad,y0+r*lead+(1-a)*px*.28-img.height/2)
+    }
   } });
 }
 
@@ -6306,8 +6761,9 @@ function fxGlitch(c, w, h, u, fx, s, col, beat) {
   }
   c.globalAlpha = fx.alpha;
   rows.forEach((row, r) => { for (const it of row.items) {
-    if (t < it.word.t - .05 || t > it.word.e + .05) continue;
-    c.fillStyle = col.key; c.fillRect(w / 2 + it.x, y0 + r * lead + px * .5, it.w, Math.max(2, px * .06));
+    if (t<it.word.t || t>=it.word.e)continue;
+    c.globalAlpha=fx.alpha*fxEase((it.word.e-t)/.075);
+    c.fillStyle=col.key;c.fillRect(w/2+it.x,y0+r*lead+px*.5,it.w*fxEase((t-it.word.t)/.1),Math.max(2,px*.06));
   } });
 }
 
@@ -6707,18 +7163,16 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
     if(cue?.text && t<win.until) {
       const px=unit*.047*s.textSize/100;
       c.font="600 "+px+"px "+family;
-      const {lines,x,base,words,skip,translationY,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
+      const {lines,x,base,words,skip,part,translationY,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
       c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
       if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
       if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68);
       lines.forEach((v,i)=>{c.strokeText(v,x,base+i*px*1.18);c.fillText(v,x,base+i*px*1.18);});
       if(s.karaokeOn){
-        const cursor={n:skip},sung=karaokeColor(s);
+        const cursor={n:skip,part},sung=karaokeColor(s);
         lines.forEach((v,i)=>{
           const reach=karaokeReach(c,v,words,cursor,t);if(reach<=0)return;
-          const width=c.measureText(v).width,y=base+i*px*1.18;
-          c.save();c.beginPath();c.rect(x-width/2-px,y-px,reach+px,px*2);c.clip();
-          c.shadowColor=sung;c.shadowBlur=px*.5;c.fillStyle=sung;c.fillText(v,x,y);c.restore()
+          karaokePaint(c,v,x,base+i*px*1.18,px,reach,sung)
         })
       }
     }
@@ -6744,7 +7198,7 @@ function refreshGallery(s) {
   }
   const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font].join("|");
   for(const b of gallery.children) b.setAttribute("aria-pressed",b.dataset.layout===s.layout);
-  if(key===galleryKey || $("panel-style").hidden) return;
+  if(key===galleryKey || $("panel-style").hidden || !$("compositionList").open) return;
   // Thumbnails follow colour changes a moment after the last change, so dragging stays fluid.
   clearTimeout(galleryTimer);
   galleryTimer=setTimeout(()=>paintGallery(project.settings),galleryKey ? 160 : 0);
@@ -6753,12 +7207,12 @@ function paintGallery(s) {
   const gallery=$("layoutGallery");
   const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font].join("|");
   for(const b of gallery.children) {
-    if(key===galleryKey || $("panel-style").hidden) continue;
+    if(key===galleryKey || $("panel-style").hidden || !$("compositionList").open) continue;
     const c=b.firstChild;
     const sample={...emptyTrack,title:"Luna",artist:"Hime Studio",duration:180,cues:[{t:0,text:"Un soir de lune"},{t:80,text:"Une lumière au loin"}]};
     drawScene(c.getContext("2d"),c,sample,62,{...defaults,theme:s.theme,templateInk:s.templateInk,templateAccent:s.templateAccent,templateBack:s.templateBack,tintColor:s.tintColor,tintAmount:s.tintAmount,discStyle:s.discStyle,discColor:s.discColor,discLabel:s.discLabel,font:s.font,layout:b.dataset.layout},false);
   }
-  if(!$("panel-style").hidden) galleryKey=key;
+  if(!$("panel-style").hidden && $("compositionList").open) galleryKey=key;
 }
 function refreshVisualEditor() {
   const s=project.settings;
@@ -6781,18 +7235,19 @@ function refreshVisualEditor() {
   $("meterField").hidden=!["sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout);
   $("thumbnailFileField").hidden=s.thumbSource!=="file";
   $("thumbnailFrameField").hidden=s.thumbSource!=="frame";
-  $("thumbTimeLabel").textContent=timeLabel(s.thumbTime||0);
+  $("thumbTimeLabel").textContent=timeLabel((s.thumbTime||0)/(s.playbackSpeed||1));
   $("thumbFileName").textContent=s.thumbImageId ? files.get(s.thumbImageId)?.name||"Image à réassocier" : "Choisis une image.";
   refreshGallery(s);refreshPinEditor();himeRefresh();
   if(!$("panel-thumbnail").hidden) drawThumbnailPreview();
 }
 function bindVisualEditor() {
+  $("compositionList").ontoggle=()=>{if($("compositionList").open)refreshGallery(project.settings)};
   // Une seule section ouverte par onglet : le panneau reste court et on retrouve vite chaque réglage.
   for (const panel of document.querySelectorAll(".edit-body")) panel.addEventListener("toggle", e => {
     const d = e.target;
     if (!d.open || !d.classList?.contains("fold") || d.parentElement !== panel) return;
     for (const other of panel.querySelectorAll(":scope > details.fold[open]")) if (other !== d) other.open = false;
-    if (d.getBoundingClientRect().top < 0) d.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (d.getBoundingClientRect().top < $("inspectorScroll").getBoundingClientRect().top) d.scrollIntoView({ block: "start", behavior: "smooth" });
   }, true);
   for(const id of visualKeys) {
     const node=$(id);
@@ -7362,7 +7817,7 @@ function drawMediaList(kind) {
     im.src = audio ? (assetURL(v.coverId) || coverThumbURL) : assetURL(v.id);
     const text = el("span", "media-name");
     const soundDetails = audio && files.has(playbackFileId(v))
-      ? [repeats.has(v.id)&&"Doublon possible", timeLabel(v.duration), v.voice && files.has(v.voice.fileId) && voiceName(v.voice), v.cues.length && "Paroles"].filter(Boolean).join(" · ")
+      ? [repeats.has(v.id)&&"Doublon possible", timeLabel(v.duration/(project.settings.playbackSpeed||1)), v.voice && files.has(v.voice.fileId) && voiceName(v.voice), v.cues.length && "Paroles"].filter(Boolean).join(" · ")
       : "Son à réimporter";
     text.append(el("strong", "", v.title || v.name), el("small", "", audio ? soundDetails : (isSel ? "Associée au morceau" : v.kind === "cover" ? "Pochette" : "Arrière-plan")));
     main.append(im, text);
@@ -7396,8 +7851,18 @@ function nativeFile(input, handler) {
   }
 }
 
-$("repairPick").onclick=()=>$("repairFiles").click();
-nativeFile("repairFiles",async list=>{
+$("repairPick").onclick=async()=>{
+  if(typeof himeExample==="undefined" || himeExample!=="reprise")return $("repairFiles").click();
+  const btn=$("repairPick"),owner=project;
+  btn.disabled=true;
+  try{
+    const pack=await practicePack();
+    if(owner===project)await restoreMedia(Array.from(pack.blobs.values()))
+  }catch{notify("Modèle indisponible. Réessaie en ligne ou utilise ta sauvegarde.")}
+  finally{btn.disabled=false}
+};
+nativeFile("repairFiles",restoreMedia);
+async function restoreMedia(list){
   const target=project, candidates=new Map(), byId=new Map();
   for (const f of list) {
     if (/\.hime$/i.test(f.name)) {
@@ -7416,7 +7881,7 @@ nativeFile("repairFiles",async list=>{
   if (!count) {notify("Aucun fichier ne correspond aux médias manquants de ce montage.");return}
   rebuildTimeline(true);dirty();updateUI();queueProjectLyrics();
   notify(count+(count>1 ? " médias réassociés." : " média réassocié."))
-});
+}
 
 function bindDrops(box, kind) {
   const area = $(box);
@@ -7466,6 +7931,10 @@ class AudioTransport {
     this.slots = Array.from({length: 2}, () => {
       const audio = new Audio();
       audio.preload = "auto";
+      // Match the natural pitch shift of the exported resampler.
+      audio.preservesPitch=false;
+      if("webkitPreservesPitch" in audio)audio.webkitPreservesPitch=false;
+      if("mozPreservesPitch" in audio)audio.mozPreservesPitch=false;
       const gain = ctx.createGain(), src = ctx.createMediaElementSource(audio);
       src.connect(gain);
       gain.connect(destination);
@@ -7496,6 +7965,8 @@ class AudioTransport {
       used.add(slot);
       this.load(slot, p);
       const local = clamp(t - p.start, 0, Math.max(0, p.track.duration - .001)), audio = slot.audio;
+      const speed=this.seq.speed||1;
+      if(audio.playbackRate!==speed)audio.playbackRate=speed;
       slot.gain.gain.value = g;
       if (force || !slot.wanted || Math.abs(audio.currentTime - local) > .30) {
         try {
@@ -7560,20 +8031,21 @@ function rebuildTimeline(keep=true) {
     previewAudio.seq = lineup;
     if (lineup.parts.length) previewAudio.set(position, playing, true); else previewAudio.pause()
   }
-  if (playing && previewCtx) anchorTime = previewCtx.currentTime - position;
+  if (playing && previewCtx) anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
   updatePosition()
 }
 
 function paintSeek() {
   const seek = $("seek"), end = lineup.duration || 1;
   seek.value = String(position);
+  seek.setAttribute("aria-valuetext",timeLabel(position/(lineup.speed||1)));
   seek.style.setProperty("--p", clamp(position / end * 100, 0, 100).toFixed(2) + "%");
 }
 function updatePosition() {
   const end = lineup.duration;
   paintSeek();
-  $("playtime").textContent = timeLabel(position);
-  $("endtime").textContent = timeLabel(end);
+  $("playtime").textContent = timeLabel(position/(lineup.speed||1));
+  $("endtime").textContent = timeLabel(end/(lineup.speed||1));
   $("play").replaceChildren(icon(playing ? "pause" : "play"));
   $("play").setAttribute("aria-label", playing ? "Mettre en pause" : "Lire la playlist");
   $("play").title = $("play").getAttribute("aria-label")
@@ -7581,7 +8053,7 @@ function updatePosition() {
 
 function seekTo(t, follow=true) {
   position = clamp(finite(t), 0, lineup.duration);
-  if (playing) anchorTime = previewCtx.currentTime - position;
+  if (playing) anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
   if (previewAudio) previewAudio.set(position, playing, true);
   const a = atTime(position);
   if (follow && a && project.selected !== a.now.track.id) {
@@ -7629,14 +8101,15 @@ function outputDelay() {
 
 function playLoop() {
   if (!playing) return;
-  position = Math.max(0, previewCtx.currentTime - anchorTime);
+  const speed=lineup.speed||1;
+  position = Math.max(0, (previewCtx.currentTime - anchorTime)*speed);
   // Follow the media element softly so the picture never drifts away from the song.
   const live = atTime(position);
   if (live && !live.prev) {
     const media = previewAudio.mediaTime(live.now.track.id);
     if (media != null) {
       const drift = live.now.start + media - position;
-      if (Math.abs(drift) < .28 && Math.abs(drift) > .004) { anchorTime -= drift * .12; position += drift * .12 }
+      if (Math.abs(drift) < .28 && Math.abs(drift) > .004) { anchorTime -= drift * .12/speed; position += drift * .12 }
     }
   }
   if (position >= lineup.duration) {
@@ -7658,8 +8131,8 @@ function playLoop() {
     highlightSequence()
   }
   paintSeek();
-  $("playtime").textContent = timeLabel(position);
-  previewFrame(Math.max(0, position - outputDelay()));
+  $("playtime").textContent = timeLabel(position/(lineup.speed||1));
+  previewFrame(Math.max(0, position - outputDelay()*speed));
   raf = requestAnimationFrame(playLoop)
 }
 
@@ -7695,7 +8168,7 @@ async function playPlaylist() {
     if (position >= lineup.duration - .02) position = 0;
     previewAudio.seq = lineup;
     previewAudio.set(position, true, true);
-    anchorTime = previewCtx.currentTime - position;
+    anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
     playing = true;
     startingPlay = false;
     updatePosition();
@@ -9289,7 +9762,7 @@ function runVoiceModel(inputs,signal,report=()=>{}) {
   })
 }
 function cloneWorkerURL() {
-  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=8',document.baseURI).href}
+  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=9',document.baseURI).href}
   return cloneURL
 }
 // Extra voice engines: each runs on its own processor core (the runtime itself stays
@@ -9686,8 +10159,11 @@ async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
   const voice=await resampleVoice(vocal,rate,modelRate),strength=(Number(settings.strength)||100)/100;
   report("Empreinte de la voix d’origine…",.13);
   const sourcePrint=await runVoiceModel({engine:"clone-source",source:voice.slice()},signal);
-  const converted=await parallelRevoice(voice,{profile,shift,strength,sourcePrint},signal,(msg,p)=>report(msg,.15+.85*p));
-  return resampleVoice(converted,modelRate,rate,vocal.length)
+  const converted=await parallelRevoice(voice,{profile:profile.embedding||profile,shift,strength,sourcePrint},signal,(msg,p)=>report(msg,.15+.75*p));
+  // One colour pass after summing all workers, never one EQ per overlapping chunk.
+  const final=profile.colour ? await runVoiceModel({engine:"clone-colour",source:converted,profile:profile.colour,strength},signal,(msg,p)=>report(msg,.90+.10*p)) : converted;
+  settings.onColour?.(profile.colour);
+  return resampleVoice(final,modelRate,rate,vocal.length)
 }
 async function renderReference(buffer,settings,start,length,signal,progress=()=>{},engineUsed=()=>{}) {
   if(settings.mode==="external")return mixExternalVoice(buffer,settings,start,length,signal,progress);
@@ -9891,12 +10367,16 @@ async function reviewVoicePitch(layers,signal){
     const prepare=async samples=>buffer.sampleRate===rate?samples.slice():resampleVoice(samples,buffer.sampleRate,rate);
     const [source,reference]=await Promise.all([prepare(vocal),prepare(changed)]);
     const lag=Math.round(polish.lag*rate/buffer.sampleRate);
-    const review=await runVoiceModel({engine:"pitch-review",source,reference,rate,shift,lag},signal);
+    const review=await runVoiceModel({engine:"pitch-review",source,reference,rate,shift,lag,colour:layers.colour},signal);
     const coverage=Math.round(100*review.coverage);
     polish.review=Number.isFinite(review.median)
       ?"Écart mélodique médian estimé · "+Math.round(review.median)+" cents sur "+coverage+" % du chant détecté. 100 cents = 1 demi-ton."+
         (review.p90>100?" Vérifie les passages où la hauteur décroche.":"")
-      :"Trop peu de notes comparables pour évaluer la justesse."
+      :"Trop peu de notes comparables pour évaluer la justesse.";
+    if(Number.isFinite(review.before) && Number.isFinite(review.after)){
+      const db=v=>v.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1});
+      polish.review+=" Écart spectral à la référence · "+db(review.before)+" → "+db(review.after)+" dB."
+    }
   }catch(error){
     if(signal.aborted || error.name==="AbortError")throw error;
     polish.review="Mesure de justesse indisponible."
@@ -10315,7 +10795,7 @@ $('refTrackOpen').onclick=()=>{
 $('refPlayer').onplay=()=>{stopVoiceAudition();stopTrimPlayback()};
 
 const voicePresets = {
-  deep: {name:"Deep", depth:4, warmth:40},
+  deep: {name:"Grave doux", depth:4, warmth:40},
   velvet: {name:"Velours", depth:3, warmth:82},
   midnight: {name:"Grave intense", depth:7, warmth:58}
 };
@@ -10337,7 +10817,7 @@ function voiceSettings() {
   if(["quick","clone","neural","color"].includes(mode)) {
     const ref=activeReference();
     const neural=mode==="clone" || mode==="neural";
-    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:neural?8:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:neural?9:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
       pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100,erase:neural && $("refMix").value!=="isolated" ? $("refErase").value : "off"}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
@@ -10555,6 +11035,7 @@ function showVoiceSettings() {
   }
   $("studioVoiceSettings").hidden=!!s.mode;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
+  $("voiceDetail").hidden=s.mode==="quick";
   $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refEraseBox").hidden=$("refPitchBox").hidden||s.focus==="isolated";$("refStrengthBox").hidden=s.mode!=="clone";
   $("hfTokenBox").hidden=seedFallback.parentNode.hidden=s.mode!=="neural";
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
@@ -10665,8 +11146,9 @@ async function listenToVoice(mode) {
           layers=cached.layers;engine=cached.engine;notice=cached.notice;
           wav=await renderVocalLayers(layers,{...settings,monitor:mode},controller.signal)
         }else{
-          let shift=0;
-          const trial=settings.mode ? {...settings,monitor:mode,onShift:value=>{shift=value},onLayers:data=>{layers={...data,shift}}} : settings;
+          let shift=0,colour=null;
+          const trial=settings.mode ? {...settings,monitor:mode,onShift:value=>{shift=value},onColour:profile=>{colour=profile},
+            onLayers:data=>{layers={...data,shift,colour}}} : settings;
           wav=await (settings.mode ? renderReference : renderDeep)(buffer,trial,start,length,controller.signal,undefined,(name,reason)=>{engine=name;notice=reason})
         }
         output=await decodeBlob(wav,buffer.sampleRate);
@@ -10925,7 +11407,7 @@ $("voiceDialog").addEventListener("close", () => {
   voiceContext = null;queueVoiceUpgrade()
 });
 $("closeVoice").onclick = () => $("voiceDialog").close();
-$("voiceImport").onclick = $("importCartesia").onclick = () => { if (!voiceJob) $("voiceImportFiles").click() };
+$("voiceImport").onclick = () => { if (!voiceJob) $("voiceImportFiles").click() };
 nativeFile("voiceImportFiles",async list => {
   const owner = project;
   await queueImport(list,"audio");
@@ -10985,7 +11467,7 @@ function setFrame(patch) {
 $("openFraming").onclick = () => {
   $("frameTarget").value = $("imageKind").value;
   panel("framing");
-  $("panel-framing").scrollIntoView({block:"nearest"})
+  
 };
 $("frameTarget").onchange = refreshFraming;
 $("frameFit").onchange = e => setFrame({fit:e.target.value});
@@ -11349,7 +11831,7 @@ async function chooseEncoder(s, seq) {
   if (!validSize(width) || !validSize(height)) throw Error("Choisis des dimensions paires comprises entre 64 et 4 096 pixels.");
   const fps = s.fps, pixels = width * height;
   const bitrate = Math.round(clamp((s.quality === "max" ? 22000000 : 13000000) * (pixels / 2073600) ** .85 * (fps / 30) ** .7, 1600000, 115000000));
-  const base = {width, height, fps, bitrate, container: s.container, duration: seq.duration};
+  const base = {width, height, fps, bitrate, container: s.container, duration: seq.outputDuration??seq.duration};
   const streamLongTrack = seq.parts.some(p => p.track.duration > 1200) && recordingType(s.container);
   if (s.container === "mp4" && !streamLongTrack && window.VideoEncoder && window.AudioEncoder && window.VideoFrame && window.AudioData) {
     const level = pixels * fps > 3840 * 2160 * 30 ? "34" : pixels > 1920 * 1088 || pixels * fps > 1920 * 1088 * 60 ? "33" : "2a";
@@ -11400,7 +11882,7 @@ async function probeExport() {
   const settings = exportSettings(), custom = settings.format === "custom";
   $("exportCustom").hidden = !custom;
   $("resolution").disabled = custom;
-  $("exportSummary").textContent = project.title + " · " + project.tracks.length + " morceau" + (project.tracks.length > 1 ? "x" : "") + " · " + timeLabel(lineup.duration);
+  $("exportSummary").textContent = project.title + " · " + project.tracks.length + " morceau" + (project.tracks.length > 1 ? "x" : "") + " · " + timeLabel(lineup.outputDuration??lineup.duration)+(lineup.speed!==1?" · "+$("speedValue").textContent:"");
   if (!project.tracks.length) {
     $("exportInfo").textContent = "Ajoute au moins un morceau, ou essaie la démo, pour créer une vidéo.";
     return
@@ -11431,8 +11913,8 @@ async function probeExport() {
     if (serial !== probeSerial) return;
     exportPlan = plan;
     $("startExport").disabled = false;
-    const size = prettySize((plan.bitrate + 256000) / 8 * lineup.duration);
-    $("exportInfo").textContent = plan.width + " × " + plan.height + " px · " + plan.label + " · environ " + size + ". " + (plan.mode === "fast" ? "Calcul local à la vitesse de ton appareil." : "Enregistrement en temps réel. Garde cet onglet visible pendant " + timeLabel(lineup.duration) + ".")
+    const size = prettySize((plan.bitrate + 256000) / 8 * (lineup.outputDuration??lineup.duration));
+    $("exportInfo").textContent = plan.width + " × " + plan.height + " px · " + plan.label + " · environ " + size + ". " + (plan.mode === "fast" ? "Calcul local à la vitesse de ton appareil." : "Enregistrement en temps réel. Garde cet onglet visible pendant " + timeLabel(lineup.outputDuration??lineup.duration) + ".")
   } catch (e) {
     if (serial === probeSerial) $("exportInfo").textContent = e.message
   }
@@ -11445,7 +11927,7 @@ function openExport() {
   const s = project.settings;
   for (const [id, val] of [["exportFormat", s.format], ["exportW", s.customW], ["exportH", s.customH], ["resolution", s.resolution], ["fps", s.fps], ["quality", s.quality], ["container", s.container]]) $(id).value = val;
   $("destinationField").hidden = typeof window.showSaveFilePicker !== "function";
-  $("destination").value = lineup.duration >= 1200 && !$("destinationField").hidden ? "disk" : "download";
+  $("destination").value = (lineup.outputDuration??lineup.duration) >= 1200 && !$("destinationField").hidden ? "disk" : "download";
   $("exportOptions").hidden = false;
   $("exportProgress").hidden = true;
   $("cancelExport").hidden = true;
@@ -11478,10 +11960,25 @@ async function prepareAssets(seq, from=0, to=2) {
 }
 
 function mixer(seq) {
-  const buffers = new Map();
-  const rate = 48000;
+  const buffers = new Map(), rate=48000, speed=seq.speed||1;
+  // A 48-tap Blackman-windowed sinc removes frequencies above the new
+  // Nyquist limit before speeding up. The 100 phases exactly match the
+  // hundredth-step transport. Use absolute sample positions across chunks.
+  const step=Math.round(speed*100),radius=24,fc=.95/Math.max(1,speed);
+  const filters=step===100?null:Array.from({length:100},(_,phase)=>{
+    const taps=new Float32Array(2*radius);
+    let sum=0;
+    for(let i=0;i<taps.length;i++){
+      const d=i-radius+1-phase/100,a=Math.PI*d/radius;
+      const window=.42+.5*Math.cos(a)+.08*Math.cos(2*a);
+      const weight=(d===0?fc:Math.sin(Math.PI*fc*d)/(Math.PI*d))*window;
+      sum+=weight;taps[i]=weight
+    }
+    for(let i=0;i<taps.length;i++)taps[i]/=sum;
+    return taps
+  });
   return async function mix(first, count) {
-    const begin = first / rate, end = (first + count) / rate;
+    const begin = first*speed / rate, end = (first + count)*speed / rate;
     const overlaps = seq.parts.filter(p => p.start < end && p.end > begin);
     const ids = new Set(overlaps.map(p => playbackFileId(p.track)));
     for (const id of buffers.keys()) if (!ids.has(id)) buffers.delete(id);
@@ -11490,14 +11987,26 @@ function mixer(seq) {
       const id = playbackFileId(p.track);
       if (!buffers.has(id)) buffers.set(id, await decodeBlob(files.get(id), rate));
       const b = buffers.get(id), l = b.getChannelData(0), r = b.getChannelData(Math.min(1, b.numberOfChannels - 1));
-      const seg = Math.round(p.start * rate), from = Math.max(0, seg - first), to = Math.min(count, Math.round(p.end * rate) - first, b.length + seg - first), fadeIn = Math.round(p.fade * rate), next = seq.parts[p.index + 1], fadeOut = Math.round((next?.fade || 0) * rate), endSample = Math.round(p.end * rate);
+      const seg = Math.round(p.start * rate), endSample = Math.round(p.end * rate);
+      const from=Math.max(0,Math.ceil(seg*100/step)-first),last=Math.min(endSample,seg+b.length);
+      const to=Math.min(count,Math.ceil(last*100/step)-first);
+      const fadeIn=Math.round(p.fade*rate),fadeOut=Math.round((seq.parts[p.index+1]?.fade||0)*rate);
       for (let j = from;j < to;j++) {
-        const absolute = first + j, local = absolute - seg;
+        const absolute = (first+j)*step/100, local = absolute - seg;
         let gain = 1;
         if (fadeIn && local < fadeIn) gain = Math.sin(local / fadeIn * Math.PI * .5);
         if (fadeOut && absolute > endSample - fadeOut) gain = Math.sin((endSample - absolute) / fadeOut * Math.PI * .5);
-        stereo[j] += l[local] * gain;
-        stereo[count + j] += r[local] * gain
+        if(!filters){
+          stereo[j]+=l[local]*gain;stereo[count+j]+=r[local]*gain;
+          continue
+        }
+        const frac=(first+j)*step%100,taps=filters[frac],base=Math.floor(local)-radius+1;
+        let left=0,right=0;
+        for(let k=0;k<taps.length;k++){
+          const idx=Math.max(0,Math.min(b.length-1,base+k));
+          left+=l[idx]*taps[k];right+=r[idx]*taps[k]
+        }
+        stereo[j]+=left*gain;stereo[count+j]+=right*gain
       }
     }
     for (let i = 0;i < stereo.length;i++) stereo[i] = clamp(stereo[i], -1, 1);
@@ -11525,12 +12034,13 @@ async function renderFast(seq, s, plan, sink, sig, onProgress) {
   const c = document.createElement("canvas");
   c.width = plan.width;
   c.height = plan.height;
+  const speed=seq.speed||1,duration=seq.outputDuration??seq.duration;
   const mux = new HimeMP4.Muxer({
     write: bytes => sink.write(bytes),
     width: c.width,
     height: c.height,
     fps: plan.fps,
-    duration: seq.duration,
+    duration,
     sampleRate: 48000,
     channels: 2,
     audioCodec: plan.audioCodec,
@@ -11550,12 +12060,12 @@ async function renderFast(seq, s, plan, sink, sig, onProgress) {
   try {
     video.configure(plan.video);
     audio.configure(plan.audio);
-    const fps = plan.fps, totalFrames = Math.ceil(seq.duration * fps), totalSamples = Math.round(seq.duration * 48000);
+    const fps = plan.fps, totalFrames = Math.ceil(duration * fps - 1e-8), totalSamples = Math.round(duration * 48000);
     let frame = 0, sample = 0;
     for (let second = 0;sample < totalSamples || frame < totalFrames;second++) {
       aborted(sig);
       if (error) throw error;
-      await prepareAssets(seq, second, second + 1.1);
+      await prepareAssets(seq, second*speed, (second + 1.1)*speed);
       const limit = Math.min(totalSamples, (second + 1) * 48000), n = limit - sample;
       if (n > 0) {
         const samples = await mix(sample, n);
@@ -11579,9 +12089,10 @@ async function renderFast(seq, s, plan, sink, sig, onProgress) {
       for (;frame < stop;frame++) {
         aborted(sig);
         if (error) throw error;
-        const t = frame / fps, next = Math.min(seq.duration, (frame + 1) / fps);
-        await syncMotion(t, seq);
-        renderFrame(c, t, seq, s);
+        const t = frame / fps, next = Math.min(duration, (frame + 1) / fps);
+        const sourceTime=t*speed;
+        await syncMotion(sourceTime, seq);
+        renderFrame(c, sourceTime, seq, s);
         const vf = new VideoFrame(c, {timestamp: Math.round(t * 1e6), duration: Math.max(1, Math.round(next * 1e6) - Math.round(t * 1e6))});
         try {
           video.encode(vf, {keyFrame: frame % fps === 0})
@@ -11593,7 +12104,7 @@ async function renderFast(seq, s, plan, sink, sig, onProgress) {
       }
       await waitForEncoder(audio, 3, sig, () => error);
       await mux.drain();
-      onProgress(Math.min(seq.duration, frame / fps));
+      onProgress(Math.min(seq.duration, frame / fps*speed));
       await tick()
     }
     await Promise.all([video.flush(), audio.flush()]);
@@ -11658,14 +12169,14 @@ async function renderRealtime(seq, s, plan, sink, sig, onProgress, ctx) {
     let seen = -1;
     const step = () => {
       if (recorder.state === "inactive") return;
-      const t = ctx.currentTime - start;
+      const elapsed=ctx.currentTime-start,speed=seq.speed||1,t=elapsed*speed;
       if (t >= seq.duration) {
         transport.pause();
         recorder.stop();
         return
       }
-      const f = Math.floor(t * plan.fps);
-      const upcoming = atTime(t + 1, seq)?.now.track;
+      const f = Math.floor(elapsed * plan.fps);
+      const upcoming = atTime(t + speed, seq)?.now.track;
       if (upcoming) {
         getImage(upcoming.coverId);
         getImage(upcoming.backId)
@@ -11797,10 +12308,11 @@ async function checkSavedVideo(file,plan,seq,url){
   try{
     if(!file?.size || !url)throw Error("Fichier inaccessible au lecteur");
     await himeVideoWait(video,"loadeddata",()=>{video.src=url;video.load()});
-    const result=himeVideoReview(video,file,plan,seq.duration);
+    const duration=seq.outputDuration??seq.duration;
+    const result=himeVideoReview(video,file,plan,duration);
     if(!result.ok)throw Error(result.reason);
-    const end=Math.max(0,Math.min(video.duration,seq.duration)-1.5/plan.fps);
-    const samples=[end/2,seq.parts[1]?.start,end,0];
+    const end=Math.max(0,Math.min(video.duration,duration)-1.5/plan.fps);
+    const samples=[end/2,seq.parts[1]?.start/(seq.speed||1),end,0];
     for(const t of samples){
       if(!Number.isFinite(t) || t<0 || t>end || Math.abs(video.currentTime-t)<.005)continue;
       await himeVideoWait(video,"seeked",()=>{video.currentTime=t});
@@ -11870,7 +12382,7 @@ async function startExport() {
     $("progressText").textContent = Math.round(pct * 100) + " % · " + (part?.track.title || "") + (left > 2 ? " · reste environ " + timeLabel(left) : "")
   }
   try {
-    const estimatedBytes = (p.bitrate + (p.audio?.bitrate ?? 256000)) * seq.duration / 8;
+    const estimatedBytes = (p.bitrate + (p.audio?.bitrate ?? 256000)) * (seq.outputDuration??seq.duration) / 8;
     sink = await makeSink(picker, filename, type, estimatedBytes);
     aborted(sig);
     if (usesRhythm(s)||seq.parts.some(p=>himeHasEdit(p.track))) { $("progressText").textContent="Analyse du rythme des morceaux…"; await prepareRhythm(seq,s,sig); }
@@ -11902,7 +12414,7 @@ async function startExport() {
     finished = true;
     releaseDownload();
     $("progressBar").value = 1;
-    $("progressText").textContent = "Export terminé · " + p.width + " × " + p.height + " px · " + timeLabel(seq.duration);
+    $("progressText").textContent = "Export terminé · " + p.width + " × " + p.height + " px · " + timeLabel(seq.outputDuration??seq.duration);
     $("exportInfo").textContent = out.saved ? "Vidéo enregistrée dans le fichier « " + out.name + " »." : "La vidéo est prête. Télécharge le fichier pour le conserver.";
     $("startExport").hidden = true;
     $("cancelExport").hidden=true;
@@ -11916,7 +12428,7 @@ async function startExport() {
     }
     if(out.review)reviewObjectURL=URL.createObjectURL(out.review);
     await checkSavedVideo(out.blob||out.review,p,seq,reviewObjectURL||lastDownload?.url)
-    $("progressText").textContent = "Export terminé · " + p.width + " × " + p.height + " px · " + timeLabel(seq.duration);
+    $("progressText").textContent = "Export terminé · " + p.width + " × " + p.height + " px · " + timeLabel(seq.outputDuration??seq.duration);
   } catch (e) {
     if (sink && !finished) await sink.abort().catch(() => {});
     $("exportOptions").hidden = false;
@@ -12190,7 +12702,7 @@ let motionWaiting = "";
 function refreshMotionBox() {
   const tr = selected(), m = motionOf(tr);
   $("motionPick").disabled = !tr;
-  if(himeHasEdit(tr)){$("motionName").textContent="Montage de clips actif. Gère les vidéos dans Clips et rythme.";$("motionClear").hidden=$("motionAll").hidden=$("motionTrim").hidden=true;return}
+  if(himeHasEdit(tr)){$("motionName").textContent="Montage de clips actif. Gère les vidéos dans Montage.";$("motionClear").hidden=$("motionAll").hidden=$("motionTrim").hidden=true;return}
   $("motionClear").hidden = $("motionAll").hidden = $("motionTrim").hidden = !m;
   if (!m) { $("motionName").textContent = tr?.motionBg ? "Fichier à réassocier : " + tr.motionBg.name : "Une vidéo ou un GIF remplace l’image de fond de ce morceau."; return }
   const e = motionEntry(m);
@@ -12276,6 +12788,42 @@ $("demo").onclick = async() => {
   }
 };
 $("play").onclick = playPlaylist;
+// Timeline positions and all media cues remain in seconds of original audio.
+// The transport and exported timestamps alone use the global speed.
+function showPlaybackSpeed(){
+  const speed=lineup.speed||1,readout=speed.toFixed(2).replace(".",",")+" ×";
+  const delta=12*Math.log2(speed),pitch=(delta>0?"+":"")+delta.toFixed(1).replace(".",",");
+  $("playbackSpeed").value=String(speed);
+  $("playbackSpeed").setAttribute("aria-valuetext",readout);
+  $("speedValue").textContent=readout;
+  $("speedHelp").textContent=speed===1 ? "La hauteur suit la vitesse, y compris à l’export." :
+    "Hauteur "+pitch+" demi-tons · Les repères se règlent en temps d’origine. La vidéo et les sous-titres suivent la vitesse.";
+  for(const [id,value] of [["speedSlow",.85],["speedNormal",1],["speedNight",1.25]])
+    $(id).setAttribute("aria-pressed",String(speed===value))
+}
+function changePlaybackSpeed(value,commit=true){
+  if(exporting)return;
+  const speed=playbackFactor({playbackSpeed:value});
+  if(speed!==lineup.speed){
+    project.settings.playbackSpeed=speed;
+    lineup=makeTimeline();
+    if(playing && previewCtx)anchorTime=previewCtx.currentTime-position/speed;
+    if(previewAudio){
+      previewAudio.seq=lineup;
+      if(lineup.parts.length)previewAudio.set(position,playing)
+    }
+    $("totalDuration").textContent=timeLabel(lineup.outputDuration);
+    $("thumbTimeLabel").textContent=timeLabel((project.settings.thumbTime||0)/speed);
+    updatePosition();showPlaybackSpeed();dirty();previewFrame()
+  }
+  if(commit){drawSequence();drawMediaList("audio")}
+}
+$("playbackSpeed").oninput=e=>changePlaybackSpeed(e.target.value,false);
+$("playbackSpeed").onchange=e=>changePlaybackSpeed(e.target.value);
+$("speedSlow").onclick=()=>changePlaybackSpeed(.85);
+$("speedNormal").onclick=()=>changePlaybackSpeed(1);
+$("speedNight").onclick=()=>changePlaybackSpeed(1.25);
+
 $("prev").onclick = () => jumpTrack(-1);
 $("next").onclick = () => jumpTrack(1);
 $("seek").oninput = e => seekTo(Number(e.target.value));
@@ -12309,7 +12857,21 @@ document.addEventListener("keydown", e => {
   }
 });
 
+function showMedia(isMedia) {
+  if(isMedia && typeof pinAnim!=="undefined" && pinAnim)stopPinPreview();
+  $("workspace").classList.toggle("show-media",isMedia);
+  $("screen").classList.toggle("framing",!isMedia && !$("panel-framing").hidden && !!selected());
+  $("switchPane").setAttribute("aria-pressed",String(isMedia));
+  $("switchPane").textContent=isMedia?"Réglages":"Médias"
+}
+$("switchPane").onclick=()=>showMedia(!$("workspace").classList.contains("show-media"));
+const compactStudio=window.matchMedia("(max-width: 1039px)");
+compactStudio.addEventListener?.("change",()=>showMedia(false));
+if(compactStudio.matches)showMedia(true);
 function panel(name) {
+  showMedia(false);
+  $("cutPanel").hidden=name!=="clips";
+  $("inspectorScroll").scrollTop=0;
   for (const b of document.querySelectorAll("[data-panel]")) {
     const yes = b.dataset.panel === name;
     b.setAttribute("aria-pressed", yes);
@@ -12352,7 +12914,7 @@ for (const id of montageInputs) {
     if (id === "transition" || id === "fade") {
       rebuildTimeline(true);
       drawSequence();
-      $("totalDuration").textContent = timeLabel(lineup.duration)
+      $("totalDuration").textContent = timeLabel(lineup.outputDuration??lineup.duration)
     }
     dirty();
     updateSettings();
@@ -12477,6 +13039,7 @@ function updateSettings() {
   $("particleControls").hidden = s.particleKind === "none";
   $("particleCustomField").hidden = s.particleColor !== "custom";
   $("fxControls").hidden = !lyricFxModes.includes(s.lyricMotion);
+  $("karaokeToggle").hidden = !$("fxControls").hidden;
   $("fxAccent").value = s.fxAccent || karaokeColor(s);
   $("fxInk").value = s.fxInk || s.templateInk || "#ffffff";
   $("fxSizeValue").value = s.fxSize + " %";
@@ -12504,7 +13067,7 @@ function drawSequence() {
   for (const p of lineup.parts) {
     const b = el("button", "", String(p.index + 1).padStart(2, "0") + "  " + (p.track.title || "Sans titre"));
     b.dataset.id = p.track.id;
-    b.title = p.track.title + " · " + timeLabel(p.start);
+    b.title = p.track.title + " · " + timeLabel(p.start/(lineup.speed||1));
     b.style.flexGrow = String(Math.max(.25, p.track.duration / Math.max(1, lineup.duration) * lineup.parts.length));
     b.onclick = () => selectTrack(p.track.id);
     frag.append(b)
@@ -12525,7 +13088,8 @@ function updateUI() {
   target.disabled = !n;
   $("projectTitle").textContent = project.title;
   $("totalTracks").textContent = n + (n > 1 ? " morceaux" : " morceau");
-  $("totalDuration").textContent = timeLabel(lineup.duration);
+  $("totalDuration").textContent = timeLabel(lineup.outputDuration??lineup.duration);
+  showPlaybackSpeed();
   $("audioCount").textContent = String(n);
   $("imageCount").textContent = String(project.images.length);
   $("prev").disabled = $("next").disabled = n < 2;
@@ -12603,8 +13167,8 @@ async function deliverSample(key,zone){
   await himeMixedDrop(items)
 }
 const vocalExampleCues={
-  "soprano.wav":"[00:00.00]<00:00.00>Locus <00:03.30>iste\n[00:05.70]\n[00:07.28]a…",
-  "alto.wav":"[00:00.10]<00:00.10>Locus <00:03.40>iste\n[00:05.79]\n[00:07.25]a…"
+  "soprano.wav":"[00:00.00]<00:00.00>Lo<00:02.54>cus <00:03.30>is<00:04.94>te\n[00:05.70]\n[00:07.28]a…",
+  "alto.wav":"[00:00.10]<00:00.10>Lo<00:02.55>cus <00:03.40>is<00:04.95>te\n[00:05.79]\n[00:07.25]a…"
 };
 async function singingProject(){
   const records=await Promise.all(Object.keys(vocalExampleCues).map(async name=>{
@@ -12624,7 +13188,7 @@ async function practiceCompare(t,raw){
   if(!t||!raw)return;
   const parsed=parseLyrics(raw,t.duration);
   offerLyrics(t,[fileLyricsChoice(t.title+" · repères d’essai",raw,parsed)]);
-  panel("lyrics");$("panel-lyrics").scrollIntoView({block:"start"})
+  panel("lyrics");
 }
 function practiceUI(){
   if(!practiceMode)return;
@@ -12632,6 +13196,16 @@ function practiceUI(){
   $("practiceTitle").textContent=({atelier:"Médias à glisser",chant:"Atelier chant · soprano et alto",reprise:"Modèle sans médias"})[himeExample];
   if(himeExample==="atelier"){
     $("practiceTray").hidden=false;practiceBank();
+    $("importReels").onclick=()=>himeAddClips(async signal=>{
+      const result=[];
+      for(const path of ["Styles-Hime.mp4","Styles-Hime-2.mp4"]){
+        $("clipStatus").textContent="Lecture de "+path;
+        const r=await fetch("./exemples/"+path,{credentials:"omit",redirect:"error",signal});
+        if(!r.ok)throw Error();
+        result.push(new File([await r.blob()],path,{type:"video/mp4"}))
+      }
+      return result
+    },true);
     $("compareDemo").onclick=async()=>{
       const tr=project.tracks.find(t=>t.fileName==="Afterglow.mp3");
       if(!tr){notify("Choisis d’abord Essayer la démo dans Sons.");return}
@@ -12644,7 +13218,11 @@ function practiceUI(){
         else throw Error()
       }catch{notify("Repères indisponibles. Vérifie le morceau sélectionné et la connexion.")}
     }
-  }else if(himeExample==="reprise")$("practiceRecovery").hidden=false;
+  }else if(himeExample==="reprise"){
+    $("practiceRecovery").hidden=false;
+    $("repairLocal").onclick=()=>$("repairFiles").click();
+    $("repairPick").textContent="Réassocier les médias du modèle";
+  }
   else{
     $("practiceSong").hidden=false;
     $("songCompare").onclick=()=>{const tr=selected();if(Object.hasOwn(vocalExampleCues,tr?.fileName))practiceCompare(tr,vocalExampleCues[tr.fileName]);else notify("Sélectionne la soprano ou l’alto du projet d’essai.")};
@@ -13626,12 +14204,18 @@ function himeCaptionPage(c,tr,win,t,s,w,h,px) {
   const x=w*(1.06-right/100)*.5,width=w*(.91-right/100);
   const words=karaokeTimes(tr,win.i,win.current.t,win.end);
   const all=wrapped(c,win.current.text,width,Infinity);
-  let page=0,skip=0;
+  let page=0,skip=0,part=0;
   while(page+2<all.length){
-    const n=(all[page]+" "+all[page+1]).match(karaokeWord)?.length||0;
-    const turn=words[skip+n]?.t ?? win.current.t+(win.end-win.current.t)*(page+2)/all.length;
-    if(t<turn-.045)break;
-    skip+=n;page+=2;
+    const cursor={n:skip,part};
+    karaokeReach(null,all[page],words,cursor,Infinity);
+    karaokeReach(null,all[page+1],words,cursor,Infinity);
+    const word=words[cursor.n],last=words[cursor.n-1];
+    let turn=word?.t ?? win.current.t+(win.end-win.current.t)*(page+2)/all.length;
+    if(cursor.part && word?.text){
+      turn+=(word.e-word.t)*cursor.part/Math.max(1,sungTokens(word.text).join("").length)
+    }else turn-=Math.min(.045,Math.max(0,turn-(last?.e??turn)));
+    if(t<turn)break;
+    skip=cursor.n;part=cursor.part;page+=2
   }
   const lines=all.slice(page,page+2);
   const fractions={high:.32,middle:.51,low:1-bottom/100-Math.max(vertical?.033:.05,px*.52/h)};
@@ -13642,7 +14226,7 @@ function himeCaptionPage(c,tr,win,t,s,w,h,px) {
   const lift=second ? (s.capPlace==="high"?0:s.capPlace==="middle"?.5:1)*px*1.04 : 0;
   const base=h*pos-(lines.length-1)*px*1.18-lift;
   const translationY=second ? h*pos-lift+px*1.04 : null;
-  return {x,base,lines,skip,words,translationY,maxWidth:width}
+  return {x,base,lines,skip,part,words,translationY,maxWidth:width}
 }
 function himeStamp(time,sub=false) {
   const millis=Math.floor(Math.max(0,time)*1000+.00001),sec=Math.floor(millis/1000);
@@ -13651,27 +14235,28 @@ function himeStamp(time,sub=false) {
 }
 function himeDescription(seq,mode,intro) {
   const safe=x=>String(x||"").replace(/[\r\n<>]+/g," ").trim();
+  const speed=seq.speed||1;
   const valid=seq.parts.length>=3 && seq.parts[0].start===0 && seq.parts.every((p,i)=>{
     const end=seq.parts[i+1]?.start ?? seq.duration;
-    return end-p.start>=10 && Math.floor(end)-Math.floor(p.start)>=10
+    return end-p.start>=10*speed && Math.floor(end/speed)-Math.floor(p.start/speed)>=10
   });
   const lines=seq.parts.map(({start,track},i)=>{
     const name=[safe(track.artist),safe(track.title)||"Sans titre"].filter(Boolean).join(" — ");
-    return (mode==="plain"||mode==="short"?"":mode==="number"?(i+1)+". ":himeStamp(start)+" ")+name
+    return (mode==="plain"||mode==="short"?"":mode==="number"?(i+1)+". ":himeStamp(start/speed)+" ")+name
   });
   if(mode==="short")return {valid,text:[safe(intro),lines.join("  /  ")].filter(Boolean).join("\n")};
   const heading=mode==="youtube" ? (valid?"Chapitres":"Liste des morceaux"):"";
   return {valid,text:[safe(intro),heading,lines.join("\n")].filter(Boolean).join("\n\n")}
 }
 function himeSrt(seq){
-  const events=[];
+  const events=[],speed=seq.speed||1;
   for(const [i,p] of seq.parts.entries()){
     const cues=p.track.cues||[],limit=seq.parts[i+1]?.start??seq.duration;
     for(const [j,c] of cues.entries()){
       const text=String(c.text||"").replace(/\s+/gu," ").trim();
       const a=p.start+Math.max(0,c.t),b=Math.min(limit,p.end,p.start+Math.min(c.e??Infinity,cues[j+1]?.t??Infinity));
-      if(!text||!(b-a>=.001))continue;
-      events.push([events.length+1,himeStamp(a,true)+" --> "+himeStamp(b,true),text].join("\r\n"))
+      if(!text||!(b-a>=.001*speed))continue;
+      events.push([events.length+1,himeStamp(a/speed,true)+" --> "+himeStamp(b/speed,true),text].join("\r\n"))
     }
   }
   return events.join("\r\n\r\n")+(events.length?"\r\n":"")
@@ -13690,7 +14275,7 @@ function himeRefreshCredits(){
   $("refreshCredits").hidden=true;
   const missing=seq.parts.filter(p=>!p.track.artist).length;
   himeControl("creditsHint").textContent=[
-    mode==="youtube" ? valid?"Les débuts tiennent compte des fondus.":"Les repères restent utilisables. YouTube demande au moins trois chapitres de dix secondes à partir de 00:00.":"",
+    mode==="youtube" ? valid?"Les débuts tiennent compte des fondus et de la vitesse.":"Les repères restent utilisables. YouTube demande au moins trois chapitres de dix secondes à partir de 00:00.":"",
     missing ? "Artistes à compléter dans Paroles · "+missing+".":"",
     text.length>5000?"Texte long, vérifie la limite de la plateforme.":""
   ].filter(Boolean).join(" ");
@@ -13713,7 +14298,7 @@ function himeRefresh(){
   himeControl("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute un morceau pour commencer";
   const view=himeRecordView(s);
   himeControl("recordView").value=view;
-  himeControl("styleRecord").value=view;
+
   $("discSpeed").disabled=view==="hide"||s.spinOn===false;
   $("discBoxState").textContent=({spin:"En rotation",still:"Immobile",hide:"Masqué"})[view]+" · matière, vitesse et étiquette";
   himeControl("capPlace").value=s.capPlace||"auto";
@@ -13725,8 +14310,8 @@ function himeRefresh(){
   himeControl("clipDrop").disabled=himePending || !tr;
   himeControl("clipMode").disabled=!tr;
   himeControl("useClips").disabled=!clips.length;
-  himeControl("undoQuick").hidden=!himeUndo || himeUndo.p!==project;
-  for(const key of ["buildList","buildSing","quickBuild","applyQuick"])$(key).disabled=himePending || importing || (!!tr && !can);
+
+  for(const key of ["buildList","buildSing","quickBuild"])$(key).disabled=himePending || importing || (!!tr && !can);
   himeControl("scanBeat").disabled=!can;
   const scan=himeControl("scanClips");
   scan.disabled=!himeSceneJob && (!clips.length || himePending || !clips.some(c=>files.has(c.id)));
@@ -13868,7 +14453,7 @@ function himeEditBindings(){
   $("cancelClips").onclick=()=>himeClipImport?.abort()
 }
 function himePanel(open=true){
-  himeControl("cutPanel").hidden=!open;$("quickClips").setAttribute("aria-expanded",String(open));himeRefresh()
+  panel(open?"clips":"looks")
 }
 // Inspect pending files outside the project. Cancellation or an unreadable source
 // cannot evict other files or leave an incomplete group in a saved project.
@@ -13964,7 +14549,7 @@ function himeSceneRanges(samples,duration){
   return out
 }
 async function himeInspectClip(clip,signal,report){
-  const video=document.createElement("video"),url=URL.createObjectURL(files.get(clip.id));
+  const video=document.createElement("video"),url=URL.createObjectURL(clip.file||files.get(clip.id));
   try{
     await new Promise((ok,no)=>{
       const timer=setTimeout(()=>end(false),12000);
@@ -14132,12 +14717,23 @@ async function himeMixedDrop(items){
     else if(acceptsFile(f,"audio")||lyricPattern.test(f.name))songs.push(f);
     else if(acceptsFile(f,"image"))images.push(f)
   }
-  if(songs.length)await queueImport(songs,"audio");
-  if(images.length)await queueImport(images,"image","back",selected()?.id);
+  if(songs.length){
+    const sounds=songs.filter(f=>acceptsFile(f,"audio"));
+    await queueImport(songs,"audio");
+    if(project!==owner||exporting)return;
+    if(sounds.length && (images.length || clips.length)){
+      const imported=project.tracks.find(t=>sounds.includes(files.get(t.fileId)));
+      if(!imported){notify("Son illisible. Les images et les plans n’ont pas été associés.");return}
+      if(imported!==selected())selectTrack(imported.id)
+    }
+  }
+  const picked=selected();
+  if(images.length)await queueImport(images,"image","back",picked?.id);
+  if(project!==owner || picked!==selected() || exporting)return;
   if(clips.length)await himeAddClips(clips);
   if(!clips.length&&!songs.length&&!images.length)notify("Dépose des sons, des images, des vidéos ou des paroles.")
 }
-async function himeAddClips(input){
+async function himeAddClips(input,inspect=false){
   if(himePending || exporting)return;
   const tr=selected(),owner=project;
   if(!tr){notify("Dépose le morceau à utiliser avant tes clips.");return}
@@ -14146,6 +14742,7 @@ async function himeAddClips(input){
   himePending=true;stopPlay();himePanel();
   const staged=[],rejected=[];
   try{
+    if(typeof input==="function")input=await input(signal);
     const filesIn=(await himeReadTypes(input,signal)).filter(f=>f.type.startsWith("video/")||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
     if(signal.aborted||project!==owner||!project.tracks.includes(tr))return;
     if(!filesIn.length){notify("Sélectionne une vidéo compatible avec ce navigateur.");return}
@@ -14157,16 +14754,28 @@ async function himeAddClips(input){
       if(!e.ready||!Number.isFinite(e.duration)||e.duration<.12){
         rejected.push(file.name);dropMotion(clip.id);continue
       }
-      staged.push({...clip,duration:e.duration,file});
+      const item={...clip,duration:e.duration,file};
+      if(inspect){
+        try{
+          item.scenes=await himeInspectClip(item,signal,(n,total)=>{
+            $("clipStatus").textContent="Plan "+(index+1)+" / "+filesIn.length+" · détection des scènes "+n+" / "+total
+          })
+        }catch{ /* Une vidéo lisible sans scène détectée reste utilisable. */ }
+        if(signal.aborted||project!==owner||!project.tracks.includes(tr))return;
+      }
+      staged.push(item);
     }
     if(staged.length){
       himeRemember(tr);
       for(const clip of staged){files.set(clip.id,clip.file);delete clip.file;dirtyBlobs.add(clip.id)}
       tr.clips=himeClips(tr).concat(staged);tr.clipsOn=true;
       himeClipImport=null;$("cancelClips").hidden=true;
-      if(!tr.clipMode)tr.clipMode=himeLookData.find(row=>row[4]===project.settings.cutFx)?.[3] || "4";
+      if(inspect)tr.clipMode="flow";
+      else if(!tr.clipMode)tr.clipMode=himeLookData.find(row=>row[4]===project.settings.cutFx)?.[3] || "4";
       dirty();updateUI();await himeScan(tr)
     }
+  }catch(error){
+    if(!signal.aborted)notify("Import vidéo interrompu. Vérifie le format et la disponibilité des fichiers.")
   }finally{
     himeClipImport=null;himePending=false;
     if(signal.aborted)notify("Import annulé. Aucun clip ajouté.");
@@ -14399,7 +15008,7 @@ function himeLookUI(s){
   $("cutPowerOut").textContent=s.cutPower+" %";
   $("cutFx").value=s.cutFx;$("grade").value=s.grade;$("calmCuts").checked=s.calmCuts;$("filmTitles").checked=s.filmTitles!==false;
   $("lookInfo").textContent=active?active.title+" · "+({line:"Coupes sur les paroles",rise:"Montée avant les impacts",flow:"Coupes selon l’énergie"})[active.pace]+
-    (tr && !himeHasEdit(tr)?" · Ajoute des vidéos dans Clips et rythme.":" · Sur toute la playlist."):"Choisis un style vertical pour la playlist ou règle les effets sans changer de format."
+    (tr && !himeHasEdit(tr)?" · Ajoute tes vidéos dans l’onglet Montage.":" · Sur toute la playlist."):"Choisis un style vertical pour la playlist ou règle les effets sans changer de format."
 }
 function himeLookBindings(){
   const filter=$("lookFilter");
@@ -14495,7 +15104,7 @@ function himeChooseStyle(mode) {
   if(position>=lineup.duration)selectTrack(tr.id);
   if(!$("cutPanel").hidden)himePanel(false);
   $("quickInfo").textContent= (himeLooks[mode]?.title || ({list:"Playlist · 16:9",sing:"Karaoké · 16:9",short:"Clip vertical · 9:16"})[mode])+" appliqué à tous les titres";
-  if(window.matchMedia("(max-width:740px)").matches)$("screen").scrollIntoView({block:"center"})
+  
 }
 function himeBuild(){himeChooseStyle("short")}
 function himeGuide(c){
@@ -14511,20 +15120,18 @@ function himeGuide(c){
 function himeStudioUI(){
   himeLookBindings();
   himeEditBindings();
-  himeControl("quickClips").onclick=()=>himePanel($("cutPanel").hidden);
-  himeControl("closeCuts").onclick=()=>{himePanel(false);$("quickClips").focus()};
+
+
   himeControl("quickBuild").addEventListener("click",himeBuild);
-  himeControl("applyQuick").addEventListener("click",himeBuild);
+
   himeControl("buildList").onclick=()=>himeChooseStyle("list");
   himeControl("buildSing").onclick=()=>himeChooseStyle("sing");
-  himeControl("revertStyle").onclick=himeControl("undoQuick").onclick=()=>{
+  himeControl("revertStyle").onclick=()=>{
     if(!himeUndo || himeUndo.p!==project)return;
     restorePresentation(project.settings,himeUndo);himeRestorePace(himeUndo);
     himeUndo=null;dirty();updateUI()
   };
-  himeControl("quickLyrics").onclick=$("alignWords").onclick=()=>{
-    panel("lyrics");$("panel-lyrics").scrollIntoView({block:"start"});if(selected())$("himeDetect").focus({preventScroll:true})
-  };
+
   himeControl("quickDesc").onclick=$("exportCredits").onclick=himeOpenCredits;
   himeControl("creditsMode").onchange=himeControl("creditClips").onchange=$("creditsIntro").oninput=()=>{
     if($("refreshCredits").hidden)himeRefreshCredits();
@@ -14564,7 +15171,7 @@ function himeStudioUI(){
     delete project.settings.subBottom;delete project.settings.subRight;
     himeStyleState(project.settings);dirty();previewFrame()
   };
-  himeControl("styleRecord").onchange=himeControl("recordView").onchange=e=>{
+  himeControl("recordView").onchange=e=>{
     const s=project.settings;s.discOn=e.target.value!=="hide";s.spinOn=e.target.value==="spin";
     if(s.discOn){
       if(!himeDiscLayout(s.layout))s.layout="sleeve-player";

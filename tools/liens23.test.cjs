@@ -84,11 +84,11 @@ test('a20 · l’exemple paroles et voix prépare localement deux MP3 avec TXT e
   assert.equal((await boot(url,{saved:true})).imports.length,0);
   const normal=await boot(new URL(base));assert.equal(normal.suffix,'');assert.equal(normal.req.length+normal.imports.length,0)
 });
-test('a16 et a19 · les liens nommés mènent à la bonne page sans données du studio dans l’adresse',()=>{
-  const token=link('huggingface.co/settings/tokens'),deep=link('Ouvrir Deep chez Cartesia');
+test('a16 · le lien ne transmet aucune donnée et le timbre grave fonctionne en local',()=>{
+  const token=link('huggingface.co/settings/tokens');
   assert.equal(token.href,'https://huggingface.co/settings/tokens');
-  assert.match(deep.href,/^https:\/\/(?:www\.)?cartesia\.ai\/voice-changer\/deep\/?$/);
-  for(const u of [token,deep])assert.equal(u.username+u.password+u.search+u.hash,'')
+  assert.doesNotMatch(html,/Cartesia/i);assert.match(html,/data-voice-preset="deep"/);
+  for(const u of [token])assert.equal(u.username+u.password+u.search+u.hash,'')
 });
 function catalogue(fetch){
   const ids=new Map();

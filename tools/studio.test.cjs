@@ -21,7 +21,10 @@ test("Aucun ID HTML dupliqué et liaisons présentes pour tous les boutons stati
  const all=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(all).size,all.length);
  const ids=[...html.matchAll(/<button[^>]*? id="([^"]+)"/g)].map(m=>m[1]);
  const bindings=source+'\n'+fs.readFileSync(path.join(path.dirname(file),'offline-ui.js'),'utf8');
- assert.ok(ids.length>80);for(const id of ids)assert.ok(bindings.includes('"'+id+'"')||bindings.includes("'"+id+"'"),id);
+ const tabs=[...html.matchAll(/<button (?:id="([^"]+)" )?data-panel="([^"]+)"/g)];
+ assert.equal(tabs.length,6);for(const [,id,key] of tabs)assert.ok(all.includes('panel-'+key),id||key);
+ assert.ok(source.includes('b.onclick = () => panel(b.dataset.panel)'));
+ assert.ok(ids.length>80);for(const id of ids)assert.ok(tabs.some(t=>t[1]===id)||bindings.includes('"'+id+'"')||bindings.includes("'"+id+"'"),id);
  for(const id of [...source.matchAll(/\$\(["'](\w+)["']\)/g)].map(m=>m[1]))assert.ok(all.includes(id)||source.includes('id="'+id+'"')||id.endsWith('Worker'),id)
 });
 test('Description avec recouvrements, liste, remise en ordre',()=>{

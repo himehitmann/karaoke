@@ -487,3 +487,190 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 #look-tape span{background:repeating-linear-gradient(0deg,#17152566 0 1px,transparent 2px 4px),linear-gradient(166deg,#272044,#7747a7 54%,#174967 56%,#06101f);color:#fff7cc;text-shadow:2px 0 #f01b6b,-2px 0 #25d6ea;font:750 1.06rem monospace;letter-spacing:.02em}
 @media(max-width:1190px){#lookGrid{max-height:min(480px,54vh);overflow-y:auto;scrollbar-color:#625570 #201e28;scrollbar-width:thin;padding:4px;margin:0 10px 12px}}
 @media(max-width:690px){.look-browser{display:grid;grid-template-columns:1fr auto;gap:4px;padding:2px 12px 8px}#lookFilter{grid-row:2;grid-column:1/-1;width:100%}#lookGrid{max-height:min(385px,49vh);margin:0 4px 10px;grid-auto-rows:max-content}#lookGrid button span{font-size:.92rem}}
+
+/* Vitesse de la playlist */
+#speedStrip{display:grid;grid-template-columns:auto auto minmax(75px,1fr) auto;align-items:center;gap:4px 12px;border-top:1px solid #ffffff14;padding:11px 16px 7px;font-size:.81rem}
+#speedStrip .speedKeys{display:grid;grid-template-columns:repeat(3,auto);gap:3px;border-radius:10px;background:#15151d;padding:3px}
+#speedStrip button{min-height:32px;padding:4px 10px;border:1px solid transparent;border-radius:7px;line-height:1.2;font-size:inherit;color:#ddd9ee;background:transparent}
+#speedStrip button:hover{background:#ffffff12}
+#speedStrip button[aria-pressed=true]{color:#241832;background:#d8c3ff}
+#speedStrip label{color:#eae5f5;font-weight:600}
+#speedStrip input{width:100%;margin:0;min-width:0;accent-color:#cdb3fc}
+#speedStrip output{min-width:4.8em;font-weight:600;color:#f0dfff;text-align:right;font-variant-numeric:tabular-nums}
+#speedStrip #speedHelp{grid-column:1/-1;color:#c1bcd0;font-size:.75rem;line-height:1.4}
+@media(max-width:980px){
+  #speedStrip{grid-template-columns:auto minmax(40px,1fr) auto;row-gap:6px;padding-inline:10px}
+  #speedStrip .speedKeys{grid-column:1/-1}
+  #speedStrip button{padding-inline:3px;min-height:36px}
+}
+
+/* Espace de montage. Seules les listes latérales défilent. */
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body>header{flex:none}
+.topinner,main{width:100%;margin:0 auto;max-width:2340px;padding:10px clamp(10px,1vw,20px)}
+.topinner{min-height:60px;gap:18px}
+.topinner .branddesc,.topinner .brandrule{display:none}
+.project-heading{flex:1;justify-content:flex-start;gap:18px;min-width:0;margin:0}
+.title-row h1{font:600 clamp(1.05rem,1.3vw,1.32rem)/1.2 "DM Sans",sans-serif;letter-spacing:-.03em}
+.project-meta{font-size:.8rem;margin:0}
+.topactions,.title-row{gap:7px}
+.topactions .btn{min-height:38px;padding:7px 12px}
+#clearProject{color:#ffb5af;border-top:1px solid #ffffff15}
+main{flex:1 1 0;min-height:0;display:flex}
+.workspace{flex:1;min-width:0;min-height:0;align-items:stretch;grid-template-areas:"library preview inspector";grid-template-columns:clamp(246px,20vw,354px) minmax(0,1fr) clamp(350px,30vw,510px);grid-template-rows:minmax(0,1fr);gap:clamp(8px,.86vw,17px)}
+.workspace>.editor-column{display:contents}
+.workspace .card{min-width:0;min-height:0}
+.workspace .library{grid-area:library;max-height:none;position:static;padding:14px;overflow:auto;overscroll-behavior:contain}
+.media-tabs button{display:flex;align-items:center;justify-content:center;gap:6px}
+.media-tabs .counter{margin:0;font:500 .72rem "IBM Plex Mono",monospace}
+.library .media-tabs{margin:12px 0}
+.library .media-list{max-height:none}
+.library .empty{padding:10px;border:none}
+.library #emptyTracks .textbtn{min-height:31px}
+.library .dropaction{min-height:80px}
+.library #practice{margin:10px 0;padding:10px;font-size:.81rem}
+.library .practice-head span,.library #practiceTray>p:first-child{display:none}
+.library .practice-tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.library .practice-tiles button{font-size:.8rem;padding:7px}
+.library .practice-tiles small{font-size:.7rem}
+.library #sampleMix{grid-column:1/-1}
+.workspace .preview{grid-area:preview;position:relative;display:flex;flex-direction:column;container-type:inline-size}
+.preview>:not(#screen){flex:none}
+.preview-head{padding:10px;gap:9px}
+.preview-head .format-wrap{flex-shrink:0;max-width:38%;padding-left:6px}
+.preview-head #format{font-size:.81rem;min-height:36px;width:100%;min-width:0}
+#quickBar{flex:1;min-width:0;display:flex;border:0;background:none;margin:0;padding:0}
+#quickBar .presets{min-width:0;gap:5px}
+#quickBar .presets button{justify-content:center;gap:6px;padding:7px 5px;min-width:0;min-height:36px;font-size:.84rem;text-align:center;border-radius:8px;white-space:nowrap}
+#quickBar .presets button small{display:none}
+#quickBar .presets .ico{width:17px;height:17px}
+#screen:not(.expanded):not(:fullscreen){flex:1 1 0;min-height:0;height:auto;max-height:none;aspect-ratio:auto!important;background:radial-gradient(ellipse at center,#252433,#100f15)}
+#screen.expanded,#screen:fullscreen{max-height:none}
+.preview .transport{padding:4px 12px 7px;gap:7px}
+.preview .scrubber{margin:0;padding:3px 14px 0}
+.preview .sequence{margin:0 12px 10px}
+#previewStatus{margin:0;padding:5px 12px 7px;min-width:0;font-size:.78rem}
+#previewStatus span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#speedStrip{padding:6px 12px;gap:4px 10px;background:#1f1f29}
+#speedStrip button{min-height:30px}
+#speedHelp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-summary{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 12px;font-size:.77rem;min-height:23px}
+.quick-summary #quickInfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0;font-size:.77rem}
+#revertStyle{color:var(--lav);background:none;border:none;font-size:.79rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.workspace .inspector{grid-area:inspector;display:flex;flex-direction:column;overflow:hidden}
+.edit-tabs{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px;background:#1f1e28}
+.edit-tabs button{gap:5px;padding:6px 2px;min-width:0;min-height:35px;font-size:.84rem;border-radius:8px}
+.edit-tabs button[aria-pressed=true]{color:#efdfff;background:#403452;border-color:#695580}
+#clipTotal{font-size:.68rem}
+#inspectorScroll{flex:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding-top:8px;container-type:inline-size}
+#inspectorScroll:focus-visible{outline:2px solid #ccb4fa;outline-offset:-3px}
+#inspectorScroll .edit-body{padding:14px}
+#inspectorScroll .fold-body{padding:12px 9px}
+#inspectorScroll .fold-title small{display:none}
+#inspectorScroll .fold summary{min-height:42px}
+#inspectorScroll .setting{flex-wrap:wrap;gap:6px 10px}
+#inspectorScroll .field,#inspectorScroll .toolrow>*,#inspectorScroll .inline-range{min-width:0;max-width:100%}
+#inspectorScroll .two-fields,#inspectorScroll .layout-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#inspectorScroll .layout-gallery{margin-top:8px}
+#inspectorScroll select{max-width:100%;text-overflow:ellipsis}
+#inspectorScroll .toolrow{flex-wrap:wrap;gap:7px}
+#inspectorScroll .toolrow button{white-space:normal}
+#lookGrid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible;margin:0 1px 5px}
+#lookGrid span{font-size:1.04rem;height:56px}
+#looks,#cutPanel{border:0;margin:0;background:none;padding:0;box-shadow:none}
+.styleTitle{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:12px}
+#lookName{font-size:.79rem;color:#d2beff}
+#looks .look-browser{display:flex;gap:9px;padding:0;margin:0 0 8px}
+.look-browser label{display:none}
+#looks #lookFilter{width:auto;min-width:0;flex:1}
+#looks .look-controls{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px}
+#looks #lookInfo{margin:10px 0 14px;padding:0}
+#cutPanel .cut-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+#cutPanel .cut-grid>div{grid-column:auto;border:0;padding:0}
+#cutPanel .cut-title{margin:0 0 10px}
+#cutPanel .cut-drop{margin:0}
+#cutPanel .cut-actions{flex-wrap:wrap}
+#clipRows{max-height:none}
+#switchPane{display:none}
+#voiceDetail{margin:8px 0}
+#voiceDetail[open] .fold-body{display:grid;gap:12px}
+@container(max-width:420px){
+  #inspectorScroll .two-fields:has(.inline-range),#inspectorScroll .signature-assets,#inspectorScroll .pin-layout,#inspectorScroll .scene-settings{grid-template-columns:minmax(0,1fr)}
+}
+@container(max-width:620px){
+  #quickBar .presets .ico,.format-wrap .ico,#speedStrip label{display:none}
+  .preview-head #format{font-size:.76rem}
+  #quickBar .presets button{font-size:.79rem}
+  #speedStrip{grid-template-columns:auto minmax(40px,1fr) auto;gap:6px}
+  #speedStrip button{font-size:.78rem;padding-inline:6px}
+  #speedStrip .speedKeys{grid-column:auto}
+}
+@container(max-width:480px){
+  .preview-head{flex-wrap:wrap;padding:6px;gap:5px}
+  #quickBar{flex-basis:100%}
+  .preview-head .format-wrap{flex:1;max-width:none}
+  #quickBar .presets button,.preview-head #format{min-height:31px;padding-block:4px}
+  .preview .transport{gap:4px;padding:2px 6px}
+  #speedStrip{padding:4px 7px;gap:3px;font-size:.76rem}
+  #speedStrip button{font-size:.71rem;padding:4px}
+  #speedStrip output{min-width:3.5em}
+}
+@media(min-width:1040px) and (max-width:1230px){
+  .edit-tabs .ico{display:none}
+}
+@media(max-width:1150px){
+ .topinner{gap:10px}
+ .project-meta,.save-state,.wide,#quickDesc span{display:none}
+ .topactions .btn{padding:6px 9px}
+}
+@media(max-width:1039px){
+ .workspace{grid-template-areas:"preview inspector";grid-template-columns:minmax(0,1fr) clamp(320px,40vw,388px)}
+ .workspace .library{grid-area:inspector;display:none}
+ .workspace.show-media .library{display:block}
+ .workspace.show-media .inspector{display:none}
+ #switchPane{display:inline-flex;min-width:84px;justify-content:center}
+ .edit-tabs .ico{display:none}
+}
+@media(max-width:760px) and (min-height:521px){
+ .workspace{grid-template-areas:"preview" "inspector";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,51fr) minmax(0,49fr);gap:6px}
+ .workspace .preview-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;padding:5px;gap:4px}
+ .preview-head #switchPane{grid-column:3;grid-row:1;min-height:29px;min-width:0;padding:3px 6px;font-size:.75rem}
+ #quickBar{grid-column:1;grid-row:1}
+ #quickBar .presets{gap:2px}
+ #quickBar .presets button{padding:4px 2px;font-size:clamp(.65rem,2.7vw,.76rem);min-height:29px}
+ .preview-head .format-wrap{position:relative;max-width:100%;width:32px;padding:0}
+ .preview-head .format-wrap .ico{display:block;position:absolute;left:8px;pointer-events:none}
+ .preview-head #format{width:100%;min-height:28px;opacity:0}
+ .preview-head .format-wrap:focus-within{outline:2px solid var(--lav)}
+ .workspace .sequence,#previewStatus,#speedStrip #speedHelp{display:none}
+ .preview .quick-summary{position:absolute;bottom:0;left:0;right:0;pointer-events:none;padding:0}
+ .quick-summary #quickInfo{position:absolute;width:1px;height:1px;overflow:hidden}
+ #revertStyle{position:absolute;right:7px;bottom:109px;pointer-events:auto;background:#20202a;padding:3px 6px}
+ .preview .transport .playbtn{width:34px;height:34px}
+ #speedStrip button{min-height:26px}
+ .edit-tabs{padding:4px;gap:2px}
+ .edit-tabs button{min-height:30px;font-size:.78rem}
+ main{padding:5px}
+}
+@media(max-width:760px){
+ .brand .wordmark,.topactions .save-state,.topactions .btn>.wide,.topactions .btn#openExport .ico,.topactions .btn#projectMenuButton .ico{display:none}
+ .brandmark{width:29px;height:29px}
+ .topinner{padding:5px 7px;min-height:44px;gap:5px}
+ .topactions{gap:4px}
+ .topactions .btn{min-height:32px;font-size:.76rem;padding:4px 6px}
+ .title-row h1{font-size:.85rem}
+ .title-row .iconbtn{width:24px}
+}
+@media(max-height:680px){
+ #speedHelp,.preview .sequence{display:none}
+ .preview-head{padding-block:5px}
+ .preview .transport{padding-block:2px}
+}
+@media(max-height:520px){
+ .workspace{grid-template-areas:"preview inspector";grid-template-columns:minmax(0,1fr) minmax(248px,41%)}
+ .preview .quick-summary,#previewStatus,.preview .sequence{display:none}
+ .preview .transport{padding:1px 5px}
+ .preview-head{padding:3px;gap:4px}
+ .preview-head .btn,.preview-head #format,#quickBar .presets button{min-height:27px;font-size:.71rem;padding-block:3px}
+ #speedStrip{padding-block:1px}
+}

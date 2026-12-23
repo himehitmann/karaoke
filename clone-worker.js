@@ -384,6 +384,117 @@ function quickSinging(channels,rate,target,progress){
   return out
 }
 
+// Final colour matching is intentionally downstream of the neural model, pitch
+// correction and chunk merging. Measure the residual on the converted take, not
+// the gap between the two input singers (the model has already closed part of it).
+// Gain changes only affect existing harmonics. No phase or pitch is transplanted.
+function voiceColourProfile(samples,rate,analysis=quickSingerAnalysis(rate,[samples])){
+  const profile=singerProfile(analysis,samples.length,true);
+  // A single transient, a breath or a nearly silent recording is not a singer.
+  if(!profile || profile.counts.reduce((a,b)=>a+b,0)<6)return null;
+  let peak=0;
+  for(let i=0;i<samples.length;i+=3)peak=Math.max(peak,Math.abs(samples[i]));
+  if(peak<.0002 || !Number.isFinite(peak))return null;
+  return {...profile,rate,peak}
+}
+// RMS distance of broad, level-normalised spectral bands in dB. This is
+// not an identity score. Different vowels, ranges or microphones affect it.
+function voiceColourDistance(a,b){
+  if(!a || !b || a.rate!==b.rate || a.mean.length!==b.mean.length)return null;
+  let sum=0,n=0;
+  for(let i=0;i<a.mean.length;i++){
+    const hz=600*Math.sinh((1+i)*.11);
+    if(hz<300 || hz>6500)continue;
+    sum+=(a.mean[i]-b.mean[i])**2;n++
+  }
+  return n?20/Math.LN10*Math.sqrt(sum/n):null
+}
+function colourSinging(samples,rate,target,strength=1,progress=()=>{}){
+  if(!target || target.rate!==rate || !(strength>0))return samples;
+  const analysis=quickSingerAnalysis(rate,[samples]);
+  const source=voiceColourProfile(samples,rate,analysis);
+  if(!source || !(voiceColourDistance(source,target)>.24))return samples;
+  const {size,hop,bins,fft,window,spectra,powers,centers,band,fraction,edge,analyse}=analysis;
+  const {real,imag}=spectra[0],length=samples.length,output=samples.slice();
+  const amount=Math.max(0,Math.min(1.65,strength));
+  const gain=new Float32Array(bins),delta=new Float32Array(centers.length);
+  const smooth=new Float32Array(delta.length),prob=new Float32Array(target.shapes.length);
+  const limit=Math.LN10/20*(6+4*amount); // 10 dB at 100%, before level compensation
+  const retention=Math.exp(-hop/(rate*.044));
+  const energyFloor=(.008*source.peak)**2;
+  let active=false;
+  for(let center=0;center<length+hop;center+=hop){
+    if(center%(hop*64)===0)progress(Math.min(1,center/length));
+    const {weight,env,hz,level}=analyse(center);
+    // Exact bypass on unvoiced windows. Avoid extending the sound into gaps
+    // and avoid a treble boost on sibilants and other noisy consonants.
+    if(!(weight>.25) || level<=energyFloor){active=false;continue}
+    let total=0,sibilant=0;
+    for(let k=1;k<bins;k++){
+      total+=powers[k];
+      if(k*rate>size*4500)sibilant+=powers[k]
+    }
+    const harmonicity=Math.max(0,Math.min(1,(weight-.25)/.65,1.35-3*sibilant/(total+1e-16)));
+    if(!harmonicity){active=false;continue}
+    // Soft vowel correspondence in the centered spectrum. Large differences
+    // (e.g. speech to a sustained note) rely mainly on the average spectrum.
+    let nearest=Infinity,norm=0;
+    for(let j=0;j<prob.length;j++){
+      prob[j]=singerEnvelopeDistance(env,target.shapes[j],centers,source.mean,target.mean);
+      nearest=Math.min(nearest,prob[j])
+    }
+    for(let j=0;j<prob.length;j++){
+      prob[j]=Math.sqrt(target.counts[j])*Math.exp((nearest-prob[j])/.19);
+      norm+=prob[j]
+    }
+    const confidence=Math.min(.38,.47*Math.exp(-nearest/.8));
+    for(let b=0;b<delta.length;b++){
+      let vowel=0;
+      for(let j=0;j<prob.length;j++)vowel+=prob[j]*target.shapes[j][b];
+      const global=target.mean[b]-source.mean[b];
+      const local=(vowel/norm-target.mean[b])-(env[b]-source.mean[b]);
+      delta[b]=Math.max(-limit,Math.min(limit,amount*(global+confidence*local)))
+    }
+    // Smooth in frequency to avoid fitting a specific overtone. Relax to
+    // the current vowel over ~44 ms, instead of jumping between vowel shapes.
+    for(let b=0;b<delta.length;b++){
+      const d=(delta[Math.max(0,b-1)]+2*delta[b]+delta[Math.min(b+1,delta.length-1)])*.25;
+      smooth[b]=active?retention*smooth[b]+(1-retention)*d:d
+    }
+    active=true;
+    const drive=harmonicity*Math.min(1,(level/energyFloor-1)*.18);
+    let changed=0;
+    for(let k=1;k<bins;k++){
+      const b=band[k],d=smooth[b]+fraction[k]*(smooth[b+1]-smooth[b]);
+      const harmonic=k*rate/(size*hz);
+      // Protect the fundamental, allow more transfer on the upper partials.
+      const protect=.24+.76*Math.max(0,Math.min(1,(harmonic-1.08)/1.37,(k*rate/size-560)/1040));
+      gain[k]=Math.exp(drive*edge[k]*protect*d);
+      changed+=powers[k]*gain[k]*gain[k]
+    }
+    const balance=Math.max(.56,Math.min(1.75,Math.sqrt((total+1e-15)/(changed+1e-15))));
+    for(let k=1;k<bins;k++)gain[k]=gain[k]*balance-1;
+    for(let k=0;k<size;k++){
+      const g=gain[k<bins?k:size-k];real[k]*=g;imag[k]*=g
+    }
+    fft(real,imag,true);
+    const from=center-hop;
+    for(let j=Math.max(0,-from),end=Math.min(size,length-from);j<end;j++){
+      output[from+j]+=real[j]*window[j]
+    }
+  }
+  // An overlap at the boundary can straddle a true digital silence. Preserve
+  // flat gaps exactly, without gating ordinary zero crossings of the waveform.
+  let start=0,peak=0;
+  for(let i=0;i<=length;i++)if(i===length || samples[i]!==0){
+    if(i-start>=rate*.003)output.fill(0,start,i);
+    start=i+1;if(i<length)peak=Math.max(peak,Math.abs(output[i]))
+  }
+  if(!Number.isFinite(peak))throw Error('Correction de timbre illisible.');
+  if(peak>.995)for(let i=0;i<length;i++)output[i]*=.995/peak;
+  return output
+}
+
 const stemFFTSize=4096,stemHop=1024,stemBins=2049;
 const stemTransform=complexFFT(stemFFTSize);
 const stemWindow=Float32Array.from({length:stemFFTSize},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/stemFFTSize));
@@ -627,8 +738,19 @@ async function targetPrint(samples) {
   return averageEmbedding(parts)
 }
 async function sourcePrint(source) {
+  // Estimate both speakers under the same conditions. Otherwise a heavily
+  // compressed stem or a quiet lead with long gaps biases the source embedding,
+  // leaving the old voice in a transfer. Never normalise the synthesis input.
+  if(source.length<=25*modelRate)return averageEmbedding(timbreSegments(source,modelRate));
   const windows=sourceWindows(source);
-  return windows.length>1 ? await averageEmbedding(windows) : await embedding(sourceReference(source))
+  const candidates=windows.length>1?windows:[sourceReference(source)];
+  const parts=[];
+  for(const window of candidates){
+    let peak=0;for(let i=0;i<window.length;i++)peak=Math.max(peak,Math.abs(window[i]));
+    if(peak>=.00015)parts.push(timbreSegments(window,modelRate)[0])
+  }
+  if(!parts.length)throw Error('Chant source trop faible pour extraire le timbre.');
+  return averageEmbedding(parts)
 }
 async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
@@ -681,6 +803,10 @@ async function revoice(source,reference,profile,options={}) {
 }
 self.onmessage=async({data})=>{
   try{
+    if(data.engine==='clone-colour'){
+      const changed=colourSinging(data.source,modelRate,data.profile,data.strength,p=>announce('Ajustement des résonances de la voix…',p));
+      self.postMessage({type:'result',changed},[changed.buffer]);return
+    }
     if(data.engine==='quick-profile'){
       const profile=quickSingerProfile(data.reference,data.rate);
       self.postMessage({type:'result',profile});return
@@ -700,6 +826,10 @@ self.onmessage=async({data})=>{
     }
     if(data.engine==='pitch-review'){
       const profile=singingPitchReview(data.source,data.reference,data.rate,data.shift,data.lag);
+      if(data.colour && profile.median!==null){
+        profile.before=voiceColourDistance(voiceColourProfile(data.source,data.rate),data.colour);
+        profile.after=voiceColourDistance(voiceColourProfile(data.reference,data.rate),data.colour)
+      }
       self.postMessage({type:'result',profile});return
     }
     if(data.left){
@@ -710,8 +840,8 @@ self.onmessage=async({data})=>{
     if(data.engine==='clone-profile'){
       const tensor=await targetPrint(data.reference);
       try{
-        const profile=new Float32Array(tensor.data);
-        self.postMessage({type:'result',profile},[profile.buffer])
+        const embedding=new Float32Array(tensor.data),colour=voiceColourProfile(data.reference,modelRate);
+        self.postMessage({type:'result',profile:{embedding,colour}},[embedding.buffer])
       }finally{tensor.dispose()}
       return
     }

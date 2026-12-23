@@ -273,7 +273,7 @@ test('a3, a16, a19, a20, a21 · adresses et isolation des cinq liens statiques, 
   assert.equal(route('?essai=clip').length,2);
   assert.equal(route('?essai=1').length,1);
   assert.equal(route('https://huggingface.co/settings/tokens').length,1);
-  assert.equal(links.filter(l=>/^https:\/\/(?:www\.)?cartesia\.ai\//.test(l.href)).length,1);
+  assert.equal(links.filter(l=>/^https:\/\/(?:www\.)?cartesia\.ai\//.test(l.href)).length,0);
   for(const {tag,href} of links.filter(l=>l.href.startsWith('?essai=')||/cartesia\.ai|huggingface\.co/.test(l.href))){
     assert.match(tag,/target="_blank"/);assert.match(tag,/rel="[^"]*noopener/);
     const parsed=new URL(href,'https://himehitmann.github.io/karaoke/');
