@@ -29,6 +29,30 @@ function vocalPitchTrack(samples,rate,hop) {
   }
   const last=Math.ceil(lowRate/53),first=Math.max(2,Math.floor(lowRate/1150));
   const window=Math.round(lowRate*.032),scores=new Float32Array(last+1),values=new Float32Array(Math.ceil(samples.length/hop));
+  // The downsampled estimate has fewer than six samples per cycle for a high
+  // soprano note. Refine only the selected neighbourhood at original resolution.
+  // Centre both halves of each comparison on the frame, including on glissandi.
+  const corr=new Float64Array(2*stride+3);
+  function refine(center,coarse){
+    const base=Math.round(coarse),size=Math.round(Math.max(rate*.014,Math.min(rate*.033,coarse*4)));
+    let best=-1,score=.66;
+    for(let i=0;i<corr.length;i++){
+      const lag=base+i-stride-1;
+      const from=Math.max(0,center-Math.floor((size+lag)/2));
+      const end=Math.min(samples.length-lag,from+size);
+      let a=0,b=0,c=0;
+      for(let j=from;j<end;j++){
+        const x=samples[j],y=samples[j+lag];a+=x*x;b+=y*y;c+=x*y
+      }
+      corr[i]=end-from>=size*.65?c/Math.sqrt(a*b+1e-20):0;
+      if(corr[i]>score){score=corr[i];best=i}
+    }
+    if(best<1 || best>=corr.length-1)return coarse;
+    const before=corr[best-1],after=corr[best+1],den=2*score-before-after;
+    if(den<1e-6)return coarse;
+    const lag=base+best-stride-1+.5*(after-before)/den;
+    return Math.abs(lag-coarse)<Math.min(.11*coarse,3.8)?lag:coarse
+  }
   for(let f=0;f<values.length;f++){
     const center=Math.round(f*hop/stride),start=center-Math.floor((window+last)/2);
     let energy=0;for(let i=0;i<window;i++)energy+=(low[start+i]||0)**2;
@@ -39,17 +63,24 @@ function vocalPitchTrack(samples,rate,hop) {
       for(let i=0;i<window;i++){const a=(low[start+i]||0)-(low[start+i+lag]||0);d+=a*a}
       sum+=d;scores[lag]=sum ? d*lag/sum : 1
     }
-    let best=0;
+    let best=0,high=0;
     for(let lag=first;lag<last;lag++){
       if(scores[lag]<=scores[lag-1] && scores[lag]<scores[lag+1]){
+        // A short high note may have only 5–7 decimated samples per cycle.
+        // Do not prefer its octave below just because two periods round better.
+        if(!high && lag<=lowRate/650 && scores[lag]<.34)high=lag;
         if(!best || scores[lag]<scores[best])best=lag;
         if(scores[lag]<.14){best=lag;break}
       }
     }
+    if(high && high!==best && best>=high*1.7){
+      const period=refine(f*hop,high*stride);
+      if(rate/period<=1150 && Math.max(...corr)>.975){values[f]=period;continue}
+    }
     if(!best||scores[best]>.29)continue;
     const a=scores[best-1],b=scores[best],c=scores[best+1],den=a+c-2*b;
     const precise=best+(Math.abs(den)>1e-7?.5*(a-c)/den:0);
-    values[f]=stride*precise
+    values[f]=refine(f*hop,stride*precise)
   }
   const raw=values.slice();
   for(let i=1;i<raw.length-1;i++){
@@ -57,6 +88,27 @@ function vocalPitchTrack(samples,rate,hop) {
     if(a && c && Math.abs(a-c)<.12*Math.min(a,c) && (!b || b<.8*Math.min(a,c)||b>1.2*Math.max(a,c)))values[i]=(a+c)/2
   }
   return values
+}
+// Compare the two isolated takes only. Ignore unvoiced frames, and report
+// common pitch coverage so a few clean frames cannot mask a missing phrase.
+function singingPitchReview(dry,wet,rate,shift=0,lag=0){
+  const hop=Math.max(1,Math.round(rate*.012));
+  const source=vocalPitchTrack(dry,rate,hop),voice=vocalPitchTrack(wet,rate,hop);
+  const offsets=[];
+  let voiced=0;
+  for(let i=1;i<source.length-1;i++){
+    const j=i+Math.round(lag/hop);
+    if(!source[i] || !source[i-1] || !source[i+1])continue;
+    voiced++;
+    if(!voice[j] || !voice[j-1] || !voice[j+1])continue;
+    const cents=1200*Math.log2(source[i]/voice[j])-100*shift;
+    offsets.push(Math.abs(cents))
+  }
+  offsets.sort((a,b)=>a-b);
+  const count=offsets.length,coverage=count/Math.max(1,voiced);
+  const enough=count>=Math.ceil(.36*rate/hop) && coverage>=.45;
+  return {coverage,commonSeconds:count*hop/rate,median:enough?offsets[Math.floor(count*.5)]:null,
+    p90:enough?offsets[Math.floor(count*.9)]:null}
 }
 function keepVocalMelody(dry,wet,rate,shift=0) {
   const hop=Math.round(rate*.009),voice=vocalPitchTrack(wet,rate,hop),source=vocalPitchTrack(dry,rate,hop);
@@ -71,9 +123,14 @@ function keepVocalMelody(dry,wet,rate,shift=0) {
   };
   for(let f=0;f<source.length;){
     if(!source[f]||!voice[f]){f++;continue}
-    const first=f;let deviation=0;
-    while(f<source.length && source[f]&&voice[f]){deviation+=Math.abs(Math.log2(source[f]/voice[f]));f++}
-    if(f-first<4 || (scale===1 && deviation/(f-first)<.028))continue;
+    const first=f;let deviation=0,off=0,longest=0;
+    while(f<source.length && source[f]&&voice[f]){
+      const drift=Math.abs(Math.log2(source[f]/voice[f]));deviation+=drift;
+      off=drift>.05?off+1:0;longest=Math.max(longest,off);f++
+    }
+    // A sustained wrong note in a long legato phrase warrants correction even
+    // when the phrase's average error is low. Do not quantize to a scale.
+    if(f-first<4 || (scale===1 && deviation/(f-first)<.028 && longest<8))continue;
     const begin=first*hop,end=Math.min(wet.length,f*hop),marks=[];
     let initial=begin;
     for(let i=begin+1;i<Math.min(end,begin+voice[first]);i++)if(wet[i]>wet[initial])initial=i;
@@ -83,20 +140,25 @@ function keepVocalMelody(dry,wet,rate,shift=0) {
       // Match the preceding pitch pulse in a short neighbourhood of the predicted epoch.
       const tol=Math.max(1,Math.floor(p*.15)),radius=Math.min(24,Math.round(p/4));
       let mark=Math.round(next),best=-Infinity;
-      for(let k=Math.max(pos+1,mark-tol),limit=Math.min(end-1,mark+tol);k<=limit;k++){
+      const here=Math.round(pos);
+      for(let k=Math.max(here+1,mark-tol),limit=Math.min(end-1,mark+tol);k<=limit;k++){
         let cross=0,power=1e-9;
-        for(let j=-radius;j<=radius;j+=2){const a=wet[pos+j]||0,b=wet[k+j]||0;cross+=a*b;power+=b*b}
+        for(let j=-radius;j<=radius;j+=2){const a=wet[here+j]||0,b=wet[k+j]||0;cross+=a*b;power+=b*b}
         const score=cross/Math.sqrt(power);if(score>best){best=score;mark=k}
       }
-      pos=mark
+      // Avoid accumulating a rounding error of up to half a sample per cycle.
+      pos=Math.abs(next-mark)<=1 ? next : mark
     }
     let cursor=0;
     for(let dest=initial;dest<end;){
       const center=Math.round(dest),p=period(source,dest);if(!p)break;
       while(cursor+1<marks.length && Math.abs(marks[cursor+1]-dest)<Math.abs(marks[cursor]-dest))cursor++;
-      const mark=marks[cursor],radius=Math.ceil(Math.max(p,period(voice,mark))*1.12);
-      for(let j=Math.max(-radius,begin-center,-mark);j<=Math.min(radius,end-1-center,wet.length-1-mark);j++){
-        const w=.5+.5*Math.cos(Math.PI*j/radius);sum[center+j]+=wet[mark+j]*w;weights[center+j]+=w
+      const pulse=marks[cursor],radius=Math.ceil(Math.max(p,period(voice,pulse))*1.12);
+      const src=pulse+(center-dest),mark=Math.floor(src),fraction=src-mark;
+      for(let j=Math.max(-radius,begin-center,-mark);j<=Math.min(radius,end-1-center,wet.length-2-mark);j++){
+        const w=.5+.5*Math.cos(Math.PI*j/radius);
+        const sample=wet[mark+j]+fraction*(wet[mark+j+1]-wet[mark+j]);
+        sum[center+j]+=sample*w;weights[center+j]+=w
       }
       dest+=p
     }
@@ -635,6 +697,10 @@ self.onmessage=async({data})=>{
     }
     if(data.engine==='pitch'){
       self.postMessage({type:'result',profile:Float32Array.of(medianPitch(data.reference,data.rate))});return
+    }
+    if(data.engine==='pitch-review'){
+      const profile=singingPitchReview(data.source,data.reference,data.rate,data.shift,data.lag);
+      self.postMessage({type:'result',profile});return
     }
     if(data.left){
       const stems=await separateSingerChannels(data.left,data.right,data.base,data.range||null);

@@ -451,3 +451,39 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 #lookInfo{margin:12px 16px 14px}
 @media(max-width:1190px){#lookGrid{grid-template-columns:repeat(4,minmax(0,1fr))}#lookGrid span{height:55px}.look-controls{grid-template-columns:1fr 1fr}}
 @media(max-width:690px){#looks summary{padding:10px;gap:8px;font-size:.85rem}#looks summary small{display:none}#lookGrid{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 8px 12px}#lookGrid span{height:46px}.look-controls{margin:0 10px;grid-template-columns:repeat(2,minmax(0,1fr))}.look-controls .field,.look-controls .switch-label{font-size:.78rem}.look-controls select{max-width:100%;font-size:.78rem}.look-controls input[type=range]{min-width:0}#lookGrid small{font-size:.7rem}}
+
+#practice{margin:0 0 16px;padding:15px 18px;border:1px solid #49425f;border-radius:14px;background:linear-gradient(112deg,#302841,#1f222d);font-size:.9rem;line-height:1.55}
+.practice-head,.practice-tiles{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center}
+.practice-head strong{font-size:1.04rem}
+.practice-head span{font-size:.78rem;color:#c8bfdc}
+#practice p{margin:8px 0}
+#practice summary{cursor:pointer;color:#dbcafa;font-size:.81rem}
+#practice .toolrow{flex-wrap:wrap}
+#practice a:not(.btn){color:#e0cfff;text-decoration:underline;text-underline-offset:3px}
+.practice-tiles button{flex:1 1 152px;font-weight:650;font-size:.93rem;color:#fff;text-align:left;background:#453657;padding:10px 14px;border:1px solid #755e95;cursor:grab;border-radius:10px;user-select:none}
+.practice-tiles button small{display:block;color:#e3daf8;font-size:.78rem;font-weight:400}
+.practice-tiles #sampleArt{background:linear-gradient(125deg,#64354d,#343343);border-color:#9c5e74}
+.practice-tiles #sampleMix{background:linear-gradient(125deg,#255158,#25314b);border-color:#447c87}
+.practice-tiles button:hover{filter:brightness(1.2)}
+.practice-tiles button:active{cursor:grabbing}
+.layout-shortcut{margin-top:12px}
+/* Galerie de transitions et filtre de cadence */
+.look-browser{display:flex;align-items:center;gap:12px;padding:0 16px 10px;color:#d4cfe4;font-size:.81rem}
+.look-browser label{font-weight:550}
+#lookFilter{width:auto;max-width:100%;margin:0;min-height:34px;background-color:#272631;padding-block:4px}
+#lookCount{margin-left:auto;font-variant-numeric:tabular-nums;color:#c7bddb}
+#lookGrid button[hidden]{display:none}
+#lookGrid button:focus-visible,#lookFilter:focus-visible{outline:2px solid #ffdc97;outline-offset:2px}
+#lookGrid button:disabled{opacity:.55}
+#lookGrid button{display:flex;flex-direction:column;align-items:stretch}
+#lookGrid button span{width:100%;flex-shrink:0}
+#look-mist span{background:radial-gradient(ellipse at 30% 96%,#c7c1ed 0,transparent 58%),radial-gradient(ellipse at 72% 5%,#9878b0 0,transparent 53%),#40325e;text-shadow:-5px 0 7px #fff9,4px 1px 5px #fff4,0 1px 4px #272137}
+#look-dawn span{background:radial-gradient(ellipse at 77% 112%,#fff5b4 0 26%,#ffb439 28%,transparent 60%),linear-gradient(112deg,#302d3d,#9d8895 50%,#fa7450 71%);text-shadow:0 2px 6px #241624bb;font-family:Georgia,serif;font-style:italic;letter-spacing:.025em}
+#look-mirror span{background:linear-gradient(105deg,#042432,#097172 49%,#084f63 50%,#021524);color:#e8fffe;text-shadow:0 -.48em #8affeb85,0 .48em #33e3c66e;letter-spacing:.025em}
+#look-tunnel span{background:repeating-radial-gradient(ellipse at 50% 50%,#132451 0 9%,#13518c 14%,#82eeff 17%,#0b112e 18% 23%);font-style:italic;text-shadow:0 1px 5px #031735,0 0 9px #132451}
+#look-aperture span{background:radial-gradient(circle,#72316a 19%,#ab4fa0 33%,#f7b0e1 35%,#24172d 37%,#110f1e 54%);font-family:Georgia,serif;font-style:italic;letter-spacing:.055em;text-shadow:0 1px 6px #2c0428}
+#look-scope span{background:linear-gradient(to bottom,#0d0e16 24%,#413b46 24%,#686975 47%,#323444 76%,#0d0e16 76%);color:#fff2d6;letter-spacing:.12em;font-size:.96rem}
+#look-booth span{background:linear-gradient(176deg,transparent 32%,#ffdcc2 33% 66%,transparent 67%),linear-gradient(94deg,#582e40,#bd6659 48%,#ffddbd 48% 51%,#e0a276 51%,#7b373c);font-size:1.04rem;color:#502032;font-style:italic;box-shadow:inset 0 0 0 3px #ffdcc2}
+#look-tape span{background:repeating-linear-gradient(0deg,#17152566 0 1px,transparent 2px 4px),linear-gradient(166deg,#272044,#7747a7 54%,#174967 56%,#06101f);color:#fff7cc;text-shadow:2px 0 #f01b6b,-2px 0 #25d6ea;font:750 1.06rem monospace;letter-spacing:.02em}
+@media(max-width:1190px){#lookGrid{max-height:min(480px,54vh);overflow-y:auto;scrollbar-color:#625570 #201e28;scrollbar-width:thin;padding:4px;margin:0 10px 12px}}
+@media(max-width:690px){.look-browser{display:grid;grid-template-columns:1fr auto;gap:4px;padding:2px 12px 8px}#lookFilter{grid-row:2;grid-column:1/-1;width:100%}#lookGrid{max-height:min(385px,49vh);margin:0 4px 10px;grid-auto-rows:max-content}#lookGrid button span{font-size:.92rem}}

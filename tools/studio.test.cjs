@@ -448,7 +448,7 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep'];
+const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -586,16 +586,16 @@ for(const file of scripts){
     }
   });
   for (const format of formats) {
-    test(scenario+' · '+format+' · 10 modèles × 14 animations',t=>{
+    test(scenario+' · '+format+' · 10 modèles × 17 animations',t=>{
       const tall=format==='tall';
       const sheet=gallery(10,tall?5:2,tall?224:448,tall?398:252,save('layouts-'+format));
       const fx=gallery(modes.length,4,tall?243:432,tall?432:243,save('effects-'+format));
-      const failures=[], distinct=new Set();
+      const failures=[], distinct=new Set(),tile=createCanvas(...api.dimensions(settings({format})));
       for(const [i,layout] of layouts.entries()){
         const base={layout,format}, clean=pixels(frame({...base,lyricsOn:false}));
         const blankFx=pixels(frame({...base,lyricMotion:'kinetic'},1.12,[{...tracks[0],lyrics:'',cues:[]},tracks[1]]));
         for(const [j,lyricMotion] of modes.entries()){
-          const cv=frame({...base,lyricMotion});
+          const cv=frame({...base,lyricMotion},1.12,tracks,tile);
           const p=content(cv);
           if(diff(j<3?clean:blankFx,p).count<15)failures.push(layout+'/'+lyricMotion);
           if(j===0)sheet.add(i,api.studioLayouts[i][1],cv);
@@ -607,7 +607,7 @@ for(const file of scripts){
       }
       sheet.save();fx.save();
       assert.equal(distinct.size,modes.length-3,'Deux effets plein écran sont identiques');
-      t.diagnostic('140 combinaisons comparées avec la version sans paroles, à 1,12 s.');
+      t.diagnostic('170 combinaisons comparées avec la version sans paroles, à 1,12 s.');
       assert.deepEqual(failures,[],'Paroles sans effet visible');
     });
     test(scenario+' · '+format+' · ligne longue et silence',t=>{
@@ -726,37 +726,39 @@ for(const file of scripts){
     return {id,duration:3,kind:'video'};
   });
   const edits=tracks.map((tr,i)=>({...tr,clips:i?[...clips].reverse():clips,clipsOn:true,clipMode:'2'}));
-  test(scenario+' · 8 styles, coupes avant et après, retour au même instant',()=>{
-    const sheet=gallery(8,4,216,384,save('montages')),sha=new Set();
-    assert.equal(Object.keys(api.looks).length,8);
+  test(scenario+' · 16 styles, coupes avant et après, retour au même instant',()=>{
+    const sheet=gallery(16,4,180,320,save('montages')),sha=new Set();
+    const tile=createCanvas(360,640),snap=(style,t,list)=>pixels(frame(style,t,list,tile));
+    assert.equal(Object.keys(api.looks).length,16);
     const boundary=api.plan(edits[0])[1].t;
     for(const [i,id] of Object.keys(api.looks).entries()){
       const s={...api.presets[id],resolution:360};
       const titles=edits.map(tr=>({...tr,translation:{source:tr.cues.map(c=>c.text),lines:['Over the sea','The wind calls us']}}));
-      const first=frame(s,boundary+.025,titles);
-      sheet.add(i,api.looks[id].title,first);
-      sha.add(require('node:crypto').createHash('sha256').update(content(first)).digest('hex'));
+      const first=snap(s,boundary+.025,titles);
+      sheet.add(i,api.looks[id].title,tile);
+      content(tile);sha.add(require('node:crypto').createHash('sha256').update(first).digest('hex'));
       for(const dt of [-.025,.025]){
-        const sample=frame(s,boundary+dt,titles);
-        const none=frame({...s,cutFx:'none'},boundary+dt,titles);
-        assert.ok(diff(pixels(sample),pixels(none)).count>500,id+' / transition '+dt);
-        const soft=frame({...s,calmCuts:true},boundary+dt,titles);
-        assert.ok(diff(pixels(sample),pixels(soft)).count>100,id+' / doux');
-        const zero=frame({...s,cutPower:0},boundary+dt,titles);
-        assert.equal(diff(pixels(zero),pixels(frame({...s,cutFx:'none',grade:'raw'},boundary+dt,titles))).count,0);
+        const sample=snap(s,boundary+dt,titles);
+        const none=snap({...s,cutFx:'none'},boundary+dt,titles);
+        assert.ok(diff(sample,none).count>500,id+' / transition '+dt);
+        const soft=snap({...s,calmCuts:true},boundary+dt,titles);
+        assert.ok(diff(sample,soft).count>100,id+' / doux');
+        const zero=snap({...s,cutPower:0},boundary+dt,titles);
+        assert.equal(diff(zero,snap({...s,cutFx:'none',grade:'raw'},boundary+dt,titles)).count,0);
       }
-      frame(s,.05,titles);
-      assert.equal(diff(pixels(first),pixels(frame(s,boundary+.025,titles))).count,0,id+' / retour');
+      frame(s,.05,titles,tile);
+      assert.equal(diff(first,snap(s,boundary+.025,titles)).count,0,id+' / retour');
     }
-    sheet.save();assert.equal(sha.size,8);
+    sheet.save();assert.equal(sha.size,16);
   });
   test(scenario+' · marges du texte sur trois formats avec seconde langue',()=>{
     for(const [width,height] of [[360,640],[640,360],[480,480]]){
       const text='Sous la lumière du phare, les reflets dansent avec les vagues et les bateaux s’éloignent lentement jusqu’à la dernière étoile.';
       const tr={...tracks[0],duration:9,lyrics:text,cues:[{text,t:0,e:9}],translation:{source:[text],lines:['Le voyage commence']}};
-      for(const lyricMotion of modes.slice(-5))for(const fxPlace of ['low','high','center']){
+      const tile=createCanvas(width,height);
+      for(const lyricMotion of modes.slice(-8))for(const fxPlace of ['low','high','center']){
         const s={layout:'caption-film',subBottom:27,subRight:18,fxPlace,lyricMotion,fxSize:155};
-        const cv=()=>createCanvas(width,height);
+        const cv=()=>tile;
         const p=pixels(frame(s,6.1,[tr],cv())),q=pixels(frame({...s,lyricsOn:false},6.1,[tr],cv()));
         let count=0;
         for(let i=0;i<p.length;i+=4){
@@ -793,7 +795,7 @@ for(const file of scripts){
     t.diagnostic('Plans '+JSON.stringify(cuts));
   });
   // Optional eight-style export. Render only original media from the bundled example.
-  if(process.env.HIME_STYLES==='1')test(scenario+' · huit styles en 32 secondes sur le vrai projet',async t=>{
+  if(process.env.HIME_STYLES==='1')for(const page of [0,1])test(scenario+' · huit styles en 32 secondes · série '+(page+1),async t=>{
     const pack=fs.readFileSync(path.join(path.dirname(file),'exemples','Les-heures-bleues.hime'));
     assert.equal(pack.subarray(0,8).toString(),'HIMEPK02');
     let pos=12+pack.readUInt32LE(8);
@@ -833,13 +835,13 @@ for(const file of scripts){
       }
       mix.writeInt16LE(Math.round(32767*Math.max(-1,Math.min(1,sample))),i*2)
     }
-    const cv=createCanvas(width,height),c=cv.getContext('2d'),filename=path.join(dir,'Styles-Hime.mp4');
+    const cv=createCanvas(width,height),c=cv.getContext('2d'),filename=path.join(dir,page?'Styles-Hime-2.mp4':'Styles-Hime.mp4');
     const renderer=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',width+'x'+height,'-r',String(fps),'-i','pipe:0','-f','s16le','-ar',String(sr),'-ac','1','-i','pipe:3','-c:v','libx264','-threads','3','-preset','fast','-crf','21','-pix_fmt','yuv420p','-movflags','+faststart','-c:a','aac','-b:a','112k',filename],{stdio:['pipe','ignore','pipe','pipe']});
     const done=once(renderer,'close');let err='';renderer.stderr.on('data',d=>err+=d);
     renderer.stdio[3].end(mix);
-    const sheet=gallery(8,4,198,352,save('showcase'));
+    const sheet=gallery(8,4,198,352,save(page?'showcase2':'showcase'));
     try{
-      for(const [i,id] of Object.keys(api.looks).entries()){
+      for(const [i,id] of Object.keys(api.looks).slice(page*8,(page+1)*8).entries()){
         const {title,note,pace}=api.looks[id],settings={...project.settings,...api.presets[id],resolution:height,fps};
         const list=project.tracks.map((tr,j)=>({...tr,clipMode:pace,translation:{source:tr.cues.map(c=>c.text),lines:en[j]}}));
         for(let k=0;k<4*fps;k++){

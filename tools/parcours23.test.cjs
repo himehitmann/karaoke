@@ -137,7 +137,7 @@ function importApp(probe=async()=>({ready:true,duration:3})){
     part('let importChain =','let dragged ='),part('function bindDrops(','const decodeContexts'),
     part('bindDrops("audioDrop",','document.addEventListener("dragover"'),
     part('function himeClips(', 'function himeCutMode('),
-    part('async function himeAddClips(','async function himeScan('),
+    part('async function himeMixedDrop(','async function himeScan('),
     part('  for(const node of [$("screen"),$("clipDrop"),$("quickBar")]){','\n}\n// EXPRESS-END'),
     part('$("demo").onclick =','$("play").onclick ='),
     line('$("cancelClips").onclick='),
@@ -209,8 +209,8 @@ test('dragVoice · déplacer une sélection et ses deux bords, ignorer un autre 
 });
 test('revokeLegacy · retirer uniquement l’ancienne valeur fictive dans un stockage simulé',()=>{
   const members=new Map([['hime.hfToken','valeur-factice'],['autre','conservée']]);
-  const localStorage={getItem:k=>members.get(k),removeItem:k=>members.delete(k)};
-  const code='const tokenHint=$("fixture");\n'+part('try{\n  if(localStorage.getItem("hime.hfToken"))','$("hfToken").oninput=');
+  const localStorage={getItem:k=>members.get(k)??null,removeItem:k=>members.delete(k)};
+  const code='const tokenHint=$("fixture"),himeExample="";\n'+part('const legacyKey=himeExample===','$("hfToken").oninput=');
   const {$}=app({localStorage},code);
   const button=$('fixture').following;assert.ok(button);assert.match(button.textContent,/Supprimer/);
   button.click();assert.equal(button.removed,true);assert.deepEqual([...members],[['autre','conservée']]);

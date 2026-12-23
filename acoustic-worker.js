@@ -333,6 +333,30 @@ License:
     const floor=level.slice().sort()[Math.floor(count*.1)];
     if(peak<.0005 || floor>peak*.065)return null;
     const threshold=Math.max(.00024,peak*.012,floor*3);
+    // In a pause, a breath may clear the energy threshold before the next
+    // word. Require both a distinct gap and a much louder periodic attack.
+    // Keep soft pitched pickups and consonants attached to their vowel.
+    function pitched(start,end){
+      const last=Math.min(pcm.length,end*hop),to=Math.min(last,start*hop+sampleHz*.48);
+      for(let f=start*hop;f+320<=to;f+=160){
+        for(let lag=4;lag<=53;lag++){
+          let cross=0,total=0;
+          for(let j=0;j<100;j++){
+            const x=pcm[f+2*j],y=pcm[f+2*(j+lag)];cross+=x*y;total+=x*x+y*y
+          }
+          if(total>1e-5 && 2*cross>total*.63)return true
+        }
+      }
+      return false
+    }
+    function breathBefore(previous,start,end){
+      if((previous.end-previous.start)*dt>.46 || (start-previous.end)*dt<.12 ||
+         (end-start)*dt<.14)return false;
+      let a=0,b=0;
+      for(let f=previous.start;f<previous.end;f++)a=Math.max(a,level[f]);
+      for(let f=start;f<end && (f-start)*dt<.32;f++)b=Math.max(b,level[f]);
+      return a<b*.24 && !pitched(previous.start,previous.end) && pitched(start,end)
+    }
     const spans=[];
     for(let i=0;i<count;){
       if(level[i]<=threshold){i++;continue}
@@ -340,8 +364,10 @@ License:
       while(i<count && level[i]>threshold)i++;
       if((i-start)*dt<.06)continue;
       const previous=spans.at(-1);
-      if(previous && (start-previous.end)*dt<.46)previous.end=i;
-      else spans.push({start,end:i});
+      if(previous && (start-previous.end)*dt<.46){
+        if(breathBefore(previous,start,i))previous.start=start;
+        previous.end=i
+      }else spans.push({start,end:i});
     }
     const sustained=spans.filter(s=>(s.end-s.start)*dt>=.18);
     if(sustained.length!==lineCount)return null;

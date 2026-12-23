@@ -191,7 +191,14 @@ function voiceActivity(samples){
   // Do not classify a long, steady note as its own noise floor. On quieter
   // verses allow sustained low-level attacks below 7% of the chorus level.
   const limit=Math.max(.0008,Math.min(peak*.55,floor+(peak-floor)*.037)),on=new Uint8Array(n);
-  for(let f=0;f<n;f++)on[f]=rms[f]>limit ? 1 : 0;
+  // A soft verse can be 30 dB below the chorus. Refine the global threshold
+  // only for blocks with a real local noise floor and a well-separated voice.
+  for(let a=0;a<n;a+=100){
+    const sample=rms.slice(Math.max(0,a-40),Math.min(n,a+140)).sort();
+    const low=sample[Math.floor(sample.length*.12)],high=sample[Math.floor(sample.length*.91)];
+    const threshold=high>=Math.max(.0012,low*6) ? Math.min(limit,Math.max(.0008,low*3,high*.07)) : limit;
+    for(let f=a;f<Math.min(n,a+100);f++)on[f]=rms[f]>threshold?1:0
+  }
   const runs=(value,shorter,fill)=>{
     for(let f=0;f<n;){
       if(on[f]!==value){f++;continue}
@@ -282,6 +289,22 @@ async function alignSequence(samples,language,lines,report,partial=()=>{}){
     const heard=line=>parts[line.i].length<3 ? line.score>.12 : line.score>.1 || (line.score>.03 && line.evidence>=.25);
     for(let k=0;k<timed.length;k++){
       const line=timed[k];
+      // Cross-attention occasionally assigns the rest before a phrase to its
+      // first token. Recover only with independent decoder evidence AND a
+      // sustained attack inside that same token. Recheck all placement rules.
+      if(!placed(line) && heard(line) && line.t>=ws && !on[at(line.t)]){
+        const onset=nextActive(line.t),bound=Math.min(line.e,line.firstEnd,we);
+        if(onset!=null && onset-line.t>=.15 && onset-line.t<=2.5 &&
+           onset+.10<bound && share(onset,Math.min(bound,onset+.26))>=.70){
+          const from=Math.max(ws,soften(onset)-.02);
+          const repaired={...line,t:from,attack:true};
+          if(line.lastStart===line.t)repaired.lastStart=from;
+          if(placed(repaired)){
+            line.t=from;line.lastStart=repaired.lastStart;line.attack=true;
+            if(line.words[0])line.words[0].t=from
+          }
+        }
+      }
       if(!placed(line) || line.t<=(matches.at(-1)?.t??-1)+.07)break;
       // A line the decoder barely recognises still sits between two recognised neighbours.
       if(!heard(line)){
