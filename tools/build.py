@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the derived files of Hime Lyrics Studio after editing the sources.
 
-- Hime-Lyrics-Studio.html : single-file build (CSS, workers and studio inlined).
+- Hime-Lyrics-Studio.html : CSS, fonts, workers, enhancement and studio inlined.
 - offline-assets.json     : inventory (size + SHA-256) checked by the service worker.
 - sw.js                   : RELEASE pinned to the inventory digest.
 
@@ -15,6 +15,8 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+FONTS = sorted((ROOT / "type").glob("*.ttf"))
+LICENSES = sorted((ROOT / "type").glob("*-LICENSE.txt"))
 WORKERS = [
     ("acousticWorker", "acoustic-worker.js"),
     ("voiceWorker", "voice-worker.js"),
@@ -29,19 +31,39 @@ def text(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 
+def inline_fonts(css):
+    for font in FONTS:
+        url = "./type/" + font.name
+        if url not in css:
+            raise SystemExit("Missing @font-face URL for " + url)
+        if not font.with_name(font.stem + "-LICENSE.txt").is_file():
+            raise SystemExit("Missing license for " + url)
+        data = base64.b64encode(font.read_bytes()).decode("ascii")
+        css = css.replace(url, "data:font/ttf;base64," + data)
+    for license_file in LICENSES:
+        notice = license_file.read_text(encoding="utf-8")
+        if "*/" in notice or "</style" in notice.lower():
+            raise SystemExit("Cannot inline " + license_file.name + " in a CSS comment")
+        css += "\n/* " + license_file.name + "\n" + notice + "\n*/\n"
+    return css
+
+
 def single_file():
-    index, css, js = text("index.html"), text("studio.css"), text("studio.js")
+    index, css = text("index.html"), inline_fonts(text("studio.css"))
+    scripts_to_inline = ("enhancement.js", "studio.js")
     cover = "exemples/pochette.webp"
-    for name in ("studio.css", "studio.js", cover):
+    for name in ("studio.css", *scripts_to_inline, cover):
         version = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:12]
         index = re.sub(r'\./' + re.escape(name) + r'(?:\?v=[0-9a-f]+)?(?=")', "./" + name + "?v=" + version, index)
     (ROOT / "index.html").write_text(index, encoding="utf-8")
     image = base64.b64encode((ROOT / cover).read_bytes()).decode("ascii")
     index = re.sub(r'\./' + re.escape(cover) + r'\?v=[0-9a-f]+(?=")', 'data:image/webp;base64,' + image, index)
-    index = re.sub(r'(\./studio\.(?:js|css))\?v=[0-9a-f]+(?=")', r'\1', index)
-    index = index.replace('<link rel="preload" href="./studio.js" as="script">\n', '')
+    index = re.sub(r'(\./(?:studio\.css|studio\.js|enhancement\.js))\?v=[0-9a-f]+(?=")', r'\1', index)
+    for name in scripts_to_inline:
+        index = index.replace(f'<link rel="preload" href="./{name}" as="script">\n', '')
     head, rest = index.split('<link rel="stylesheet" href="./studio.css">')
-    body, tail = rest.split('<script src="./studio.js"></script>')
+    body, tail = rest.split('<script src="./enhancement.js"></script>')
+    tail = tail.replace('<script src="./studio.js"></script>', '')
     sounds = text("exemples/sons-demo.json")
     json.loads(sounds)
     if "</script" in sounds.lower():
@@ -52,9 +74,12 @@ def single_file():
         if "</script" in source.lower():
             raise SystemExit(name + " contains </script and cannot be inlined")
         scripts += '<script id="%s" type="text/plain">%s</script>\n' % (ident, source)
-    if "</script" in js.lower():
-        raise SystemExit("studio.js contains </script and cannot be inlined")
-    page = head + "<style>" + css + "</style>" + body.rstrip() + "\n" + scripts + "<script>" + js + "</script>" + tail
+    for name in scripts_to_inline:
+        source = text(name)
+        if "</script" in source.lower():
+            raise SystemExit(name + " contains </script and cannot be inlined")
+        scripts += "<script>" + source + "</script>\n"
+    page = head + "<style>" + css + "</style>" + body.rstrip() + "\n" + scripts + tail
     (ROOT / "Hime-Lyrics-Studio.html").write_text(page, encoding="utf-8")
 
 
@@ -67,12 +92,18 @@ def manifest(reuse_models=False):
             raise SystemExit("Previous release and offline inventory do not match")
     sw = re.sub(r'const RELEASE = "[^"]*";', PLACEHOLDER, sw, count=1)
     files = []
-    if not any(item["path"] == "exemples/Les-heures-bleues.hime" for item in previous["files"]):
-        previous["files"].append({"path": "exemples/Les-heures-bleues.hime", "mime": "application/octet-stream"})
-    if not any(item["path"] == "exemples/sons-demo.json" for item in previous["files"]):
-        previous["files"].append({"path": "exemples/sons-demo.json", "mime": "application/json"})
-    if not any(item["path"] == "exemples/pochette.webp" for item in previous["files"]):
-        previous["files"].append({"path": "exemples/pochette.webp", "mime": "image/webp"})
+    required = {
+        "exemples/Les-heures-bleues.hime": "application/octet-stream",
+        "exemples/sons-demo.json": "application/json",
+        "exemples/pochette.webp": "image/webp",
+        "enhancement.js": "text/javascript",
+        **{"type/" + f.name: "font/ttf" for f in FONTS},
+        **{"type/" + f.name: "text/plain" for f in LICENSES},
+    }
+    known = {item["path"] for item in previous["files"]}
+    for name, mime in required.items():
+        if name not in known:
+            previous["files"].append({"path": name, "mime": mime})
     for entry in previous["files"]:
         path = ROOT / entry["path"]
         # Only for a sparse checkout at the exact same model revision. Runtime

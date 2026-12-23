@@ -314,8 +314,13 @@ async function alignSequence(samples,language,lines,report,partial=()=>{}){
       }
       line.e=Math.min(line.e,we,Math.max(line.lastStart+.12,segmentEnd(line.lastStart,Math.min(we,line.e))));
       // Sung vowels drag the attention late: start the line on the voice attack it belongs to.
-      const previous=matches.at(-1),start=attack(line.t,previous ? previous.t+.6 : -1);
-      if(start!=null && start<line.lastStart && start<line.firstEnd-.035){
+      // Short call-and-response lines can start less than 600 ms apart.
+      // Keep the previous final token and permit a modest overlap only
+      // with its predicted release, never with the token's own attack.
+      const previous=matches.at(-1);
+      const floor=previous ? Math.max(previous.t+.10,previous.lastStart+.04,Math.min(previous.t+.60,previous.e-.25,line.t-.25)) : -1;
+      const start=attack(line.t,floor);
+      if(start!=null && start>floor && start<line.lastStart && start<line.firstEnd-.035){
         const shift=Math.max(0,start-.02)-line.t;line.t+=shift;line.firstEnd=Math.max(line.firstEnd,line.t+.1);line.attack=true;
         if(line.words[0])line.words[0].t=line.t;
         if(previous && previous.e>line.t){previous.e=line.t;for(const w of previous.words){if(w.e>line.t)w.e=line.t;if(w.t>line.t-.05)w.t=Math.max(previous.t,line.t-.05)}}

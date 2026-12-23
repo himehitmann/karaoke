@@ -123,3 +123,19 @@ test('Rendu hors connexion des cinq variantes, de la couleur, du verre, du halo 
   assert.ok(pixels({signColor:'#ac1100'})!==pixels({}));
   assert.ok(pixels({signStyle:'glow'})!==pixels({}))
 })
+test('Les polices de signature ne modifient ni les paroles ni la restauration des images',async()=>{
+  const a=app(),s=a.project.settings;
+  Object.assign(s,{lyricFace:'bodoni',enhanceMode:'detail',enhanceAmount:35});
+  for(const signFont of ['manrope','bebas','bodoni','caveat','barlow']){
+    const model=await a.signaturePreset({signFont,signText:'mon studio'},a.files);
+    assert.ok(!('lyricFace' in model.style || 'enhanceMode' in model.style || 'enhanceAmount' in model.style));
+    await a.loadSignaturePreset(model,a.project);
+    assert.equal(s.signFont,signFont);
+    assert.equal(s.lyricFace,'bodoni');assert.equal(s.enhanceMode,'detail');assert.equal(s.enhanceAmount,35);
+    const restored=a.normalize({tracks:[],settings:s}).settings;
+    assert.equal(restored.signFont,signFont);assert.equal(restored.lyricFace,'bodoni');
+    assert.equal(restored.enhanceMode,'detail');assert.equal(restored.enhanceAmount,35)
+  }
+  const old=a.normalize({tracks:[],settings:{}}).settings;
+  assert.equal(old.lyricFace,'auto');assert.equal(old.enhanceMode,'off')
+});

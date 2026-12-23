@@ -457,7 +457,7 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink'];
+const modes = ['scroll','fade','still','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -590,7 +590,7 @@ for(const file of scripts){
   test(scenario+' · Toutes les animations du sélecteur sont visibles, synchrones et indépendantes du projet',()=>{
     const names=Object.keys(api.motionNames);
     assert.deepEqual(names,modes);
-    const before=JSON.stringify(api.project),tile=createCanvas(288,144),page=createCanvas(288*4,144*5),tiles=page.getContext('2d');
+    const before=JSON.stringify(api.project),tile=createCanvas(288,144),page=createCanvas(288*4,144*Math.ceil(names.length/4)),tiles=page.getContext('2d');
     const seen=new Set(),hash=()=>require('node:crypto').createHash('sha256').update(tile.toBuffer('image/png')).digest('hex');
     for(const [i,mode] of names.entries()){
       api.drawMotionSample(tile,mode,.66);
@@ -618,7 +618,7 @@ for(const file of scripts){
     }
   });
   for (const format of formats) {
-    test(scenario+' · '+format+' · 10 modèles × 18 animations',t=>{
+    test(scenario+' · '+format+' · 10 modèles × '+modes.length+' animations',t=>{
       const tall=format==='tall';
       const sheet=gallery(10,tall?5:2,tall?224:448,tall?398:252,save('layouts-'+format));
       const fx=gallery(modes.length,4,tall?243:432,tall?432:243,save('effects-'+format));
@@ -639,7 +639,7 @@ for(const file of scripts){
       }
       sheet.save();fx.save();
       assert.equal(distinct.size,modes.length-3,'Deux effets plein écran sont identiques');
-      t.diagnostic('180 combinaisons comparées avec la version sans paroles, à 1,12 s.');
+      t.diagnostic((10*modes.length)+' combinaisons comparées avec la version sans paroles, à 1,12 s.');
       assert.deepEqual(failures,[],'Paroles sans effet visible');
     });
     test(scenario+' · '+format+' · ligne longue et silence',t=>{
@@ -758,10 +758,10 @@ for(const file of scripts){
     return {id,duration:3,kind:'video'};
   });
   const edits=tracks.map((tr,i)=>({...tr,clips:i?[...clips].reverse():clips,clipsOn:true,clipMode:'2'}));
-  test(scenario+' · 16 styles, coupes avant et après, retour au même instant',()=>{
-    const sheet=gallery(16,4,180,320,save('montages')),sha=new Set();
+  test(scenario+' · 22 styles, coupes avant et après, retour au même instant',()=>{
+    const sheet=gallery(22,4,180,320,save('montages')),sha=new Set();
     const tile=createCanvas(360,640),snap=(style,t,list)=>pixels(frame(style,t,list,tile));
-    assert.equal(Object.keys(api.looks).length,16);
+    assert.equal(Object.keys(api.looks).length,22);
     const boundary=api.plan(edits[0])[1].t;
     for(const [i,id] of Object.keys(api.looks).entries()){
       const s={...api.presets[id],resolution:360};
@@ -781,7 +781,7 @@ for(const file of scripts){
       frame(s,.05,titles,tile);
       assert.equal(diff(first,snap(s,boundary+.025,titles)).count,0,id+' / retour');
     }
-    sheet.save();assert.equal(sha.size,16);
+    sheet.save();assert.equal(sha.size,22);
   });
   test(scenario+' · marges du texte sur trois formats avec seconde langue',()=>{
     for(const [width,height] of [[360,640],[640,360],[480,480]]){

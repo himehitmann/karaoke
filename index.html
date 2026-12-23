@@ -6,8 +6,9 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="preload" href="./studio.js?v=2f3d0687215b" as="script">
-<link rel="stylesheet" href="./studio.css?v=656cfd2462d2">
+<link rel="preload" href="./enhancement.js?v=39e0ed4e0ecd" as="script">
+<link rel="preload" href="./studio.js?v=dc423156c99a" as="script">
+<link rel="stylesheet" href="./studio.css?v=33c2e70e6032">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -22,6 +23,7 @@
 <div id="projectMenu" class="menu" hidden>
   <button id="backup"><i data-i="save"></i>Sauvegarder le projet</button>
   <button id="restore"><i data-i="folderOpen"></i>Ouvrir un projet</button>
+  <button id="editThumbnail" aria-controls="panel-thumbnail"><i data-i="image"></i>Créer une miniature</button>
   <button id="offlineMenu"><i data-i="download"></i>Utiliser hors connexion</button>
   <div class="preview-choice">
     <label for="previewMode">Qualité de l’aperçu</label>
@@ -140,12 +142,12 @@
 <div id="previewStatus"><span id="currentTrack"></span><span id="captionStatus"></span></div><div class="sequence" id="sequence" aria-label="Séquence de la playlist"></div>
 </section>
 <section class="card inspector"><div class="edit-tabs" role="group" aria-label="Réglages du montage">
-<button data-panel="looks" aria-pressed="true" aria-controls="panel-looks"><i data-i="layers"></i>Styles</button>
 <button id="quickClips" data-panel="clips" aria-pressed="false" aria-controls="panel-clips"><i data-i="wave"></i>Montage<span id="clipTotal" hidden></span></button>
 <button id="quickLyrics" data-panel="lyrics" aria-pressed="false" aria-controls="panel-lyrics"><i data-i="lyrics"></i>Paroles</button>
+<button data-panel="looks" aria-pressed="true" aria-controls="panel-looks"><i data-i="layers"></i>Styles</button>
+<button data-panel="framing" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Image</button>
 <button data-panel="style" aria-pressed="false" aria-controls="panel-style"><i data-i="sliders"></i>Apparence</button>
-<button data-panel="framing" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Cadrage</button>
-<button data-panel="thumbnail" aria-pressed="false" aria-controls="panel-thumbnail"><i data-i="image"></i>Miniature</button>
+<button data-panel="signature" aria-pressed="false" aria-controls="panel-signature"><i data-i="pencil"></i>Signature</button>
 </div>
 <div id="inspectorScroll" role="region" aria-label="Options du montage" tabindex="0">
 <div id="panel-looks" class="edit-body">
@@ -170,8 +172,9 @@
       <option value="flow">Énergie adaptative</option>
       <option value="rise">Montée avant les impacts</option>
     </select>
-    <span id="lookCount" role="status">16 styles</span>
+    <span id="lookCount" role="status">22 styles</span>
   </div>
+  <details class="look-tune"><summary>Transitions et couleurs</summary>
   <div class="look-controls">
     <label class="field">Transition entre les plans<select id="cutFx">
       <option value="none">Coupe franche</option><option value="dip">Passage au noir</option><option value="punch">Double zoom</option>
@@ -193,6 +196,7 @@
     <label class="field">Intensité des effets<span class="inline-range"><input id="cutPower" type="range" min="0" max="100" step="5"><output id="cutPowerOut" for="cutPower"></output></span></label>
     <label class="switch-label" title="Remplacer les mouvements de coupe par un fondu léger et réduire le zoom rythmique"><input id="calmCuts" type="checkbox"><span class="switch"></span>Coupes douces</label>
   </div>
+  </details>
   <p id="lookInfo" class="hint" role="status"></p>
   <div id="lookGrid" role="group" aria-label="Styles verticaux de la playlist"></div>
 </section></div>
@@ -256,8 +260,21 @@
 </div>
 <div class="edit-body" id="panel-lyrics" hidden>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
-<button type="button" id="openMotions" aria-haspopup="dialog"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
-<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
+<button type="button" id="openMotions" aria-expanded="false" aria-controls="motionPicker"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
+<div hidden id="motionPicker" role="region" aria-labelledby="motionHeading">
+<section class="motion-sheet">
+<header><h2 id="motionHeading">Animations</h2><button class="btn small" id="motionOwn" type="button" aria-pressed="false" aria-controls="motionList" hidden>Mon texte</button><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
+<nav id="motionFilters" aria-label="Familles d’animations">
+<button type="button" data-family="all" aria-pressed="true">Tout</button>
+<button type="button" data-family="clean" aria-pressed="false">Doux</button>
+<button type="button" data-family="beat" aria-pressed="false">Rythme</button>
+<button type="button" data-family="light" aria-pressed="false">Éclat</button>
+</nav>
+<div id="motionList" role="group" aria-labelledby="motionHeading"></div>
+</section>
+</div>
+<label class="face-row">Police des paroles<select id="lyricFace"><option value="auto">Selon le style</option><option value="manrope">Manrope · moderne</option><option value="bebas">Bebas Neue · affiche</option><option value="bodoni">Bodoni Moda · italique</option><option value="caveat">Caveat · manuscrite</option><option value="barlow">Barlow Condensed · sport</option><option value="sans">DM Sans</option><option value="serif">Instrument Serif</option><option value="mono">IBM Plex Mono</option></select></label>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
 <div class="sync-light">
   <label class="switch-label"><input type="checkbox" id="lightSync" aria-describedby="lightSyncHint"><span class="switch"></span>Calage léger</label>
   <p class="hint" id="lightSyncHint">Pour toute la playlist, estime le rythme du texte fourni sans charger les modèles vocaux.</p>
@@ -325,12 +342,41 @@
 <label class="field">Couleur<select id="particleColor"><option value="auto">Selon l’effet</option><option value="gold">Or</option><option value="white">Blanc pur</option><option value="rose">Rose</option><option value="lilac">Lilas</option><option value="ice">Bleu glacier</option><option value="rainbow">Arc-en-ciel</option><option value="custom">Couleur libre…</option></select></label><label class="field" id="particleCustomField" hidden>Ta couleur<input type="color" id="particleCustom"></label>
 <label class="switch-label"><input id="particleBeat" type="checkbox"><span class="switch"></span>Pulser avec la musique</label>
 </div></div></div></details>
-<details class="fold"><summary><span class="fold-title">Bandes cinéma au rythme<small>Bords qui respirent avec le beat, couleur libre</small></span></summary><div class="fold-body"><div class="setting fold-switch"><label class="switch-label"><input id="barsOn" type="checkbox"><span class="switch"></span>Activer</label></div><div class="two-fields" id="barsControls" hidden><label class="field">Couleur des bandes<input type="color" id="barsColor"></label><label class="field">Côtés<select id="barsSides"><option value="tb">En haut et en bas</option><option value="lr">À gauche et à droite</option><option value="all">Tout autour</option></select></label><label class="field">Épaisseur au repos<span class="inline-range"><input id="barsSize" type="range" min="0" max="30" step="1"><output id="barsSizeValue" for="barsSize"></output></span></label><label class="field">Mouvement avec le beat<span class="inline-range"><input id="barsBeat" type="range" min="0" max="100" step="5"><output id="barsBeatValue" for="barsBeat"></output></span></label></div></div></details>
+<details class="fold" id="cinemaBars">
+  <summary><span class="fold-title">Bandes cinéma<small id="barsState">Droites ou ondulées sur la musique</small></span></summary>
+  <div class="fold-body">
+    <div class="bar-shapes" role="radiogroup" aria-label="Forme des bandes cinéma">
+      <label><input id="barsOff" type="radio" name="cinemaShape" value="off" checked>
+        <span><svg aria-hidden="true" viewBox="0 0 36 22"><rect x="1" y="1" width="34" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Sans</span>
+      </label>
+      <label><input id="barsOn" type="radio" name="cinemaShape" value="straight">
+        <span><svg aria-hidden="true" viewBox="0 0 36 22"><path d="M0 0h36v5H0zM0 17h36v5H0z"/></svg>Droites</span>
+      </label>
+      <label><input id="barsWave" type="radio" name="cinemaShape" value="wave">
+        <span><svg aria-hidden="true" viewBox="0 0 36 22"><path d="M0 0h36v5C24-2 12 12 0 5zM0 22h36v-5c-12 7-24-7-36 0z"/></svg>Ondulées</span>
+      </label>
+    </div>
+    <div id="barsControls" hidden>
+      <label class="field">Synchronisation<select id="barsSync">
+        <option value="auto">Auto · coupes et musique</option>
+        <option value="strong">Temps forts</option>
+        <option value="bass">Basses</option>
+      </select></label>
+      <label class="field">Intensité du mouvement<span class="inline-range"><input id="barsBeat" type="range" min="0" max="100" step="5"><output id="barsBeatValue" for="barsBeat"></output></span></label>
+      <label class="field">Épaisseur au repos<span class="inline-range"><input id="barsSize" type="range" min="0" max="30" step="1"><output id="barsSizeValue" for="barsSize"></output></span></label>
+      <div class="two-fields">
+        <label class="field">Côtés<select id="barsSides"><option value="tb">Haut et bas</option><option value="lr">Gauche et droite</option><option value="all">Tout autour</option></select></label>
+        <label class="field">Couleur des bandes<input type="color" id="barsColor"></label>
+      </div>
+    </div>
+  </div>
+</details>
 <details class="fold"><summary><span class="fold-title">Secousse et basses<small>Faire vibrer le fond sur la musique</small></span></summary><div class="fold-body"><label class="switch-label" ><input id="shakeOn" type="checkbox"><span class="switch"></span>Animer l’arrière-plan</label><div id="shakeControls"><div class="toolrow"><button class="btn small" type="button" data-shake="gentle">Doux</button><button class="btn small" type="button" data-shake="hard">Énergique</button><label class="switch-label" ><input id="shakeBass" type="checkbox"><span class="switch"></span>Suivre les basses</label></div><div class="two-fields"><label class="field" >Amplitude<span class="inline-range"><input id="shakeAmount" type="range" min="0" max="100" step="1"><output id="shakeAmountValue" for="shakeAmount"></output></span></label><label class="field" >Vitesse<span class="inline-range"><input id="shakeSpeed" type="range" min="0.3" max="12" step="0.1"><output id="shakeSpeedValue" for="shakeSpeed"></output></span></label><label class="field" >Direction · 0° horizontal, 90° vertical<span class="inline-range"><input id="shakeAngle" type="range" min="-180" max="180" step="1"><output id="shakeAngleValue" for="shakeAngle"></output></span></label></div></div></div></details>
 <details class="fold" id="pointDetails" ><summary><span class="fold-title">Animer des points de l’image<small>Faire bouger une zone de l’image en boucle</small></span></summary><div class="fold-body"><p class="hint" id="pinStatus" role="status"></p><canvas id="pinCanvas" width="800" height="420" tabindex="0" aria-label="Image à animer. Clique pour placer le départ puis l’arrivée. Au clavier, Entrée place le point au centre, puis règle ses coordonnées."></canvas><div class="toolrow"><button type="button" class="btn small" id="pinAdd">Ajouter un point</button><button type="button" class="btn small" id="pinCancel">Annuler le point</button><button type="button" class="btn small" id="pinPlay">Voir la boucle</button></div><div class="two-fields"><label class="field" >Point sélectionné<select id="pinChoice"></select></label><div class="toolrow"><button type="button" class="btn small" id="pinDelete">Retirer ce point</button></div></div><div id="pinValues"><div class="two-fields"><label class="field" >Rayon de la zone<span class="inline-range"><input id="pinRadius" type="range" min="1" max="32" step="0.5"><output id="pinRadiusValue" for="pinRadius"></output></span></label><label class="field" >Intensité<span class="inline-range"><input id="pinStrength" type="range" min="0" max="150" step="1"><output id="pinStrengthValue" for="pinStrength"></output></span></label><label class="field" >Durée de l’aller-retour<span class="inline-range"><input id="pinDuration" type="range" min="0.3" max="12" step="0.1"><output id="pinDurationValue" for="pinDuration"></output></span></label><label class="field" >Pause entre deux mouvements<span class="inline-range"><input id="pinRest" type="range" min="0" max="20" step="0.1"><output id="pinRestValue" for="pinRest"></output></span></label></div><details class="fold" ><summary>Coordonnées précises</summary><div class="fold-body"><div class="two-fields"><label class="field" >Départ horizontal<span class="inline-range"><input id="pinX" type="range" min="0" max="100" step="0.1"><output id="pinXValue" for="pinX"></output></span></label><label class="field" >Départ vertical<span class="inline-range"><input id="pinY" type="range" min="0" max="100" step="0.1"><output id="pinYValue" for="pinY"></output></span></label><label class="field" >Arrivée horizontale<span class="inline-range"><input id="pinToX" type="range" min="0" max="100" step="0.1"><output id="pinToXValue" for="pinToX"></output></span></label><label class="field" >Arrivée verticale<span class="inline-range"><input id="pinToY" type="range" min="0" max="100" step="0.1"><output id="pinToYValue" for="pinToY"></output></span></label></div></div></details></div></div></details>
 <details class="fold"><summary><span class="fold-title">Transitions<small>Passage d’un morceau à l’autre</small></span></summary><div class="fold-body"><div class="two-fields"><label class="field">Entre les morceaux<select id="transition"><option value="sleeve">Vinyle dans la pochette</option><option value="fade">Fondu audio et vidéo</option><option value="cut">Coupe directe</option></select></label><label class="field">Durée de la transition <span class="inline-range"><input id="fade" type="range" min="0.25" max="8" step="0.25"><output id="fadeValue"></output></span></label></div></div></details>
-<details class="fold" id="signDetails"><summary><span class="fold-title">Signature</span></summary>
-<div id="panel-signature" class="fold-body">
+</div>
+<div id="panel-signature" class="edit-body" hidden>
+<div id="signDetails">
 <label class="switch-label"><input id="signOn" type="checkbox"><span class="switch"></span>Afficher la signature</label>
 <div id="signModels" hidden>
 <label for="signPreset" class="sub-label">Mes signatures</label>
@@ -343,9 +389,9 @@
 <div class="signature-assets"><label class="field">Contenu<select id="signKind"><option value="text">Texte</option><option value="image">Image</option><option value="both">Texte et image</option></select></label>
 <div class="toolrow"><button id="pickSignImage" class="btn small"><i data-i="imagePlus"></i>Importer une image</button><button id="removeSignImage" class="textbtn" hidden>Retirer l’image</button></div></div>
 <p id="signImageName" class="hint" role="status"></p><input id="signImageFile" type="file" accept="image/*" hidden>
-<div class="two-fields" id="signTypeFields">
+<div id="signTypeFields">
 <label class="field">Texte de la signature<input id="signText" maxlength="120" placeholder="@tonnom"></label>
-<label class="field">Police<select id="signFont"><option value="italic">Serif italique</option><option value="serif">Instrument Serif</option><option value="sans">DM Sans</option><option value="bold">DM Sans gras</option><option value="mono">IBM Plex Mono</option></select></label>
+<label class="field">Police<select id="signFont"><option value="manrope">Manrope · moderne</option><option value="bebas">Bebas Neue · affiche</option><option value="bodoni">Bodoni Moda · italique</option><option value="caveat">Caveat · manuscrite</option><option value="barlow">Barlow Condensed · sport</option><option value="italic">Serif italique</option><option value="serif">Instrument Serif</option><option value="sans">DM Sans</option><option value="bold">DM Sans gras</option><option value="mono">IBM Plex Mono</option></select></label>
 </div>
 <div class="two-fields">
 <label class="field">Rendu<select id="signStyle"><option value="plain">Classique</option><option value="glow">Halo lumineux</option><option value="glass">Verre 3D</option></select></label>
@@ -359,22 +405,31 @@
 <button type="button" id="saveSignPreset" class="btn small stretch"><i data-i="save"></i>Enregistrer comme modèle</button>
 <p id="signPresetHint" class="hint" role="status">Tes modèles restent disponibles pour les autres projets dans ce navigateur.</p>
 </div>
-</details>
 </div>
 <div id="panel-thumbnail" class="edit-body" hidden><div class="heading-setting"><h2>Miniature de la playlist</h2></div><canvas id="thumbPreview" width="960" height="540" aria-label="Miniature de la playlist, fais glisser pour placer le texte"></canvas><div class="two-fields"><label class="field" >Image de fond<select id="thumbSource"><option value="background">Fond du morceau sélectionné</option><option value="cover">Pochette du morceau sélectionné</option><option value="frame">Image de la vidéo</option><option value="file">Importer une autre image</option></select></label><label class="field" >Composition du texte<select id="thumbStyle"><option value="editorial">Éditoriale</option><option value="simple">Texte seul</option><option value="band">Bandeau</option></select></label></div><div id="thumbnailFileField"><div class="toolrow"><button type="button" class="btn small" id="pickThumb">Choisir une image</button><span id="thumbFileName" class="hint"></span></div><input type="file" id="thumbnailFile" accept="image/*" hidden></div><div id="thumbnailFrameField"><div class="toolrow"><button type="button" class="btn small" id="captureThumbTime">Prendre l’instant de l’aperçu</button><span id="thumbTimeLabel" class="time"></span></div></div><div class="two-fields"><label class="field" >Titre<input id="thumbTitle" type="text" maxlength="120" placeholder="Nom de la playlist"></label><label class="field" >Sous-titre<input id="thumbSub" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="two-fields"><label class="field" >Alignement<select id="thumbAlign"><option value="left">Gauche</option><option value="center">Centré</option><option value="right">Droite</option></select></label><label class="field" >Couleur du texte<input type="color" id="thumbInk"></label></div><details class="fold" ><summary>Position et taille du texte</summary><div class="fold-body"><div class="two-fields"><label class="field" >Position horizontale<span class="inline-range"><input id="thumbX" type="range" min="0" max="100" step="1"><output id="thumbXValue" for="thumbX"></output></span></label><label class="field" >Position verticale<span class="inline-range"><input id="thumbY" type="range" min="0" max="100" step="1"><output id="thumbYValue" for="thumbY"></output></span></label><label class="field" >Taille du texte<span class="inline-range"><input id="thumbSize" type="range" min="45" max="155" step="1"><output id="thumbSizeValue" for="thumbSize"></output></span></label></div></div></details><div class="two-fields"><label class="field" >Définition du PNG<select id="thumbResolution"><option value="1280">1280 × 720</option><option value="1920">1920 × 1080</option><option value="3840">3840 × 2160 · 4K</option></select></label><div class="toolrow"><button type="button" class="btn accent" id="downloadThumb"><i data-i="download"></i>Enregistrer le PNG</button></div></div></div>
-<div id="panel-framing" class="edit-body" hidden><div class="heading-setting"><h2>Cadrage du morceau</h2><p class="hint" id="framingTrack"></p></div>
+<div id="panel-framing" class="edit-body" hidden><section id="qualityBox" aria-labelledby="qualityHeading">
+  <div class="heading-setting"><h2 id="qualityHeading">Netteté et agrandissement</h2>
+    <button class="btn small" id="compareImage" type="button" aria-pressed="false" title="Comparer avec le média d’origine">Avant</button>
+  </div>
+  <div class="repair-grid" role="group" aria-label="Traitement des médias">
+    <button type="button" data-repair="auto"><strong>Auto</strong><small>Selon la source</small></button>
+    <button type="button" data-repair="clean"><strong>Douceur</strong><small>Bruit réduit</small></button>
+    <button type="button" data-repair="detail"><strong>Relief</strong><small>Détails précis</small></button>
+    <button type="button" data-repair="anime"><strong>Anime</strong><small>Contours et éclat</small></button>
+  </div>
+  <label class="field" id="enhanceStrength">Intensité<span class="inline-range"><input id="enhanceAmount" type="range" min="0" max="100" step="5"><output for="enhanceAmount" id="enhanceValue"></output></span></label>
+  <select id="enhanceMode" hidden aria-label="Mode d’amélioration"><option value="off">Désactivé</option><option value="auto">Auto</option><option value="clean">Douceur</option><option value="detail">Relief</option><option value="anime">Anime</option></select>
+  <p id="enhanceReport" class="hint" role="status"></p>
+  <div class="quality-foot"><span>Images, GIF et vidéos de la playlist</span><button type="button" id="repairOff" class="textbtn">Désactiver</button></div>
+</section>
+<div class="heading-setting"><h2>Cadrage du morceau</h2><p class="hint" id="framingTrack"></p></div>
 <fieldset id="frameControls" class="voice-controls"><div class="two-fields"><label class="field">Image à cadrer<select id="frameTarget"><option value="cover">Pochette</option><option value="back">Arrière-plan</option></select></label><label class="field">Ajustement<select id="frameFit"><option value="cover">Remplir le cadre</option><option value="contain">Voir l’image entière</option></select></label></div>
 <label class="field">Zoom<span class="inline-range"><input id="frameZoom" type="range" min="25" max="300" step="1"><output id="frameZoomValue" for="frameZoom"></output></span></label>
 <div class="two-fields"><label class="field">Position horizontale<span class="inline-range"><input id="frameX" type="range" min="-100" max="100" step="1"><output id="frameXValue" for="frameX"></output></span></label><label class="field">Position verticale<span class="inline-range"><input id="frameY" type="range" min="-100" max="100" step="1"><output id="frameYValue" for="frameY"></output></span></label></div><button id="frameReset" class="btn small">Recentrer et réinitialiser le zoom</button></fieldset></div>
 </div>
 </section></div></div>
 </main>
-<dialog id="motionPicker" aria-labelledby="motionHeading">
-<section class="motion-sheet">
-<header><h2 id="motionHeading">Animation<span> des paroles</span></h2><button class="btn small" id="motionOwn" type="button" aria-pressed="false" aria-controls="motionList" hidden>Mon texte</button><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
-<div id="motionList" role="group" aria-labelledby="motionHeading"></div>
-</section>
-</dialog>
+
 <div id="toast" class="toast" role="status" hidden></div>
 <input hidden id="audioFiles" type="file" multiple accept="audio/*,.lrc,.srt,.vtt,.txt,.mp3,.wav,.wave,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba">
 <input hidden id="imageFiles" type="file" multiple accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.avif,.gif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico">
@@ -500,5 +555,6 @@
 
 
 
-<script src="./studio.js?v=2f3d0687215b"></script>
+<script src="./enhancement.js?v=39e0ed4e0ecd"></script>
+<script src="./studio.js?v=dc423156c99a"></script>
 </body></html>

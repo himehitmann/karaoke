@@ -49,9 +49,9 @@ test('Mon texte · la phrase retenue conserve ses proportions, ses pauses et son
   for(const tr of [null,{}, {cues:[{t:0,text:'  '}]}, {cues:[{t:1,text:'...'}]}])assert.equal(api.ownMotionSample(tr,0),null);
   assert.equal(api.ownMotionSample(example,-1),null)
 });
-test('Mon texte · les 18 vignettes bouclent sans recadrage forcé ni substitution du témoin Lyrics',()=>{
+test('Mon texte · les 21 vignettes bouclent sans recadrage forcé ni substitution du témoin Lyrics',()=>{
   const tile=createCanvas(288,144),c=tile.getContext('2d');
-  const sheet=createCanvas(864,864),out=sheet.getContext('2d');
+  const sheet=createCanvas(864,144*Math.ceil(modes.length/3)),out=sheet.getContext('2d');
   const draw=c.drawImage;
   let crops=0;
   c.drawImage=function(src,...args){
@@ -64,7 +64,7 @@ test('Mon texte · les 18 vignettes bouclent sans recadrage forcé ni substituti
   };
   const tr={cues:[{text:'Toutes les étoiles illuminent le vent, la lune et le ciel demain',t:10,e:15}]};
   const sampled=api.ownMotionSample(tr,0),snapshot=JSON.stringify(tr);
-  assert.equal(modes.length,18);
+  assert.equal(modes.length,21);
   for(const [i,mode] of modes.entries()){
     const demo=make(mode,.68);
     crops=0;
@@ -100,7 +100,7 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
   get('lyricMotion').options=modes.map(value=>({value,textContent:value}));
   let tr=example,count=0,frame;
   Object.assign(context,{
-    document:{getElementById:get,createElement:element},
+    Event,document:{getElementById:get,createElement:element},
     window:{matchMedia:()=>({matches:true})},
     selected:()=>tr,wordPreviewRow:s=>{count++;assert.equal(s,tr);return 1},
     cancelAnimationFrame:()=>{frame=null},requestAnimationFrame:f=>{frame=f;return 6}
@@ -110,7 +110,7 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
   get('openMotions').onclick();
   const own=get('motionOwn'),pause=get('motionPause'),close=get('motionClose');
   const demo=image();
-  assert.equal(demo.length,18);assert.equal(count,1);
+  assert.equal(demo.length,21);assert.equal(count,1);
   assert.equal(own.hidden,false);assert.equal(own.getAttribute('aria-pressed'),'false');
   assert.equal(pause.getAttribute('aria-pressed'),'true');
   own.onclick();
@@ -124,8 +124,34 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
   get('openMotions').onclick();
   assert.equal(own.hidden,true);
   assert.ok(image().every((b,i)=>demo[i].equals(b)));
-  assert.equal(image().length,18);
-  close.onclick()
+  assert.equal(image().length,21);
+  const filters=get('motionFilters'),tiles=get('motionList').children;
+  for(const family of ['all','clean','beat','light']){
+    const b=element('button');b.dataset.family=family;filters.append(b)
+  }
+  const sets=[];
+  for(const filter of filters.children.slice(1)){
+    filters.onclick({target:{closest:()=>filter}});
+    assert.equal(filter.getAttribute('aria-pressed'),'true');
+    const chosen=tiles.filter(b=>!b.hidden);
+    assert.ok(chosen.length>=5);sets.push(...chosen)
+  }
+  assert.equal(new Set(sets).size,21);assert.equal(sets.length,21);
+  const changes=[];
+  get('lyricsOn').dispatchEvent=()=>changes.push('visible');
+  get('lyricMotion').dispatchEvent=()=>changes.push(get('lyricMotion').value);
+  for(const mode of ['prism','echo']){
+    const b=tiles.find(b=>b.dataset.motion===mode);
+    b.onclick();
+    assert.equal(b.getAttribute('aria-pressed'),'true');
+    assert.equal(get('motionPicker').hidden,false);
+    assert.equal(get('openMotions').getAttribute('aria-expanded'),'true');
+    assert.equal(tiles.filter(b=>b.getAttribute('aria-pressed')==='true').length,1)
+  }
+  assert.deepEqual(changes,['visible','prism','echo']);
+  close.onclick();
+  assert.equal(get('motionPicker').hidden,true);
+  assert.equal(get('openMotions').getAttribute('aria-expanded'),'false')
 });
 test('Mon texte · Rebond attend le troisième mot jusqu’à 88 % du vers et les longues lignes restent lisibles',()=>{
   const tile=createCanvas(288,144),c=tile.getContext('2d'),fill=c.fillText;

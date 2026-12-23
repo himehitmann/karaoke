@@ -32,6 +32,36 @@ function studio(storage=new Map()){
     return {$,project,style:himePersonalStyle,dialog:()=>dialog,undo:()=>{restorePresentation(project.settings,himeUndo);himeRestorePace(himeUndo)}}`
   ].join('\n'))($,storage)
 }
+test('Styles verticaux · 22 vignettes distinctes, sélection et filtres de cadence',()=>{
+  const controls={},$=id=>controls[id]??={},styles=fs.readFileSync(path.join(path.dirname(file),'studio.css'),'utf8');
+  const grid=[],picked=[];
+  $('lookGrid').append=b=>{controls[b.id]=b;grid.push(b)};
+  const document={createElement:()=>({setAttribute(k,v){this[k]=v},append(...nodes){this.nodes=nodes}})};
+  const api=Function('$','document','picked',[
+    part('const himeQuickChanges=','function himeApplyPace('),
+    part('function himeLookBindings()', 'function himeBounds('),
+    'const himePersonalBindings=()=>{},himeChooseStyle=id=>picked.push(id);',
+    'himeLookBindings();return {himeLooks,himePresets}'
+  ].join('\n'))($,document,picked);
+  const ids=Object.keys(api.himeLooks);
+  assert.equal(ids.length,22);assert.equal(grid.length,22);
+  assert.match(html,/id="lookCount"[^>]*>22 styles</);
+  for(const [pace,count] of [['line',8],['flow',7],['rise',7],['',22]]){
+    $('lookFilter').value=pace;$('lookFilter').onchange();
+    assert.equal($('lookCount').textContent,count+' styles');
+    assert.equal(grid.filter(b=>!b.hidden).length,count);
+    for(const id of ids)assert.equal($('look-'+id).hidden,!!pace && api.himeLooks[id].pace!==pace)
+  }
+  for(const id of ids){
+    const b=$('look-'+id),s=api.himePresets[id],look=api.himeLooks[id];
+    assert.ok(styles.includes('#look-'+id+' span'),id);
+    assert.equal(b.nodes[0]['aria-hidden'],'true');assert.equal(b.nodes[1].textContent,look.title);
+    assert.equal(b.nodes[2].textContent,look.note);b.onclick();
+    if(s.lyricMotion==='scroll')assert.equal(s.templateAccent,s.fxAccent)
+  }
+  assert.deepEqual(picked,ids);
+  assert.equal(new Set(ids.map(id=>JSON.stringify(api.himePresets[id]))).size,22)
+});
 test('Mes styles · deux projets et deux titres, cadence sans médias, retour en arrière après retouche',()=>{
   const storage=new Map(),a=studio(storage);
   Object.assign(a.project.settings,{signText:'SECRET',templateArtist:'SECRET',templateTagline:'SECRET',thumbTitle:'SECRET',

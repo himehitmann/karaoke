@@ -1,0 +1,295 @@
+"use strict";
+// Browser-local media pass. Draw the returned surface immediately. Streaming
+// frames share a scratch surface, while stills have a bounded output cache.
+const HimeEnhance=(()=>{
+  const min=Math.min,max=Math.max,clip=(x,a,b)=>min(b,max(a,x));
+  const profiles={
+    // denoise, sharpen, contrast, saturation, light, highlights, midtone, edge light
+    clean: [.88,.36,.025,.02,.006,.00,.00,.00],
+    detail:[.34,.88,.070,.04,.000,.00,.00,.00],
+    anime: [.48,.64,.020,.06,.035,.20,-.08,.24]
+  };
+  const make=()=>typeof document!=="undefined"?document.createElement("canvas"):new OffscreenCanvas(1,1);
+  function surface(c,w,h){
+    if(c.width!==w)c.width=w;
+    if(c.height!==h)c.height=h;
+    return c
+  }
+  const sources=new WeakMap(),animations=new WeakMap(),stills=new Set();
+  // Share one diagnosis across decoded GIF frames without retaining their bitmaps.
+  function animation(img,owner){animations.set(img,owner)}
+  let stillPixels=0,probe,input,processor,output,device;
+  function size(img){
+    const w=img.naturalWidth??img.videoWidth??img.width,h=img.naturalHeight??img.videoHeight??img.height;
+    if(!(w>0 && h>0 && Number.isFinite(w+h)) || img.complete===false || img.readyState<2)return null;
+    return {w,h,long:max(w,h)}
+  }
+  function fit({w,h,long},limit){
+    const k=limit/long;
+    return [max(1,Math.round(w*k)),max(1,Math.round(h*k))]
+  }
+
+  // Nine small native-resolution crops preserve the difference between
+  // a soft edge and pixel noise. No full-size image readback for analysis.
+  function inspect(img,{w,h}){
+    const a=min(24,w),b=min(24,h),W=a*3,H=b*3;
+    const c=surface(probe??=make(),W,H),g=c.getContext("2d",{willReadFrequently:true});
+    g.clearRect(0,0,W,H);
+    for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+      const x=Math.round((w-a)*(.15+.35*i)),y=Math.round((h-b)*(.15+.35*j));
+      g.drawImage(img,x,y,a,b,i*a,j*b,a,b)
+    }
+    const d=g.getImageData(0,0,W,H).data,p=new Float32Array(W*H);
+    for(let i=0;i<p.length;i++)p[i]=.2126*d[4*i]+.7152*d[4*i+1]+.0722*d[4*i+2];
+    let detail=0,edges=0,total=0,noise=0,flat=0;
+    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+      const i=y*W+x;
+      if(x%a===0||x%a===a-1||y%b===0||y%b===b-1||d[i*4+3]<210)continue;
+      const l=p[i-1],r=p[i+1],u=p[i-W],v=p[i+W];
+      const grad=max(Math.abs(l-r),Math.abs(u-v)),residual=Math.abs(p[i]-(l+r+u+v)*.25);
+      total++;
+      if(grad>10){edges++;detail+=min(1,residual/grad)}
+      if(grad<14 && max(l,r,u,v)-min(l,r,u,v)<20){flat++;noise+=min(residual,15)}
+    }
+    return {soft:edges>max(8,total*.02) && detail/edges<.108,
+      sharp:edges>max(8,total*.02) && detail/edges>.19,
+      noisy:flat>max(8,total*.13) && noise/flat>3.7,blank:edges<6 && noise<8}
+  }
+
+  function plan(img,s,outputLong,live,workLong){
+    const dims=size(img);
+    if(!dims)return null;
+    const mode=s?.enhanceMode||"off";
+    const strength=clip(Number(s?.enhanceAmount??70),0,100)/100;
+    const label=dims.w+" × "+dims.h;
+    if(!strength || !["auto","clean","anime","detail"].includes(mode))return {label,off:true};
+    const target=clip(Math.round(Number(outputLong)||dims.long),2,4096);
+    const video=img.videoWidth!=null,canvas=typeof img.getContext==="function";
+    const src=img.currentSrc||img.src||"";
+    const sequence=animations.get(img);
+    const dynamic=!!sequence || (typeof ImageBitmap!=="undefined" && img instanceof ImageBitmap) || video || canvas || (typeof src==="string" && (/^data:image\/gif;/i.test(src) ||
+      (src.length<4096 && /\.gif(?:[?#]|$)/i.test(src))));
+    let entry=sources.get(sequence||img);
+    const stamp=video?img.currentTime:canvas?(typeof performance!=="undefined"?performance.now()/1000:0):0;
+    if(!entry || entry.w!==dims.w || entry.h!==dims.h || entry.src!==src ||
+        (dynamic && (canvas || entry.stats.blank) && Math.abs(entry.stamp-stamp)>.8)){
+      const stats=inspect(img,dims);
+      entry={...dims,src,stamp,stats};sources.set(sequence||img,entry)
+    }
+    const {soft,sharp,noisy}=entry.stats;
+    const ratio=target/dims.long;
+    if(mode==="auto" && !noisy && (!soft || ratio<.65) && (ratio<1.17 || (sharp && ratio<1.45)))
+      return {label,keep:true};
+    const style=mode==="auto"?(noisy?"clean":"detail"):mode;
+    const length=min(live?min(1440,workLong||1440):4096,target),[width,height]=fit(dims,length);
+    const gain=strength*(mode==="auto"?(sharp?.65:soft?1:.86):1);
+    return {entry,label,width,height,length,style,gain,dynamic,live,ratio,noise:noisy,
+      key:style+"/"+gain+"/"+length+"/"+!!live}
+  }
+
+  // A single pass samples a 2×2 source cell and four axial neighbours.
+  // Interpolate across the smoother diagonal and sharpen within local bounds.
+  // All interpolation is premultiplied, with colour grading in straight RGB.
+  const vertex=`
+    attribute vec2 point;
+    varying highp vec2 uv;
+    void main(){
+      gl_Position=vec4(point,0.,1.);
+      uv=vec2(.5+.5*point.x,.5-.5*point.y);
+    }`;
+  const fragment=`
+    precision highp float;
+    varying highp vec2 uv;
+    uniform sampler2D source;
+    uniform vec2 texel;
+    uniform vec4 adjust;
+    uniform vec4 light;
+    uniform vec2 mixLevel;
+    const vec3 Y=vec3(.2126,.7152,.0722);
+    vec3 axial(vec2 q,vec3 base){
+      vec4 c=texture2D(source,q);
+      return c.rgb+(1.-c.a)*base;
+    }
+    float weight(vec3 a,vec3 b){
+      vec3 d=a-b;
+      return 1./(1.+70.*dot(d,d));
+    }
+    void main(){
+      vec2 p=uv/texel-.5;
+      vec2 f=fract(p),xy=(floor(p)+.5)*texel;
+      vec2 dx=vec2(texel.x,0.),dy=vec2(0.,texel.y);
+      vec4 a=texture2D(source,xy),b=texture2D(source,xy+dx);
+      vec4 c=texture2D(source,xy+dy),d=texture2D(source,xy+texel);
+      vec4 base=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+      float alpha=base.a;
+      if(alpha<.001){gl_FragColor=vec4(0.);return;}
+      float ad=abs(dot(a.rgb-d.rgb,Y)),bc=abs(dot(b.rgb-c.rgb,Y));
+      float choose=clamp((bc-ad)*3.,-1.,1.);
+      float offset=choose>0.?min(f.x*(1.-f.y),f.y*(1.-f.x)):min(f.x*f.y,(1.-f.x)*(1.-f.y));
+      float coverage=min(min(a.a,b.a),min(c.a,d.a));
+      vec3 col=(base.rgb+mixLevel.y*coverage*offset*choose*(a.rgb+d.rgb-b.rgb-c.rgb))/alpha;
+      vec3 l=axial(uv-dx,col),r=axial(uv+dx,col),u=axial(uv-dy,col),v=axial(uv+dy,col);
+      vec3 lo=min(col,min(min(l,r),min(u,v))),hi=max(col,max(max(l,r),max(u,v)));
+      vec4 ww=vec4(weight(col,l),weight(col,r),weight(col,u),weight(col,v));
+      vec3 smoothRGB=(col+ww.x*l+ww.y*r+ww.z*u+ww.w*v)/(1.+dot(ww,vec4(1.)));
+      float diff=dot(col-(l+r+u+v)*.25,Y);
+      float span=dot(hi-lo,Y),edge=smoothstep(.04,.25,span);
+      float gain=mixLevel.x;
+      vec3 rgb=mix(col,smoothRGB,adjust.x*gain*(1.-.85*edge));
+      float lift=diff*adjust.y*gain*edge*(1.-.65*span);
+      rgb=clamp(rgb+lift,lo,hi);
+      float y=dot(rgb,Y);
+      rgb=mix(vec3(y),rgb,1.+gain*adjust.w);
+      float tone=light.x+light.y*y*y*(1.-y)+light.z*y*(1.-y)+light.w*max(0.,diff)*edge*(1.-y);
+      rgb+=gain*(tone+(y-.5)*adjust.z);
+      gl_FragColor=vec4(clamp(rgb,0.,1.)*alpha,alpha);
+    }`;
+  function initGPU(){
+    const c=make(),gl=c.getContext("webgl",{alpha:true,premultipliedAlpha:true,antialias:false,
+      depth:false,stencil:false,preserveDrawingBuffer:false});
+    if(!gl || typeof gl.createShader!=="function")return null;
+    const program=gl.createProgram();
+    function attach(type,code){
+      const shader=gl.createShader(type);
+      gl.shaderSource(shader,code);gl.compileShader(shader);
+      gl.attachShader(program,shader);gl.deleteShader(shader)
+    }
+    attach(gl.VERTEX_SHADER,vertex);attach(gl.FRAGMENT_SHADER,fragment);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null}
+    gl.useProgram(program);
+    const pos=gl.getAttribLocation(program,"point");
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+    const tex=gl.createTexture(),T=gl.TEXTURE_2D;
+    gl.bindTexture(T,tex);
+    for(const edge of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(T,edge,gl.CLAMP_TO_EDGE);
+    for(const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(T,filter,gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+    const loc=name=>gl.getUniformLocation(program,name);
+    const step=loc("texel"),adjust=loc("adjust"),light=loc("light"),amount=loc("mixLevel");
+    const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    return function draw(img,p){
+      if(gl.isContextLost())return null;
+      surface(c,p.width,p.height);
+      if(gl.drawingBufferWidth!==p.width || gl.drawingBufferHeight!==p.height)return null;
+      let {w,h,long}=p.entry;
+      // Minify before applying a one-texel kernel, otherwise large originals
+      // alias badly into small previews and can exceed the texture limit.
+      if(long>limit || long>p.length*1.35){
+        [w,h]=fit(p.entry,min(limit,p.length));
+        img=copy(img,input??=make(),w,h)
+      }
+      gl.viewport(0,0,p.width,p.height);
+      const q=profiles[p.style];
+      gl.uniform2f(step,1/w,1/h);gl.uniform4f(adjust,q[0],q[1],q[2],q[3]);
+      gl.uniform4f(light,q[4],q[5],q[6],q[7]);
+      gl.uniform2f(amount,p.gain,p.gain*clip(p.length/long-1,0,1)*.86);
+      gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      return c
+    }
+  }
+  function copy(img,c,w,h){
+    const g=surface(c,w,h).getContext("2d");
+    g.clearRect(0,0,w,h);
+    g.imageSmoothingEnabled=(img.naturalWidth||img.videoWidth||img.width)!==w || (img.naturalHeight||img.videoHeight||img.height)!==h;
+    g.imageSmoothingQuality="high";
+    g.drawImage(img,0,0,w,h);
+    return c
+  }
+
+  // CPU fallback for devices without WebGL. Bound per-frame work at source
+  // resolution, then let Canvas perform the last high-quality resize.
+  function cpu(img,p){
+    const q=profiles[p.style],g=p.gain;
+    const native=min(p.entry.long,p.length);
+    const [w,h]=fit(p.entry,native);
+    // Never force an expensive full-size readback on every playback frame.
+    if(p.realtime && p.dynamic && w*h>65000){
+      const o=surface(output??=make(),p.width,p.height),dest=o.getContext("2d");
+      dest.save();
+      try{
+        dest.filter="contrast("+(1+q[2]*g)+") saturate("+(1+q[3]*g)+") brightness("+(1+q[4]*g)+")";
+        return copy(img,o,p.width,p.height)
+      }finally{dest.restore()}
+    }
+    const c=copy(img,processor??=make(),w,h),ctx=c.getContext("2d");
+    const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;
+    const src=new Uint8ClampedArray(d),luma=new Float32Array(w*h);
+    for(let i=0;i<luma.length;i++){
+      const n=i*4;
+      luma[i]=.2126*src[n]+.7152*src[n+1]+.0722*src[n+2]
+    }
+    const offsets=[-1,1,-w,w];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=y*w+x,n=i*4;
+      if(!src[n+3])continue;
+      const center=luma[i];
+      let total=1,r=src[n],green=src[n+1],b=src[n+2],low=center,high=center,detail=0;
+      for(let j=0;j<4;j++){
+        if((!x && !j)||(x===w-1 && j===1)||(!y && j===2)||(y===h-1 && j===3))continue;
+        const k=i+offsets[j],a=src[k*4+3]/255;
+        const diff=(center-luma[k])*a,weight=a/(1+.0032*diff*diff);
+        r+=src[4*k]*weight;green+=src[4*k+1]*weight;b+=src[4*k+2]*weight;
+        total+=weight;detail+=diff*.25;
+        low=min(low,center-diff);high=max(high,center-diff)
+      }
+      const span=(high-low)/255,edge=clip((span-.04)/.21,0,1);
+      const mix=g*q[0]*(1-.85*edge),v=center/255;
+      const sharp=clip(g*q[1]*detail*edge*(1-.65*span),low-center,high-center);
+      const lift=g*((center-127.5)*q[2]+255*(q[4]+q[5]*v*v*(1-v)+q[6]*v*(1-v))+q[7]*max(0,detail)*edge*(1-v));
+      const sat=q[3]*g;
+      d[n]=src[n]+(r/total-src[n])*mix+sharp+lift+(src[n]-center)*sat;
+      d[n+1]=src[n+1]+(green/total-src[n+1])*mix+sharp+lift+(src[n+1]-center)*sat;
+      d[n+2]=src[n+2]+(b/total-src[n+2])*mix+sharp+lift+(src[n+2]-center)*sat
+    }
+    ctx.putImageData(pixels,0,0);
+    return w===p.width && h===p.height?c:copy(c,output??=make(),p.width,p.height)
+  }
+
+  function enhance(img,settings,outputLong,live=false,workLong,realtime=live){
+    if(!img)return img;
+    try{
+      const p=plan(img,settings,outputLong,live,workLong);
+      if(!p?.style)return img;
+      const old=p.entry.cached;
+      if(!p.dynamic && old?.canvas && old.key===p.key)return old.canvas;
+      if(device===undefined){
+        try{device=initGPU()}catch{device=null}
+      }
+      let frame;
+      if(device)try{frame=device(img,p)}catch{frame=null}
+      if(!frame){p.realtime=realtime;frame=cpu(img,p)}
+      if(p.dynamic)return frame;
+      // Stills a gallery might revisit share a small pixel budget, independent
+      // of the number of files imported or the length of an animated GIF.
+      const cache={canvas:copy(frame,make(),p.width,p.height),pixels:p.width*p.height,key:p.key};
+      p.entry.cached=cache;
+      stills.add(cache);stillPixels+=cache.pixels;
+      while(stills.size>1 && (stills.size>4 || stillPixels>10000000)){
+        const oldest=stills.values().next().value;
+        stills.delete(oldest);stillPixels-=oldest.pixels;oldest.canvas=null
+      }
+      return cache.canvas
+    }catch{
+      // Cross-origin pixels and closed bitmaps are not readable. Discard
+      // tainted scratch canvases so the next local file can still be analysed.
+      probe=input=processor=output=null;
+      return img
+    }
+  }
+  function describe(img,settings,outputLong){
+    if(!img)return "Ajoute une image ou une vidéo.";
+    try{
+      const p=plan(img,settings,outputLong,false);
+      if(!p)return "En attente de l’image.";
+      if(p.off)return p.label+" · Original";
+      if(p.keep)return p.label+" · Original conservé";
+      const effect={clean:"Bruit atténué",anime:"Contours renforcés",detail:"Détails affinés"}[p.style];
+      return p.label+" · "+effect+(p.ratio>1.05?" · Agrandissement ×"+p.ratio.toFixed(1).replace(".",",")+" à l’export":"")
+    }catch{probe=null;return "Analyse indisponible. Original conservé."}
+  }
+  return {enhance,describe,animation}
+})();
