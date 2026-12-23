@@ -147,7 +147,7 @@ test('Analyse des scènes · validation groupée, mode adaptatif, annulation et 
   await $('scanClips').onclick();assert.equal(tr.clips,original);
 });
 const {spawnSync}=require('node:child_process');
-test('Projet de démonstration · trois cadences sur les flux MP3 et MP4 réellement décodés',async t=>{
+test('Projet de démonstration · sept cadences sur les flux MP3 et MP4 réellement décodés',async t=>{
   if(spawnSync('ffmpeg',['-version']).status!==0)return t.skip('FFmpeg nécessaire.');
   const e=setup(),folder=path.dirname(process.env.HIME_STUDIO||path.join(__dirname,'..','studio.js'));
   const pack=fs.readFileSync(path.join(folder,'exemples','Les-heures-bleues.hime'));
@@ -178,7 +178,7 @@ test('Projet de démonstration · trois cadences sur les flux MP3 et MP4 réelle
       c.scenes=cache.get(c.name);assert.ok(c.scenes.length>0);e.files.set(c.id,blobs.get(c.id))
     }
     const group=[];
-    for(const mode of ['flow','rise','line']){
+    for(const mode of ['flow','rise','line','amv','cinema','velocity','lyrics']){
       tr.clipMode=mode;
       const cuts=e.himePlan(tr);continuous(cuts,tr);assert.ok(cuts.length>1);
       if(mode==='line')assert.ok(cuts.some(c=>c.reason==='paroles'));
@@ -191,5 +191,5 @@ test('Projet de démonstration · trois cadences sur les flux MP3 et MP4 réelle
     counts.push(group)
   }
   assert.equal(cache.size,4);assert.equal(counts.length,3);
-  t.diagnostic('Plans par piste (énergie, montée, paroles) '+JSON.stringify(counts)+'. 3 240 instants vérifiés après décodage des médias.')
+  t.diagnostic('Plans par piste (énergie, montée, phrases, anime, cinéma, velocity, paroles) '+JSON.stringify(counts)+'. 7 560 instants vérifiés après décodage des médias.')
 });

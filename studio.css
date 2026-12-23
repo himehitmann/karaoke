@@ -41,6 +41,21 @@
 .signature-assets .field { margin:0 }
 #signImageName:not(:empty) { margin:6px 0 12px }
 .signature-assets { margin-bottom:10px }
+#panel-signature>.switch-label{margin-bottom:14px}
+#panel-signature .signature-assets{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:end}
+#panel-signature .signature-assets .toolrow{margin:0;align-items:center}
+#signImageName:empty{display:none}
+#panel-signature .two-fields{align-items:end}
+#signTypeFields input,#signTypeFields select{height:40px}
+#signImageName{overflow-wrap:anywhere}
+#signModels{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #ffffff19}
+#signModels label{display:block;border:0;margin:0 0 6px;padding:0}
+.preset-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.preset-row select{width:100%;min-width:0}
+.preset-row .iconbtn{color:#ffb5af}
+#signPresetHint,#stylePresetHint{margin:8px 0 0}
+#styleModels{margin-bottom:10px}
+#styleDetails{margin:0 0 14px}
 @media(max-width:1110px) {
   .workspace { grid-template-columns:minmax(0,1fr) }
   .library-panes { gap:22px }
@@ -158,7 +173,7 @@
 .preview-head>*{min-width:0}
 .format-wrap{max-width:52%}
 .format-wrap select{min-width:0;max-width:100%;text-overflow:ellipsis}
-.transport{display:grid;grid-template-columns:auto auto minmax(16px,1fr) auto auto auto;gap:8px;align-items:center}
+.transport{display:flex;gap:8px;align-items:center}
 .transport input{min-width:0;width:100%;margin:0}
 .sequence{min-width:0}
 .edit-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;overflow:visible;padding:7px 12px;border-color:#393641}
@@ -228,7 +243,7 @@
  .project-meta .meta-sep{display:none}.project-meta{gap:2px 6px}
  .voice-presets{grid-template-columns:repeat(3,minmax(0,1fr))}.voice-presets button{overflow-wrap:anywhere}
  .fold-body{padding:10px}.edit-tabs .ico{display:none}.edit-tabs{justify-content:flex-start}
- .transport .fullscreen{display:none}.transport{grid-template-columns:auto auto minmax(16px,1fr) auto auto}
+ .transport .fullscreen{display:none}
  .custom-box input{width:75px}.dialog-actions .btn{flex-wrap:wrap}
 }
 .karaoke-toggle{margin:0 0 12px;color:#d9d4e1}
@@ -244,7 +259,28 @@
 #seek::-moz-range-progress{height:6px;border-radius:999px;background:var(--lav)}
 #seek::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #c9b5ff3d}
 #seek:disabled{opacity:.45;cursor:default}
-.transport #endtime{margin-left:auto;justify-self:end}
+.transport-time{display:flex;white-space:nowrap;align-items:center}
+.transport #endtime::before{content:"/";margin:0 6px;color:#9089a2}
+.preview-volume{display:flex;align-items:center;gap:5px;margin-left:auto;flex:0 1 176px;min-width:0}
+#previewVolume{height:30px;accent-color:var(--lav);cursor:pointer}
+#previewVolumeValue{color:#d8d1e5;text-align:right;font-size:.77rem;min-width:3.4em;font-variant-numeric:tabular-nums}
+#previewLoop{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:32px;padding:0 8px;font-size:.79rem}
+#previewLoop[aria-pressed=true]{color:#241832;background:#d8c3ff}
+#previewLoop[aria-pressed=true]:hover{background:#e2d3ff}
+@container(max-width:500px){
+  #previewLoop{padding:0}
+  #previewLoop span{display:none}
+}
+@container(max-width:420px){
+  #previewVolumeValue{display:none}
+  .preview-volume{flex-basis:125px;gap:2px}
+}
+@container(max-width:365px){
+  .preview .transport #endtime{display:none}
+}
+@container(max-width:295px){
+  .transport .fullscreen{display:none}
+}
 /* Panneau Style : sections lisibles, une seule ouverte à la fois */
 .screen{width:100%}
 .fold>summary{min-height:54px;padding:10px 14px}
@@ -711,6 +747,11 @@ main{flex:1 1 0;min-height:0;display:flex}
 #panel-lyrics #audioIdService{padding:5px 10px 12px}
 #panel-lyrics #himeTranslationDetails{margin-top:8px}
 #panel-lyrics #cueDetails>summary{font-size:.88rem}
+#cueReview,.cue-warning{color:#ffcb90}
+#cueReview[aria-pressed=true]{color:var(--ink);background:var(--accent-bg);border-color:var(--lav)}
+.cue-warning{display:block;font-size:.78rem}
+.cue-list.flagged-only .cue-line:not(.flagged){display:none}
+.cue-line>span{min-width:0}
 #panel-lyrics #fxControls{margin:6px 0}
 #inspectorScroll #fxControls>details>summary{min-height:28px}
 #speedStrip:has(#speedNormal[aria-pressed=true]) #speedHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -751,3 +792,23 @@ main{flex:1 1 0;min-height:0;display:flex}
 @media(max-width:360px){.word-step .btn.small{padding:4px;font-size:.74rem}}
 
 @media (min-width:1040px) and (max-width:1160px), (max-width:375px){.word-tool{padding:10px 8px}.word-step .btn.small{padding:5px 4px;font-size:.73rem}}
+
+/* Automatic editing stays within the inspector, including a narrow phone. */
+#autoEditor{padding:13px 0 4px}
+.auto-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:9px}
+.auto-head h3{margin:0;font-size:.95rem;font-weight:650}
+#autoCount{font-size:.77rem;color:var(--lav)}
+#autoStyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#autoStyles button{display:grid;gap:4px;padding:10px 1px;border-radius:10px;border:1px solid #ffffff24;background:#ffffff06;color:#f8f6ff;cursor:pointer;line-height:1.15}
+#autoStyles button:hover{background:#ffffff10}
+#autoStyles strong{font-size:.8rem}
+#autoStyles small{font-size:.69rem;color:#bab6c7;white-space:nowrap}
+#autoStyles [aria-pressed=true]{border-color:#b9a2ff;background:#b9a2ff1f;color:#e4d7ff}
+#autoStyles [aria-pressed=true] small{color:#d7c6ff}
+#autoEditor #autoBuild{width:100%;justify-content:center;min-height:40px}
+#autoEditor #autoNote{margin:9px 0;color:#c4c0d0}
+#autoEditor .switch-label{font-size:.82rem}
+#cutPanel #clipRows{max-height:168px;overflow:auto;scrollbar-width:thin}
+#clipRows:empty,#cutPanel .cut-actions:has(> #undoCuts[hidden] + #cancelClips[hidden]){display:none}
+#cutReel button[aria-pressed=true]{background:#e2d6ff;color:#221a36;border-color:#e2d6ff}
+@media(max-width:365px){#autoStyles{grid-template-columns:repeat(2,minmax(0,1fr))}}

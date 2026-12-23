@@ -5,9 +5,37 @@ Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/k
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
 2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
-3. **Monte les clips.** Sélectionne un morceau et dépose plusieurs vidéos sur l’aperçu. Le studio coupe leur son. En cadence intelligente, le studio analyse les nouvelles vidéos de six secondes ou plus pendant l’import. Pour les autres plans, utilise **Montage → Analyser les scènes**. Essaie **Phrases sur le rythme** pour les coupes et **Impacts forts** pour le zoom. Verrouille tes plans préférés avant de cliquer sur **Varier les plans libres**.
+3. **Monte les clips.** Sélectionne un morceau et dépose une ou plusieurs vidéos sur l’aperçu. Dans **Montage**, choisis un style puis **Créer le montage**. Dans un projet vide, tu peux aussi commencer avec une vidéo dont le son est lisible. Pour des vidéos muettes, dépose le morceau et les clips ensemble.
 4. **Cale les paroles.** Dans **Paroles**, colle ton texte, importe un LRC, SRT ou VTT, ou clique sur **Détecter**. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger.
+
+## Créer un montage automatique
+Le morceau sélectionné donne la durée et le rythme. Si tu commences par une vidéo, le son de la première vidéo lisible reste continu. Les autres clips sont muets. Un LRC du même nom peut accompagner la vidéo. Le montage utilise les repères disponibles et se recalcule si tu modifies les paroles. Vérifie le résultat après le calage.
+
+| Style | Rythme et image |
+|---|---|
+| Anime | De quatre temps à un temps selon l’énergie. Zoom sur la reprise et panoramique fouetté sur les accents. |
+| Cinéma | Quatre à huit temps. Plans tenus, coupes franches et passages au noir. |
+| Velocity | Accélération aux deux bords du plan et ralenti au centre. Sur les plans de 0,38 à 4 secondes, la vitesse de l’image varie de 0,32× à 1,68×. |
+| Paroles | Priorité aux débuts des phrases. Les pics de mouvement peuvent coïncider avec les mots calés. |
+
+Le studio estime les mouvements par comparaison d’images réduites. La sélection des extraits tient compte du rythme, des retours après silence et des passages déjà utilisés. Les débuts de phrase à moins de 120 ms d’une attaque rejoignent celle-ci. Le studio ignore les lignes estimées pour ce choix. Si tu recales un mot à la main dans une telle ligne, ce mot peut guider un geste sans valider le minutage des autres mots.
+
+Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
+
+**Style vertical 9:16 pour la playlist** applique aussi les couleurs, les transitions et une animation du texte à tous les titres. Décoche cette option pour conserver ta présentation. Les coupes restent propres au morceau. Dans **Styles**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou impose un effet. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
+
+**Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
+
+## Réutiliser une signature et un style
+Dans **Apparence → Signature**, active la signature puis choisis du texte, un logo ou les deux. Règle la police, la couleur, le rendu, l’emplacement, la taille et l’opacité. Choisis **Aucune** pour une signature fixe, ou essaie **Flottement**, **Respiration** ou **Sur les basses**. **Enregistrer comme modèle** conserve aussi le logo. Dans un autre projet, choisis le modèle et clique sur **Appliquer**.
+
+Dans **Styles → Mes styles**, enregistre l’apparence de la playlist et la cadence du morceau sélectionné. Le rappel s’applique à tous les titres et laisse les médias, les paroles et la signature en place. Tu peux revenir en arrière avec **Annuler le style**. Les deux bibliothèques de modèles restent dans ce navigateur sur cet appareil. La sauvegarde du projet conserve les réglages appliqués.
+
+## Écouter et relire
+Sous l’aperçu, règle le volume de 0 à 100 % ou utilise le haut-parleur pour couper et rétablir le son. Le niveau et le mode muet sont mémorisés dans ce navigateur. **Boucle** rejoue la playlist. Pendant le calage d’un mot, la boucle de la phrase est prioritaire. Ces commandes ne modifient ni le volume ni la durée de l’export.
+
+Dans **Paroles → Ajuster les repères**, le filtre des lignes à vérifier signale les phrases très courtes, les chevauchements, les mots hors de leur ligne et les passages difficiles à lire. Les alertes de vitesse sont indicatives.
 
 ## Choisir une animation
 
@@ -40,6 +68,8 @@ Ouvre **Projet** puis **Utiliser hors connexion**. Le pack complet occupe enviro
 Pour utiliser un dossier autonome, télécharge et extrais `Hime-hors-ligne.zip`, puis ouvre `Lancer-Hime.cmd` sous Windows ou `Lancer-Hime.command` sous macOS. La page tout-en-un contient l’interface et les workers. Les modèles volumineux restent dans les dossiers du kit.
 
 Depuis la racine du dépôt, lance `HIME_LONG=1 node --test tools/*.test.cjs` avec Node 22 ou plus récent. La variable ajoute un contrôle de dix minutes. Pour inclure la vidéo comparative, utilise `HIME_LONG=1 HIME_STYLES=1 node --test tools/*.test.cjs`. Les comparatifs sont créés dans le sous-dossier de rendu sous les noms `Styles-Hime.mp4` et `Styles-Hime-2.mp4`. Le générateur du projet d’essai se lance avec `node tools/demo.cjs`. Pour activer les tests de rendu, installe `@napi-rs/canvas` et rends FFmpeg et ffprobe disponibles. Les tests utilisent les deux extraits de chant, des signaux synthétiques et des réponses de services simulées. Les MP4 de test utilisent FFmpeg. Vérifie aussi l’encodeur du navigateur et les modèles sur tes sources.
+
+Pour produire le comparatif de 32 secondes des quatre montages automatiques, exécute `HIME_AUTO=1 node --test --test-name-pattern="quatre montages automatiques" tools/studio.test.cjs`. Le rendu `Montage-Hime.mp4` utilise le son et les quatre vidéos de démonstration du dépôt. Chaque style dure huit secondes.
 
 ## Déploiement
 
