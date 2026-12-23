@@ -118,6 +118,8 @@ Le studio propose la traduction locale quand le navigateur la prend en charge. *
 
 Dans **Paroles**, choisis **Trouver les paroles**. Le studio lit les informations du fichier ou son nom, puis cherche le titre et l’artiste sur [LRCLIB](https://lrclib.net/docs). Le son reste sur ton appareil. Si la version correspond sans ambiguïté au morceau et que le champ est vide, le studio importe le texte et les repères disponibles. **Annuler l’import** permet de revenir en arrière.
 
+Le studio utilise les tags ID3 et sait aussi lire les champs titre, artiste et album des fichiers M4A ou MP4 avec tags iTunes, ainsi que les commentaires des fichiers FLAC, Opus et Vorbis. Si les informations manquent, il essaie le nom du fichier. Deux textes différents pour le même enregistrement peuvent nécessiter ton choix. Pour un morceau coupé en milieu de phrase, le studio conserve les mots qui chevauchent l’extrait quand il connaît la position de celui-ci et les horaires mot par mot.
+
 Pour un extrait, un titre ambigu ou un texte existant, vérifie les propositions dans le panneau. **Prendre les repères seuls** conserve tes mots si les lignes correspondent. Tu peux aussi corriger **Titre et artiste** et appuyer sur Entrée pour relancer la recherche. Ce panneau regroupe la recherche automatique à l’import et la commande **Détecter**. Certaines chansons, adaptations ou versions live sont absentes du catalogue.
 
 Le studio reconnaît aussi les doubles noms d’artiste. Avec un fichier nommé `JISOO (지수) Addicted.mp3`, il cherche **Addicted** de **JISOO** et tient compte de l’alias **지수**. Il compare le titre, l’artiste, la version et la durée. Plusieurs éditions avec le même texte peuvent correspondre au même morceau. En cas d’homonymie ou de reprise, vérifie l’artiste proposé avant l’import.
@@ -200,17 +202,21 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×
 
 ## Essayer une autre voix
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 Dans **Sons → Remplacer la voix**, sélectionne le morceau à transformer, puis **IA sur cet appareil**. Utilise une référence que tu es autorisé à employer, avec une seule personne qui chante dans un registre proche du morceau.
 
-1. Clique sur **Importer un extrait de voix** ou **Utiliser un son de la playlist**. À l’ouverture d’une nouvelle référence de plus de 4 secondes, le studio cherche un passage de 4 à 12 secondes avec des notes tenues, peu de pauses et peu de bruit de fond.
+1. Clique sur **Importer un extrait de voix** ou **Utiliser un son de la playlist**. À l’ouverture d’une nouvelle référence de plus de 4 secondes, le studio cherche un passage de 4 à 12 secondes qui contient des notes chantées et des variations de hauteur ou d’intensité. Vérifie surtout le choix si une introduction instrumentale précède la voix.
 2. Clique sur **Écouter la sélection**. Déplace les bords sur l’onde ou règle le début et la fin. Tu peux garder de 0,5 à 25 secondes. **Proposer un passage** retrouve la sélection automatique. **Rétablir ma sélection** permet de revenir à celle que tu avais avant la proposition.
 3. Si la référence contient de la musique, clique sur **Isoler la voix**. Le calcul se fait sur ton appareil. Compare avec **Revenir à l’original**, puis **Utiliser la voix isolée**. Un extrait isolé déjà enregistré se rouvre tel quel. Si tu déplaces les bornes dans l’audio source, relance l’isolation. Clique sur **Garder cet extrait** avec la version souhaitée. Coche **Inclure la source complète dans le projet pour redécouper plus tard** si tu veux pouvoir déplacer la sélection hors de cet extrait.
 4. Dans **Audio du morceau**, indique si le morceau à transformer contient un accompagnement ou si le chant est déjà isolé. Ce choix est indépendant du traitement de la référence.
-5. Coche **Boucle A/B**, puis lance **Écouter le chant seul**. La lecture commence sur **B · Chant converti**. Passe à **A · Chant initial** au milieu d’une note pour comparer les timbres sans relancer le calcul. Essaie ensuite **Écouter le mix** pour comparer avec l’accompagnement. Clique sur le bouton d’arrêt quand tu as fini.
+5. Laisse **Fidélité renforcée** activée et commence par un essai de 4 secondes. Coche **Boucle A/B**, puis lance **Écouter le chant seul**. La lecture commence sur **B · Chant converti**. Passe à **A · Chant initial** au milieu d’une note pour comparer les timbres sans relancer le calcul. Essaie ensuite **Écouter le mix** pour comparer avec l’accompagnement. Clique sur le bouton d’arrêt quand tu as fini.
 6. Si la voix d’origine s’entend encore dans le mix, écoute **l’instrumental**. Dans **Réglages du timbre et de la hauteur**, essaie **Effacer la voix d’origine → Maximal**. Reviens à **Fort** si les instruments perdent du relief.
 7. Si la conversion te convient, applique-la. Le studio conserve les versions déjà enregistrées dans ton projet. Pour profiter des corrections sur un ancien morceau, refais la conversion. **Rétablir l’original** permet ensuite d’annuler le remplacement.
+
+**Fidélité renforcée** compare le timbre produit à la voix importée, puis teste une correction des différences restantes. Le studio évalue aussi la répartition des harmoniques et du souffle. Il garde le premier essai si les autres dégradent trop les notes ou ne rapprochent pas assez le timbre de la référence. Tu peux décocher l’option pour accélérer le calcul. L’audio reste sur l’appareil.
+
+Sur un extrait de 4 ou 8 secondes, le studio peut réutiliser directement l’essai retenu. Sur une chanson longue, le réglage se fait sur 3 secondes de chant avant la conversion du morceau entier. Le choix peut donc varier selon le passage. Si tu demandes de monter ou descendre d’une octave, la comparaison automatique des timbres est désactivée.
 
 Le moteur local surveille les notes qui décrochent sur les passages tenus et s’aide de la mélodie d’origine pour les stabiliser. Il laisse les changements d’octave demandés intacts. Sur les passages corrigés, on peut encore reconnaître une partie du timbre initial.
 

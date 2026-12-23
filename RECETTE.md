@@ -1,5 +1,18 @@
 # Recette du studio
 
+## Fidélité renforcée et paroles d’un extrait
+
+Exécuter `HIME_VOICE_REAL=1 node --test tools/{fidelite39,choix39,ab39,paroles39}.test.cjs` avec FFmpeg et les modèles fournis. Le test des deux prises de huit secondes compare la distance entre empreintes, l’écart spectral en dB, l’écart mélodique en cents et la part du chant mesurable avant et après réglage automatique. Les métadonnées sont lues dans des fichiers réellement encodés. Les réponses du catalogue sont simulées.
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Dans l’[atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), choisir Essayer avec l’autre voix, puis Garder cet extrait. Lancer l’écoute du chant seul. | Fidélité renforcée est cochée, la durée proposée est de 4 secondes. Suivre la progression jusqu’au choix du timbre et comparer A et B. |
+| Inverser les prises puis comparer à l’oreille avec et sans Fidélité renforcée. Conserver la hauteur initiale et le même gain. | Changer l’option invalide l’ancien rendu. Vérifier le timbre des voyelles, les consonnes et les notes aiguës. Si le premier timbre est conservé, le studio l’indique. |
+| Importer une voix avec une introduction uniforme plus forte que le chant. Isoler la voix, proposer un autre passage puis rétablir la sélection. | La proposition privilégie le chant. La restauration garde la prise isolée et les bornes initiales. |
+| Utiliser un extrait au milieu d’un morceau. Comparer les décalages de −500 et +500 ms sur la même écoute locale puis revenir à zéro. | Le début et la fin conservent le contexte de la prise. La comparaison A/B garde les deux canaux. Un changement de gain seul ne relance pas le calcul du timbre. |
+| Utiliser une chanson longue puis un changement explicite d’octave. | Le calibrage porte sur un passage court. La transposition explicite désactive le calibrage et conserve l’octave demandée. |
+| Chercher les paroles d’un M4A contenant titre et artiste avec un nom de fichier générique, puis utiliser une fiche contenant une boucle d’indications sonores. | La recherche utilise les informations du fichier. La boucle est écartée. Des paroles contradictoires pour la même version demandent un choix. |
+
 ## Chant, synchro et montage sur sources longues
 
 Lancer `HIME_VOICE_REAL=1 node --test tools/*38.test.cjs tools/voix37.test.cjs tools/rendu32.test.cjs` avec FFmpeg et les modèles embarqués. Le contrôle sur le chant utilise les prises de l’[atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant). Les tests de raccords utilisent un moteur simulé pour pouvoir comparer chaque échantillon. Les mesures de hauteur et de distance entre empreintes ne suffisent pas à juger la ressemblance à l’oreille.
