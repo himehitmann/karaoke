@@ -10463,7 +10463,7 @@ function moveWordBoundary(row,k,start,target){
     return changed
   }
   if(prev && (prev.e>t || Math.abs(prev.e-w.t)<.001))copy[k-1]=resize(prev,prev.t,t);
-  copy[k]={...resize(w,t,w.e),estimated:false};
+  copy[k]={...resize(w,t,w.e),estimated:false,manual:true};
   return copy
 }
 function syncedLrc(tr){
@@ -11890,9 +11890,11 @@ function himeWordMarks(cues,words,kind){
   const marks=[];
   for(const [i,row] of words.entries()){
     const line=cues?.[i];
-    if(!line?.text || line.estimated || !Array.isArray(row))continue;
+    if(!line?.text || !Array.isArray(row))continue;
     for(const word of row){
-      if(word && !word.estimated && Number.isFinite(word.t) && word.t>=line.t &&
+      // Editing one onset confirms only that word, never its estimated neighbours.
+      if(!word || word.estimated || (line.estimated && word.manual!==true))continue;
+      if(Number.isFinite(word.t) && word.t>=line.t && word.t<(line.e??Infinity) &&
         word.t<(cues[i+1]?.t??Infinity) && word.t>(marks.at(-1)?.t??-1))marks.push({t:word.t})
     }
   }

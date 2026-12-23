@@ -10,6 +10,11 @@ function part(a,b){
 }
 const core=[
   part('const clamp =','const uid ='),
+  part('function cueIndex(','function trackRecord('),
+  part('const karaokeWord =','function karaokeTimes('),
+  part('function wordRowEnd(','function syncedLrc('),
+  part('function bindWordEditor()', 'const motionNames='),
+  part('const himeOffers =','function offerLyrics('),
   part('function himeBeatMap(','function himeZoom('),
   part('const himeTransitions=','function himeLookUI('),
   part('function restorePresentation(','function himeDiscLayout('),
@@ -43,8 +48,17 @@ function app(){
     const himePanel=noop,notify=s=>mocks.notes.push(s),dropMotion=noop,himeReadTypes=async f=>f,himeProbeClip=async()=>({ready:true,duration:12});
     const decodeBlob=(...args)=>mocks.decode(...args),matchLyricFiles=async()=>{mocks.linked=selected();return 1};
     const rebuildTimeline=noop,queueLyricSync=t=>mocks.synced=t;
-    himeEditBindings();
-    return {himeWordMarks,himePlan,himeStoryCuts,himePin,himeSource,himeFindCut,himeInspectClips,himeSceneRanges,himeSceneState,
+    const himeDetection=new WeakMap(),himeMessages=new WeakMap(),cancelSync=noop,fxLines=new WeakMap();
+    const refreshLyrics=()=>himePlans.delete(tr),drawMediaList=noop,drawSequence=noop,playing=true;
+    let wordView=null,tapIndex=0;
+    $('lyricsText').focus=noop;
+    ${part('$("himeUndoText").onclick=', '$("himeDetect").onclick')}
+    bindWordEditor();himeEditBindings();
+    function adjustWord(i,k,t){
+      wordView={tr,i,k,row:wordRow(tr,i)};
+      $('wordTime').onchange({target:{valueAsNumber:t}})
+    }
+    return {parseLyrics,adjustWord,himeWordMarks,himePlan,himeStoryCuts,himePin,himeSource,himeFindCut,himeInspectClips,himeSceneRanges,himeSceneState,
       himeRampTime,himeAddClips,himeCutDraw,himeAdaptiveFx,himeVariants,projectBlob,readProject}
   `);
   return {...engine(tr,files,project,raw,$,mocks),tr,raw,files,project,mocks,$}
@@ -83,6 +97,23 @@ test('Mouvement · pic local hors des coupes et noirs, calage sur le mot réel, 
   const cut=e.himePlan(tr)[0];assert.equal(cut.syncAt,1.75);
   assert.equal(e.himeSource(tr,cut.syncAt).sourceTime,5.25);
   tr.wordCues=[[{t:1.83}]];assert.equal(e.himePlan(tr)[0].syncAt,1.83)
+});
+test('Paroles · seul le mot recalé à la main sur une ligne estimée guide le geste, même après réouverture',async()=>{
+  const e=app(),{tr}=e;
+  tr.clipMode='lyrics';
+  tr.lyrics='[00:00]<00:00.8>Très <00:00.1>loin<00:03>';
+  const {cues,wordCues}=e.parseLyrics(tr.lyrics,tr.duration);
+  Object.assign(tr,{cues,wordCues});
+  assert.equal(cues[0].estimated,true);
+  const before=e.himePlan(tr);
+  e.adjustWord(0,1,1.75);
+  assert.equal(cues[0].estimated,true);
+  assert.deepEqual(e.himeWordMarks(cues,tr.wordCues,tr.cueKind),[{t:1.75}]);
+  assert.equal(e.himePlan(tr)[0].syncAt,1.75);
+  const {p}=await e.readProject(e.projectBlob());
+  assert.equal(e.himePlan(p.tracks[0])[0].syncAt,1.75);
+  e.$('himeUndoText').onclick();
+  assert.deepEqual(e.himePlan(tr),before)
 });
 test('Film long · conserver les derniers plans même quand la limite de 30 scènes est atteinte',()=>{
   const e=app(),samples=Array.from({length:161},(_,i)=>({t:i*.75,black:false,change:i%2?1:96}));

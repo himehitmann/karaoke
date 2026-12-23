@@ -2,7 +2,7 @@
 
 ## Montage automatique, signatures et aperçu du 23 décembre 2026
 
-**313 tests réussis, aucun échec ni test ignoré.** La suite étendue a exécuté 310 tests. Les trois contrôles de la bibliothèque de styles ont été exécutés séparément sur la même version. La commande ci-dessous inclut désormais les deux groupes.
+**314 tests réussis, aucun échec ni test ignoré.** La suite complète inclut la bibliothèque de styles et le recalage manuel des mots dans les lignes estimées. Les simulations de montage sont rejouées séparément sur les deux versions du studio.
 
 ### Essais reproductibles
 
@@ -10,6 +10,8 @@
 python3 tools/build.py
 node --check studio.js
 HIME_LONG=1 HIME_STYLES=1 HIME_AUTO=1 node --test --test-concurrency=2 --test-reporter=tap tools/*.test.cjs
+node tools/stress-montage.cjs
+HIME_STUDIO=Hime-Lyrics-Studio.html node tools/stress-montage.cjs
 ```
 
 Le comparatif automatique utilise uniquement les médias du projet **Les heures bleues**. La signature en haut à gauche identifie chaque style. Les paroles illustrent les effets sur une musique instrumentale. Pour vérifier le calage sur une vraie voix, les tests de chant emploient les extraits soprano et alto fournis séparément.
@@ -18,10 +20,11 @@ Le comparatif automatique utilise uniquement les médias du projet **Les heures 
 |---|---|
 | Quatre styles automatiques | Le comparatif passe d’Anime à Cinéma, puis à Velocity et Paroles toutes les huit secondes. FFprobe confirme 768 images H.264 en 540 × 960 à 24 i/s et deux flux de 32,000 s, avec son AAC. |
 | Découpage et médias | Sur les trois morceaux de la démo, contrôle de 7 560 positions sur sept cadences avec les MP3 et MP4 décodés. Les quatre styles automatiques donnent respectivement 15, 9, 15 et 8 plans par morceau avec la grille de la démo. |
+| Continuité | Sur les sources du site et sur le fichier autonome, les mêmes 2 000 simulations couvrent 53 084 plans et 5 148 pics de mouvement calés. Aucune interruption, durée négative ou sortie des bornes des extraits. |
 | Mouvement | Tests sur le pic au milieu d’un geste, les coupes, les bords noirs, les plans trop courts et la position des mots. Dans une simulation de 120 s comportant 80 plans, les 30 scènes retenues couvrent le début et la fin. |
 | Vitesse | Sur un plan Velocity, vérification de la progression strictement croissante, des bornes de la source, du verrouillage et de la réouverture du projet. Les variations d’image ne changent pas la durée du morceau. |
 | Signature et styles | Comparaison des cinq variantes typographiques sur trois rendus, avec ou sans mouvement. Rappel d’un logo entre deux projets, remplacement, suppression et gestion d’une bibliothèque indisponible. Les modèles de style excluent les médias et les repères. |
-| Paroles | Contrôle d’une ligne très courte, du surlignage jusqu’au dernier mot, des silences internes après réimport LRC et de la correction d’un repère devant une autre ligne. Filtre de lecture rapide vérifié sur un DOM simulé. |
+| Paroles | Contrôle d’une ligne très courte, du surlignage jusqu’au dernier mot, des silences internes après réimport LRC et de la correction d’un repère devant une autre ligne. Sur une ligne estimée, le mot corrigé à 1,75 s guide le geste après réouverture du projet. L’annulation rétablit le montage initial. Filtre de lecture rapide vérifié sur un DOM simulé. |
 | Écoute | Volume nul puis rétablissement du niveau positif, retour au début sur une ou plusieurs pistes et priorité à la boucle de phrase. Comparaison des échantillons du mix exporté. |
 | Pack autonome | Les sources intégrées dans la page tout-en-un correspondent à celles du studio. Les tailles et empreintes des 58 ressources correspondent à l’inventaire hors connexion. |
 | Export long | À 160 × 90 et 30 i/s, décodage de 18 000 images et 600 secondes de son. L’écart maximal sur les marqueurs est de 0,417 ms et la dérive mesurée entre le début et la fin est nulle. |

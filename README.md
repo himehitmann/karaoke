@@ -19,7 +19,9 @@ Le morceau sélectionné donne la durée et le rythme. Si tu commences par une v
 | Velocity | Accélération aux deux bords du plan et ralenti au centre. Sur les plans de 0,38 à 4 secondes, la vitesse de l’image varie de 0,32× à 1,68×. |
 | Paroles | Priorité aux débuts des phrases. Les pics de mouvement peuvent coïncider avec les mots calés. |
 
-Le studio estime les mouvements par comparaison d’images réduites. La sélection des extraits tient compte du rythme, des retours après silence et des passages déjà utilisés. Les débuts de phrase à moins de 120 ms d’une attaque rejoignent celle-ci. Les lignes estimées sont ignorées pour ce choix. Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
+Le studio estime les mouvements par comparaison d’images réduites. La sélection des extraits tient compte du rythme, des retours après silence et des passages déjà utilisés. Les débuts de phrase à moins de 120 ms d’une attaque rejoignent celle-ci. Le studio ignore les lignes estimées pour ce choix. Si tu recales un mot à la main dans une telle ligne, ce mot peut guider un geste sans valider le minutage des autres mots.
+
+Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
 
 **Style vertical 9:16 pour la playlist** applique aussi les couleurs, les transitions et une animation du texte à tous les titres. Décoche cette option pour conserver ta présentation. Les coupes restent propres au morceau. Dans **Styles**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou impose un effet. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
 
