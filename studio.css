@@ -1004,3 +1004,81 @@ main{flex:1 1 0;min-height:0;display:flex}
   #batchAfter .textbtn{text-align:left}
   #lyricNav button{font-size:.77rem}
 }
+
+/* The excerpt viewer is self-contained and keeps its crop next to the controls. */
+#openShorts{display:flex;align-items:center;text-align:left;gap:12px;width:100%;margin:0 0 12px;border:1px solid #55496f;background:linear-gradient(112deg,#302940,#242330);color:var(--ink);border-radius:12px;padding:12px}
+#openShorts:hover{border-color:var(--lav)}
+#openShorts span{flex:1}
+#openShorts strong,#openShorts small{display:block}
+#openShorts strong{font-size:.92rem}
+#openShorts small{font-size:.77rem;color:#c7c1d5;margin-top:3px}
+#openShorts .ico{flex:none;color:var(--lav)}
+#shortsDialog{width:min(870px,96vw);max-width:96vw}
+#publishDialog{width:min(540px,95vw);max-width:95vw}
+:is(#shortsDialog,#publishDialog){max-height:94dvh;overscroll-behavior:contain}
+:is(#shortsDialog,#publishDialog) .dialog-head h2{flex:1}
+:is(#shortsDialog,#publishDialog) .dialog-head{margin-bottom:14px}
+:is(#shortsDialog,#publishDialog) [hidden],#openPublish[hidden],#shortNext[hidden]{display:none!important}
+:is(#shortsDialog,#publishDialog) .hint{font-size:.81rem;line-height:1.45;overflow-wrap:anywhere;margin:7px 0}
+:is(#shortsDialog,#publishDialog) .field{font-size:.83rem;margin:0;min-width:0}
+:is(#shortsDialog,#publishDialog) :is(select,input:not([type=checkbox],[type=range]),textarea){min-width:0;width:100%;max-width:100%;text-overflow:ellipsis;font-size:.88rem}
+:is(#shortsDialog,#publishDialog) .btn{white-space:normal;line-height:1.3}
+:is(#shortsDialog,#publishDialog) .two-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.short-source,.short-line,.short-playbar,.short-times{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.short-source{flex-wrap:wrap}
+.short-source #shortTrack{flex:1 1 190px}
+#shortWorkspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:22px;align-items:start;margin-top:16px}
+.short-frame{width:100%;height:clamp(210px,42vh,490px);background:#0e0e12;border-radius:12px;display:grid;place-items:center;overflow:hidden}
+#shortCanvas{width:100%;height:100%;min-height:0;object-fit:contain;display:block}
+.short-view{display:grid;gap:9px;min-width:0}
+#shortScrub{width:100%;margin:0 0 6px}
+.short-line{font-size:.86rem;color:var(--ink);margin:10px 0 5px}
+.short-line .textbtn{min-height:28px;white-space:normal;text-align:right}
+#shortClock,#shortFull,#shortDuration,.short-row small{color:#d7cdef;font-variant-numeric:tabular-nums;font-size:.79rem;white-space:nowrap}
+.short-editor{min-width:0}
+#shortList{display:grid;gap:5px}
+.short-row{display:flex;gap:9px;align-items:center;text-align:left;min-width:0;width:100%;border:1px solid transparent;background:var(--soft);border-radius:9px;padding:9px 10px;font-size:.82rem}
+.short-row strong{flex:1;overflow-wrap:anywhere;line-height:1.24}
+.short-row span{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.8rem}
+.short-row[aria-pressed=true],.short-row:hover{border-color:#80709e;background:#383048}
+.short-row[aria-pressed=true] span{color:var(--lav)}
+#shortWhy{min-height:2.9em}
+.short-wave{position:relative;background:#121218;border-radius:7px;overflow:hidden}
+#shortWave{width:100%;height:44px;display:block}
+#shortPosition{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:.38;cursor:ew-resize}
+.short-wave:focus-within{outline:2px solid var(--lav)}
+.short-times{align-items:flex-end;margin-top:10px}
+.short-times .field{flex:1}
+#shortDuration{padding:9px 4px;color:var(--lav);font-weight:600}
+#shortTimeHint{display:block}
+#shortExport,#publishGo{margin-top:8px;min-height:42px}
+#shortStatus,#publishStatus{color:var(--lav);font-size:.83rem;overflow-wrap:anywhere}
+#shortStatus:empty,#publishStatus:empty{display:none}
+#publishFile{margin-top:-6px}
+.publish-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#13141a;padding:4px;border-radius:11px;margin:12px 0}
+.publish-tabs button{font-size:.85rem;line-height:1.15;padding:6px 3px;border:0;border-radius:8px;min-height:37px;font-weight:600;background:transparent;color:var(--muted)}
+.publish-tabs button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg)}
+#publishText{resize:vertical;min-height:86px;max-height:33vh;display:block}
+#publishDialog a:not(.btn),#publishDialog .textbtn{color:var(--lav)}
+#publishCount[data-invalid=true]{color:#ffcca4}
+#publishDirect{margin-top:14px}
+#publishDirect .fold-body,#ytSettings,#ytSetup{display:grid;gap:10px}
+#publishDirect .fold-body{padding:12px}
+#ytProgress{width:100%;accent-color:var(--lav)}
+#exportDialog .dialog-actions{flex-wrap:wrap}
+@media(max-width:680px){
+  #shortWorkspace{grid-template-columns:minmax(0,1fr);gap:12px}
+  .short-frame{height:clamp(165px,32dvh,350px)}
+  :is(#shortsDialog,#publishDialog) .dialog-body{padding:14px}
+  .short-source .btn{width:100%}
+  #shortView .field,.short-row,.short-row small{font-size:.77rem}
+  #shortWhy{min-height:0}
+  .short-line{flex-wrap:wrap;gap:3px 8px}
+  #shortsDialog .short-row{padding:9px 6px;gap:6px}
+  #shortsDialog .short-row span{display:none}
+  #exportDialog .dialog-actions>.btn{flex:1 1 auto}
+}
+#panel-lyrics #searchPair:not(:empty){margin:7px 0;color:var(--lav);overflow-wrap:anywhere}
+#rejectedLyrics[hidden]{display:none!important}
+#rejectedLyrics summary{font-size:.82rem;color:var(--muted)}
+#rejectedText{width:100%;margin-top:7px;resize:vertical;max-height:24vh}

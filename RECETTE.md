@@ -1,5 +1,37 @@
 # Recette du studio
 
+## Clips courts et partage
+
+Lancer `node --test tools/*34.test.cjs`. Pour les vérifications dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip) ou une vidéo locale avec son. S’arrêter à la préparation des brouillons. Réserver les essais d’ouverture externe, de partage, de connexion Google et d’envoi aux simulations automatisées. Aucun compte, identifiant OAuth réel ou envoi sur une plateforme n’est nécessaire.
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Ouvrir Montage → Créer des clips courts, choisir un morceau puis comparer Voix et paroles et Impacts et gestes | Les suggestions indiquent les repères disponibles. En leur absence, des passages répartis sur la durée restent ajustables. |
+| Déplacer l’extrait pendant l’analyse, puis utiliser Lire en boucle | Le résultat tardif conserve les bornes saisies. L’image, le son et les paroles reprennent ensemble au début du passage. |
+| Saisir une fin antérieure au début, puis la corriger | La plage invalide bloque l’export. La correction le rétablit. |
+| Ajouter une vidéo avec son, puis comparer Vidéo continue, sans les coupes au montage sur la même plage | La vidéo forme un nouveau morceau. La version continue lit la source au bon instant. Les bornes saisies restent en place. |
+| Essayer une piste de plus de 20 minutes ou une vidéo source d’au moins 256 Mio sans analyse audio en cache | La recherche de passages évite le décodage intégral du son. Les repères disponibles et le réglage manuel restent utilisables. Si le rendu se fait en temps réel, garder l’onglet visible. |
+| Sur un morceau assez long à 1,25×, choisir les secondes 10 à 35, un format vertical et une accroche puis exporter cet extrait | Le rendu dure environ 20 secondes et démarre sur la dixième seconde de la source. L’accroche disparaît après 2,5 secondes. Les autres titres sont exclus. |
+| Essayer Autre extrait puis fermer les fenêtres et ouvrir Exporter la vidéo normalement | Le sélecteur permet de continuer sur le même titre. L’export normal reprend la playlist et le format du projet sans accroche. |
+| Ouvrir Publier ou partager et modifier séparément les fiches YouTube, TikTok et Instagram | Changer de plateforme conserve chaque brouillon. Enregistrer le texte télécharge le titre et la description de la fiche active. Aucune publication ne démarre. |
+| Simuler un onglet bloqué, une copie refusée ou une application de partage indisponible | Un lien ou une sélection manuelle permet de reprendre la copie. Si le fichier est inaccessible au studio, les brouillons restent utilisables. |
+| Simuler l’activation Google puis un refus d’autorisation ou un titre invalide | La visibilité initiale est privée. La préparation seule ne transmet aucune vidéo. Le refus et les données invalides bloquent l’envoi sans effacer le brouillon. |
+| Simuler une coupure, l’annulation de l’envoi et l’ouverture d’un nouvel export | Une reprise utilise la même session. Après annulation, aucune nouvelle tentative ne part. Le nouvel export efface les anciens brouillons et le lien précédent. |
+
+## Recherche et transcription des paroles
+
+Lancer `node --test tools/*35.test.cjs`. Utiliser les réponses LRCLIB simulées et des textes fictifs pour les cas du catalogue. Pour l’archivage, travailler sur une copie d’un projet sans lancer de recherche en ligne.
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Rechercher `JISOO (지수) Addicted.mp3` de 2 min 59 sans métadonnées ni paroles | La première requête demande Addicted de JISOO. L’alias 지수 est reconnu. LRCLIB ne reçoit aucun audio. Les rééditions de durée voisine au texte identique ne bloquent pas à elles seules l’import. |
+| Essayer un titre sans séparateur, puis des résultats de même titre avec plusieurs artistes, une reprise ou des textes différents | Aucun artiste n’est inventé. Un résultat ambigu demande une vérification. La version exacte de bonne durée passe devant une reprise. |
+| Fournir un LRC avec des horaires Lyricsfile détaillés, puis décaler un mot ou changer le texte d’une ligne | Les mots concordants suivent leurs horaires, y compris après un silence. La ligne incompatible revient aux repères du LRC sans priver les autres lignes des horaires détaillés. |
+| Comparer une introduction bruyante suivie de chant à une piste de langue imposée | En automatique, la détection peut comparer plusieurs passages. Un choix de langue explicite est conservé. |
+| Transcrire un passage avec une indication musicale, une boucle parasite et un refrain répété plus loin | Les passages parasites sont écartés. Les lignes chantées et les reprises espacées conservent leurs repères. Si aucun texte fiable ne reste, le studio invite à rechercher les paroles. |
+| Rouvrir une ancienne transcription automatique entièrement répétitive, puis consulter Paroles → Texte et langues → Ancienne transcription écartée | La copie reste consultable en lecture seule. Elle n’apparaît ni dans l’aperçu, ni dans les traductions, ni dans la vidéo. Les phrases utiles peuvent être copiées dans Texte. |
+| Comparer avec un texte importé, une ligne corrigée et un mot recalé à la main | Les paroles et les corrections sont conservées lors de la réouverture. |
+
 ## Playlist, traduction et synchronisation
 
 Lancer `node --test tools/*33.test.cjs`. Les adaptateurs LRCLIB, MyMemory et les modèles linguistiques y sont simulés. Pour essayer les commandes dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip).

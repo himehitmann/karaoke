@@ -52,7 +52,7 @@ function app(extra,body){
 }
 const lyrics=[
   'let activeSync=null,tapIndex=0;const attemptedSpeech=new WeakSet(),syncQueue=new Map();',
-  line('const karaokeWord ='),line('const lyricKey ='),
+  line('const karaokeWord ='),part('const songVariant =','let himeRetryLyrics ='),
   part('function parseStamp(','function makeWavDemo('),
   part('const himeOffers =','function himeWaitMessage('),
   part('function applyOnlineLyrics(','async function lookupOnlineLyrics('),
@@ -69,6 +69,13 @@ function lyricsApp(){
 }
 const proposal={name:'Test',id:7,lines:['marée','Le jour'],cues:[{t:.75,text:'marée'},{t:4.5,text:'Le jour'}],
   wordCues:[[{text:'marée',t:.75,e:1.75}],[{text:'Le',t:4.5,e:5},{text:'jour',t:5,e:6}]]};
+test('Recherche · afficher la paire proposée sans réécrire le titre avant confirmation',()=>{
+  const {tr,offerLyrics,$}=lyricsApp();
+  tr.title="JISOO (지수) Addicted";tr.artist="";
+  offerLyrics(tr,[proposal]);
+  assert.equal($("searchPair").textContent,"Recherche · JISOO — Addicted");
+  assert.equal(tr.artist,"");assert.equal(tr.title,"JISOO (지수) Addicted")
+});
 test('useManualCues · rappeler les lignes et les mots de la copie manuelle sans écraser sa sauvegarde',()=>{
   const {$,tr}=lyricsApp();Object.assign(tr,{manualCues:proposal.cues,manualWords:proposal.wordCues});
   $('useManualCues').click();

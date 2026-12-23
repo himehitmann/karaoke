@@ -32,22 +32,106 @@ if(hosted) {
     }),{headers:{"Content-Length":String(spec.size),"Content-Type":"application/octet-stream"}})
   }
 }
-async function identifyLanguage(samples) {
-  const size=Math.min(samples.length,16000*24),cell=16000;
-  let best=0,bestScore=-1,running=0;const energy=[];
-  for(let i=0;i<samples.length;i+=cell){
-    let sum=0;for(let j=i;j<Math.min(i+cell,samples.length);j+=16)sum+=Math.min(.035,Math.abs(samples[j]));
-    energy.push(sum);running+=sum;if(energy.length>24)running-=energy[energy.length-25];
-    if((i+cell>=size) && running>bestScore){bestScore=running;best=Math.min(samples.length-size,Math.max(0,i+cell-size))}
+// Rank excerpts by sustained, modulated energy. A loud pad, hiss or drum
+// click should not drown out a quieter verse. Keep one score per second
+// and use subarray views so long recordings do not need another PCM copy.
+function languageWindows(samples){
+  const rate=16000,span=24;
+  if(samples.length<=rate*span)return [samples];
+  const n=Math.ceil(samples.length/rate),prefix=new Float64Array(n+1),active=new Float64Array(n+1);
+  let previous=0;
+  for(let second=0;second<n;second++){
+    const end=Math.min(samples.length,(second+1)*rate);
+    let sum=0,squares=0,frames=0,voiced=0,run=0;
+    for(let start=second*rate;start<end;start+=640){
+      const stop=Math.min(end,start+640);
+      let energy=0,count=0;
+      for(let j=start;j<stop;j+=11){energy+=samples[j]*samples[j];count++}
+      const level=Math.sqrt(energy/count);
+      sum+=level;squares+=level*level;frames++;
+      if(level>.0008){if(++run>=3)voiced+=run===3?3:1}
+      else run=0
+    }
+    const mean=sum/frames;
+    let score=0,weight=0;
+    if(voiced&&mean>.0001){
+      // A varying envelope includes held vowels, attacks and short breaths.
+      const variation=Math.sqrt(Math.max(0,squares/frames-mean*mean))/mean;
+      const rise=second?Math.max(0,1-previous/mean):0;
+      const modulation=Math.min(1,Math.max(0,(variation-.1)*2,rise*.8));
+      weight=voiced/25*Math.min(1,mean/.003);
+      score=weight*modulation
+    }
+    prefix[second+1]=prefix[second]+score;active[second+1]=active[second]+weight;
+    previous=mean
   }
-  const input=await recognizer.processor(samples.subarray(best,best+size));
+  function strongest(from,to){
+    const length=Math.min(span,to-from);
+    if(length<12)return null;
+    let best=null;
+    for(let start=from;start+length<=to;start++){
+      const end=start+length,sound=active[end]-active[start];
+      // Prefer a quiet margin around the same verse over steady noise.
+      // When nothing varies at all, still choose sound over silence.
+      const score=Math.max(.025*sound,prefix[end]-prefix[start]-.06*sound);
+      if(!best||score>best.score+1e-6)best={start,end,score}
+    }
+    return best
+  }
+  const first=strongest(0,n),clip=w=>samples.subarray(w.start*rate,w.end*rate);
+  const windows=[clip(first)];
+  if(samples.length>=48*rate){
+    // Never let the same chorus vote twice. Ignore a silent or unmodulated
+    // tail even if the decoder hesitated on the first excerpt.
+    const left=strongest(0,first.start),right=strongest(first.end,n);
+    const next=(left?.score||0)>(right?.score||0)?left:right;
+    if(next?.score>=3)windows.push(clip(next))
+  }
+  return windows
+}
+async function scoreLanguage(clip){
   const config=recognizer.model.generation_config;
-  const ids=new TensorClass("int64",BigInt64Array.of(BigInt(config.decoder_start_token_id)),[1,1]);
-  const out=await recognizer.model({input_features:input.input_features,decoder_input_ids:ids});
-  const scores=out.logits.data, tokens=Object.entries(config.lang_to_id);
-  const detected=tokens.reduce((best,p)=>scores[p[1]]>scores[best[1]] ? p : best)[0].slice(2,-2);
-  for(const tensor of Object.values(out))tensor?.dispose?.();
-  ids.dispose?.();input.input_features.dispose?.();return detected
+  let input,ids,out;
+  try{
+    input=await recognizer.processor(clip);
+    ids=new TensorClass("int64",BigInt64Array.of(BigInt(config.decoder_start_token_id)),[1,1]);
+    out=await recognizer.model({input_features:input.input_features,decoder_input_ids:ids});
+    const scores=out.logits.data,tokens=Object.entries(config.lang_to_id);
+    let best=-Infinity,lang="";
+    for(const [key,id] of tokens){
+      const value=scores[id];
+      if(Number.isFinite(value)&&value>best){best=value;lang=key.slice(2,-2)}
+    }
+    if(!lang)return null;
+    // Compare normalized language scores, not raw logits across windows.
+    // Discount a window if a non-language token (e.g. no speech) wins.
+    let peak=best,total=0;
+    for(let i=0;i<scores.length;i++)if(scores[i]>peak)peak=scores[i];
+    for(const [,id] of tokens)if(Number.isFinite(scores[id]))total+=Math.exp(scores[id]-best);
+    if(peak>best)total+=Math.exp(peak-best);
+    return {lang,confidence:1/total}
+  }finally{
+    // Decoder caches can be nested and reference the same tensor twice.
+    const seen=new Set();
+    function release(item){
+      if(!item||typeof item!=="object"||ArrayBuffer.isView(item)||seen.has(item))return;
+      seen.add(item);
+      if(typeof item.dispose==="function"){try{item.dispose()}catch{}}
+      else for(const child of Object.values(item))release(child)
+    }
+    release(out);release(ids);release(input)
+  }
+}
+async function identifyLanguage(samples){
+  const [first,alternate]=languageWindows(samples);
+  const primary=await scoreLanguage(first);
+  if(alternate&&(!primary||primary.confidence<.72)){
+    let second;
+    try{second=await scoreLanguage(alternate)}catch(error){if(!primary)throw error}
+    if(second&&(!primary||second.confidence>=.35&&second.confidence>primary.confidence+.05))return second.lang
+  }
+  if(!primary)throw Error("Langue indéterminée. Choisis la langue du morceau.");
+  return primary.lang
 }
 let loading=null;
 function prepare(){

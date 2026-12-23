@@ -173,7 +173,7 @@ const HimeBatch=(()=>{
       intact(tr,before.values)&&!editing(ui)&&himeSameRows(rows,himeTranslationRows(tr));
     const {engine,targets}=run.settings,{signal,session}=run;
     const onProgress=info=>progress(run,info.message||"Traduction en cours…");
-    const source=known(ui.from)||known(tr.lang)||HimeTranslate.suggest(rows)||
+    const source=known(ui.from)||known(tr.lang)||known(tr.lyricsSource?.language)||HimeTranslate.suggest(rows)||
       await withActivation(run,()=>HimeTranslate.detect(rows,{signal,engine,onProgress}),valid);
     if(!known(source))return needs("Précise la langue d’origine.");
     const jobs=plan(tr,source,run.settings);

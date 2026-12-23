@@ -7,7 +7,17 @@ Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/k
 2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
 3. **Monte les clips.** Sélectionne un morceau et dépose une ou plusieurs vidéos sur l’aperçu. Dans **Montage**, choisis un style puis **Créer le montage**. Dans un projet vide, tu peux aussi commencer avec une vidéo dont le son est lisible. Pour des vidéos muettes, dépose le morceau et les clips ensemble.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
-5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger.
+5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
+
+## Extraire un clip court
+
+1. Dans **Montage → Créer des clips courts**, choisis un morceau. Pour partir d’une longue vidéo avec son, utilise **Ajouter une vidéo**. Elle rejoint le projet comme nouveau morceau.
+2. Choisis une **Durée cible** de 15 à 90 secondes. Essaie **Voix et paroles** pour une phrase chantée, **Impacts et gestes** pour une action ou **Équilibre** pour combiner les deux. L’analyse locale compare les phrases, le rythme, l’énergie du son et les mouvements disponibles. Sans repères suffisants, les suggestions sont réparties sur la durée.
+3. Choisis un passage, puis utilise **Lire en boucle**. Déplace l’extrait ou ajuste **Début** et **Fin** en minutes et secondes ou en secondes. Les repères correspondent à la source. À vitesse 1,25×, un passage de 25 secondes donne 20 secondes de vidéo.
+4. Choisis le **Format** et l’**Habillage**. **Plein écran** privilégie la vidéo et le texte. **Mon style** reprend les réglages du projet. Si la vidéo fournit aussi le son du morceau, **Vidéo continue, sans les coupes** permet de repartir du plan d’origine. Pour afficher une accroche pendant les 2,5 premières secondes, écris-la ou utilise **Reprendre une phrase** si des paroles sont disponibles.
+5. Choisis **Exporter cet extrait → Créer la vidéo**. Vérifie le résultat et télécharge-le. **Autre extrait** rouvre le sélecteur. Une fois la fenêtre fermée, **Exporter la vidéo** reprend le projet entier avec ses réglages d’origine.
+
+Pour un morceau de plus de 20 minutes ou une vidéo source d’au moins 256 Mio, l’analyse des extraits évite de décoder tout le son. Elle s’appuie sur les repères disponibles. En cas de suggestions imprécises, règle la plage à la main. Si le navigateur prend en charge l’enregistrement en temps réel dans le format choisi, garde l’onglet visible pendant le rendu.
 
 ## Créer un montage automatique
 Le morceau sélectionné donne la durée et le rythme. Si tu commences par une vidéo, le son de la première vidéo lisible reste continu. Les autres clips sont muets. Un LRC du même nom peut accompagner la vidéo. Le montage utilise les repères disponibles et se recalcule si tu modifies les paroles. Vérifie le résultat après le calage.
@@ -77,6 +87,16 @@ Dans **Paroles**, choisis **Trouver les paroles**. Le studio lit les information
 
 Pour un extrait, un titre ambigu ou un texte existant, vérifie les propositions dans le panneau. **Prendre les repères seuls** conserve tes mots si les lignes correspondent. Tu peux aussi corriger **Titre et artiste** et appuyer sur Entrée pour relancer la recherche. Ce panneau regroupe la recherche automatique à l’import et la commande **Détecter**. Certaines chansons, adaptations ou versions live sont absentes du catalogue.
 
+Le studio reconnaît aussi les doubles noms d’artiste. Avec un fichier nommé `JISOO (지수) Addicted.mp3`, il cherche **Addicted** de **JISOO** et tient compte de l’alias **지수**. Il compare le titre, l’artiste, la version et la durée. Plusieurs éditions avec le même texte peuvent correspondre au même morceau. En cas d’homonymie ou de reprise, vérifie l’artiste proposé avant l’import.
+
+Quand LRCLIB fournit des horaires mot par mot au format Lyricsfile, le studio les vérifie par rapport aux lignes synchronisées. Si les mots ou les horaires divergent sur une ligne, celle-ci garde les repères du LRC.
+
+### Corriger une transcription automatique
+
+Si l’introduction est bruyante, la détection automatique de la langue peut comparer plusieurs passages. Tu peux aussi choisir la langue dans **Titre et artiste**. La transcription locale filtre les indications de musique, les crédits parasites et les répétitions anormales. Si elle ne trouve aucune parole fiable, vérifie le titre et l’artiste puis relance **Trouver les paroles**.
+
+À la réouverture d’un projet, une ancienne transcription automatique entièrement répétitive et jamais retouchée peut être mise de côté. Dans **Paroles → Texte et langues → Ancienne transcription écartée**, tu peux relire cette copie et récupérer les phrases utiles dans **Texte**. La copie reste hors de l’aperçu, des traductions et de la vidéo. Les paroles importées et les corrections manuelles sont conservées.
+
 ## Afficher une ou deux traductions
 
 1. Dans **Paroles → Texte et langues → Sous-titres multilingues**, vérifie la langue proposée pour le chant. Choisis la traduction principale, puis éventuellement **Autre langue**. Une seule pression sur **Traduire** lance les deux pistes.
@@ -132,8 +152,26 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×
 ## Essayer une autre voix
 Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 Pour ton morceau, ouvre **Sons → Remplacer la voix → IA sur cet appareil**. Importe une référence autorisée avec une seule voix chantée, puis choisis **Proposer un passage → Écouter la sélection → Garder cet extrait**. Compare l’original, le chant traité et le mix sur quelques secondes avant de valider. Le timbre dépend de la prise et de la mélodie. La séparation peut laisser des traces du chant initial.
+## Préparer une publication
+
+Après le rendu d’un projet ou d’un extrait, clique sur **Publier ou partager**. Choisis **YouTube**, **TikTok** ou **Instagram**, puis relis le titre, la description et les hashtags. Chaque plateforme garde son brouillon pour cet export. Utilise **Enregistrer le texte** avant de passer à un autre export.
+
+- **Copier et ouvrir YouTube** copie la description. Sélectionne ta vidéo téléchargée sur YouTube, colle la description, puis reviens au studio pour **Copier le titre**.
+- Sur **TikTok** et **Instagram**, le bouton copie le titre et la légende ensemble. Connecte-toi si nécessaire, sélectionne ta vidéo et colle la légende. Si l’onglet est bloqué, utilise le lien proposé. La publication se confirme sur la plateforme.
+- Si **Partager la vidéo avec une application** apparaît, choisis l’application et vérifie qu’elle a repris le texte avec la vidéo.
+
+### Envoyer directement sur YouTube
+
+Cette option nécessite une connexion, un fichier vidéo accessible au studio et un identifiant client Google OAuth. Tu peux utiliser la copie et l’ouverture de la plateforme sans configurer OAuth.
+
+1. Déplie **Envoyer directement sur YouTube**. Utilise **Créer un client Web** dans un projet Google avec YouTube Data API v3 activée. Ajoute l’origine JavaScript indiquée dans le studio. Pour le studio hébergé, c’est `https://himehitmann.github.io`, sans chemin. Saisis uniquement l’identifiant client public. Ne colle jamais de clé secrète.
+2. Clique sur **Activer la connexion Google**. Vérifie le titre, la description, le public visé et la déclaration de contenu modifié. La visibilité est **Privée** par défaut. Vérifie tes droits sur le son et les images.
+3. Le bouton d’envoi indique la visibilité choisie. En cliquant dessus, tu choisis le compte Google de ta chaîne et autorises l’envoi de la vidéo et des informations affichées. Vérifie ensuite la visibilité effective dans YouTube Studio. Si tu utilises **Annuler l’envoi**, vérifie aussi la chaîne avant de réessayer pour éviter un doublon.
+
+Si la connexion est refusée ou que le quota du projet est épuisé, conserve la vidéo et utilise **Copier et ouvrir YouTube**.
+
 ## Services en ligne
-Le montage et le rendu sont locaux. La recherche de paroles transmet les informations du morceau à LRCLIB et se règle dans **Paroles → Texte et langues → Titre et artiste**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
+Le montage et le rendu sont locaux. La recherche de paroles transmet à LRCLIB le titre et l’artiste, sans le son, et se règle dans **Paroles → Texte et langues → Titre et artiste**. La recherche externe de voix envoie les mots saisis à Openverse. Sur demande, AudD reçoit jusqu’à 12 secondes du morceau. **Seed-VC** envoie le chant isolé et la référence à Hugging Face.
 
 ## Hors connexion et tests
 

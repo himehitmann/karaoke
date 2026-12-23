@@ -12,9 +12,14 @@
 <link rel="preload" href="./follow.js?v=2dd0e2835f54" as="script">
 <link rel="preload" href="./staging.js?v=9c72ae3f1b2e" as="script">
 <link rel="preload" href="./translation.js?v=ee293a024830" as="script">
-<link rel="preload" href="./playlist-lyrics.js?v=15157bc3ac93" as="script">
-<link rel="preload" href="./studio.js?v=a50d4de3a0e1" as="script">
-<link rel="stylesheet" href="./studio.css?v=baa0ba0bc165">
+<link rel="preload" href="./playlist-lyrics.js?v=2e33b51146b6" as="script">
+<link rel="preload" href="./highlights.js?v=0a152e08af6f" as="script">
+<link rel="preload" href="./shorts.js?v=18275873011b" as="script">
+<link rel="preload" href="./youtube-upload.js?v=89677953e86a" as="script">
+<link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
+<link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
+<link rel="preload" href="./studio.js?v=9fad48a0b29a" as="script">
+<link rel="stylesheet" href="./studio.css?v=8b7f5eac8383">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -209,6 +214,7 @@
 <div id="panel-clips" class="edit-body" hidden>
 <section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
   <div class="cut-title"><h2 id="cutHeading">Montage du morceau</h2></div>
+  <button type="button" id="openShorts"><i data-i="wave"></i><span><strong>Créer des clips courts</strong><small>Extraits automatiques · Shorts, Reels, TikTok</small></span><i data-i="next"></i></button>
   <div class="cut-grid">
     <div>
       <button id="clipDrop" class="cut-drop"><i data-i="layers"></i><strong>Dépose tes vidéos ou clique ici</strong><small id="clipDropHint">MP4, WebM, MOV · son des clips coupé</small></button>
@@ -324,6 +330,7 @@
     <button id="pickLyrics" class="btn small" type="button"><i data-i="upload"></i>Importer</button>
     <button id="himeStopDetect" class="btn small" type="button" hidden>Annuler</button>
   </div>
+  <p id="searchPair" class="hint" dir="auto"></p>
   <details id="searchOptions" class="fold">
     <summary><span>Titre et artiste</span><small id="lookupPrivacy">LRCLIB · sans envoi du son</small></summary>
     <div class="fold-body">
@@ -394,6 +401,12 @@
       <div class="tr-actions"><button id="himeTranslationApply" class="btn small tint" type="button" disabled>Appliquer</button><button id="himeTranslationRemove" class="textbtn" type="button" disabled>Retirer cette piste</button></div>
       <p class="hint" id="himeTranslationStatus" role="status"></p>
     </details>
+  </div>
+</details>
+<details id="rejectedLyrics" class="fold" hidden>
+  <summary>Ancienne transcription écartée</summary>
+  <div class="fold-body"><p class="hint">Ce texte répétitif est conservé ici pour consultation. Il ne sera ni affiché, ni traduit, ni exporté avec la vidéo.</p>
+    <textarea id="rejectedText" aria-label="Ancienne transcription" rows="3" readonly dir="auto"></textarea>
   </div>
 </details>
 <div id="lyricControls">
@@ -710,6 +723,99 @@
 <p class="hint" role="status" id="creditsHint"></p>
 <div class="cut-actions"><button class="textbtn" id="refreshCredits" hidden>Recalculer la liste</button><button class="btn accent" id="copyCredits">Copier le texte</button><button class="btn" id="saveCredits">Enregistrer .txt</button><button class="textbtn" id="saveSrt">Sous-titres .srt</button></div>
 </div></dialog>
+<dialog id="shortsDialog" aria-labelledby="shortsTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><h2 id="shortsTitle">Clips courts</h2><button type="button" class="iconbtn" id="shortClose" aria-label="Fermer les clips courts"><i data-i="close"></i></button></div>
+    <div class="short-source">
+      <select id="shortTrack" aria-label="Morceau à découper"></select>
+      <button id="shortAdd" class="btn small"><i data-i="upload"></i>Ajouter une vidéo</button>
+      <input id="shortFile" type="file" accept="video/*,.webm,.mov,.mp4" hidden>
+    </div>
+    <p id="shortIntro" class="hint">Ajoute une vidéo avec du son. Elle apparaîtra comme un nouveau morceau dans ton projet.</p>
+    <div id="shortWorkspace" hidden>
+      <div class="short-view">
+        <div class="short-frame"><canvas id="shortCanvas" width="360" height="640" aria-label="Aperçu du clip"></canvas></div>
+        <div class="short-playbar"><button type="button" class="btn small" id="shortPlay">Lire en boucle</button>
+          <output id="shortClock" for="shortScrub"></output>
+        </div>
+        <input type="range" id="shortScrub" min="0" max="1" step=".01" value="0" aria-label="Parcourir l’extrait">
+        <div class="two-fields">
+          <label class="field">Format<select id="shortFormat">
+            <option value="tall">Vertical · 9:16</option><option value="square">Carré · 1:1</option>
+            <option value="portrait">Portrait · 4:5</option><option value="wide">Large · 16:9</option>
+          </select></label>
+          <label class="field">Habillage<select id="shortLook"><option value="clean">Plein écran</option><option value="project">Mon style</option></select></label>
+        </div>
+        <label id="shortOriginalRow" class="switch-label"><input id="shortOriginal" type="checkbox" checked><span class="switch"></span>Vidéo continue, sans les coupes</label>
+      </div>
+      <div class="short-editor">
+        <div class="two-fields">
+          <label class="field">Durée cible<select id="shortLength"><option value="15">15 secondes</option><option value="30" selected>30 secondes</option><option value="45">45 secondes</option><option value="60">60 secondes</option><option value="90">90 secondes</option></select></label>
+          <label class="field">Priorité<select id="shortStyle"><option value="balanced">Équilibre</option><option value="voice">Voix et paroles</option><option value="impact">Impacts et gestes</option></select></label>
+        </div>
+        <div class="short-line"><strong id="shortMatches">Passages suggérés</strong><button class="textbtn" id="shortFind" type="button">Analyser</button></div>
+        <div id="shortList" role="group" aria-labelledby="shortMatches"></div>
+        <p id="shortWhy" class="hint"></p>
+        <div class="short-line"><label for="shortPosition">Déplacer l’extrait</label><span id="shortFull"></span></div>
+        <div class="short-wave"><canvas id="shortWave" width="720" height="88" aria-hidden="true"></canvas>
+          <input id="shortPosition" aria-label="Position de l’extrait dans la source" type="range" min="0" max="1" value="0" step=".05">
+        </div>
+        <div class="short-times">
+          <label class="field" for="shortFrom">Début<input type="text" id="shortFrom" value="0:00" spellcheck="false" aria-describedby="shortTimeHint"></label>
+          <label class="field" for="shortTo">Fin<input type="text" id="shortTo" value="0:15" spellcheck="false" aria-describedby="shortTimeHint"></label>
+          <output id="shortDuration"></output>
+        </div>
+        <span class="hint" id="shortTimeHint">Temps dans la source en min:s ou en secondes.</span>
+        <div class="short-line"><label for="shortHook">Accroche · 2,5 s</label><button id="shortSuggest" class="textbtn" hidden>Reprendre une phrase</button></div>
+        <input type="text" id="shortHook" placeholder="Texte d’ouverture facultatif" autocomplete="off" maxlength="70" dir="auto">
+        <button id="shortExport" class="btn accent stretch"><i data-i="export"></i>Exporter cet extrait</button>
+      </div>
+    </div>
+    <p class="hint" role="status" id="shortStatus"></p>
+  </div>
+</dialog>
+<dialog id="publishDialog" aria-labelledby="publishTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><h2 id="publishTitle">Préparer la publication</h2><button class="iconbtn" id="publishClose" aria-label="Fermer la publication"><i data-i="close"></i></button></div>
+    <p id="publishFile" class="hint"></p>
+    <div class="publish-tabs" role="group" aria-label="Plateforme de publication">
+      <button id="publishYT" aria-pressed="true">YouTube</button><button id="publishTik" aria-pressed="false">TikTok</button><button id="publishIG" aria-pressed="false">Instagram</button>
+    </div>
+    <div class="short-line"><label for="publishName">Titre</label><button class="textbtn" id="publishCopyName">Copier le titre</button></div>
+    <input id="publishName" class="full" dir="auto" autocomplete="off">
+    <div class="short-line"><label for="publishText">Description et hashtags</label><button class="textbtn" id="publishCopyText">Copier la description</button></div>
+    <textarea id="publishText" rows="5" spellcheck="true" dir="auto"></textarea>
+    <div class="short-line"><span id="publishCount" class="hint"></span><button class="textbtn" id="publishSave">Enregistrer le texte</button></div>
+    <button class="btn accent stretch" id="publishGo">Copier et ouvrir YouTube</button>
+    <p class="hint" id="publishHint"></p><a id="publishLink" class="hint" target="_blank" rel="noopener noreferrer" hidden></a>
+    <textarea id="publishManual" rows="3" readonly hidden aria-label="Texte à copier manuellement"></textarea>
+    <button class="btn small stretch" id="publishShare" hidden>Partager la vidéo avec une application</button>
+    <details class="fold" id="publishDirect">
+      <summary><span class="fold-title">Envoyer directement sur YouTube</span></summary>
+      <div class="fold-body">
+        <div id="ytSetup">
+          <label for="ytClient" class="field">Identifiant client Google (OAuth Web)<input id="ytClient" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com" maxlength="256"></label>
+          <p class="hint">Facultatif. <a target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/apis/credentials">Créer un client Web</a> avec YouTube Data API v3 activée et cette origine JavaScript autorisée <code id="ytOrigin"></code>. Ne saisis jamais de clé secrète.</p>
+          <button type="button" id="ytPrepare" class="btn small tint">Activer la connexion Google</button>
+        </div>
+        <div id="ytSettings" hidden>
+          <div class="two-fields">
+            <label class="field">Visibilité<select id="ytPrivacy"><option value="private">Privée</option><option value="unlisted">Non répertoriée</option><option value="public">Publique</option></select></label>
+            <label class="field">Destinée aux enfants<select id="ytAudience"><option value="">À préciser</option><option value="no">Non</option><option value="yes">Oui</option></select></label>
+          </div>
+          <label class="field">Contenu réaliste modifié ou généré<select id="ytSynthetic"><option value="">À préciser</option><option value="no">Non</option><option value="yes">Oui</option></select></label>
+          <p class="hint">Tu choisiras ton compte Google. Après autorisation, le studio enverra cette vidéo avec les informations affichées. Les abonnés ne seront pas avertis.</p>
+          <div class="short-line"><button class="btn accent" id="ytSend">Envoyer en privé</button><button class="textbtn" id="ytForget">Changer de client</button></div>
+        </div>
+        <p class="hint">Vérifie tes droits sur le son et les images. L’envoi utilise les services de l’API YouTube. En les utilisant, tu acceptes les <a href="https://www.youtube.com/t/terms" rel="noopener noreferrer" target="_blank">conditions YouTube</a>. Consulte les <a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank">règles de confidentialité de Google</a>.</p>
+      </div>
+    </details>
+    <progress id="ytProgress" max="1" value="0" hidden aria-label="Envoi sur YouTube"></progress>
+    <button id="ytStop" class="textbtn" hidden>Annuler l’envoi</button>
+    <p id="publishStatus" role="status" aria-live="polite"></p>
+    <a id="ytResult" class="btn small" target="_blank" rel="noopener noreferrer" hidden>Voir sur YouTube</a>
+  </div>
+</dialog>
 <dialog id="exportDialog"><div class="dialog-body"><div class="dialog-head"><span class="dialogicon"><i data-i="export"></i></span><button id="closeExport" class="iconbtn" aria-label="Fermer l’export"><i data-i="close"></i></button></div><h2>Exporter la vidéo</h2><p class="hint" id="exportSummary"></p>
 <div id="exportOptions"><div class="two-fields"><label class="field">Format de l’image<select id="exportFormat"></select></label><label class="field">Définition<select id="resolution"><option value="720">HD · 720p</option><option value="1080">Full HD · 1080p</option><option value="2160" selected>4K Ultra HD · 2160p</option></select></label></div>
 <div class="two-fields" id="exportCustom" hidden><label class="field">Largeur en pixels<input id="exportW" type="number" min="64" max="4096" step="2"></label><label class="field">Hauteur en pixels<input id="exportH" type="number" min="64" max="4096" step="2"></label></div>
@@ -718,7 +824,7 @@
 <button class="textbtn" id="exportCredits">Description YouTube et sous-titres</button><p class="notice" id="exportInfo" role="status"></p>
 <label class="switch-label" id="skipWaitRow" hidden><input type="checkbox" id="skipWait"><span class="switch"></span>Exporter avec les repères actuels sans attendre le calage</label>
 <section id="checkResult" hidden><p id="checkStatus" role="status" class="hint"></p><video controls playsinline preload="metadata" id="checkVideo" hidden aria-label="Relire la vidéo exportée"></video></section><div id="exportProgress" hidden><progress id="progressBar" max="1" value="0"></progress><p id="progressText" role="status"></p></div>
-<div class="dialog-actions"><button class="btn" id="cancelExport" hidden>Annuler l’export</button><button class="btn accent" id="startExport"><i data-i="download"></i>Créer la vidéo</button><a id="videoDownload" class="btn accent" download hidden><i data-i="download"></i>Télécharger la vidéo</a></div>
+<div class="dialog-actions"><button id="shortNext" type="button" class="textbtn" hidden>Autre extrait</button><button class="btn" id="cancelExport" hidden>Annuler l’export</button><button class="btn accent" id="startExport"><i data-i="download"></i>Créer la vidéo</button><button id="openPublish" class="btn accent" hidden>Publier ou partager</button><a id="videoDownload" class="btn" download hidden><i data-i="download"></i>Télécharger la vidéo</a></div>
 </div></dialog>
 <dialog id="projectDialog"><form id="projectForm" class="dialog-body"><h2 id="projectDialogTitle"></h2><p class="hint" id="projectDialogText"></p><input id="projectNameInput" class="fullinput" maxlength="120"><div class="dialog-actions"><button type="button" class="btn" id="projectCancel">Annuler</button><button class="btn accent" id="projectConfirm">Enregistrer</button></div></form></dialog>
 <dialog id="offlineDialog" aria-labelledby="offlineTitle"><div class="dialog-body"><div class="dialog-head"><h2 id="offlineTitle">Utiliser hors connexion</h2><button class="iconbtn" id="closeOffline" aria-label="Fermer"><i data-i="close"></i></button></div><h3>Dans ce navigateur</h3><p class="hint">Le pack complet occupe 152 Mio. Si l’espace manque, le montage et l’export restent disponibles en mode léger (5 Mio) ou avec le studio seul (moins de 2 Mio).</p><button class="btn tint" type="button" id="offline"><i data-i="drive"></i><span data-offline-label>Préparer le hors connexion</span></button><p class="hint" id="offlineStatus" role="status"></p><button type="button" class="btn small" id="offlineUpgrade" hidden>Ajouter les modèles hors connexion</button><div id="cachedWebOptions" hidden><label class="switch-label"><input id="cachedWeb" type="checkbox" autocomplete="off"><span class="switch"></span>Autoriser les services en ligne dans cet onglet</label><p class="hint">Désactivés à chaque ouverture en mode local. Si tu les autorises, la recherche automatique peut transmettre le titre et l’artiste à LRCLIB. Les envois audio à AudD et Seed-VC restent à ta demande.</p></div><h3>Dossier autonome</h3><p class="hint">Télécharge le studio complet pour l’ouvrir depuis un disque. Extrais le ZIP puis ouvre le lanceur Windows ou macOS. Sous Linux, lance python3 lancer.py.</p><div class="toolrow"><button id="downloadKit" type="button" class="btn"><i data-i="download"></i>Télécharger le ZIP complet</button><button type="button" id="kitCancel" class="textbtn" hidden>Annuler</button></div><p class="hint" id="kitStatus" role="status"></p></div></dialog>
@@ -735,6 +841,11 @@
 <script src="./follow.js?v=2dd0e2835f54"></script>
 <script src="./staging.js?v=9c72ae3f1b2e"></script>
 <script src="./translation.js?v=ee293a024830"></script>
-<script src="./playlist-lyrics.js?v=15157bc3ac93"></script>
-<script src="./studio.js?v=a50d4de3a0e1"></script>
+<script src="./playlist-lyrics.js?v=2e33b51146b6"></script>
+<script src="./highlights.js?v=0a152e08af6f"></script>
+<script src="./shorts.js?v=18275873011b"></script>
+<script src="./youtube-upload.js?v=89677953e86a"></script>
+<script src="./publish.js?v=8dee09fd4404"></script>
+<script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
+<script src="./studio.js?v=9fad48a0b29a"></script>
 </body></html>
