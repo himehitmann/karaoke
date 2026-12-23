@@ -18,6 +18,8 @@ Le morceau sélectionné donne la durée et le rythme. Si tu commences par une v
 | Cinéma | Quatre à huit temps. Plans tenus, coupes franches et passages au noir. |
 | Velocity | Accélération aux deux bords du plan et ralenti au centre. Sur les plans de 0,38 à 4 secondes, la vitesse de l’image varie de 0,32× à 1,68×. |
 | Paroles | Priorité aux débuts des phrases. Les pics de mouvement peuvent coïncider avec les mots calés. |
+| Portrait | Le plan tient sur le chant, avec un rapprochement centré et un ralenti en fin de geste. Le mode Affiche place les mots derrière le sujet. |
+| Rafale | Deux à quatre plans courts précèdent un impact ou un mot fort. Le plan suivant dure plus longtemps. Les mouvements changent d’une rafale à l’autre. |
 
 Le studio estime les mouvements par comparaison d’images réduites. La sélection des extraits tient compte du rythme, des retours après silence et des passages déjà utilisés. Les débuts de phrase à moins de 120 ms d’une attaque rejoignent celle-ci. Le studio ignore les lignes estimées pour ce choix. Si tu recales un mot à la main dans une telle ligne, ce mot peut guider un geste sans valider le minutage des autres mots.
 
@@ -61,7 +63,14 @@ Dans **Paroles → Ajuster les repères**, le filtre des lignes à vérifier sig
 
 ## Choisir une animation
 
-Dans **Paroles → Animation des paroles**, la galerie de 21 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+### Faire suivre les paroles à un mouvement
+Ouvre **Paroles → Mouvement et profondeur** avec une vidéo ou un GIF et des paroles calées. Mets la lecture en pause sur une phrase. Clique sur **Suivre un point**, puis sur un détail contrasté de la vidéo, comme le bord d’une veste. Le studio analyse les images dans les deux sens et garde le résultat avec le projet. Le suivi s’arrête à la fin de la phrase, à la coupe suivante ou après dix secondes de trajet au total.
+Le curseur **Décalage vertical** place le texte au-dessus ou au-dessous du point. **Placer le texte** fixe la phrase à un endroit précis, même sur une photo. Choisis un repère enregistré pour le revoir ou le retirer. Pour le remplacer, recommence sur le même passage. Le cercle de repérage disparaît en lecture et à l’export.
+**Paroles derrière le sujet** analyse le contraste et les contours du premier plan sur une image réduite. Essaie **Reflet de la scène** pour faire apparaître la lumière du décor dans les lettres. **Ombre décalée** double les lettres sur les accents. Ces options s’appliquent à la playlist. Les placements restent propres à chaque morceau.
+Le détourage est une estimation locale. Le sujet peut se confondre avec un fond chargé, en contre-jour ou flou. Si aucun contour fiable ne ressort, le texte reste visible. Si le détail suivi disparaît, le studio conserve sa dernière position fiable. Refais le suivi après un recadrage ou un changement du plan. Le suivi d’un GIF, WebP animé ou APNG nécessite un navigateur doté d’ImageDecoder.
+### Choisir une animation
+**Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
+Dans **Paroles → Animation des paroles**, la galerie de 25 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
 
 Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes passées rétrécissent au-dessus de la phrase chantée. Le mouvement suit aussi les mots quand une phrase occupe plusieurs lignes. **Capsule** déplace un fond coloré sous le mot chanté, **Prisme** dessine un contour irisé et **Volet** révèle le texte verticalement.
 
@@ -102,7 +111,7 @@ Pour utiliser un dossier autonome, télécharge et extrais `Hime-hors-ligne.zip`
 
 Depuis la racine du dépôt, lance `HIME_LONG=1 node --test tools/*.test.cjs` avec Node 22 ou plus récent. La variable ajoute un contrôle de dix minutes. Pour inclure la vidéo comparative, utilise `HIME_LONG=1 HIME_STYLES=1 node --test tools/*.test.cjs`. Les comparatifs sont créés dans le sous-dossier de rendu sous les noms `Styles-Hime.mp4` et `Styles-Hime-2.mp4`. Le générateur du projet d’essai se lance avec `node tools/demo.cjs`. Pour activer les tests de rendu, installe `@napi-rs/canvas` et rends FFmpeg et ffprobe disponibles. Les tests utilisent les deux extraits de chant, des signaux synthétiques et des réponses de services simulées. Les MP4 de test utilisent FFmpeg. Vérifie aussi l’encodeur du navigateur et les modèles sur tes sources.
 
-Pour produire le comparatif de 32 secondes des quatre montages automatiques, exécute `HIME_AUTO=1 node --test --test-name-pattern="quatre montages automatiques" tools/studio.test.cjs`. Le rendu `Montage-Hime.mp4` utilise le son et les quatre vidéos de démonstration du dépôt. Chaque style dure huit secondes.
+Pour produire le comparatif de 32 secondes des quatre premiers montages automatiques, exécute `HIME_AUTO=1 node --test --test-name-pattern="quatre montages automatiques" tools/studio.test.cjs`. Le rendu `Montage-Hime.mp4` utilise le son et les quatre vidéos de démonstration du dépôt. Chaque style dure huit secondes.
 
 ## Déploiement
 

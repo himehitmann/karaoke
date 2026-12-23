@@ -50,7 +50,7 @@ def inline_fonts(css):
 
 def single_file():
     index, css = text("index.html"), inline_fonts(text("studio.css"))
-    scripts_to_inline = ("enhancement.js", "studio.js")
+    scripts_to_inline = ("enhancement.js", "tracking.js", "foreground.js", "follow.js", "staging.js", "studio.js")
     cover = "exemples/pochette.webp"
     for name in ("studio.css", *scripts_to_inline, cover):
         version = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:12]
@@ -58,12 +58,13 @@ def single_file():
     (ROOT / "index.html").write_text(index, encoding="utf-8")
     image = base64.b64encode((ROOT / cover).read_bytes()).decode("ascii")
     index = re.sub(r'\./' + re.escape(cover) + r'\?v=[0-9a-f]+(?=")', 'data:image/webp;base64,' + image, index)
-    index = re.sub(r'(\./(?:studio\.css|studio\.js|enhancement\.js))\?v=[0-9a-f]+(?=")', r'\1', index)
+    index = re.sub(r'(\./(?:studio\.css|studio\.js|enhancement\.js|tracking\.js|foreground\.js|follow\.js|staging\.js))\?v=[0-9a-f]+(?=")', r'\1', index)
     for name in scripts_to_inline:
         index = index.replace(f'<link rel="preload" href="./{name}" as="script">\n', '')
     head, rest = index.split('<link rel="stylesheet" href="./studio.css">')
     body, tail = rest.split('<script src="./enhancement.js"></script>')
-    tail = tail.replace('<script src="./studio.js"></script>', '')
+    for name in scripts_to_inline[1:]:
+        tail = tail.replace(f'<script src="./{name}"></script>', '')
     sounds = text("exemples/sons-demo.json")
     json.loads(sounds)
     if "</script" in sounds.lower():
@@ -97,6 +98,10 @@ def manifest(reuse_models=False):
         "exemples/sons-demo.json": "application/json",
         "exemples/pochette.webp": "image/webp",
         "enhancement.js": "text/javascript",
+        "tracking.js": "text/javascript",
+        "foreground.js": "text/javascript",
+        "follow.js": "text/javascript",
+        "staging.js": "text/javascript",
         **{"type/" + f.name: "font/ttf" for f in FONTS},
         **{"type/" + f.name: "text/plain" for f in LICENSES},
     }

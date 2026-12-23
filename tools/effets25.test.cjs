@@ -36,7 +36,7 @@ function draw(track,t,mode,opt={},w=400,h=240){
   const fill=c.fillText;
   c.fillText=function(text,x,y,...rest){
     const m=c.getTransform();
-    words.push({text,x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f});
+    words.push({text,x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f,font:c.font,scale:m.d});
     return fill.call(c,text,x,y,...rest)
   };
   try{api.drawLyricFx(c,cv,track,t,{...api.defaults,lyricsOn:true,lyricMotion:mode,fxSize:135,
@@ -49,10 +49,10 @@ function draw(track,t,mode,opt={},w=400,h=240){
 const sample=(text,translation='Night follows day')=>({
   duration:4,cues:[{text,t:0,e:4}],translation:{source:[text],lines:[translation]}
 });
-test('Dix-huit animations · la traduction reste unique, visible et liée au vers courant',()=>{
+test(modes.length+' animations · la traduction reste unique, visible et liée au vers courant',()=>{
   const lyric='Une pluie de lumière',tr=sample(lyric);
   const sheet=createCanvas(1200,240*Math.ceil(modes.length/3)),c=sheet.getContext('2d');
-  assert.equal(modes.length,18);
+  assert.equal(modes.length,22);
   for(const [j,mode] of modes.entries()){
     const {cv,words}=draw(tr,1.9,mode);
     const lines=words.filter(r=>r.text==='Night follows day');
@@ -120,4 +120,64 @@ test('Longs vers traduits · taille 170 %, deux formats et trois ancrages, pixel
     }
   }
   assert.equal(failures.length,0,JSON.stringify(failures.slice(0,15)))
+});
+
+function couplet(text,index=1){
+  const tokens=text.split(' '),cues=[0,3].map(t=>({t,e:t+3,text}));
+  const wordCues=cues.map(({t})=>tokens.map((text,i)=>({text,t:t+i*.4,e:t+(i+1)*.4})));
+  return {duration:6,cues,wordCues,lyricKeys:cues.map(()=>({text,index}))}
+}
+test('Murmure et Affiche · le mot choisi commande la police et le titre sans dupliquer le fragment',()=>{
+  const tr=couplet('Les flammes de demain');
+  const lead=draw(tr,.24,'whisper').words;
+  assert.deepEqual(lead.map(w=>w.text),['Les']);
+  assert.match(lead[0].font,/Instrument Serif/);
+  const live=draw(tr,.68,'whisper').words;
+  assert.deepEqual(live.map(w=>w.text),['Les','flammes']);
+  assert.match(live[1].font,/Caveat/);
+  const poster=draw(tr,.68,'poster',{subRight:18,subBottom:27}).words;
+  assert.deepEqual(poster.map(w=>w.text),['FLAMMES','Les']);
+  assert.equal(poster[0].x,200);assert.equal(poster[0].y,120);
+  assert.match(poster[0].font,/Bebas Neue/);
+  assert.ok(poster[1].y>poster[0].y);
+  assert.deepEqual(draw(tr,1.36,'poster').words.map(w=>w.text),['DEMAIN','de']);
+  assert.equal(draw(couplet('Les flammes',0),.34,'poster').words[0].text,'LES')
+});
+test('Raccord · glissé alterné, rémanence à l’entrée et rebond sur le mot accentué',()=>{
+  const tr=couplet('Les flammes de demain');
+  for(const start of [0,3]){
+    const at=(d,calmCuts=false)=>draw(tr,start+d,'match',{calmCuts}).words;
+    const early=at(.01).filter(w=>w.text==='LES'),still=at(.29)[0];
+    assert.equal(early.length,3);
+    assert.ok(start?early.at(-1).x>still.x:early.at(-1).x<still.x);
+    assert.equal(at(.01,true).length,2);
+    assert.equal(at(.01,true)[0].x,still.x);
+    assert.ok(at(.49)[1].scale>at(.49,true)[1].scale)
+  }
+});
+test('Bloc · accumulation, taille décroissante et alternance du côté sans déplacer les mots déjà chantés',()=>{
+  const tr=couplet('Aube Soleil Lune');
+  const at=t=>draw(tr,t,'stack',{},360,640).words;
+  const left=at(1.05),right=at(4.05);
+  assert.deepEqual(at(.32).map(w=>w.text),['AUBE']);
+  assert.deepEqual(left.map(w=>w.text),['AUBE','SOLEIL','LUNE']);
+  assert.deepEqual(left[0],at(.32)[0]);
+  assert.ok(left[0].x<right[0].x);
+  for(const words of [left,right])for(const i of [1,2]){
+    assert.ok(words[i-1].y<words[i].y);
+    assert.ok(words[i-1].scale>words[i].scale)
+  }
+});
+test('Animations de montage · police imposée, mise en pause et retour précis après un saut',()=>{
+  const tr=couplet('Les flammes de demain'),snapshot=JSON.stringify(tr);
+  for(const mode of ['whisper','poster','match','stack']){
+    const own=draw(tr,.49,mode,{lyricFace:'mono'});
+    assert.ok(own.words.length>0 && own.words.every(w=>w.font.includes('IBM Plex Mono')),mode);
+    const before=Buffer.from(own.cv.data());
+    draw(tr,4.52,mode);
+    assert.ok(before.equals(draw(tr,.49,mode,{lyricFace:'mono'}).cv.data()),mode);
+    const calm=t=>Buffer.from(draw(tr,t,mode,{calmCuts:true}).cv.data());
+    assert.ok(calm(.46).equals(calm(.66)),mode)
+  }
+  assert.equal(JSON.stringify(tr),snapshot)
 });

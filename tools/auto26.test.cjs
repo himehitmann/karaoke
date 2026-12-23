@@ -16,6 +16,7 @@ const core=[
   part('function bindWordEditor()', 'const motionNames='),
   part('const himeOffers =','function offerLyrics('),
   part('function himeBeatMap(','function himeZoom('),
+  part('let himeAutoTrack,','function himeRefresh(){'),
   part('const himeTransitions=','function himeLookUI('),
   part('function restorePresentation(','function himeDiscLayout('),
   part('function himeFrameStats(','async function himeInspectClip('),
@@ -39,7 +40,7 @@ function app(){
   const controls={},$=id=>controls[id]??={};
   const mocks={inspect:async c=>c.scenes,decode:async()=>({duration:12}),notes:[]};
   const engine=Function('tr','files','project','raw','$','mocks',core+`
-    let himePending=false,himeAutoJob=false,himeUndo=null,exporting=false,id=0;
+    let himePending=false,himeUndo=null,exporting=false,importing=false,id=0;
     const uid=()=>'id'+(++id),selected=()=>project.tracks.find(t=>t.id===project.selected),playbackFileId=t=>t.fileId;
     const noop=()=>{},cleanMotion=noop,cleanVisualSettings=noop,validMotionPoints=()=>[],themes={},defaults={},particleKinds=[],particleColors={};
     const rhythmFor=()=>({map:raw}),motionOf=()=>null,lineup={parts:[]},dirtyBlobs=new Set();
@@ -53,13 +54,14 @@ function app(){
     let wordView=null,tapIndex=0;
     $('lyricsText').focus=noop;
     ${part('$("himeUndoText").onclick=', '$("himeDetect").onclick')}
+    ${part('$("autoStyles").onclick=', 'himeControl("quickBuild").addEventListener')}
     bindWordEditor();himeEditBindings();
     function adjustWord(i,k,t){
       wordView={tr,i,k,row:wordRow(tr,i)};
       $('wordTime').onchange({target:{valueAsNumber:t}})
     }
     return {parseLyrics,adjustWord,himeWordMarks,himePlan,himeStoryCuts,himePin,himeSource,himeFindCut,himeInspectClips,himeSceneRanges,himeSceneState,
-      himeRampTime,himeAddClips,himeCutDraw,himeAdaptiveFx,himeVariants,projectBlob,readProject}
+      himeRampTime,himeAddClips,himeCutDraw,himeAdaptiveFx,himeVariants,himeAutoProfiles,himeAutoUI,projectBlob,readProject}
   `);
   return {...engine(tr,files,project,raw,$,mocks),tr,raw,files,project,mocks,$}
 }
@@ -82,6 +84,79 @@ test('Quatre styles · plans continus, phrases et impacts, variations réversibl
   }
   assert.ok(counts.amv>counts.velocity && counts.velocity>counts.cinema);
   assert.ok(counts.lyrics<counts.amv)
+});
+test('Menu automatique · six choix identiques, application verticale des deux nouveaux styles et annulation',async()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  const options=html.match(/<select id="clipMode">.*?<optgroup label="Automatique">(.*?)<\/optgroup>/s)[1];
+  const names=Array.from(options.matchAll(/<option value="(\w+)">([^<]+)<\/option>/g),m=>m.slice(1));
+  const buttons=Array.from(html.matchAll(/data-edit="(\w+)" aria-pressed="(\w+)"><strong>([^<]+)/g),([,edit,pressed,title])=>
+    ({dataset:{edit},title,'aria-pressed':pressed,setAttribute(k,v){this[k]=v}}));
+  const e=app(),{tr,$,project}=e;
+  assert.deepEqual(names,Object.entries(e.himeAutoProfiles).map(([k,p])=>[k,p.title]));
+  assert.deepEqual(buttons.map(b=>[b.dataset.edit,b.title]),names);
+  assert.equal(names.length,6);
+  $('autoStyles').querySelectorAll=()=>buttons;$('autoBuild').querySelector=()=>({});
+  e.himeAutoUI(tr,tr.clips,true);
+  for(const [mode,lyricMotion,subjectBehind] of [['portrait','poster',true],['burst','match',false]]){
+    const b=buttons.find(b=>b.dataset.edit===mode);
+    $('autoStyles').onclick({target:{closest:()=>b}});
+    assert.deepEqual(buttons.filter(b=>b['aria-pressed']==='true'),[b]);
+    assert.equal($('autoBuild').disabled,false);
+    await $('autoBuild').onclick();
+    assert.equal(project.settings.lyricMotion,lyricMotion);
+    assert.equal(project.settings.subjectBehind,subjectBehind);
+    assert.equal(tr.clipMode,mode);
+    assert.equal((await e.readProject(e.projectBlob())).p.tracks[0].clipMode,mode)
+  }
+  $('undoCuts').onclick();
+  assert.equal(tr.clipMode,'portrait');assert.equal(project.settings.subjectBehind,true);
+  await e.himeInspectClips({mode:'burst',look:false});
+  assert.equal(project.settings.lyricMotion,'poster');assert.equal(project.settings.subjectBehind,true)
+});
+test('Portrait · garde le plan jusqu’à la voix, ralentit le geste et préserve le verrou après réouverture',async()=>{
+  const e=app(),{tr}=e;tr.clipMode='portrait';
+  tr.cues.splice(1,0,{t:2.86,text:'À nouveau'},{t:3.74,text:'Sur la mer'});
+  const cuts=e.himePlan(tr),first=cuts[0];
+  assert.deepEqual(cuts.slice(0,4).map(c=>c.t),[0,2.08,6.25,8]);
+  assert.equal(first.clip,0);assert.equal(e.himeAdaptiveFx(tr,2.07),'mist');assert.equal(e.himeAdaptiveFx(tr,8.01),'light');
+  const at=f=>e.himeSource(tr,first.duration*f);
+  assert.equal(at(0).shutterRate,1);
+  assert.ok(at(.999999).shutterRate<.6);
+  assert.ok(Math.abs(at(.999999).sourceTime-at(0).sourceTime-first.duration)<.00001);
+  const times=Array.from({length:60},(_,i)=>at(i/60).sourceTime);
+  assert.ok(times.every((v,i)=>!i||v>times[i-1]));
+  e.himePin(tr,first);tr.clipMode='4';
+  const saved=(await e.readProject(e.projectBlob())).p.tracks[0];
+  assert.deepEqual(times,times.map((_,i)=>e.himeSource(saved,first.duration*(i/60)).sourceTime));
+  e.project.settings.calmCuts=true;assert.equal(at(.99).shutterRate,undefined)
+});
+test('Rafale · plans très courts avant le mot fort et l’impact, puis respiration et effets variés',()=>{
+  const e=app(),{tr}=e;tr.clipMode='burst';
+  tr.wordCues=[[{t:2.08}],[{t:6.25},{t:8.03},{t:11.92},{t:16.05,estimated:true}]];
+  const cuts=e.himePlan(tr);
+  assert.ok(!cuts.some(c=>c.t===16.05));
+  for(const time of [8,11.92]){
+    const i=cuts.findIndex(c=>c.t===time),run=cuts.slice(i-2,i);
+    assert.ok(i>=2 && cuts[i].duration>=1.2);
+    assert.ok(run.every(c=>c.duration>=.17&&c.duration<=.32&&c.ramp));
+    assert.ok(e.himeSource(tr,run[1].t).shutterRate>1.5);
+    assert.equal(e.himeAdaptiveFx(tr,time-.01),e.himeAdaptiveFx(tr,time+.01))
+  }
+  const fx=new Set(cuts.map(c=>e.himeAdaptiveFx(tr,c.t+.01)));
+  for(const name of ['pan','whip','crash','spin'])assert.ok(fx.has(name));
+  tr.clipSeed=1;assert.deepEqual(e.himePlan(tr).map(c=>c.t),cuts.map(c=>c.t));
+  const locked=cuts.find(c=>c.reason==='rafale');
+  e.himePin(tr,locked);tr.manualCuts=[7.49];
+  const plan=e.himePlan(tr);
+  assert.ok(plan.some(c=>c.t===locked.t&&c.locked));
+  assert.ok(plan.some(c=>c.t===7.49&&c.reason==='manuel'));
+  let t=0;
+  for(const cut of plan){
+    assert.ok(Math.abs(cut.t-t)<1e-7&&cut.duration>0);
+    assert.ok(cut.indexInClip+.25>=.5-1e-7&&cut.indexInClip+.25+cut.duration<=11+1e-7);
+    t+=cut.duration
+  }
+  assert.ok(Math.abs(t-tr.duration)<1e-7)
 });
 test('Mouvement · pic local hors des coupes et noirs, calage sur le mot réel, jamais sur une estimation',()=>{
   const e=app(),{tr}=e;
