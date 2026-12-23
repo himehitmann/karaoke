@@ -8,6 +8,7 @@
 Run from anywhere:  python3 tools/build.py
 """
 import argparse
+import base64
 import hashlib
 import json
 import pathlib
@@ -30,10 +31,13 @@ def text(name):
 
 def single_file():
     index, css, js = text("index.html"), text("studio.css"), text("studio.js")
-    for name in ("studio.css", "studio.js"):
+    cover = "exemples/pochette.webp"
+    for name in ("studio.css", "studio.js", cover):
         version = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:12]
         index = re.sub(r'\./' + re.escape(name) + r'(?:\?v=[0-9a-f]+)?(?=")', "./" + name + "?v=" + version, index)
     (ROOT / "index.html").write_text(index, encoding="utf-8")
+    image = base64.b64encode((ROOT / cover).read_bytes()).decode("ascii")
+    index = re.sub(r'\./' + re.escape(cover) + r'\?v=[0-9a-f]+(?=")', 'data:image/webp;base64,' + image, index)
     index = re.sub(r'(\./studio\.(?:js|css))\?v=[0-9a-f]+(?=")', r'\1', index)
     index = index.replace('<link rel="preload" href="./studio.js" as="script">\n', '')
     head, rest = index.split('<link rel="stylesheet" href="./studio.css">')
@@ -67,6 +71,8 @@ def manifest(reuse_models=False):
         previous["files"].append({"path": "exemples/Les-heures-bleues.hime", "mime": "application/octet-stream"})
     if not any(item["path"] == "exemples/sons-demo.json" for item in previous["files"]):
         previous["files"].append({"path": "exemples/sons-demo.json", "mime": "application/json"})
+    if not any(item["path"] == "exemples/pochette.webp" for item in previous["files"]):
+        previous["files"].append({"path": "exemples/pochette.webp", "mime": "image/webp"})
     for entry in previous["files"]:
         path = ROOT / entry["path"]
         # Only for a sparse checkout at the exact same model revision. Runtime

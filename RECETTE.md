@@ -1,5 +1,20 @@
 # Recette du studio
 
+## Cadence de l’aperçu et montage du 23 décembre 2026
+
+Comparaison avec `3251ce3`. Les mesures de temps sont locales sous Node. Les tests de cadence utilisent une horloge et des lecteurs simulés. Ils vérifient le nombre de dessins demandés et les horodatages. La fluidité sur un téléphone dépend aussi du décodage vidéo et de l’écran.
+
+| Vérification | Résultat |
+|---|---|
+| 10 secondes à 120 Hz | 300 dessins en mode automatique au lieu de 1 200, 240 en mode léger, 600 en haute cadence. Le transport audio reste actualisé 1 200 fois. |
+| Déplacement du curseur | La prévisualisation de 1 920 × 1 080 passe à 720 × 406 pendant le geste et retrouve sa résolution en pause, même après annulation du geste. |
+| Fondu avec une même vidéo sur deux titres | 237 repositionnements du lecteur pendant 120 images avant la correction, zéro avec les deux lecteurs indépendants. Les tests d’export vérifient aussi les deux positions source. |
+| Montage de 15 minutes, 60 clips et 1 800 scènes | Les 1 328 plans restent identiques. Médiane sur sept essais après quatre passages de chauffe, de 86,8 à 46,3 ms à la création et de 91,7 à 0,6 ms à la revalidation sans changement de repères. |
+| Correction d’un mot sur une piste de 2 000 lignes | Aucune lecture du texte de la première ligne pour modifier la dernière. Vérification des 32 annulations, de la reprise du marquage et des syllabes de la ligne voisine. |
+| Ouverture et cache | HTML, CSS et JS compressés séparément en gzip niveau 9 passent de 507 159 à 394 907 octets. La pochette WebP originale de 112 866 octets est préchargée en parallèle et peut rester en cache après une mise à jour du code. Première ouverture avec la pochette, 507 773 octets. La version autonome conserve les mêmes octets intégrés. |
+
+Pour rejouer les contrôles ciblés après avoir reconstruit le site, lance `node --test tools/*28.test.cjs`. Pour le rendu complet, utilise `HIME_LONG=1 HIME_STYLES=1 HIME_AUTO=1 node --test --test-concurrency=2 tools/*.test.cjs`.
+
 ## Calage léger et reprises après silence du 23 décembre 2026
 
 Sur l’extrait parlé de la démo, la deuxième phrase commence à 5,53 s d’après la détection des silences de FFmpeg (seuil de −32 dB pendant au moins 250 ms). Le calage léger la place à 5,54 s. Lors du test dans Chrome, le décodeur vocal avait avancé cette ligne à 2,76 s. Le test de régression reproduit cette erreur sur le son d’origine. La correction conserve les deux autres entrées et rétablit la deuxième comme estimation. Un accompagnement continu, une entrée confirmée à 5,52 s et les corrections manuelles sont préservés.
