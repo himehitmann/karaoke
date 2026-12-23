@@ -694,6 +694,10 @@ main{flex:1 1 0;min-height:0;display:flex}
 #motionPicker{padding:0;width:min(1030px,96vw);max-width:96vw;max-height:92dvh;border:1px solid #484257;background:#1a1922;color:#fff;border-radius:18px;overflow:hidden}
 .motion-sheet{display:flex;flex-direction:column;max-height:90dvh}
 .motion-sheet header{display:flex;align-items:center;gap:8px;padding:12px 16px}
+#motionOwn[aria-pressed=true]{background:var(--lav);color:#211c2c;border-color:var(--lav)}
+.motion-sheet header .btn{white-space:nowrap;min-width:5.25rem}
+@media(max-width:480px){.motion-sheet header{flex-wrap:wrap;gap:5px}.motion-sheet header .btn{min-width:0;padding:6px 8px;min-height:38px}#motionHeading span{display:none}}
+@media(max-width:350px){.motion-sheet header:has(#motionOwn:not([hidden])) #motionHeading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#motionOwn{margin-right:auto}}
 .motion-sheet h2{flex:1;margin:0;font-size:1.09rem;letter-spacing:-.02em}
 #motionList{padding:2px 14px 14px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .motion-option{border:1px solid #423d50;min-width:0;padding:4px 4px 8px;cursor:pointer;border-radius:11px;background:#282634;color:#efeafc;display:grid;gap:6px;text-align:center;font-size:.81rem;font-weight:550}
@@ -734,6 +738,24 @@ main{flex:1 1 0;min-height:0;display:flex}
 @media(max-height:520px) and (max-width:1039px){
  .workspace .library{grid-area:inspector}
 }
+
+/* Timing adjustments stay in the lyrics panel, right next to playback. */
+.word-tool{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:4px 0 12px}
+.word-tool select{width:100%;text-overflow:ellipsis;min-width:0}
+#wordChips,.word-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#wordChips{max-height:150px;overflow:auto;padding:3px;scroll-padding:4px}
+.word-chip{font-size:.875rem;line-height:1.28;max-width:100%;overflow-wrap:anywhere;min-height:35px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--soft);padding:6px 9px}
+.word-chip:hover,.word-chip:focus-visible{border-color:var(--lav)}
+.word-chip[aria-pressed=true],#wordRepeat[aria-pressed=true]{color:#241b36;background:var(--lav);border-color:var(--lav)}
+.word-chip.singing{box-shadow:inset 0 -3px #efa951}
+#wordLabel{overflow-wrap:anywhere;color:var(--muted);font-size:.8rem}
+.word-step{display:grid;grid-template-columns:auto minmax(64px,1fr) auto auto;gap:5px}
+.word-step .btn.small{padding:5px 7px;white-space:nowrap;min-height:36px;font-variant-numeric:tabular-nums}
+#wordTime{min-width:0;width:100%;padding:5px;text-align:center;font-variant-numeric:tabular-nums;appearance:textfield}
+#wordTime::-webkit-inner-spin-button{appearance:none}
+.word-actions{justify-content:space-between}
+#wordEditor .hint{margin:0}
+@media(max-width:360px){.word-step .btn.small{padding:4px;font-size:.74rem}}
 </style>
 </head>
 <body>
@@ -926,11 +948,26 @@ main{flex:1 1 0;min-height:0;display:flex}
 <div class="edit-body" id="panel-lyrics" hidden>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
 <button type="button" id="openMotions" aria-haspopup="dialog"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
-<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Ajuster les repères ».</p></details></div>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
 <div id="lyricControls">
 <label id="karaokeToggle" class="switch-label karaoke-toggle"><input type="checkbox" id="karaokeOn"><span class="switch"></span>Surlignage karaoké</label>
 <label class="field">Texte<textarea id="lyricsText" rows="4" placeholder="Colle les paroles, une ligne par phrase. Le calage démarre automatiquement."></textarea></label>
 <p id="syncStatus" role="status" class="hint"></p>
+<details class="fold" id="wordEditor" hidden><summary><span class="fold-title">Caler un mot</span></summary>
+<div class="word-tool">
+<select id="wordLine" aria-label="Phrase à caler"></select>
+<div id="wordChips" role="group" aria-label="Choisir le mot à caler"></div>
+<label for="wordTime" id="wordLabel"></label>
+<div class="word-step">
+<button type="button" class="btn small" id="wordBefore" title="Avancer de 50 millisecondes">−50 ms</button>
+<input id="wordTime" type="number" step="0.001" inputmode="decimal">
+<button type="button" class="btn small" id="wordAfter" title="Retarder de 50 millisecondes">+50 ms</button>
+<button type="button" class="btn small" id="wordNow" title="Caler au curseur de lecture">Ici</button>
+</div>
+<div class="word-actions"><button type="button" class="btn small tint" id="wordRepeat" aria-pressed="false">Écouter en boucle</button>
+<button type="button" class="textbtn" id="wordSave" title="Enregistrer les paroles synchronisées au rythme du morceau original">Exporter le LRC</button></div>
+<p class="hint">Les temps suivent le morceau original, même en lecture accélérée.</p>
+</div></details>
 <details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details>
 <details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
 <div class="fold-body">
@@ -989,7 +1026,7 @@ main{flex:1 1 0;min-height:0;display:flex}
 </main>
 <dialog id="motionPicker" aria-labelledby="motionHeading">
 <section class="motion-sheet">
-<header><h2 id="motionHeading">Animation des paroles</h2><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
+<header><h2 id="motionHeading">Animation<span> des paroles</span></h2><button class="btn small" id="motionOwn" type="button" aria-pressed="false" aria-controls="motionList" hidden>Mon texte</button><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
 <div id="motionList" role="group" aria-labelledby="motionHeading"></div>
 </section>
 </dialog>
@@ -2466,6 +2503,30 @@ function timbreSegments(samples,rate) {
     return part.map(v=>(v-dc)*gain)
   })
 }
+// A saturated count-in or tail skews both the loudness gate used to pick
+// excerpts and the spectral colour. Only trim sustained overload at the
+// edges. Keep the original PCM when the remainder is too short or silent.
+function referenceForClone(samples,rate) {
+  const hop=Math.round(rate*.02);
+  function overloaded(start){
+    let clipped=0;
+    for(let i=start;i<start+hop;i++){
+      const v=samples[i];
+      if(!Number.isFinite(v))throw Error('Référence audio illisible.');
+      if(Math.abs(v)>=.998)clipped++
+    }
+    return clipped>=.04*hop
+  }
+  let lo=0,hi=samples.length;
+  while(lo+hop<=hi && overloaded(lo))lo+=hop;
+  if(lo<4*hop)lo=0;
+  while(hi-hop>=lo && overloaded(hi-hop))hi-=hop;
+  if(samples.length-hi<4*hop)hi=samples.length;
+  if((!lo && hi===samples.length) || hi-lo<rate)return samples;
+  let active=0;
+  for(let i=lo;i<hi;i++)if(Math.abs(samples[i])>.0004 && ++active>rate*.05)return samples.subarray(lo,hi);
+  return samples
+}
 async function targetPrint(samples) {
   const parts=timbreSegments(samples,modelRate);
   announce('Empreinte de référence · '+parts.length+(parts.length===1?' passage':' passages'),.10);
@@ -2488,7 +2549,7 @@ async function sourcePrint(source) {
 }
 async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
-  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await targetPrint(reference);
+  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await targetPrint(referenceForClone(reference,modelRate));
   let src;
   const core=280,overlap=6,context=22,total=Math.ceil(source.length/frameHop),out=new Float32Array(source.length);
   const shift=Number(options.shift)||0,strength=Math.max(.5,Math.min(1.8,Number(options.strength)||1));
@@ -2506,14 +2567,36 @@ async function revoice(source,reference,profile,options={}) {
     }
     // Instrumental passages carry no voice: skip them (faster) and leave silence there.
     let peak=0;for(let i=0;i<source.length;i+=4)peak=Math.max(peak,Math.abs(source[i]));
-    const quiet=Math.max(1e-4,peak*.02);
+    const quiet=Math.max(1e-4,peak*.02),activity=new Int8Array(Math.ceil(total/core));
+    function hasVoice(start){
+      if(start<0 || start>=total)return false;
+      const slot=start/core;
+      if(activity[slot])return activity[slot]>0;
+      const first=Math.max(0,start-overlap)*frameHop;
+      const last=Math.min(source.length,(start+core+overlap)*frameHop);
+      let loud=0,soft=0;
+      for(let i=first;i<last;i+=4){
+        const x=Math.abs(source[i]);
+        if(x>quiet && ++loud>48){activity[slot]=1;return true}
+        if(x>.0004)soft++
+      }
+      // A plosive or loud chorus elsewhere can bury the entire next phrase
+      // below the peak-relative gate. Rescue sustained quiet singing using
+      // adjacent pitched frames. Silence and isolated clicks remain cheap.
+      if(soft>modelRate*.040/4){
+        const periods=vocalPitchTrack(source.subarray(first,last),modelRate,Math.round(modelRate*.028));
+        for(let i=1;i<periods.length;i++)if(periods[i-1] && periods[i]){
+          activity[slot]=1;return true
+        }
+      }
+      activity[slot]=-1;return false
+    }
     for(let start=0;start<total;start+=core){
       if((start/core)%parts!==part)continue;
       done++;
       const lo=Math.max(0,start-overlap),hi=Math.min(total,start+core+overlap);
       const from=Math.max(0,lo-context),end=Math.min(total,hi+context);
-      let loud=0;for(let i=lo*frameHop,stop=Math.min(source.length,hi*frameHop);i<stop;i+=8)if(Math.abs(source[i])>quiet){loud++;if(loud>24)break}
-      if(loud<=24){announce('Remplacement de la voix',.17+.82*done/mine);continue}
+      if(!hasVoice(start)){announce('Remplacement de la voix',.17+.82*done/mine);continue}
       const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop,end*frameHop));
       const {data,frames}=voiceSpectrum(wave),spec=new runtime.Tensor('float32',data,[1,binCount,frames]);
       const noise=new runtime.Tensor('float32',posteriorNoise(frames,from),[1,192,frames]);
@@ -2523,9 +2606,14 @@ async function revoice(source,reference,profile,options={}) {
         const samples=keepVocalMelody(wave,result.wav.data,modelRate,shift);
         if(samples.length!==wave.length)throw Error('Durée de sortie du modèle inattendue.');
         const first=lo*frameHop,last=Math.min(source.length,hi*frameHop),cross=2*overlap*frameHop;
+        // Fades must be complementary in absolute sample time. Clipping
+        // the fade-out to the file end double-counts the last short block.
+        // Never fade towards a neighbour that was skipped as unvoiced.
+        const hasPrev=hasVoice(start-core),hasNext=hasVoice(start+core);
+        const fadeEnd=(start+core+overlap)*frameHop;
         for(let i=first;i<last;i++){
-          const fadeIn=lo?Math.min(1,(i-first)/cross):1;
-          const fadeOut=hi<total?Math.min(1,(last-i)/cross):1;
+          const fadeIn=hasPrev?Math.min(1,(i-first)/cross):1;
+          const fadeOut=hasNext?Math.min(1,(fadeEnd-i)/cross):1;
           out[i]+=samples[i-from*frameHop]*Math.min(fadeIn,fadeOut)
         }
       }finally{spec.dispose();noise.dispose();result?.wav.dispose()}
@@ -2572,9 +2660,9 @@ self.onmessage=async({data})=>{
     }
     await loadModels(data.base);
     if(data.engine==='clone-profile'){
-      const tensor=await targetPrint(data.reference);
+      const reference=referenceForClone(data.reference,modelRate),tensor=await targetPrint(reference);
       try{
-        const embedding=new Float32Array(tensor.data),colour=voiceColourProfile(data.reference,modelRate);
+        const embedding=new Float32Array(tensor.data),colour=voiceColourProfile(reference,modelRate);
         self.postMessage({type:'result',profile:{embedding,colour}},[embedding.buffer])
       }finally{tensor.dispose()}
       return
@@ -3302,6 +3390,7 @@ function blankProject() {
   return {v: 2, title: "Ma playlist", tracks: [], images: [], selected: null, settings: {...defaults}}
 }
 let project = blankProject(), files = new Map(), urls = new Map(), imageCache = new Map(), lineup = {parts: [], duration: 0};
+let wordView=null,wordLoop=null;
 let playing = false, position = 0, muted = false, loading = false, importing = false, exporting = false;
 
 function selected() {
@@ -6412,13 +6501,20 @@ function fxWords(track, i, t0, t1) {
       else prefix+=raw+" ";
       continue
     }
-    const glyphs = Array.from(raw), chunks = [];
-    if (fxCjk.test(raw) && glyphs.length > 5) for (let k = 0; k < glyphs.length; k += 3) chunks.push(glyphs.slice(k, k + 3).join(""));
-    else chunks.push(raw);
-    for (const text of chunks) {
+    // Split CJK runs on vocal tokens. Raw code points split Latin loanwords,
+    // combining marks and punctuation, advancing the cursor past the next onset.
+    const tokens=Array.from(raw.matchAll(karaokeWord)),chunks=[];
+    if(fxCjk.test(raw) && tokens.length>5){
+      let start=0;
+      for(let k=0;k<tokens.length;k+=3){
+        const end=tokens[k+3]?.index??raw.length;
+        chunks.push(raw.slice(start,end));start=end
+      }
+    }else chunks.push(raw);
+    for(const [part,text] of chunks.entries()) {
       const count = (text.match(karaokeWord) || []).length;
       const first = times[Math.min(n, times.length - 1)], last = times[Math.min(n + Math.max(0, count - 1), times.length - 1)];
-      words.push({text:prefix+text, t: first ? first.t : t0, e: last ? last.e : t1, score: 0, key: false});
+      words.push({text:prefix+text, joined:part>0, t: first ? first.t : t0, e: last ? last.e : t1, score: 0, key: false});
       prefix="";
       n += count;
     }
@@ -6429,18 +6525,20 @@ function fxWords(track, i, t0, t1) {
   lines.set(i, {id, words, title:track.title, timed, cues:track.cues});
   return words
 }
-function fxState(track, t, timedPage=false) {
+function fxState(track, t) {
   let win = lyricWindow(track, t);
   // A preloaded line must never displace a word still being sung, even when
   // only line timestamps are available and the words are interpolated.
-  if(timedPage && win?.current?.t>t){
+  if(win?.current?.t>t){
     const i=cueIndex(track.cues,t),current=track.cues[i],end=Math.min(current?.e??Infinity,track.cues[i+1]?.t??Infinity);
     if(current?.text && t<end)win={i,current,end,until:end,progress:1,exit:1}
   }
   if (!win || !win.current?.text || t >= win.until) return null;
   const words = fxWords(track, win.i, win.current.t, win.end);
   if (!words.length) return null;
-  return {win, words, t, i: win.i, alpha: win.progress*win.exit}
+  const line=himeTranslation(track,win.i);
+  const translation=line.trim().toLocaleLowerCase()===win.current.text.trim().toLocaleLowerCase()?"":line;
+  return {win, words, t, i: win.i, alpha: win.progress*win.exit,translation,track}
 }
 const fxEase = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3;
 const fxBack = p => { if (p <= 0) return 0; if (p >= 1) return 1; const k = 1.9; return 1 + (k + 1) * (p - 1) ** 3 + k * (p - 1) ** 2 };
@@ -6466,11 +6564,12 @@ function fxRows(c, words, font, maxW, gap, upper) {
   c.font = font;
   for (const word of words) {
     const text = upper ? fxUpper(word.text) : word.text, ww = c.measureText(text).width;
-    if (row.length && width + gap + ww > maxW) { rows.push({items: row, width}); row = []; width = 0 }
-    width += (row.length ? gap : 0) + ww; row.push({word, text, w: ww});
+    const space=word.joined?gap*.18:gap;
+    if (row.length && width + space + ww > maxW) { rows.push({items: row, width}); row = []; width = 0 }
+    width += (row.length ? space : 0) + ww; row.push({word, text, w: ww,space});
   }
   if (row.length) rows.push({items: row, width});
-  for (const r of rows) { let x = -r.width / 2; for (const it of r.items) { it.x = x; x += it.w + gap } }
+  for (const r of rows) { let x = -r.width / 2; for (const it of r.items) { if(it!==r.items[0])x+=it.space; it.x=x;x+=it.w } }
   return rows
 }
 
@@ -6488,7 +6587,7 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
   const active=Math.max(0,words.findLastIndex(word=>word.t<=t));
   const page=2*Math.floor(rows.findIndex(row=>row.items.some(it=>it.word===words[active]))/2);
   const lines=rows.slice(page,page+2),lead=px*1.36;
-  const tr=himeTranslation(track,i),extra=tr?px*.9:0;
+  const tr=fx.translation,extra=tr?px*.9:0;
   const height=lines.length*lead+extra;
   const mid=s.fxPlace==="high"?top+height/2+boxH*.07:s.fxPlace==="low"?lower-height/2-boxH*.05:h*.48;
   const y=clamp(mid,top+height/2,lower-height/2)-height/2+lead/2;
@@ -6497,7 +6596,7 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
   const rgb=key.match(/[0-9a-f]{2}/ig)?.map(q=>parseInt(q,16));
   const contrast=rgb && rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>152?"#120e20":"#ffffff";
   if(mode==="focus"){
-    const current=words[active],context=words.slice(Math.max(active-2,0),active+3);
+    const current=words[active];
     const center=clamp(mid,top+px*1.45,lower-px*1.94);
     // Keep an article or a preposition attached to its phrase, never alone as a headline.
     let first=active,last=active;
@@ -6505,19 +6604,26 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
       while(last+1<words.length && last-active<3 && !himeKeyword(words[last].text))last++;
       if(!himeKeyword(words[last].text))first=Math.max(0,active-2)
     }
+    // Keep the entire lead-in steady when its noun starts. Context is
+    // disjoint from the headline: a repeated lyric should only appear once.
+    while(first>0 && last-first<3 && !words[first-1].key && !himeKeyword(words[first-1].text))first--;
     const group=words.slice(first,last+1);
-    const main=fxUpper(group.map(q=>q.text).join(" ")),size=fxFit(c,main,fxHeavy,boxW*.89,px*1.53);
-    const eased=s.calmCuts?1:fxEase((t-current.t)/.15);
+    const phrase=group=>group.map((q,n)=>(n&&!q.joined?" ":"")+q.text).join("");
+    const main=fxUpper(phrase(group)),size=fxFit(c,main,fxHeavy,boxW*.89,px*1.53);
+    const eased=s.calmCuts?1:fxEase((t-group[0].t)/.15);
     c.textAlign="center";c.lineJoin="round";c.globalAlpha=alpha;
-    c.font=fxHeavy(size);c.fillStyle=current.key?key:ink;
+    c.font=fxHeavy(size);c.fillStyle=group.some(q=>q.key)?key:ink;
     c.shadowColor="#090615da";c.shadowBlur=size*.19;c.shadowOffsetY=size*.04;
     const dy=(1-eased)*px*.08;
     c.strokeStyle="#141024b0";c.lineWidth=size*.065;
     c.strokeText(main,cx,center-px*.34+dy,boxW*.91);c.fillText(main,cx,center-px*.34+dy,boxW*.91);
-    const text=context.length===group.length?"":context.map(v=>v.text).join(" ");
-    c.font=fxBold(fxFit(c,text,fxBold,boxW*.88,px*.52));c.fillStyle=ink;
-    c.lineWidth=px*.045;c.strokeText(text,cx,center+px*.83,boxW*.89);c.fillText(text,cx,center+px*.83,boxW*.89);
-    if(tr)himeTranslationDraw(c,track,i,s,cx,center+px*1.53,boxW*.90,px*.45);
+    const around=[words.slice(Math.max(0,first-2),first),words.slice(last+1,last+3)];
+    const text=around.map(phrase).filter(v=>v && fxKey(v)!==fxKey(main)).join(" … ");
+    if(text){
+      c.font=fxBold(fxFit(c,text,fxBold,boxW*.88,px*.52));c.fillStyle=ink;
+      c.lineWidth=px*.045;c.strokeText(text,cx,center+px*.83,boxW*.89);c.fillText(text,cx,center+px*.83,boxW*.89);
+    }
+    if(tr)himeTranslationDraw(c,track,i,s,cx,center+px*(text?1.53:.85),boxW*.90,px*.45);
     return
   }
   for(const [j,row] of lines.entries()){
@@ -6547,7 +6653,8 @@ function fxPhrase(c,w,h,u,fx,s,col,track){
       if(typewriter){
         if(t>=word.t){
           const pct=s.calmCuts?1:clamp((t-word.t)/clamp((word.e-word.t)*.52,.05,.22),0,1);
-          const glyphs=Array.from(text),chunk=glyphs.slice(0,Math.max(1,Math.ceil(pct*glyphs.length))).join("");
+          const glyphs=text.match(/\P{M}\p{M}*/gu)||[text];
+          const chunk=glyphs.slice(0,Math.max(1,Math.ceil(pct*glyphs.length))).join("");
           c.globalAlpha=alpha;c.fillStyle=accent?key:ink;c.strokeStyle="#100b1fbd";c.lineWidth=px*.063;
           c.shadowColor="#090615da";c.shadowBlur=px*.16;c.shadowOffsetY=px*.04;
           c.strokeText(chunk,0,0);c.fillText(chunk,0,0);
@@ -6603,7 +6710,7 @@ function fxInkCaps(c,w,h,u,fx,s,col,beat,track){
   const {words,t,i}=fx,baseAlpha=c.globalAlpha*fx.alpha;
   const {bottom,right}=himeBounds(s,h>w*1.1);
   const W=w*(.94-right/100),H=h*(.90-bottom/100),cx=w*.06+W/2,top=.10*h;
-  const translated=!!himeTranslation(track,i);
+  const translated=!!fx.translation;
   // Size the entire two-row block, including rotation, underline, and secondary line.
   const px=Math.min(.135*u,W*.17,H/(translated?4.28:3.55));
   const lead=px*1.62,extra=translated?.77*px:0;
@@ -6682,7 +6789,7 @@ function fxInkCaps(c,w,h,u,fx,s,col,beat,track){
 
 function drawLyricFx(c, canvas, track, t, s, beat = 0) {
   if (!track?.cues?.length) return;
-  const fx = fxState(track, t, s.lyricMotion==="negative" || s.lyricMotion==="kinetic");
+  const fx = fxState(track,t);
   if (!fx) return;
   const w = canvas.width, h = canvas.height;
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
@@ -6715,7 +6822,7 @@ function fxEditorial(c,w,h,u,fx,s,col,track){
   const index=rows.findIndex(row=>row.items.some(it=>it.word===words[active]));
   if(index<0)return;
   const page=index-index%2,lines=rows.slice(page,page+2);
-  const translated=himeTranslation(track,i),extra=translated?px*.91:0;
+  const translated=fx.translation,extra=translated?px*.91:0;
   const block=lead*lines.length+extra;
   const mid=s.fxPlace==="high"?top+height*.065+block*.5:s.fxPlace==="low"?top+height*.94-block*.5:fxCentre(h,s);
   const y=clamp(mid,top+block*.5,top+height-block*.5)-block*.5+lead*.5;
@@ -6768,6 +6875,7 @@ function fxEditorial(c,w,h,u,fx,s,col,track){
 // Each line's glow is painted once and reused; only the composition moves per frame.
 let fxPlane = null;
 const fxNeonLines = new Map();
+let fxNeonPixels=0;
 function fxNeonLine(text, size, W, lineH, color, glow) {
   const key = [text, size.toFixed(1), W, lineH, color, glow].join("|");
   let cv = fxNeonLines.get(key);
@@ -6782,37 +6890,61 @@ function fxNeonLine(text, size, W, lineH, color, glow) {
   } else if (glow === "core") {
     g.shadowColor = "#ffffff"; g.shadowBlur = size * .08; g.fillStyle = mixHex(color, "#ffffff", .78); g.fillText(text, W / 2, y);
   } else { g.fillStyle = color; g.fillText(text, W / 2, y) }
-  if (fxNeonLines.size > 18) fxNeonLines.delete(fxNeonLines.keys().next().value);
+  // A 4K line can be several megapixels. Bound total texture storage.
+  const pixels=cv.width*cv.height;
+  while(fxNeonLines.size && (fxNeonLines.size>=18 || fxNeonPixels+pixels>10e6)){
+    const [old,tile]=fxNeonLines.entries().next().value;
+    fxNeonPixels-=tile.width*tile.height;
+    fxNeonLines.delete(old)
+  }
+  fxNeonPixels+=pixels;
   fxNeonLines.set(key, cv);
   return cv
 }
 function fxNeon(c, w, h, u, fx, s, col, beat, track) {
-  // The plane is painted at up to 2400 px wide, then projected: glow and text stay smooth at 4K.
-  const q = Math.min(1, 2400 / (w * 1.05)), {win} = fx, cues = track.cues, px = u * .11 * q, lineH = px * 1.75;
-  const W = Math.ceil(w * 1.05 * q), H = Math.ceil(lineH * 5.2);
+  // Compose one readable active row with immediate neighbours. The safe
+  // rectangle accounts for perspective, glow, rotation and the secondary row.
+  const {win,words,t,translation}=fx;
+  const {right,bottom}=himeBounds(s,h>w*1.1);
+  const wide=w*(.94-right/100),tall=h*(.90-bottom/100),cx=w*.06+wide/2,top=h*.1;
+  const q=Math.min(1,2400/wide),px=Math.min(u*.114,tall/(translation?6.75:5.7),wide*.148)*q;
+  const lineH=px*1.75, W=Math.ceil(wide*q), H=Math.ceil(lineH*4.85);
   if (!fxPlane) fxPlane = document.createElement("canvas");
   if (fxPlane.width !== W || fxPlane.height !== H) { fxPlane.width = W; fxPlane.height = H }
   const g = fxPlane.getContext("2d");
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
-  const shift = (1 - win.progress) * lineH, mid = H * .56;
-  for (let d = -2; d <= 2; d++) {
-    const cue = cues[win.i + d];
-    if (!cue?.text) continue;
-    const y = mid + d * lineH + shift, size = fxFit(g, cue.text, fxSerif, W * .86, px);
-    const put = (kind, color, alpha) => {
-      const line = fxNeonLine(cue.text, size, W, lineH, color, kind);
-      g.globalAlpha = clamp(alpha, 0, 1); g.drawImage(line, 0, y - line.height / 2);
+  const rows=fxRows(g,words,fxSerif(px),W*.78,px*.23,false);
+  const active=words[Math.max(0,words.findLastIndex(word=>word.t<=t))];
+  const row=rows.findIndex(items=>items.items.some(item=>item.word===active));
+  if(row<0)return;
+  const start=rows[row].items[0].word.t;
+  const phase=s.calmCuts?1:fxEase((t-start)/.17);
+  const mid=H*.49;
+  for(let d=-1;d<=1;d++){
+    const items=rows[row+d]?.items;
+    const adjacent=track.cues[win.i+d];
+    if(!items && (!adjacent?.text || Math.abs(d)!==1))continue;
+    const text=items?items.map(({word,text},n)=>(n&&!word.joined?" ":"")+text).join(""):adjacent.text;
+    const size = fxFit(g,text,fxSerif,W*.78,px);
+    const y=mid+(d+(1-phase)*.18)*lineH;
+    const put=(kind,color,alpha)=>{
+      const line=fxNeonLine(text,size,W,lineH,color,kind);
+      g.globalAlpha=clamp(alpha,0,1);g.drawImage(line,0,y-line.height/2)
     };
-    if (d === 0) { put("glow", col.key, fx.alpha * (.6 + beat * .4)); put("glow", col.key, fx.alpha * .4); put("core", col.key, fx.alpha) }
-    else put("flat", col.ink, fx.alpha * (d < 0 ? .26 : .2) * (1 - Math.abs(d) * .3));
+    if(d===0){
+      put("glow",col.key,fx.alpha*(.66+(s.calmCuts?0:beat)*.34));
+      put("core",col.key,fx.alpha)
+    }else if(size>=px*.52)put("flat",col.ink,fx.alpha*(d<0?.24:.19))
   }
-  g.globalAlpha = 1;
-  const tiltX = .78, sin = Math.sin(tiltX), cos = Math.cos(tiltX), focal = H * 1.3, strips = w<320?36:110;
-  const bounds=himeBounds(s,h>w*1.1), safeW=w*(.94-bounds.right/100),safeH=h*(.90-bounds.bottom/100);
-  const fit=Math.min(1,safeW/(w*.99),safeH/(lineH*2.35/q));
-  const pad=Math.min(safeH*.46,fit*(lineH*.84/q+w*.078));
-  const center=clamp(fxCentre(h,s),h*.10+pad,h*.10+safeH-pad);
-  c.save(); c.translate(w*.06+safeW/2,center);c.scale(fit,fit); c.rotate(-.17);
+  g.globalAlpha=1;
+  const tiltX=.78,sin=Math.sin(tiltX),cos=Math.cos(tiltX),focal=H*1.9,strips=w<320?36:110;
+  const angle=Math.min(.14,px*1.1/W);
+  const extra=translation?px*1.04/q:0;
+  const slot=px*5.45/q;
+  const center=clamp(fxCentre(h,s)-extra*.5,top+slot*.5,top+tall-slot*.5-extra);
+  c.save();
+  c.beginPath();c.rect(w*.06,top,wide,tall);c.clip();
+  c.translate(cx,center);c.scale(.93,.87);c.rotate(-angle);
   c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   const place = y => { const yc = y - mid, z = -yc * sin, k = focal / (focal + z); return {y: yc * cos * k * 1.55 / q, k} };
   for (let j = 0; j < strips; j++) {
@@ -6820,6 +6952,10 @@ function fxNeon(c, w, h, u, fx, s, col, beat, track) {
     c.drawImage(fxPlane, 0, y0, W, y1 - y0, -dw / 2, a.y, dw, Math.max(.5, b.y - a.y) + .6);
   }
   c.restore();
+  if(translation){
+    c.globalAlpha=fx.alpha;
+    himeTranslationDraw(c,track,win.i,s,cx,center+slot*.5+extra*.45,wide*.92,px*.59/q)
+  }
 }
 
 // Reserve the same two-line area for long captions and large type. A long
@@ -6833,11 +6969,16 @@ function fxBoundedRows(c,w,h,u,fx,s,mode){
   const all=fxRows(c,fx.words,blur?fxBold(px):fxHeavy(px),maxW,px*.3,!blur);
   const active=fx.words[Math.max(0,fx.words.findLastIndex(word=>word.t<=fx.t))];
   const page=2*Math.floor(all.findIndex(row=>row.items.some(it=>it.word===active))/2);
-  const rows=all.slice(page,page+2),block=lead*rows.length+px*.5;
+  const rows=all.slice(page,page+2),extra=fx.translation?px*.94:0,block=lead*rows.length+px*.5+extra;
   const mid=s.fxPlace==="high"?top+height*.065+block*.5:s.fxPlace==="low"?top+height*.94-block*.5:fxCentre(h,s);
-  const cy=clamp(mid,top+block*.5,top+height-block*.5);
+  const cy=clamp(mid,top+block*.5,top+height-block*.5)-extra*.5;
   const scale=Math.min(1,maxW/Math.max(1,...rows.map(row=>row.width)));
   c.beginPath();c.rect(x,top,width,height);c.clip();
+  if(extra){
+    c.save();c.globalAlpha=fx.alpha;
+    himeTranslationDraw(c,fx.track,fx.i,s,x+width/2,cy+block*.5,width*.91,px*.52);
+    c.restore()
+  }
   c.translate(x+width/2,cy);c.scale(scale,scale);c.translate(-w/2,-cy);
   return {px,maxW,rows,lead,y0:cy-(rows.length-1)*lead*.5,cy,scale}
 }
@@ -6848,7 +6989,7 @@ function fxPop(c, w, h, u, fx, s, col, beat) {
   c.font = fxHeavy(px); c.lineWidth = px * .16; c.strokeStyle = "#000000b3";
   rows.forEach((row, r) => { for (const it of row.items) {
     const a = clamp((t - it.word.t) / Math.max(.001,Math.min(.16,it.word.e-it.word.t)), 0, 1);
-    if (a <= 0) continue;
+    if(t<it.word.t)continue;
     const now = t>=it.word.t && t<it.word.e;
     const scale=s.calmCuts?1:(.4+.6*fxBack(a))*(1+(.07+beat*.04)*fxEase((it.word.e-t)/.09));
     // Reserve the gap between neighbours even for an oversized bouncing word.
@@ -7546,8 +7687,10 @@ function mediaStem(name) {
 }
 
 async function matchLyricFiles(attachments) {
+  const owner=project;
   const pending = project.pendingLyrics || (project.pendingLyrics=[]);
   for (const file of attachments) {
+    if(project!==owner)return 0;
     const name = file.name, stem = mediaStem(name);
     if (file.webkitRelativePath && /\.txt$/i.test(name) && !project.tracks.some(t => mediaStem(t.fileName) === stem)) continue;
     let text;
@@ -7557,6 +7700,7 @@ async function matchLyricFiles(attachments) {
     if (previous >= 0) pending.splice(previous,1);
     pending.push({name,text})
   }
+  if(project!==owner)return 0;
   // When both formats exist, a timed sidecar takes precedence over plain text.
   pending.sort((a,b) => Number(/\.txt$/i.test(a.name))-Number(/\.txt$/i.test(b.name)));
   const used = new Set();
@@ -7627,9 +7771,13 @@ async function directoryFiles(dt) {
     const rows=practiceItems.get(dt.getData("application/x-hime-sample"));
     if(rows)return [...rows]
   }
-  const items = [...dt.items];
-  const fallback = [...dt.files];
-  const entries = items.map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  const fallback = Array.from(dt.files || []);
+  // DataTransfer is protected once the event returns. Keep loose files even
+  // if only the folders support the FileSystemEntry API.
+  const entries = Array.from(dt.items || []).filter(i=>i.kind!=="string").map((item,i)=>{
+    const entry=item.webkitGetAsEntry?.();
+    return entry || item.getAsFile?.() || fallback[i]
+  }).filter(Boolean);
   if (!entries.some(i => i.isDirectory)) return fallback;
   async function walk(entry) {
     if (entry.isFile) return [await new Promise((ok, no) => entry.file(ok, no))];
@@ -7645,7 +7793,10 @@ async function directoryFiles(dt) {
     return out
   }
   const out = [];
-  for (const entry of entries) out.push(...await walk(entry));
+  for (const entry of entries) {
+    if(entry.isDirectory || entry.isFile)out.push(...await walk(entry));
+    else out.push(entry)
+  }
   return out
 }
 
@@ -7699,6 +7850,7 @@ function queueImport(list, kind, category=$("imageKind").value, target=null) {
 async function importBatch(all, kind, category, target) {
   if (exporting) return;
   importing = true;
+  const owner=project;
   const entries = all.filter(f => acceptsFile(f, kind));
   const lyrics = kind === "audio" ? all.filter(f => lyricPattern.test(f.name) && !acceptsFile(f,kind)) : [];
   const failed = [];
@@ -7724,6 +7876,7 @@ async function importBatch(all, kind, category, target) {
   };
   for (let i = 0;i < entries.length;i += 4) {
     const batch = await Promise.all(entries.slice(i, i + 4).map(work));
+    if(project!==owner){importing=false;return}
     for (const {file, value, error} of batch) {
       if (error) {
         failed.push(file.name);
@@ -7752,9 +7905,11 @@ async function importBatch(all, kind, category, target) {
     }
     status.textContent = Math.min(i + 4, entries.length) + " / " + entries.length + " fichiers examinés";
     if (accepted) dirty();
-    await tick()
+    await tick();
+    if(project!==owner){importing=false;return}
   }
   const linked = kind === "audio" ? await matchLyricFiles(lyrics) : 0;
+  if(project!==owner){importing=false;return}
   const skipped = all.length - entries.length - lyrics.length;
   const msgs = [accepted + " " + (kind === "audio" ? (accepted > 1 ? "sons ajoutés" : "son ajouté") : (accepted > 1 ? "images ajoutées" : "image ajoutée"))];
   if (skipped) msgs.push(skipped + " fichier(s) d’un autre type");
@@ -8081,12 +8236,26 @@ function bindDrops(box, kind) {
     e.preventDefault();
     depth = 0;
     area.classList.remove("over");
-    try {
-      await queueImport(await directoryFiles(e.dataTransfer), kind)
-    } catch (err) {
-      notify("Ce dossier n’a pas pu être lu. " + err.message)
-    }
+    e.stopPropagation();
+    await himeQueueDrop(e.dataTransfer,kind)
   }
+}
+// Snapshot each transfer immediately, then finish the complete batch (including
+// clip analysis) before a later drop can change the active soundtrack.
+let himeDropChain=Promise.resolve();
+function himeQueueDrop(dt,kind) {
+  if(exporting){notify("Attends la fin de l’export avant de déposer tes fichiers.");return}
+  const owner=project,category=$("imageKind").value;
+  const pending=directoryFiles(dt).then(list=>({list}),error=>({error}));
+  himeDropChain=himeDropChain.then(async()=>{
+    const {list,error}=await pending;
+    if(project!==owner)return;
+    if(exporting){notify("Attends la fin de l’export avant de déposer tes fichiers.");return}
+    if(error || !list.length){notify("Aucun fichier accessible. Vérifie le dossier ou dépose les fichiers directement.");return}
+    if(kind)return queueImport(list,kind,category);
+    return himeMixedDrop(list)
+  }).catch(err=>{if(project===owner)notify("Import interrompu. "+err.message)});
+  return himeDropChain
 }
 const decodeContexts = new Map();
 
@@ -8211,6 +8380,7 @@ function rebuildTimeline(keep=true) {
 }
 
 function paintSeek() {
+  if(typeof paintWordCursor==='function')paintWordCursor();
   const seek = $("seek"), end = lineup.duration || 1;
   seek.value = String(position);
   seek.setAttribute("aria-valuetext",timeLabel(position/(lineup.speed||1)));
@@ -8227,6 +8397,7 @@ function updatePosition() {
 }
 
 function seekTo(t, follow=true) {
+  if(wordLoop && (t<wordLoop.start || t>=wordLoop.end))endWordLoop();
   position = clamp(finite(t), 0, lineup.duration);
   if (playing) anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
   if (previewAudio) previewAudio.set(position, playing, true);
@@ -8256,6 +8427,7 @@ function selectTrack(id) {
 }
 
 function stopPlay() {
+  endWordLoop();
   const wasPlaying = playing;
   playing = false;
   startingPlay = false;
@@ -8278,6 +8450,11 @@ function playLoop() {
   if (!playing) return;
   const speed=lineup.speed||1;
   position = Math.max(0, (previewCtx.currentTime - anchorTime)*speed);
+  if(typeof wordLoop!=="undefined" && wordLoop && position>=wordLoop.end){
+    position=wordLoop.start;
+    anchorTime=previewCtx.currentTime-position/speed;
+    previewAudio.set(position,true,true)
+  }
   // Follow the media element softly so the picture never drifts away from the song.
   const live = atTime(position);
   if (live && !live.prev) {
@@ -8806,7 +8983,7 @@ function refreshLyrics() {
   const tr = selected();
   $("lyricSelection").textContent = tr ? "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title : "Sélectionne un morceau dans la médiathèque.";
   $("lyricControls").hidden = !tr;
-  himeDetectionUI(tr);himeSelectionNote(tr);himeTranslationUI(tr);
+  himeDetectionUI(tr);himeSelectionNote(tr);himeTranslationUI(tr);refreshWordEditor(tr);
   if (!tr) return;
   for (const [key, val] of [["trackTitle", tr.title], ["trackArtist", tr.artist], ["lyricsText", tr.lyrics], ["language", tr.lang || "auto"]]) if ($(key).value !== val) $(key).value = val;
   $("syncStatus").textContent = himeSyncHold.has(tr) ? "Calage interrompu. Les repères disponibles sont conservés." : activeSync?.id === tr.id ? activeSync.status : syncQueue.has(tr.id) ? "Calage automatique en attente…" : statusFor(tr);
@@ -9088,15 +9265,28 @@ async function lookupOnlineLyrics(tr, signal, report = () => {}) {
 
 function storeText(track, text, auto=true, typing=false) {
   cancelSync(track.id); himeSyncHold.delete(track);himeDetection.get(track)?.abort();
-  const preserve=typing && track.cueMode==="manual" && parseLyrics(track.lyrics,track.duration).kind==="draft";
+  const oldText=track.lyrics;
+  const prior=typing && track.cueMode==="manual" ? parseLyrics(track.lyrics,track.duration) : null;
   track.lyrics = text; track.autoLyricsOff=!text.trim(); delete track.speechError;
   const p = parseLyrics(text, track.duration);
   track.lyricNotice=p.notice;
-  if (preserve && p.kind==="draft" && track.cues.length===p.cues.length){
+  // Editing spelling must not discard a manually placed word. If the
+  // author actually edits a timestamp, prefer the newly imported clock.
+  const sameTags=prior?.kind==="timed" && p.kind==="timed" && prior.cues.length===p.cues.length &&
+    p.cues.every((c,i)=>prior.cues[i].t===c.t && prior.cues[i].e===c.e) &&
+    String(oldText).match(/<[\d:.,]+>/g)?.join()===text.match(/<[\d:.,]+>/g)?.join();
+  if ((sameTags || (prior?.kind==="draft" && p.kind==="draft")) && track.cues.length===p.cues.length){
     track.cues=p.cues.map((c,i)=>{
       const old=track.cues[i];
       if(c.text!==old.text){
-        if(track.wordCues)track.wordCues[i]=null;
+        if(track.wordCues){
+          const tokens=c.text.match(karaokeWord)||[],was=track.wordCues[i];
+          track.wordCues[i]=was?.length===tokens.length?was.map((w,k)=>{
+            const copy={...w,text:tokens[k]};
+            if(copy.text!==w.text)delete copy.syllables;
+            return copy
+          }):p.wordCues?.[i]??null
+        }
         if(track.lyricKeys)delete track.lyricKeys[i]
       }
       return {...old,text:c.text}
@@ -9937,7 +10127,7 @@ function runVoiceModel(inputs,signal,report=()=>{}) {
   })
 }
 function cloneWorkerURL() {
-  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=9',document.baseURI).href}
+  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=10',document.baseURI).href}
   return cloneURL
 }
 // Extra voice engines: each runs on its own processor core (the runtime itself stays
@@ -10992,7 +11182,7 @@ function voiceSettings() {
   if(["quick","clone","neural","color"].includes(mode)) {
     const ref=activeReference();
     const neural=mode==="clone" || mode==="neural";
-    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:neural?9:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
+    return {...(neural?{...mix,polish:$("voicePolish").checked}:{}),revision:mode==="quick"?4:neural?10:3,mode,referenceId:ref?.id,referenceName:ref?.name,focus:$("refMix").value,depth:0,warmth:mode==="color" ? Number($("refAmount").value) : 0,
       pitch:neural ? $("refPitch").value : "0",strength:mode==="clone" ? Number($("refStrength").value) : 100,erase:neural && $("refMix").value!=="isolated" ? $("refErase").value : "off"}
   }
   return {revision:2,depth:Number($("voiceDepth").value), warmth:Number($("voiceWarmth").value), focus:$("voiceFocus").value}
@@ -12856,8 +13046,10 @@ document.addEventListener("dragover", e => {
   else himeListEdge(e)
 });
 document.addEventListener("drop", e => {
-  if (himeFileDrop(e.dataTransfer)) e.preventDefault();
-  else himeListEdge(e)
+  if (e.defaultPrevented) return;
+  if (!himeFileDrop(e.dataTransfer)) return himeListEdge(e);
+  e.preventDefault();
+  return himeQueueDrop(e.dataTransfer)
 });
 $("imageKind").onchange = () => drawMediaList("image");
 $("imageTarget").onchange = () => selectTrack($("imageTarget").value);
@@ -13033,6 +13225,7 @@ document.addEventListener("keydown", e => {
 });
 
 function showMedia(isMedia) {
+  if(isMedia)endWordLoop(true);
   if(isMedia && typeof pinAnim!=="undefined" && pinAnim)stopPinPreview();
   $("workspace").classList.toggle("show-media",isMedia);
   $("screen").classList.toggle("framing",!isMedia && !$("panel-framing").hidden && !!selected());
@@ -13044,6 +13237,7 @@ const compactStudio=window.matchMedia("(max-width: 1039px)");
 compactStudio.addEventListener?.("change",()=>showMedia(false));
 if(compactStudio.matches)showMedia(true);
 function panel(name) {
+  if(name!=='lyrics')endWordLoop(true);
   showMedia(false);
   $("cutPanel").hidden=name!=="clips";
   $("inspectorScroll").scrollTop=0;
@@ -13201,6 +13395,193 @@ $("exportDialog").addEventListener("cancel", e => {
 });
 for (const id of ["exportFormat", "exportW", "exportH", "resolution", "fps", "quality", "container"]) $(id).addEventListener(id === "exportW" || id === "exportH" ? "input" : "change", probeExport);
 
+// One editable row at a time. Times always refer to the unsped source.
+function wordRowEnd(tr,i){
+  return Math.min(tr.duration,tr.cues[i].e??Infinity,tr.cues[i+1]?.t??Infinity)
+}
+function wordRow(tr,i){
+  const cue=tr.cues[i],end=wordRowEnd(tr,i),tokens=cue.text.match(karaokeWord)||[];
+  if(!tokens.length || end<=cue.t)return [];
+  const row=tr.wordCues?.[i];
+  if(row?.length===tokens.length && row.every((w,j)=>w && w.t>=cue.t && w.t<w.e && w.e<=(row[j+1]?.t??end)+.00001)){
+    return row.map((w,j)=>({...w,text:tokens[j],e:Math.min(w.e,row[j+1]?.t??end)}))
+  }
+  const span=(end-cue.t)/tokens.length;
+  return tokens.map((text,j)=>({text,t:cue.t+span*j,e:cue.t+span*(j+1),estimated:true}))
+}
+function wordBounds(row,k,start){
+  const w=row[k],prev=row[k-1],next=row[k+1];
+  const low=prev?prev.t+Math.min(.02,(w.t-prev.t)/2):start;
+  const high=Math.min(next?.t??Infinity,w.e)-Math.min(.02,(w.e-w.t)/2);
+  return [low,high]
+}
+function moveWordBoundary(row,k,start,target){
+  const w=row[k],prev=row[k-1],[lo,hi]=wordBounds(row,k,start);
+  const t=clamp(target,lo,hi);
+  if(!Number.isFinite(t) || Math.abs(t-w.t)<.0005)return null;
+  const copy=row.slice();
+  function resize(word,t,e){
+    const changed={...word,t,e};
+    // Keep interior syllables on their original notes when possible.
+    // If the new boundary crosses a note, preserve the relative rhythm.
+    if(word.syllables?.length){
+      const adjusted=word.syllables.map(s=>({...s,at:(word.t+(word.e-word.t)*s.at-t)/(e-t)}));
+      if(adjusted.every(s=>s.at>0 && s.at<1))changed.syllables=adjusted
+    }
+    return changed
+  }
+  if(prev && (prev.e>t || Math.abs(prev.e-w.t)<.001))copy[k-1]=resize(prev,prev.t,t);
+  copy[k]={...resize(w,t,w.e),estimated:false};
+  return copy
+}
+function syncedLrc(tr){
+  const stamp=t=>{
+    const ms=Math.round(t*1000),pad=n=>String(n).padStart(2,"0");
+    return pad(Math.floor(ms/60000))+":"+pad(Math.floor(ms/1000)%60)+"."+String(ms%1000).padStart(3,"0")
+  };
+  const clean=text=>text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/[\r\n]/g," ");
+  return tr.cues.map((cue,i)=>{
+    const row=wordRow(tr,i),line="["+stamp(cue.t)+"]",end=wordRowEnd(tr,i);
+    if(!row.length)return line+clean(cue.text)+(cue.text && end>cue.t?"<"+stamp(end)+">":"");
+    let last=0,n=0,body="";
+    for(const m of cue.text.matchAll(karaokeWord)){
+      const w=row[n++],text=m[0];
+      body+=clean(cue.text.slice(last,m.index))+"<"+stamp(w.t)+">";
+      let at=0,ms=Math.round(w.t*1000);
+      for(const s of w.syllables||[]){
+        const t=w.t+s.at*(w.e-w.t);
+        if(s.chars<=at||s.chars>=text.length||Math.round(t*1000)<=ms||Math.round(t*1000)>=Math.round(w.e*1000))continue;
+        body+=text.slice(at,s.chars)+"<"+stamp(t)+">";at=s.chars;ms=Math.round(t*1000)
+      }
+      body+=text.slice(at);last=m.index+text.length
+    }
+    return line+body+clean(cue.text.slice(last))+"<"+stamp(row.at(-1).e)+">"
+  }).join("\n")+"\n"
+}
+function wordPreviewRow(tr){
+  if(!tr?.cues?.length)return -1;
+  if(wordView?.tr===tr && $("wordEditor").open)return wordView.i;
+  let i=cueIndex(tr.cues,localCursor(tr));
+  if(i>=0 && tr.cues[i].text && localCursor(tr)<wordRowEnd(tr,i))return i;
+  for(let n=i+1;n<tr.cues.length;n++)if(tr.cues[n].text)return n;
+  for(;i>=0;i--)if(tr.cues[i].text)return i;
+  return -1
+}
+function wordInterval(parts,tr,i){
+  const p=parts.findIndex(p=>p.track.id===tr.id);
+  if(p<0)return null;
+  const offset=parts[p].start,end=Math.min(offset+wordRowEnd(tr,i),parts[p+1]?.start??Infinity);
+  const start=offset+tr.cues[i].t;
+  return end-start>=.08?{start,end,offset}:null
+}
+function endWordLoop(pause=false){
+  if(!wordLoop)return;
+  wordLoop=null;
+  $("wordRepeat").setAttribute("aria-pressed","false");
+  $("wordRepeat").textContent="Écouter en boucle";
+  if(pause && (playing||startingPlay))stopPlay()
+}
+function paintWordCursor(){
+  const view=wordView;
+  if(!view||!view.interval)return;
+  const t=position-view.interval.offset-(playing?outputDelay()*(lineup.speed||1):0);
+  const k=view.row.findIndex(w=>w.t<=t&&t<w.e);
+  if(view.lit===k)return;
+  view.chips[view.lit]?.classList.remove("singing");
+  view.chips[k]?.classList.add("singing");view.lit=k
+}
+function chooseWord(k,jump=false){
+  const v=wordView;
+  v.k=k;
+  v.chips.forEach((b,j)=>b.setAttribute("aria-pressed",String(j===k)));
+  const w=v.row[k],[lo,hi]=wordBounds(v.row,k,v.tr.cues[v.i].t),field=$("wordTime");
+  field.value=w.t.toFixed(3);
+  field.min=(Math.ceil(lo*1000-.000001)/1000).toFixed(3);
+  field.max=(Math.floor(hi*1000+.000001)/1000).toFixed(3);
+  $("wordBefore").disabled=w.t-lo<.0005;
+  $("wordAfter").disabled=hi-w.t<.0005;
+  $("wordRepeat").disabled=!v.interval;
+  $("wordNow").disabled=!v.interval;
+  $("wordLabel").textContent="Départ de « "+w.text+" » en secondes"+(w.estimated?" · estimé":"");
+  if(jump && v.interval && v.interval.offset+w.t<v.interval.end)seekTo(v.interval.offset+w.t,false);
+  paintWordCursor()
+}
+function refreshWordEditor(tr,requested){
+  const editor=$("wordEditor");
+  if(!editor)return;
+  const old=wordView;
+  editor.hidden=!tr?.cues?.some(c=>c.text?.match(karaokeWord));
+  if(editor.hidden || !editor.open || old?.tr!==tr){
+    wordView=null;endWordLoop(true);
+    if(editor.hidden){editor.open=false;$("wordLine").replaceChildren();$("wordChips").replaceChildren()}
+    if(!editor.open)return
+  }
+  const list=$("wordLine"),rows=[];
+  for(const [j,c] of tr.cues.entries()){
+    if(wordRowEnd(tr,j)>c.t && c.text?.match(karaokeWord))rows.push(j)
+  }
+  if(!rows.length){editor.hidden=true;editor.open=false;wordView=null;endWordLoop(true);return}
+  const index=requested??wordPreviewRow(tr),i=rows.includes(index)?index:rows.find(j=>j>=index)??rows.at(-1);
+  const row=wordRow(tr,i),interval=wordInterval(lineup.parts,tr,i);
+  if(wordLoop && (!interval||i!==old?.i||wordLoop.start!==interval.start||wordLoop.end!==interval.end))endWordLoop(true);
+  if(requested===undefined){
+    const labels=rows.map(j=>timeLabel(tr.cues[j].t)+" · "+tr.cues[j].text);
+    if(list.options.length!==rows.length || labels.some((label,k)=>list.options[k].textContent!==label||+list.options[k].value!==rows[k]))
+      list.replaceChildren(...labels.map((label,k)=>new Option(label,rows[k])))
+  }
+  list.value=String(i);
+  const same=old?.tr===tr && i===old.i;
+  let chips=old?.chips;
+  if(!same || row.length!==chips.length || row.some((w,j)=>w.text!==chips[j].textContent)){
+    chips=row.map((w,j)=>{
+      const b=el("button","word-chip",w.text);b.type="button";b.onclick=()=>chooseWord(j,true);return b
+    });
+    $("wordChips").replaceChildren(...chips)
+  }
+  for(const [j,b] of chips.entries()){b.title=row[j].t.toFixed(3)+" s";b.classList.remove("singing")}
+  wordView={tr,i,row,interval,chips,lit:-1};
+  const here=localCursor(tr);
+  chooseWord(same?Math.min(row.length-1,old.k):Math.max(0,row.findIndex(w=>w.t<=here && here<w.e)),requested!==undefined)
+}
+function bindWordEditor(){
+  const editor=$("wordEditor");
+  editor.ontoggle=()=>refreshWordEditor(selected());
+  $("wordLine").onchange=e=>refreshWordEditor(selected(),Number(e.target.value));
+  function adjust(target){
+    const {tr,i,k,row}=wordView;
+    if(selected()!==tr||exporting)return;
+    const updated=moveWordBoundary(row,k,tr.cues[i].t,target);
+    if(!updated){chooseWord(k);return}
+    rememberLyrics(tr);himeSyncHold.delete(tr);cancelSync(tr.id);himeDetection.get(tr)?.abort();
+    tr.wordCues??=Array(tr.cues.length).fill(null);tr.wordCues[i]=updated;
+    tr.cueKind=tr.cueMode="manual";delete tr.speechRetry;fxLines.get(tr)?.delete(i);
+    dirty();refreshLyrics();
+    if(!playing&&wordView)chooseWord(k,true);
+    previewFrame()
+  }
+  $("wordBefore").onclick=()=>adjust(wordView.row[wordView.k].t-.05);
+  $("wordAfter").onclick=()=>adjust(wordView.row[wordView.k].t+.05);
+  $("wordNow").onclick=()=>{
+    const v=wordView,t=localCursor(v.tr),[lo,hi]=wordBounds(v.row,v.k,v.tr.cues[v.i].t);
+    if(t<lo||t>hi){notify("Place le curseur entre "+lo.toFixed(3)+" et "+hi.toFixed(3)+" s du morceau.");return}
+    adjust(t)
+  };
+  $("wordTime").onchange=e=>adjust(e.target.valueAsNumber);
+  $("wordRepeat").onclick=async()=>{
+    if(wordLoop){endWordLoop(true);return}
+    if(!wordView?.interval || startingPlay || exporting)return;
+    wordLoop=wordView.interval;
+    $("wordRepeat").textContent="Arrêter la boucle";$("wordRepeat").setAttribute("aria-pressed","true");
+    seekTo(wordLoop.start,false);
+    if(!playing)await playPlaylist();
+    if(!playing&&!startingPlay)endWordLoop()
+  };
+  $("wordSave").onclick=()=>{
+    const tr=selected();if(!tr)return;
+    downloadBlob(new Blob([syncedLrc(tr)],{type:"text/plain;charset=utf-8"}),safeName(tr.title)+".lrc")
+  }
+}
+
 // The picker uses the same Canvas renderers as playback. It never seeks or mutates a project.
 const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre"};
 const motionSample={
@@ -13208,18 +13589,73 @@ const motionSample={
   cues:[{t:0,e:1.28,text:"Lyrics"},{t:1.28,e:2.86,text:"Tes Lyrics"},{t:2.86,e:4.2,text:"Lyrics"}],
   wordCues:[[{text:"Lyrics",t:0,e:1.28}],[{text:"Tes",t:1.28,e:1.65},{text:"Lyrics",t:1.65,e:2.86}],[{text:"Lyrics",t:2.86,e:4.2}]]
 };
-function drawMotionSample(canvas,mode,time){
+// Take a snapshot once on open. Preserve the relative word starts, holds
+// and rests while trimming any silence either side of the selected line.
+function ownMotionSample(tr,index){
+  const cue=tr?.cues?.[index];
+  if(!cue?.text?.trim() || !Number.isFinite(cue.t))return null;
+  const end=Math.min(cue.e??Infinity,tr.cues[index+1]?.t??Infinity,tr.duration??Infinity);
+  const words=karaokeTimes(tr,index,cue.t,Number.isFinite(end)&&end>cue.t?end:cue.t+3);
+  if(!words.length)return null;
+  const from=words[0].t,to=words.at(-1).e??end;
+  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return null;
+  const duration=clamp(words.length*.41,2.86,6);
+  const relative=t=>clamp((t-from)/(to-from),0,1)*duration;
+  const normalized=words.map((word,i)=>({...word,t:relative(word.t),e:relative(word.e??words[i+1]?.t??to)}));
+  const result={title:tr.title,duration,cues:[{text:cue.text,t:0,e:duration}],wordCues:[normalized]};
+  result.neighbours=[tr.cues[index-1]?.text,tr.cues[index+1]?.text];
+  if(tr.lyricKeys?.[index])result.lyricKeys=[{...tr.lyricKeys[index]}];
+  return result
+}
+function drawMotionVerse(c,s,sample,t,w,h){
+  const width=w*.90,family='"DM Sans", sans-serif',mode=s.lyricMotion;
+  // Limit each thumbnail to a readable four-line page, following the sung word.
+  let px=34,lines;
+  do{
+    c.font=px+"px "+family;
+    lines=wrapped(c,sample.cues[0].text,width,Infinity);
+    if((lines.length<=4&&lines.length*px*1.17<h*.88)||px<=18)break;
+    px-=2
+  }while(true);
+  let page=0;
+  if(lines.length>4){
+    const words=sample.wordCues[0],active=words.findLastIndex(word=>word.t<=t);
+    let at=0;
+    for(let i=0;i<lines.length;i++){
+      at+=sungTokens(lines[i]).length;
+      if(at>active){page=i-i%4;break}
+    }
+    lines=lines.slice(page,page+4)
+  }
+  const edge=mode==="fade"?.55:.3;
+  const enter=smoothStep(clamp(t/edge,0,1)),exit=smoothStep(clamp((sample.duration-t)/edge,0,1));
+  if(mode!=="still")c.globalAlpha=enter*exit;
+  const step=px*1.17,room=(h-step*lines.length)/2;
+  const cy=h/2+(mode==="scroll"?(exit-enter)*Math.min(room*.8,px*.7):0);
+  c.fillStyle=s.templateInk;c.textBaseline="middle";c.textAlign="center";
+  lines.forEach((text,i)=>c.fillText(text,w/2,cy+step*(i-(lines.length-1)/2),width));
+  if(mode==="scroll"&&room>px*.95){
+    c.font=px*.68+"px "+family;
+    c.globalAlpha*=.44;
+    for(const [i,text] of sample.neighbours.entries()){
+      const y=cy+(i?1:-1)*(lines.length*step/2+px*.43);
+      if(text&&y>px*.4&&h-y>px*.4)c.fillText(wrapped(c,text,width,1)[0],w/2,y,width)
+    }
+  }
+}
+function drawMotionSample(canvas,mode,time,sample=motionSample){
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   const s={...defaults,lyricMotion:mode,fxSize:160,fxPlace:"center",lyricsOn:true,karaokeOn:false,
     subRight:8,subBottom:8,textSize:118,fxAccent:"#ffda85",fxInk:"#fffafd",templateInk:"#fffafd"};
-  const t=(time+2.86)%2.86;
+  const own=sample!==motionSample,loop=own?sample.duration:2.86;
+  const t=(time+loop)%loop;
   c.save();
   try{
     const g=c.createLinearGradient(0,0,w,h);
     g.addColorStop(0,"#28234a");g.addColorStop(.58,"#462949");g.addColorStop(1,"#172642");
     c.fillStyle=g;c.fillRect(0,0,w,h);
     if(mode==="negative"){
-      const x=w*(.12+.76*t/2.86),stripe=c.createLinearGradient(x-w*.25,0,x+w*.25,0);
+      const x=w*(.12+.76*t/loop),stripe=c.createLinearGradient(x-w*.25,0,x+w*.25,0);
       stripe.addColorStop(0,"#fdc08a00");stripe.addColorStop(.5,"#f5c69c");stripe.addColorStop(1,"#fdc08a00");
       c.fillStyle=stripe;c.fillRect(0,0,w,h)
     }
@@ -13227,10 +13663,12 @@ function drawMotionSample(canvas,mode,time){
     light.addColorStop(0,"#be7fff68");light.addColorStop(1,"#6256c000");
     c.fillStyle=light;c.fillRect(0,0,w,h);
     if(lyricFxOn(s)){
-      drawLyricFx(c,canvas,motionSample,t,s,.8*Math.pow(1-(t%.64)/.64,4));
+      drawLyricFx(c,canvas,sample,t,s,.8*Math.pow(1-(t%.64)/.64,4));
+      if(own)return; // Only the short demo can safely use a fixed crop.
       const scale=mode==="neon3d"||mode==="ink"||mode==="focus"?1.23:mode==="pop"?1.35:1.75;
       c.drawImage(canvas,(w-w/scale)/2,(h-h/scale)/2,w/scale,h/scale,0,0,w,h);
     }else{
+      if(own)return drawMotionVerse(c,s,sample,t,w,h);
       c.textBaseline="top";c.textAlign="center";
       const top=mode==="scroll"?5:h*.34;
       drawLyrics(c,motionSample,t,s,'"DM Sans", sans-serif',w/2,top,w*.92,h,false)
@@ -13255,13 +13693,17 @@ function bindMotionPicker(){
       if(entry.isIntersecting)visible.add(entry.target);else visible.delete(entry.target)
     }
   },{root:list}):null;
-  let frame=0,last=0,start=0;
+  const own=$("motionOwn");
+  let frame=0,last=0,start=0,elapsed=0,personal=null,sample=motionSample;
+  function refreshTiles(){
+    for(const b of tiles)drawMotionSample(b.firstChild,b.dataset.motion,elapsed,sample)
+  }
   function animate(now){
     if(!picker.open || $("motionPause").getAttribute("aria-pressed")==="true")return;
     if(!document.hidden && now-last>=80){
       last=now;
-      const t=(now-start)/1000;
-      for(const canvas of visible)drawMotionSample(canvas,canvas.dataset.mode,t)
+      elapsed=(now-start)/1000;
+      for(const canvas of visible)drawMotionSample(canvas,canvas.dataset.mode,elapsed,sample)
     }
     frame=requestAnimationFrame(animate)
   }
@@ -13269,13 +13711,28 @@ function bindMotionPicker(){
     cancelAnimationFrame(frame);
     $("motionPause").setAttribute("aria-pressed",String(stop));
     $("motionPause").textContent=stop?"Animer":"Pause";
-    if(!stop){start=performance.now();last=0;frame=requestAnimationFrame(animate)}
+    if(!stop){start=performance.now()-elapsed*1000;last=0;frame=requestAnimationFrame(animate)}
+    else if(visible.size)refreshTiles()
   }
+  own.onclick=()=>{
+    if(!personal)return;
+    sample=sample===motionSample?personal:motionSample;
+    own.setAttribute("aria-pressed",String(sample===personal));
+    elapsed=sample===personal?($("motionPause").getAttribute("aria-pressed")==="true"?personal.duration*.4:.16):.66;
+    start=performance.now()-elapsed*1000;
+    refreshTiles()
+  };
   $("motionPause").onclick=()=>pause($("motionPause").getAttribute("aria-pressed")!=="true");
   $("motionClose").onclick=()=>picker.close();
-  picker.addEventListener("close",()=>{cancelAnimationFrame(frame);observer?.disconnect();visible.clear()});
+  picker.addEventListener("close",()=>{cancelAnimationFrame(frame);observer?.disconnect();visible.clear();personal=null;sample=motionSample});
   picker.addEventListener("click",e=>{if(e.target===picker)picker.close()});
   $("openMotions").onclick=()=>{
+    const tr=selected();
+    personal=tr?ownMotionSample(tr,wordPreviewRow(tr)):null;
+    sample=motionSample;elapsed=.66;
+    own.hidden=!personal;
+    own.setAttribute("aria-pressed","false");
+    own.title=personal?"Tester cette ligne · "+personal.cues[0].text:"";
     if(!tiles.length){
       for(const o of select.options){
         const mode=o.value,b=el("button","motion-option"),canvas=el("canvas");
@@ -13296,7 +13753,7 @@ function bindMotionPicker(){
     for(const b of tiles){
       const canvas=b.firstChild;
       b.setAttribute("aria-pressed",String(b.dataset.motion===select.value));
-      drawMotionSample(canvas,b.dataset.motion,.66);
+      drawMotionSample(canvas,b.dataset.motion,elapsed,sample);
       if(observer)observer.observe(canvas);else visible.add(canvas)
     }
     const active=tiles.find(b=>b.dataset.motion===select.value);
@@ -14030,13 +14487,35 @@ function himeMakeCuts(map, duration, clipDurations, mode, seed=0, manual=[]) {
     if (t - markers[markers.length - 1] >= .45 && duration - t >= .25) markers.push(t);
   };
   if (mode === 'strong') {
-    for (const b of beats) if (b.strong) add(b.t);
+    for (const b of beats) {
+      if(!b.strong && !b.drop)continue;
+      // When a fill approaches a drop, keep the impact rather than the
+      // weaker attack immediately before it. Manual markers still win below.
+      if(b.drop && markers.length>1 && b.t-markers.at(-1)<.45 && duration-b.t>=.25)markers.pop();
+      add(b.t)
+    }
   } else {
     const origin=map?.origin??beats[0]?.t;
     let first=origin>.75*period?0:stride;
     first-=map?.skipped||0;
     while(first<0)first+=stride;
-    for (let i = first; i < beats.length; i += stride) add(beats[i].t);
+    // Keep counting a silent pulse on a reliable grid, but never invent a
+    // cut there. Ignore a weak subdivision flanked by two on-grid attacks.
+    const metered=map?.bpm>0 && map?.confidence>=.4;
+    let tick=0,last=beats[0];
+    for(let i=0;i<beats.length;i++){
+      const b=beats[i],next=beats[i+1];
+      if(i){
+        const gap=(b.t-last.t)/period;
+        if(metered && gap<.72 && !b.strong && !b.drop && next &&
+           Math.abs((next.t-last.t)/period-1)<.14 && b.strength<Math.min(last.strength,next.strength))continue;
+        const steps=Math.round(gap);
+        const isolated=!next || Math.abs((next.t-b.t)/period-1)<.14;
+        tick+=metered && isolated && steps>=2 && steps<=4 && Math.abs(gap-steps)<.14 ? steps : 1;
+      }
+      if(tick>=first && (tick-first)%stride===0)add(b.t);
+      last=b
+    }
   }
   if (markers.length === 1 && beats.length < 2) {
     for (let t = period * stride; t < duration; t += period * stride) add(t);
@@ -14270,6 +14749,61 @@ function himeStoryMarks(map,duration,mode,lines,manual,locks){
   }
   return out
 }
+// A short excerpt may fit the head or tail of a bar but neither of two
+// equal halves. Explore observed attacks between the protected markers.
+// Each node keeps only two paths: a free choice of source, or a shot that
+// requires the longest clip. Timing stays independent of the variation seed.
+function himeStorySplits(marks,beats,sources,clips,pins){
+  const lengths=clips.map(()=>0);
+  for(const s of sources)lengths[s.clip]=Math.max(lengths[s.clip],s.length);
+  const primary=lengths.reduce((best,len,i)=>len>lengths[best]?i:best,0);
+  const longest=lengths[primary],other=lengths.reduce((n,len,i)=>i===primary?n:Math.max(n,len),0);
+  const occupied=(a,b)=>pins.has(a)?pins.get(a).id===clips[primary].id:b-a>other+1e-7;
+  const out=[];
+  for(let i=0;i<marks.length-1;i++){
+    const m=marks[i],a=m.t,b=marks[i+1].t,span=b-a;
+    const wasForced=out.length && occupied(out.at(-1).t,a);
+    out.push(m);
+    if(pins.has(a) || span<.64-1e-7 || !beats.length || longest<.32-1e-7)continue;
+    const nextPin=pins.get(b)?.id===clips[primary].id;
+    if(span<=longest+1e-7 && (other<.32-1e-7 || span<=other+1e-7 || !(wasForced||nextPin)))continue;
+    const points=[m];
+    // Long instrumental gaps and extreme imported tempos use the bounded
+    // equal-spacing fallback in himeStoryCuts instead of quadratic work.
+    for(let k=himeLower(beats,a+.32-1e-7);k<beats.length && beats[k].t<=b-.32+1e-7 && points.length<=40;k++)points.push(beats[k]);
+    if(points.length<2 || points.length>40)continue;
+    points.push(marks[i+1]);
+    const paths=points.map(()=>[null,null]),last=points.length-1;
+    paths[0][wasForced?1:0]={cost:0};
+    for(let j=1;j<=last;j++){
+      const point=points[j];
+      for(let k=j-1;k>=0;k--){
+        const d=point.t-points[k].t;
+        if(d>longest+1e-7)break;
+        if(d<.32-1e-7)continue;
+        const forced=d>other+1e-7?1:0;
+        for(let v=0;v<=1;v++){
+          const prev=paths[k][v];if(!prev)continue;
+          // Prefer as few extra shots as possible, then evenly spaced
+          // accents. Repeating the same passage costs more than one cut.
+          const cost=prev.cost+1+.38*(d/longest)**2-(point.strong ? .16 : 0)+
+            (other>=.32-1e-7 && forced?1.65*(v+(j===last&&nextPin?1:0)):0);
+          if(!paths[j][forced] || cost<paths[j][forced].cost-1e-9)paths[j][forced]={cost,k,prev}
+        }
+      }
+    }
+    const [flex,sole]=paths[last];
+    let best=!sole || flex && flex.cost<=sole.cost?flex:sole;
+    const extra=[];
+    while(best?.k){
+      const point=points[best.k];
+      extra.push({t:point.t,reason:point.strong?"accent":"rythme"});best=best.prev
+    }
+    out.push(...extra.reverse())
+  }
+  out.push(marks.at(-1));
+  return {marks:out,primary,other,longest}
+}
 function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[]){
   if(!clips.length||!(duration>0)||!Number.isFinite(duration))return [];
   const sources=[];
@@ -14282,10 +14816,10 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[])
     if(sources.length===before && win.end>win.start)sources.push({clip,offset:0,length:win.end-win.start,motion:.5})
   }
   if(!sources.length)return [];
-  const longest=sources.reduce((v,s)=>Math.max(v,s.length),0);
-  const marks=himeStoryMarks(map,duration,mode,lines,manual,locks),beats=map?.beats||[];
+  const beats=map?.beats||[],pins=new Map(locks.map(l=>[l.t,l]));
+  const anchors=himeStoryMarks(map,duration,mode,lines,manual,locks);
+  const {marks,primary,other,longest}=himeStorySplits(anchors,beats,sources,clips,pins);
   const use=new Uint32Array(clips.length),cuts=[];
-  const pins=new Map(locks.map(l=>[l.t,l]));
   for(const [i,s] of sources.entries()){
     s.rot=(i+sources.length-seed%sources.length)%sources.length;
     s.last=-1;s.cursor=0
@@ -14294,7 +14828,9 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[])
     const m=marks[i],end=marks[i+1].t;
     let t=m.t;
     const pin=pins.get(m.t);
-    const next=pins.get(end),reserved=next && clips.findIndex(c=>c.id===next.id);
+    const next=pins.get(end),nextSpan=marks[i+2]?.t-end;
+    const reserved=next?clips.findIndex(c=>c.id===next.id):
+      nextSpan>other+1e-7 && nextSpan<=longest+1e-7?primary:-1;
     while(t<end-1e-8){
       const beat=himeNearest(beats,t);
       const energy=beat && Math.abs(beat.t-t)<1.6?beat.energy??.5:0;
@@ -14325,7 +14861,7 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[])
         // breaks ties, so a saved edit is identical after a seek or reload.
         const cost=(s.clip===prev?8:0)+(finish===end && s.clip===reserved?6:0)+
           Math.min(4,use[s.clip]*.33)+Math.abs(energy-s.motion)*1.25+
-          (s.last<0?0:1/(cuts.length-s.last))+.23*s.rot/sources.length;
+          (s.last<0?0:s.last===cuts.length-1?2:1/(cuts.length-s.last))+.23*s.rot/sources.length;
         if(cost<best){best=cost;chosen=s}
       }
       if(!chosen || !(span>0))throw Error("Aucun extrait assez long pour ce plan.");
@@ -14996,16 +15532,18 @@ async function himeMixedDrop(items){
   if(project!==owner||exporting)return;
   const clips=[],songs=[],images=[];
   for(const f of list){
-    if(f.type.startsWith("video/")||/\.(mov|mp4|webm|m4v|mkv)$/i.test(f.name))clips.push(f);
+    if(f.type.startsWith("audio/"))songs.push(f);
+    else if(f.type.startsWith("video/")||/\.(mov|mp4|webm|m4v|mkv)$/i.test(f.name))clips.push(f);
     else if(acceptsFile(f,"audio")||lyricPattern.test(f.name))songs.push(f);
     else if(acceptsFile(f,"image"))images.push(f)
   }
   if(songs.length){
-    const sounds=songs.filter(f=>acceptsFile(f,"audio"));
+    const sounds=new Set(songs.filter(f=>acceptsFile(f,"audio")));
+    const existing=new Set(project.tracks.filter(t=>sounds.has(files.get(t.fileId))));
     await queueImport(songs,"audio");
     if(project!==owner||exporting)return;
-    if(sounds.length && (images.length || clips.length)){
-      const imported=project.tracks.find(t=>sounds.includes(files.get(t.fileId)));
+    if(sounds.size && (images.length || clips.length)){
+      const imported=project.tracks.find(t=>!existing.has(t) && sounds.has(files.get(t.fileId)));
       if(!imported){notify("Son illisible. Les images et les plans n’ont pas été associés.");return}
       if(imported!==selected())selectTrack(imported.id)
     }
@@ -15013,7 +15551,10 @@ async function himeMixedDrop(items){
   const picked=selected();
   if(images.length)await queueImport(images,"image","back",picked?.id);
   if(project!==owner || picked!==selected() || exporting)return;
-  if(clips.length)await himeAddClips(clips);
+  if(clips.length){
+    if(himePending){notify("Analyse en cours. Redépose les vidéos une fois terminée.");return}
+    await himeAddClips(clips)
+  }
   if(!clips.length&&!songs.length&&!images.length)notify("Dépose des sons, des images, des vidéos ou des paroles.")
 }
 async function himeAddClips(input,inspect=false){
@@ -15485,9 +16026,7 @@ function himeStudioUI(){
       node.classList.remove("over");
       if(!himeFileDrop(e.dataTransfer))return;
       e.preventDefault();e.stopPropagation();
-      try{
-        await himeMixedDrop(await directoryFiles(e.dataTransfer))
-      }catch(err){notify("Import interrompu. "+err.message)}
+      await himeQueueDrop(e.dataTransfer)
     })
   }
 }
@@ -15495,6 +16034,7 @@ function himeStudioUI(){
 
 himeStudioUI();
 bindMotionPicker();
+bindWordEditor();
 bindVisualEditor();
 configureOffline();
 const studioReady = initialise();

@@ -6,7 +6,7 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="./studio.css?v=7818a76eaf39">
+<link rel="stylesheet" href="./studio.css?v=f4f1228cebb5">
 </head>
 <body>
 <header class="topbar"><div class="topinner">
@@ -198,11 +198,26 @@
 <div class="edit-body" id="panel-lyrics" hidden>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
 <button type="button" id="openMotions" aria-haspopup="dialog"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
-<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Ajuster les repères ».</p></details></div>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Caler un mot ».</p></details></div>
 <div id="lyricControls">
 <label id="karaokeToggle" class="switch-label karaoke-toggle"><input type="checkbox" id="karaokeOn"><span class="switch"></span>Surlignage karaoké</label>
 <label class="field">Texte<textarea id="lyricsText" rows="4" placeholder="Colle les paroles, une ligne par phrase. Le calage démarre automatiquement."></textarea></label>
 <p id="syncStatus" role="status" class="hint"></p>
+<details class="fold" id="wordEditor" hidden><summary><span class="fold-title">Caler un mot</span></summary>
+<div class="word-tool">
+<select id="wordLine" aria-label="Phrase à caler"></select>
+<div id="wordChips" role="group" aria-label="Choisir le mot à caler"></div>
+<label for="wordTime" id="wordLabel"></label>
+<div class="word-step">
+<button type="button" class="btn small" id="wordBefore" title="Avancer de 50 millisecondes">−50 ms</button>
+<input id="wordTime" type="number" step="0.001" inputmode="decimal">
+<button type="button" class="btn small" id="wordAfter" title="Retarder de 50 millisecondes">+50 ms</button>
+<button type="button" class="btn small" id="wordNow" title="Caler au curseur de lecture">Ici</button>
+</div>
+<div class="word-actions"><button type="button" class="btn small tint" id="wordRepeat" aria-pressed="false">Écouter en boucle</button>
+<button type="button" class="textbtn" id="wordSave" title="Enregistrer les paroles synchronisées au rythme du morceau original">Exporter le LRC</button></div>
+<p class="hint">Les temps suivent le morceau original, même en lecture accélérée.</p>
+</div></details>
 <details id="cueDetails"><summary>Ajuster les repères</summary><div class="cue-tools"><button id="sync" class="btn small"><i data-i="wave"></i>Relancer le calage automatique</button><button id="useManualCues" class="btn small" hidden>Reprendre mes repères manuels</button><button id="tap" class="btn small tint"><i data-i="clock"></i>Marquer la ligne à l’écoute</button><button id="tapReset" class="btn small">Repartir de la première ligne</button><button id="earlier" class="btn small">− 0,25 s</button><button id="later" class="btn small">+ 0,25 s</button></div><p class="hint" id="tapHint"></p><div id="cueList" class="cue-list"></div></details>
 <details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
 <div class="fold-body">
@@ -261,7 +276,7 @@
 </main>
 <dialog id="motionPicker" aria-labelledby="motionHeading">
 <section class="motion-sheet">
-<header><h2 id="motionHeading">Animation des paroles</h2><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
+<header><h2 id="motionHeading">Animation<span> des paroles</span></h2><button class="btn small" id="motionOwn" type="button" aria-pressed="false" aria-controls="motionList" hidden>Mon texte</button><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
 <div id="motionList" role="group" aria-labelledby="motionHeading"></div>
 </section>
 </dialog>
@@ -390,5 +405,5 @@
 
 
 
-<script src="./studio.js?v=2897b797aee3"></script>
+<script src="./studio.js?v=32371bc665ee"></script>
 </body></html>

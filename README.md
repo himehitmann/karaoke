@@ -3,7 +3,7 @@
 Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Styles → Brume** et lance la lecture. Quatre clips accompagnent trois instrumentaux avec des sous-titres d’illustration. Chaque démo se sauvegarde séparément de ta playlist.
 ## Créer ta vidéo
 
-1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
+1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
 2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
 3. **Monte les clips.** Sélectionne un morceau et dépose plusieurs vidéos sur l’aperçu. Le studio coupe leur son. En cadence intelligente, le studio analyse les nouvelles vidéos de six secondes ou plus pendant l’import. Pour les autres plans, utilise **Montage → Analyser les scènes**. Essaie **Phrases sur le rythme** pour les coupes et **Impacts forts** pour le zoom. Verrouille tes plans préférés avant de cliquer sur **Varier les plans libres**.
 4. **Cale les paroles.** Dans **Paroles**, colle ton texte, importe un LRC, SRT ou VTT, ou clique sur **Détecter**. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
@@ -11,9 +11,13 @@ Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/k
 
 ## Choisir une animation
 
-Dans **Paroles**, ouvre la carte **Animation des paroles**. Les 18 vignettes montrent les effets sur un court texte sans changer la vidéo. Utilise **Pause** pour les comparer à l’arrêt. Un clic applique le choix à la playlist. Pour fermer sans modifier le projet, appuie sur Échap.
+Dans **Paroles**, ouvre la carte **Animation des paroles**. Les 18 vignettes montrent les effets sur un court texte sans changer la vidéo. Active **Mon texte** pour les comparer sur la phrase en cours. Les intervalles entre les mots sont ramenés à la durée de la vignette. **Pause** fige la galerie. Un clic applique le choix à la playlist. Pour fermer sans modifier le projet, appuie sur Échap.
 **Négatif** inverse les couleurs à l’intérieur des lettres et souligne le mot en cours. **Encre** fait apparaître des capitales avec un trait dessiné. Pour surligner progressivement le chant, choisis **Défilement**, **Fondu** ou **Direct**, puis active **Surlignage karaoké**. Les animations plein écran gèrent leur propre mise en avant.
 Les repères internes LRC et VTT peuvent placer une syllabe au milieu d’un mot. Sans repères fournis, vérifie le calage à l’écoute dans **Ajuster les repères**. Les corrections restent possibles à la main.
+
+## Recaler une phrase à l’oreille
+Dans **Paroles → Caler un mot**, choisis une ligne et clique sur le mot à déplacer. Le lecteur se positionne à son départ. **Écouter en boucle** rejoue uniquement la phrase. Le trait doré indique ce que tu entends, le fond violet désigne le mot à corriger. Décale-le avec **−50 ms** et **+50 ms**, saisis le temps du morceau en secondes ou utilise **Ici** pendant la lecture. La correction est limitée par les repères voisins. Pour déplacer toute la phrase, utilise **Ajuster les repères**.
+**Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
 ## Comparer les 16 styles verticaux
 Chaque vidéo montre huit styles en 32 secondes.

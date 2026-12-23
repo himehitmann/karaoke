@@ -732,6 +732,30 @@ function timbreSegments(samples,rate) {
     return part.map(v=>(v-dc)*gain)
   })
 }
+// A saturated count-in or tail skews both the loudness gate used to pick
+// excerpts and the spectral colour. Only trim sustained overload at the
+// edges. Keep the original PCM when the remainder is too short or silent.
+function referenceForClone(samples,rate) {
+  const hop=Math.round(rate*.02);
+  function overloaded(start){
+    let clipped=0;
+    for(let i=start;i<start+hop;i++){
+      const v=samples[i];
+      if(!Number.isFinite(v))throw Error('Référence audio illisible.');
+      if(Math.abs(v)>=.998)clipped++
+    }
+    return clipped>=.04*hop
+  }
+  let lo=0,hi=samples.length;
+  while(lo+hop<=hi && overloaded(lo))lo+=hop;
+  if(lo<4*hop)lo=0;
+  while(hi-hop>=lo && overloaded(hi-hop))hi-=hop;
+  if(samples.length-hi<4*hop)hi=samples.length;
+  if((!lo && hi===samples.length) || hi-lo<rate)return samples;
+  let active=0;
+  for(let i=lo;i<hi;i++)if(Math.abs(samples[i])>.0004 && ++active>rate*.05)return samples.subarray(lo,hi);
+  return samples
+}
 async function targetPrint(samples) {
   const parts=timbreSegments(samples,modelRate);
   announce('Empreinte de référence · '+parts.length+(parts.length===1?' passage':' passages'),.10);
@@ -754,7 +778,7 @@ async function sourcePrint(source) {
 }
 async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
-  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await targetPrint(reference);
+  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await targetPrint(referenceForClone(reference,modelRate));
   let src;
   const core=280,overlap=6,context=22,total=Math.ceil(source.length/frameHop),out=new Float32Array(source.length);
   const shift=Number(options.shift)||0,strength=Math.max(.5,Math.min(1.8,Number(options.strength)||1));
@@ -772,14 +796,36 @@ async function revoice(source,reference,profile,options={}) {
     }
     // Instrumental passages carry no voice: skip them (faster) and leave silence there.
     let peak=0;for(let i=0;i<source.length;i+=4)peak=Math.max(peak,Math.abs(source[i]));
-    const quiet=Math.max(1e-4,peak*.02);
+    const quiet=Math.max(1e-4,peak*.02),activity=new Int8Array(Math.ceil(total/core));
+    function hasVoice(start){
+      if(start<0 || start>=total)return false;
+      const slot=start/core;
+      if(activity[slot])return activity[slot]>0;
+      const first=Math.max(0,start-overlap)*frameHop;
+      const last=Math.min(source.length,(start+core+overlap)*frameHop);
+      let loud=0,soft=0;
+      for(let i=first;i<last;i+=4){
+        const x=Math.abs(source[i]);
+        if(x>quiet && ++loud>48){activity[slot]=1;return true}
+        if(x>.0004)soft++
+      }
+      // A plosive or loud chorus elsewhere can bury the entire next phrase
+      // below the peak-relative gate. Rescue sustained quiet singing using
+      // adjacent pitched frames. Silence and isolated clicks remain cheap.
+      if(soft>modelRate*.040/4){
+        const periods=vocalPitchTrack(source.subarray(first,last),modelRate,Math.round(modelRate*.028));
+        for(let i=1;i<periods.length;i++)if(periods[i-1] && periods[i]){
+          activity[slot]=1;return true
+        }
+      }
+      activity[slot]=-1;return false
+    }
     for(let start=0;start<total;start+=core){
       if((start/core)%parts!==part)continue;
       done++;
       const lo=Math.max(0,start-overlap),hi=Math.min(total,start+core+overlap);
       const from=Math.max(0,lo-context),end=Math.min(total,hi+context);
-      let loud=0;for(let i=lo*frameHop,stop=Math.min(source.length,hi*frameHop);i<stop;i+=8)if(Math.abs(source[i])>quiet){loud++;if(loud>24)break}
-      if(loud<=24){announce('Remplacement de la voix',.17+.82*done/mine);continue}
+      if(!hasVoice(start)){announce('Remplacement de la voix',.17+.82*done/mine);continue}
       const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop,end*frameHop));
       const {data,frames}=voiceSpectrum(wave),spec=new runtime.Tensor('float32',data,[1,binCount,frames]);
       const noise=new runtime.Tensor('float32',posteriorNoise(frames,from),[1,192,frames]);
@@ -789,9 +835,14 @@ async function revoice(source,reference,profile,options={}) {
         const samples=keepVocalMelody(wave,result.wav.data,modelRate,shift);
         if(samples.length!==wave.length)throw Error('Durée de sortie du modèle inattendue.');
         const first=lo*frameHop,last=Math.min(source.length,hi*frameHop),cross=2*overlap*frameHop;
+        // Fades must be complementary in absolute sample time. Clipping
+        // the fade-out to the file end double-counts the last short block.
+        // Never fade towards a neighbour that was skipped as unvoiced.
+        const hasPrev=hasVoice(start-core),hasNext=hasVoice(start+core);
+        const fadeEnd=(start+core+overlap)*frameHop;
         for(let i=first;i<last;i++){
-          const fadeIn=lo?Math.min(1,(i-first)/cross):1;
-          const fadeOut=hi<total?Math.min(1,(last-i)/cross):1;
+          const fadeIn=hasPrev?Math.min(1,(i-first)/cross):1;
+          const fadeOut=hasNext?Math.min(1,(fadeEnd-i)/cross):1;
           out[i]+=samples[i-from*frameHop]*Math.min(fadeIn,fadeOut)
         }
       }finally{spec.dispose();noise.dispose();result?.wav.dispose()}
@@ -838,9 +889,9 @@ self.onmessage=async({data})=>{
     }
     await loadModels(data.base);
     if(data.engine==='clone-profile'){
-      const tensor=await targetPrint(data.reference);
+      const reference=referenceForClone(data.reference,modelRate),tensor=await targetPrint(reference);
       try{
-        const embedding=new Float32Array(tensor.data),colour=voiceColourProfile(data.reference,modelRate);
+        const embedding=new Float32Array(tensor.data),colour=voiceColourProfile(reference,modelRate);
         self.postMessage({type:'result',profile:{embedding,colour}},[embedding.buffer])
       }finally{tensor.dispose()}
       return
