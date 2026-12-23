@@ -20,7 +20,7 @@ function setup(){
 test("Aucun ID HTML dupliqué et liaisons présentes pour tous les boutons statiques nommés",()=>{
  const all=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(all).size,all.length);
  const ids=[...html.matchAll(/<button[^>]*? id="([^"]+)"/g)].map(m=>m[1]);
- const bindings=[source,...['offline-ui.js','staging.js','playlist-lyrics.js'].map(name=>fs.readFileSync(path.join(path.dirname(file),name),'utf8'))].join('\n');
+ const bindings=[source,...['offline-ui.js','staging.js','playlist-lyrics.js','shorts.js','publish.js'].map(name=>fs.readFileSync(path.join(path.dirname(file),name),'utf8'))].join('\n');
  const tabs=[...html.matchAll(/<button (?:id="([^"]+)" )?data-panel="([^"]+)"/g)];
  assert.equal(tabs.length,6);for(const [,id,key] of tabs)assert.ok(all.includes('panel-'+key),id||key);
  assert.ok(source.includes('b.onclick = () => panel(b.dataset.panel)'));
@@ -520,6 +520,10 @@ function studio(file) {
   selected.push('({drawMotionSample,motionNames,looks:himeLooks,presets:himePresets,defaults, project, files, imageCache, dimensions, trackRecord, makeTimeline, atTime, drawScene, renderFrame, studioLayouts, lyricFxModes, measureRhythm, rhythmFiles, motionMedia, motionFrame, currentDisc:()=>discSpot, plan:typeof himePlan==="function"?himePlan:null, quick:typeof himeQuickChanges==="object"?himeQuickChanges:null, beat:typeof himeBeatMap==="function"?himeBeatMap:null, preview:t=>{lineup=makeTimeline();drawPreview(t)}})');
   const api=vm.runInContext('"use strict";\n'+selected.join('\n;\n'),ctx,{filename:file+' (rendu)',timeout:10000});
   Object.assign(api,vm.runInContext('({himeAutoProfiles,himeAutoLook,himeFrameStats,himeSceneRanges})',ctx));
+  ctx.TextEncoder=TextEncoder;
+  api.excerpts=()=>vm.runInContext(
+    ['shorts.js','publish.js'].map(name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')).join('\n')+
+    '\n'+part('function himeExportSequence(', 'function himeExportVisuals(')+'\n;({HimeShorts,HimePublish,himeExportSequence})',ctx);
   api.dom=dom;
   const tracks=['Les lumières du port','Le large'].map((title,i)=>{
     const tr=api.trackRecord({name:title+'.wav'},3);
@@ -586,6 +590,32 @@ for(const file of scripts){
   fs.mkdirSync(dir,{recursive:true});
   const save=name=>bytes=>fs.writeFileSync(path.join(dir,name+'.png'),bytes);
   const {api,tracks,frame,settings,hasDisc}=studio(file);
+  test(scenario+' · accroche de clip, rendu à la vitesse finale et titre de publication',()=>{
+    const app=studio(file),{HimeShorts,HimePublish,himeExportSequence}=app.api.excerpts();
+    const range={trackId:app.tracks[0].id,start:.3,end:3,hook:"Qui a vu le soleil se lever ?",clean:true};
+    const s=HimeShorts.settings(app.settings({format:"tall",playbackSpeed:.85,lyricsOn:true}),range);
+    const seq=himeExportSequence(range,s);
+    app.api.project.settings=s;
+    const render=(at,hook)=>{
+      const cv=createCanvas(...app.api.dimensions(s));
+      app.api.renderFrame(cv,at*seq.speed,seq,{...s,shortHook:hook});
+      assert.equal(cv.getContext("2d").globalAlpha,1);
+      return cv
+    };
+    const first=render(.4,s.shortHook);
+    const withHook=content(first),withoutHook=content(render(.4,""));
+    assert.ok(diff(withHook,withoutHook).count>800);
+    // Keep the text inside the upper safe area and clear of subtitles.
+    const bottom=Math.floor(first.height*.46)*first.width*4;
+    assert.equal(diff(withHook.subarray(bottom),withoutHook.subarray(bottom)).count,0);
+    const top=Math.floor(first.height*.07)*first.width*4;
+    assert.equal(diff(withHook.subarray(0,top),withoutHook.subarray(0,top)).count,0);
+    assert.equal(diff(content(render(2.6,s.shortHook)),content(render(2.6,""))).count,0);
+    save("short-intro")(first.toBuffer("image/png"));
+    const draft=HimePublish.compose({settings:s,range,seq,title:"Test"},"youtube");
+    assert.equal(draft.title,range.hook);assert.ok(draft.description.includes("#Shorts"));
+    assert.ok(!draft.description.includes("0:00"));assert.ok(!app.tracks[0].shortHook)
+  });
   const layouts=Array.from(api.studioLayouts,([id])=>id);
   test(scenario+' · Toutes les animations du sélecteur sont visibles, synchrones et indépendantes du projet',()=>{
     const names=Object.keys(api.motionNames);
