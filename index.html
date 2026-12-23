@@ -6,7 +6,7 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="./studio.css?v=a2aa0d9b23e0">
+<link rel="stylesheet" href="./studio.css?v=18c1af185ab4">
 </head>
 <body>
 <header class="topbar"><div class="topinner">
@@ -136,6 +136,7 @@
       <option value="mirror">Double exposition</option><option value="tunnel">Zoom concentrique</option>
       <option value="aperture">Ouverture circulaire</option><option value="scope">Volets cinéma</option>
       <option value="booth">Photomaton et arrêt sur image</option><option value="tape">Bande analogique</option>
+      <option value="vertical">Filé vertical</option>
     </select></label>
     <label class="field">Couleur du fond<select id="grade">
       <option value="raw">Originale</option><option value="ash">Argent</option><option value="ember">Braise</option><option value="iris">Iris</option>
@@ -196,6 +197,8 @@
 </div>
 <div class="edit-body" id="panel-lyrics" hidden>
 <div class="setting heading-setting"><div><h2>Paroles du morceau</h2><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher les paroles</label></div>
+<button type="button" id="openMotions" aria-haspopup="dialog"><canvas aria-hidden="true" id="motionCurrent" width="288" height="144"></canvas><span><small>Animation des paroles</small><strong id="motionTitle"></strong></span><i data-i="chevron"></i></button>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><details><summary>Couleurs, taille et position</summary><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les mots suivent le chant. Ajuste leur départ dans « Ajuster les repères ».</p></details></div>
 <div id="lyricControls"><div class="two-fields"><label class="field">Titre<input id="trackTitle" placeholder="Titre du morceau"></label><label class="field">Artiste<input id="trackArtist" placeholder="Nom de l’artiste"></label></div>
 <label class="field">Texte<textarea id="lyricsText" rows="4" placeholder="Colle les paroles, une ligne par phrase. Le calage démarre automatiquement."></textarea></label>
 <details id="himeTranslationDetails" class="fold"><summary><span class="fold-title" id="himeTranslationLabel">Traduction ou phonétique</span></summary>
@@ -204,10 +207,10 @@
 <p class="hint" id="himeTranslationHelp">Une ligne par phrase chantée, sans les horaires. Laisse une ligne vide pour passer une phrase. Pour les deux langues à l’écran, choisis un style vertical ou Film sous-titré et Fondu par ligne.</p>
 <div class="toolrow"><button id="himeTranslationApply" class="btn small tint" type="button" disabled>Appliquer au morceau</button><button id="himeTranslationRemove" class="btn small" type="button" disabled>Retirer la seconde ligne</button></div>
 <p class="hint" id="himeTranslationStatus" role="status"></p></div></details>
-<label class="field">Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="kinetic">Typo cinétique · mots clés en grand</option><option value="negative">Mot géant en négatif</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique souligné</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option></optgroup></select></label><div id="fxControls" class="fx-controls" hidden><div class="two-fields"><label class="field">Couleur des mots clés<input type="color" id="fxAccent"></label><label class="field">Couleur du texte<input type="color" id="fxInk"></label></div><div class="two-fields"><label class="field">Taille<span class="inline-range"><input id="fxSize" type="range" min="50" max="170" step="5"><output id="fxSizeValue" for="fxSize"></output></span></label><label class="field">Position<select id="fxPlace"><option value="center">Au centre</option><option value="low">En bas</option><option value="high">En haut</option></select></label></div><p class="hint">Les effets suivent les repères des mots, estimés si nécessaire. Pour changer le mot mis en avant, ouvre Paroles.</p></div>
+
 <label id="karaokeToggle" class="switch-label karaoke-toggle"><input type="checkbox" id="karaokeOn"><span class="switch"></span>Mode karaoké · surligner les mots en direct</label>
-<details class="fold"><summary><span class="fold-title">Position et marges du film</span></summary><div class="fold-body">      <label class="switch-label"><input type="checkbox" id="filmTitles"><span class="switch"></span>Titre et artiste sur le film</label>
-      <label class="field">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label>
+<details class="fold"><summary><span class="fold-title">Cadrage des paroles</span></summary><div class="fold-body">      <label class="switch-label"><input type="checkbox" id="filmTitles"><span class="switch"></span>Titre et artiste sur le film</label>
+      <label class="field" id="classicPosition">Sous-titres du film<select id="capPlace"><option value="auto">Automatique</option><option value="high">En haut</option><option value="middle">Au centre</option><option value="low">En bas</option></select></label>
       <label class="switch-label"><input id="safeGuides" type="checkbox"><span class="switch"></span>Repères de cadrage dans l’aperçu</label>
       <details class="guide-settings"><summary>Marges des sous-titres du film</summary>
       <label class="field">Espace en bas <span class="inline-range"><input id="subBottom" type="range" min="6" max="35" step="1"><output id="subBottomOut" for="subBottom"></output></span></label>
@@ -252,6 +255,12 @@
 </div>
 </section></div></div>
 </main>
+<dialog id="motionPicker" aria-labelledby="motionHeading">
+<section class="motion-sheet">
+<header><h2 id="motionHeading">Animation des paroles</h2><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
+<div id="motionList" role="group" aria-labelledby="motionHeading"></div>
+</section>
+</dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <input hidden id="audioFiles" type="file" multiple accept="audio/*,.lrc,.srt,.vtt,.txt,.mp3,.wav,.wave,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba">
 <input hidden id="imageFiles" type="file" multiple accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.avif,.gif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico">
@@ -377,5 +386,5 @@
 
 
 
-<script src="./studio.js?v=b9c1719694bd"></script>
+<script src="./studio.js?v=3b6a01e58d4c"></script>
 </body></html>

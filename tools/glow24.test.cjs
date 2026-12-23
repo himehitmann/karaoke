@@ -90,7 +90,7 @@ test("L’éclat dépasse le front coloré sans teinter les mots éloignés",()=
   }
 });
 test("Tous les modèles et animations réagissent au chant, en portrait et paysage",()=>{
-  const sheet=createCanvas(4*360,6*320),sctx=sheet.getContext('2d');
+  const sheet=createCanvas(4*360,Math.ceil((api.studioLayouts.length+api.lyricFxModes.length)/4)*320),sctx=sheet.getContext('2d');
   sctx.fillStyle="#171624";sctx.fillRect(0,0,sheet.width,sheet.height);
   const layouts=api.studioLayouts.map(([id])=>id);
   const modes=[...layouts,...api.lyricFxModes];
@@ -152,5 +152,40 @@ test("Les marges des calques de flou et de néon restent transparentes",()=>{
       for(let i=3;i<data.length;i+=4)border=Math.max(border,data[i]);
     }
     assert.ok(border<4,"Alpha maximum sur le bord du calque "+w+" × "+h+" = "+border)
+  }
+});
+test("Encre · accent choisi, lecture répétable, arrêt du mouvement et formats personnalisés",()=>{
+  const text="La musique éclaire la nuit";
+  const line={...tr,cues:[{text,t:0,e:3}],lyricKeys:{0:{text,index:2}},
+    wordCues:[text.split(" ").map((word,i)=>({text:word,t:i*.6,e:(i+1)*.6}))]};
+  const sheet=createCanvas(1200,820),panel=sheet.getContext("2d");
+  panel.fillStyle="#131322";panel.fillRect(0,0,1200,820);
+  for(const [w,h,x,y] of [[450,800,8,10],[720,405,468,10],[390,390,468,423],[312,390,866,423]]){
+    const cv=createCanvas(w,h),g=cv.getContext("2d");
+    const draw=(t,beat=0,changes={})=>{
+      const s={...api.defaults,lyricMotion:"ink",fxInk:"#ffffff",fxAccent:"#ffab37",fxPlace:"center",fxSize:100,...changes};
+      g.clearRect(0,0,w,h);
+      api.drawLyricFx(g,cv,line,t,s,beat);
+      return Buffer.from(cv.data())
+    };
+    const f=draw(1.47,.72);
+    panel.drawImage(art,x,y,w,h);panel.drawImage(cv,x,y);
+    let gold=0;
+    for(let i=0;i<f.length;i+=4)if(f[i+3]>100 && f[i]>230 && f[i+2]<100)gold++;
+    assert.ok(gold>20,"soulignement absent "+w+"×"+h);
+    assert.ok(!f.equals(draw(1.26)));
+    assert.ok(f.equals(draw(1.47,.72)),"retour au même instant");
+    assert.ok(draw(1.42,0,{calmCuts:true}).equals(draw(1.42,1,{calmCuts:true})));
+    for(const fxPlace of ["high","center","low"]){
+      const p=draw(1.5,.9,{fxSize:170,fxPlace,subBottom:35,subRight:24});
+      for(let i=3;i<p.length;i+=4)if(p[i]>20){
+        const x=(i-3)/4%w,y=Math.floor(i/4/w);
+        assert.ok(x>=w*.06-1 && x<w*.76+1 && y>=h*.1-1 && y<h*.65+1,fxPlace+" "+w+"×"+h+" "+x+","+y)
+      }
+    }
+  }
+  if(process.env.HIME_OUTPUT){
+    fs.mkdirSync(process.env.HIME_OUTPUT,{recursive:true});
+    fs.writeFileSync(path.join(process.env.HIME_OUTPUT,"encre.png"),sheet.toBuffer("image/png"))
   }
 });
