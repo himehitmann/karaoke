@@ -138,6 +138,13 @@ test('Velocity · vitesse instantanée, calage exact des deux bords, verrouillag
   e.project.settings.calmCuts=true;
   assert.equal(at(.1).shutterRate,undefined)
 });
+test('Calage léger · le projet .hime conserve le choix et les versions antérieures gardent le mode complet',async()=>{
+  const e=app();
+  assert.equal((await e.readProject(e.projectBlob())).p.lightSync,false);
+  e.project.lightSync=true;e.tr.alignMode='light';
+  const {p}=await e.readProject(e.projectBlob());
+  assert.equal(p.lightSync,true);assert.equal(p.tracks[0].alignMode,'light')
+});
 test('Une seule prise sans rupture · vraies ellipses, source bornée et variation disponible',()=>{
   const e=app(),{tr}=e;tr.clips=tr.clips.slice(0,1);delete tr.clips[0].scenes;
   tr.clipMode='amv';tr.cues=[];

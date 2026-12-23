@@ -1,5 +1,17 @@
 # Recette du studio
 
+## Calage léger et reprises après silence du 23 décembre 2026
+
+Sur l’extrait parlé de la démo, la deuxième phrase commence à 5,53 s d’après la détection des silences de FFmpeg (seuil de −32 dB pendant au moins 250 ms). Le calage léger la place à 5,54 s. Lors du test dans Chrome, le décodeur vocal avait avancé cette ligne à 2,76 s. Le test de régression reproduit cette erreur sur le son d’origine. La correction conserve les deux autres entrées et rétablit la deuxième comme estimation. Un accompagnement continu, une entrée confirmée à 5,52 s et les corrections manuelles sont préservés.
+
+Sur 200 pistes dont 190 sans texte, le mode léger prépare 10 calages en une seule planification. Les fichiers horodatés gardent leurs repères et les titres sans texte attendent une saisie. Le retour au mode complet reprend les pistes à traiter. Un aller-retour du projet `.hime` vérifie la mémorisation du choix.
+
+La préparation de l’audio se fait par blocs de 262 144 échantillons. Le test compare les canaux à 16 et 8 kHz, y compris le dernier bloc impair et les canaux en opposition de phase. Le contrôle utilise une horloge simulée pour vérifier que l’interface peut reprendre la main.
+
+Sur cinq essais locaux sans export concurrent sous Node 24, la durée médiane de préparation de 180 secondes de stéréo synthétique passe de 164 à 56 ms par rapport à `8986dc7`. La médiane du plus long bloc ininterrompu passe de 164 à 11 ms. Les quatre tableaux de sortie sont identiques à chaque essai. Ces mesures excluent le décodage initial du fichier et les modèles vocaux. Les performances dans le navigateur varient selon le matériel.
+
+Le total HTML, CSS et JS de cette version est de 1 179 036 octets, soit 507 098 octets en gzip niveau 9, contre 656 576 avant les deux séries d’optimisations. Les 59 fichiers du manifeste local ont été vérifiés par taille et par empreinte SHA-256.
+
 ## Fluidité et chargement du 23 décembre 2026
 
 **339 tests distincts réussis, aucun échec ni test ignoré.** La suite étendue a exécuté 333 tests. Les 6 contrôles de chargement, de sauvegarde et de médiathèque ont été exécutés séparément sur le même code. Les cinq MP4 de comparaison sont identiques octet pour octet à ceux de la version précédente. L’export de dix minutes reste sans dérive mesurée sur les 600 marqueurs. Les 2 000 simulations du site et de la page autonome ont de nouveau validé 53 084 plans et 5 148 pics calés.
