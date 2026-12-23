@@ -1,5 +1,19 @@
 # Recette du studio
 
+## Chant, synchro et montage sur sources longues
+
+Lancer `HIME_VOICE_REAL=1 node --test tools/*38.test.cjs tools/voix37.test.cjs tools/rendu32.test.cjs` avec FFmpeg et les modèles embarqués. Le contrôle sur le chant utilise les prises de l’[atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant). Les tests de raccords utilisent un moteur simulé pour pouvoir comparer chaque échantillon. Les mesures de hauteur et de distance entre empreintes ne suffisent pas à juger la ressemblance à l’oreille.
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Dans l’atelier, choisir la soprano puis Essayer avec l’autre voix. Activer Boucle A/B et écouter le chant seul. | B joue la conversion. A revient à la voix isolée au même instant. La boucle ne relance aucun calcul. L’arrêt coupe les deux sources. |
+| Comparer le mix, décocher la boucle puis sélectionner un autre passage. | A restitue l’original avec accompagnement. La lecture s’arrête en fin d’extrait. La nouvelle comparaison démarre sur B et utilise le nouveau passage. |
+| Garder une référence isolée. La redécouper sans toucher aux bornes, l’enregistrer et rouvrir le projet avec plusieurs références. | Le studio garde le son isolé et sa durée. Retirer une référence ne choisit pas une autre personne à sa place. |
+| Comparer Fort et Maximal sur un mix, avec une voix encore perceptible dans l’accompagnement. | Contrôler séparément le chant et l’instrumental. Vérifier si l’atténuation justifie la perte éventuelle sur les instruments. |
+| Afficher les paroles et deux traductions en Défilement. Recaler un mot, contrôler la fin d’une phrase sur une basse continue puis exporter le SRT. | Les traductions restent groupées avec leur phrase jusqu’au fondu. Le surlignage réagit au recalage. Une fin fournie explicitement reste prioritaire. |
+| Monter une vidéo de plusieurs minutes avec un flash bref et des gestes en fin de vidéo. Refaire le montage avec deux vidéos de durées différentes. | Les passages analysés couvrent la vidéo. Un flash suivi du retour à l’image initiale ne déclenche pas de coupe. Les sources alternent sans déplacer les plans verrouillés. |
+| Refaire le montage après un échec d’analyse audio. | Le montage reste disponible. Vérifier les repères de paroles et la prise en compte du tempo saisi à la main. |
+
 ## Couleurs des paroles, voix importées et son au casque
 
 Lancer `node --test tools/couleurs37.test.cjs tools/voix37.test.cjs tools/audio37.test.cjs` avec `@napi-rs/canvas` pour contrôler les pixels. Les essais suivants utilisent la [démo de montage](https://himehitmann.github.io/karaoke/?essai=clip) et [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant). Pour la conversion, choisir **IA sur cet appareil** et une prise autorisée.

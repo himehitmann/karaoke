@@ -33,7 +33,9 @@ Le morceau sélectionné donne la durée et le rythme. Si tu commences par une v
 
 Le studio estime les mouvements par comparaison d’images réduites. La sélection des extraits tient compte du rythme, des retours après silence et des passages déjà utilisés. Les débuts de phrase à moins de 120 ms d’une attaque rejoignent celle-ci. Le studio ignore les lignes estimées pour ce choix. Si tu recales un mot à la main dans une telle ligne, ce mot peut guider un geste sans valider le minutage des autres mots.
 
-Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
+Pour une vidéo de plus de 80 secondes, le studio observe 16 courts passages répartis du début à la fin. Un geste situé entre ces passages peut lui échapper. Il recherche des images voisines pour distinguer un changement de plan d’un simple éclair. Avec plusieurs vidéos, il varie les extraits récents et privilégie un geste qui peut rejoindre un mot calé sans sortir du plan.
+
+Si le navigateur peut lire la vidéo mais manque de mémoire pour analyser toute la bande-son, le montage reste disponible. Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
 
 **Style vertical 9:16 pour la playlist** applique aussi les couleurs, les transitions et une animation du texte à tous les titres. Décoche cette option pour conserver ta présentation. Les coupes restent propres au morceau. Dans **Styles**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou impose un effet. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
 
@@ -79,6 +81,8 @@ Dans **Projet → Qualité de l’aperçu**, choisis la cadence maximale adapté
 Quand tu déplaces le curseur, le studio allège temporairement l’image. Relâche-le en pause pour retrouver le détail. Lors d’un fondu entre deux titres qui utilisent la même vidéo, les deux extraits continuent chacun à leur propre position.
 
 Pour monter une longue playlist ou travailler sur un appareil moins puissant, active **Paroles → Synchro → Calage léger** avant d’ajouter les sons. Le studio laisse les morceaux sans texte tranquilles. Pour les paroles collées, il estime les départs sur le son sans charger les modèles vocaux. Les repères importés et les corrections manuelles sont conservés.
+
+Le studio vérifie les départs tardifs et cherche où le chant s’arrête quand la basse continue. Ces repères restent des estimations. Les fins de mots mesurées servent aussi à couper le surlignage et à dater les sous-titres automatiques sans fin explicite.
 
 Le choix s’applique à toute la playlist et reste enregistré dans le fichier `.hime`. Désactive l’option pour affiner les estimations avec la reconnaissance vocale, activée par défaut. Vérifie les entrées à l’écoute, surtout quand l’accompagnement couvre la voix.
 
@@ -202,9 +206,13 @@ Dans **Sons → Remplacer la voix**, sélectionne le morceau à transformer, pui
 
 1. Clique sur **Importer un extrait de voix** ou **Utiliser un son de la playlist**. À l’ouverture d’une nouvelle référence de plus de 4 secondes, le studio cherche un passage de 4 à 12 secondes avec des notes tenues, peu de pauses et peu de bruit de fond.
 2. Clique sur **Écouter la sélection**. Déplace les bords sur l’onde ou règle le début et la fin. Tu peux garder de 0,5 à 25 secondes. **Proposer un passage** retrouve la sélection automatique. **Rétablir ma sélection** permet de revenir à celle que tu avais avant la proposition.
-3. Si la référence contient de la musique, clique sur **Isoler la voix**. Le calcul se fait sur ton appareil. Compare avec **Revenir à l’original**, puis **Utiliser la voix isolée**. Si tu modifies les bornes, relance l’isolation. Clique sur **Garder cet extrait** avec la version souhaitée. Coche **Inclure la source complète dans le projet pour redécouper plus tard** si tu veux pouvoir déplacer la sélection hors de cet extrait.
+3. Si la référence contient de la musique, clique sur **Isoler la voix**. Le calcul se fait sur ton appareil. Compare avec **Revenir à l’original**, puis **Utiliser la voix isolée**. Un extrait isolé déjà enregistré se rouvre tel quel. Si tu déplaces les bornes dans l’audio source, relance l’isolation. Clique sur **Garder cet extrait** avec la version souhaitée. Coche **Inclure la source complète dans le projet pour redécouper plus tard** si tu veux pouvoir déplacer la sélection hors de cet extrait.
 4. Dans **Audio du morceau**, indique si le morceau à transformer contient un accompagnement ou si le chant est déjà isolé. Ce choix est indépendant du traitement de la référence.
-5. Avant de remplacer la voix, compare **Écouter l’original**, **Écouter le chant seul** et **Écouter le mix** sur le même passage. Dans **Réglages du timbre et de la hauteur**, ajuste l’intensité du transfert ou la hauteur si nécessaire. **Rétablir l’original** permet ensuite d’annuler le remplacement.
+5. Coche **Boucle A/B**, puis lance **Écouter le chant seul**. La lecture commence sur **B · Chant converti**. Passe à **A · Chant initial** au milieu d’une note pour comparer les timbres sans relancer le calcul. Essaie ensuite **Écouter le mix** pour comparer avec l’accompagnement. Clique sur le bouton d’arrêt quand tu as fini.
+6. Si la voix d’origine s’entend encore dans le mix, écoute **l’instrumental**. Dans **Réglages du timbre et de la hauteur**, essaie **Effacer la voix d’origine → Maximal**. Reviens à **Fort** si les instruments perdent du relief.
+7. Si la conversion te convient, applique-la. Le studio conserve les versions déjà enregistrées dans ton projet. Pour profiter des corrections sur un ancien morceau, refais la conversion. **Rétablir l’original** permet ensuite d’annuler le remplacement.
+
+Le moteur local surveille les notes qui décrochent sur les passages tenus et s’aide de la mélodie d’origine pour les stabiliser. Il laisse les changements d’octave demandés intacts. Sur les passages corrigés, on peut encore reconnaître une partie du timbre initial.
 
 La conversion adapte le timbre de l’interprétation. La ressemblance dépend de la voix, de la mélodie et de la qualité de la référence. Une prise parlée, des chœurs ou un accompagnement très présent peuvent laisser des traces. Si le résultat est peu convaincant, essaie d’abord une autre phrase chantée, sans saturation.
 

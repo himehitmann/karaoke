@@ -330,7 +330,8 @@ function quickSingerProfile(reference,rate){
   return profile
 }
 
-function quickSinging(channels,rate,target,progress){
+function quickSinging(channels,rate,target,progress,guide=null,strength=1){
+  const envelope=guide?quickSingerAnalysis(rate,[guide]):null;
   const length=channels[0].length,analysis=quickSingerAnalysis(rate,channels);
   const {size,hop,bins,fft,window,spectra,powers,centers,band,fraction,edge,analyse}=analysis;
   const source=singerProfile(analysis,length,false),out=channels.map(ch=>ch.slice());
@@ -343,6 +344,10 @@ function quickSinging(channels,rate,target,progress){
     const {weight,env,hz}=analyse(center);
     if(!weight){active=false;continue}
     const anchor=source||env;
+    const neural=envelope?.analyse(center);
+    // When the model loses periodicity there is no reliable spectral
+    // envelope. Fall back to the reference's nearest vowel shapes.
+    const trust=neural?.weight>.25 ? .38*neural.weight : 0;
     let closest=Infinity,total=0;
     for(let j=0;j<weights.length;j++){
       weights[j]=singerEnvelopeDistance(env,target.shapes[j],centers,anchor,target.mean);
@@ -355,7 +360,9 @@ function quickSinging(channels,rate,target,progress){
       let vowel=0;
       for(let j=0;j<weights.length;j++)vowel+=weights[j]*target.shapes[j][b];
       const global=target.mean[b]-anchor[b],local=(vowel/total-target.mean[b])-(env[b]-anchor[b]);
-      const logGain=Math.max(-1.38,Math.min(1.38,.92*global+.48*local));
+      const shape=.92*global+.48*local;
+      const correction=trust?shape*(1-trust)+(neural.env[b]-env[b])*trust:shape;
+      const logGain=Math.max(-1.38,Math.min(1.38,guide?correction*Math.min(1.65,strength*1.35):correction));
       previous[b]=active?smoothing*previous[b]+(1-smoothing)*logGain:logGain;
       bandGain[b]=Math.exp(previous[b])
     }
@@ -493,6 +500,62 @@ function colourSinging(samples,rate,target,strength=1,progress=()=>{}){
   if(!Number.isFinite(peak))throw Error('Correction de timbre illisible.');
   if(peak>.995)for(let i=0;i<length;i++)output[i]*=.995/peak;
   return output
+}
+
+// Look at the assembled take, so a change of worker never changes which notes
+// need repair. Reconstruct only sustained failures. A single doubtful estimate
+// at a plosive or the end of a word is not a reason to replace a phrase.
+function stabiliseSinging(dry,wet,rate,profile,strength,progress=()=>{}){
+  if(!dry || dry.length!==wet.length || !profile || profile.rate!==rate || !(strength>0))return wet;
+  const hop=Math.round(rate*.018),lead=vocalPitchTrack(dry,rate,hop),voice=vocalPitchTrack(wet,rate,hop);
+  const runs=[];
+  for(let f=0;f<lead.length;){
+    if(!lead[f]){f++;continue}
+    const begin=f;
+    let last=f,notes=0,misses=0;
+    for(;f<lead.length && f-last<10 && f-begin<180;f++){
+      if(!lead[f])continue;
+      last=f;notes++;
+      if(!voice[f] || Math.abs(Math.log2(voice[f]/lead[f]))>.12)misses++
+    }
+    if(notes<12 || misses<notes*.34)continue;
+    const start=Math.max(0,(begin-3)*hop),stop=Math.min(wet.length,(last+4)*hop);
+    const previous=runs.at(-1);
+    if(previous && previous.stop>=start)previous.stop=stop;
+    else runs.push({start,stop})
+  }
+  if(!runs.length)return wet;
+  // Match the envelope of the converted vowel on the original harmonic
+  // grid. Never sum two out-of-tune singers throughout a held note.
+  const length=runs.reduce((n,x)=>n+x.stop-x.start,0);
+  let done=0;
+  for(const {start,stop} of runs){
+    const sung=dry.subarray(start,stop),guide=wet.subarray(start,stop);
+    const [repaired]=quickSinging([sung],rate,profile,p=>progress((done+p*sung.length)/length),guide,strength);
+    let a=0,b=0,peak=0;
+    for(let i=0;i<repaired.length;i++){
+      a+=guide[i]*guide[i];b+=repaired[i]*repaired[i];peak=Math.max(peak,Math.abs(repaired[i]))
+    }
+    if(!Number.isFinite(b) || !Number.isFinite(a))throw Error('Signal vocal illisible.');
+    const gain=Math.min(1.7,.995/(peak+1e-9),Math.max(.60,Math.sqrt(a/(b+1e-12))));
+    const ramp=Math.max(1,Math.round(.024*rate));
+    for(let i=0;i<repaired.length;i++){
+      const blend=Math.min(1,start?i/ramp:1,stop<wet.length?(repaired.length-1-i)/ramp:1);
+      const ratio=.5-.5*Math.cos(blend*Math.PI);
+      guide[i]+=ratio*(repaired[i]*gain-guide[i])
+    }
+    done+=sung.length
+  }
+  return wet
+}
+
+function finishClone(samples,rate,profile,strength,reference,shift,progress=()=>{}){
+  // Never steer a deliberate transposition back to the original octave.
+  const check=reference&&!shift&&profile;
+  const wet=colourSinging(samples,rate,profile,strength,p=>progress(p*(check ? .78 : 1)));
+  const out=check?stabiliseSinging(reference,wet,rate,profile,strength,p=>progress(.79+.20*p)):wet;
+  progress(1);
+  return out
 }
 
 const stemFFTSize=4096,stemHop=1024,stemBins=2049;
@@ -816,31 +879,37 @@ async function sourcePrint(source) {
 }
 async function revoice(source,reference,profile,options={}) {
   announce('Analyse de la voix du morceau et de l’extrait choisi…',.14);
-  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await targetPrint(referenceForClone(reference,modelRate));
   let src;
-  const core=280,overlap=6,context=22,total=Math.ceil(source.length/frameHop),out=new Float32Array(source.length);
+  const core=280,overlap=6,context=22,range=options.range;
+  const length=range?.length??source.length,total=Math.ceil(length/frameHop);
+  const fromBlock=range?.start??0,toBlock=range?.stop??total,inputOffset=(range?.origin??0)*frameHop;
+  const outOffset=Math.max(0,fromBlock-overlap)*frameHop;
+  const out=new Float32Array(Math.min(length,(toBlock+overlap)*frameHop)-outOffset);
   const shift=Number(options.shift)||0,strength=Math.max(.5,Math.min(1.8,Number(options.strength)||1));
-  // Several workers share the passages (k % parts === part); the sum of their outputs is
-  // exactly the single-worker result, since each passage carries its own cross-fades.
-  const parts=Math.max(1,options.parts|0),part=Math.max(0,options.part|0)%parts;
-  const mine=Math.ceil(Math.ceil(total/core)/parts);let done=0;
+  // Older callers may still dispatch interleaved full inputs. Ranges own
+  // contiguous blocks and always use a common print, peak and noise origin.
+  const parts=range?1:Math.max(1,options.parts|0),part=Math.max(0,options.part|0)%parts;
+  const mine=Math.ceil((toBlock-fromBlock)/(core*parts));let done=0;
+  let target=profile ? new runtime.Tensor('float32',profile,[1,256,1]) : await targetPrint(referenceForClone(reference,modelRate));
   try {
     src=options.sourcePrint ? new runtime.Tensor('float32',Float32Array.from(options.sourcePrint),[1,256,1]) : await sourcePrint(source);
     if(strength!==1){
       // Move the target print further away from the original singer for a stronger likeness.
       const a=src.data,b=target.data,pushed=new Float32Array(256);
       for(let i=0;i<256;i++)pushed[i]=a[i]+strength*(b[i]-a[i]);
-      target.dispose();target=new runtime.Tensor('float32',pushed,[1,256,1])
+      const adjusted=new runtime.Tensor('float32',pushed,[1,256,1]);
+      target.dispose();target=adjusted
     }
     // Instrumental passages carry no voice: skip them (faster) and leave silence there.
-    let peak=0;for(let i=0;i<source.length;i+=4)peak=Math.max(peak,Math.abs(source[i]));
+    let peak=range?.peak??0;
+    if(!range)for(let i=0;i<source.length;i+=4)peak=Math.max(peak,Math.abs(source[i]));
     const quiet=Math.max(1e-4,peak*.02),activity=new Int8Array(Math.ceil(total/core));
     function hasVoice(start){
       if(start<0 || start>=total)return false;
       const slot=start/core;
       if(activity[slot])return activity[slot]>0;
-      const first=Math.max(0,start-overlap)*frameHop;
-      const last=Math.min(source.length,(start+core+overlap)*frameHop);
+      const first=Math.max(0,start-overlap)*frameHop-inputOffset;
+      const last=Math.min(length,(start+core+overlap)*frameHop)-inputOffset;
       let loud=0,soft=0;
       for(let i=first;i<last;i+=4){
         const x=Math.abs(source[i]);
@@ -858,21 +927,22 @@ async function revoice(source,reference,profile,options={}) {
       }
       activity[slot]=-1;return false
     }
-    for(let start=0;start<total;start+=core){
+    for(let start=fromBlock;start<toBlock;start+=core){
       if((start/core)%parts!==part)continue;
       done++;
       const lo=Math.max(0,start-overlap),hi=Math.min(total,start+core+overlap);
       const from=Math.max(0,lo-context),end=Math.min(total,hi+context);
       if(!hasVoice(start)){announce('Remplacement de la voix',.17+.82*done/mine);continue}
-      const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop,end*frameHop));
-      const {data,frames}=voiceSpectrum(wave),spec=new runtime.Tensor('float32',data,[1,binCount,frames]);
-      const noise=new runtime.Tensor('float32',posteriorNoise(frames,from),[1,192,frames]);
-      let result;
+      const wave=new Float32Array((end-from)*frameHop);wave.set(source.subarray(from*frameHop-inputOffset,end*frameHop-inputOffset));
+      const {data,frames}=voiceSpectrum(wave);
+      let result,spec,noise;
       try {
+        spec=new runtime.Tensor('float32',data,[1,binCount,frames]);
+        noise=new runtime.Tensor('float32',posteriorNoise(frames,from),[1,192,frames]);
         result=await converter.run({spec,noise,src_se:src,tgt_se:target});
         const samples=keepVocalMelody(wave,result.wav.data,modelRate,shift);
         if(samples.length!==wave.length)throw Error('Durée de sortie du modèle inattendue.');
-        const first=lo*frameHop,last=Math.min(source.length,hi*frameHop),cross=2*overlap*frameHop;
+        const first=lo*frameHop,last=Math.min(length,hi*frameHop),cross=2*overlap*frameHop;
         // Fades must be complementary in absolute sample time. Clipping
         // the fade-out to the file end double-counts the last short block.
         // Never fade towards a neighbour that was skipped as unvoiced.
@@ -881,9 +951,9 @@ async function revoice(source,reference,profile,options={}) {
         for(let i=first;i<last;i++){
           const fadeIn=hasPrev?Math.min(1,(i-first)/cross):1;
           const fadeOut=hasNext?Math.min(1,(fadeEnd-i)/cross):1;
-          out[i]+=samples[i-from*frameHop]*Math.min(fadeIn,fadeOut)
+          out[i-outOffset]+=samples[i-from*frameHop]*Math.min(fadeIn,fadeOut)
         }
-      }finally{spec.dispose();noise.dispose();result?.wav.dispose()}
+      }finally{spec?.dispose();noise?.dispose();result?.wav?.dispose()}
       announce('Remplacement de la voix',.17+.82*done/mine)
     }
   }finally{src?.dispose();target.dispose()}
@@ -893,7 +963,7 @@ async function revoice(source,reference,profile,options={}) {
 self.onmessage=async({data})=>{
   try{
     if(data.engine==='clone-colour'){
-      const changed=colourSinging(data.source,modelRate,data.profile,data.strength,p=>announce('Ajustement des résonances de la voix…',p));
+      const changed=finishClone(data.source,modelRate,data.profile,data.strength,data.reference,data.shift,p=>announce('Ajustement des résonances de la voix…',p));
       self.postMessage({type:'result',changed},[changed.buffer]);return
     }
     if(data.engine==='quick-profile'){
@@ -907,7 +977,7 @@ self.onmessage=async({data})=>{
       self.postMessage({type:'result',...result},stems.map(ch=>ch.buffer));return
     }
     if(data.engine==='erase'){
-      const channels=eraseOriginalVoice(data.channels,data.stems,data.amount);
+      const channels=eraseOriginalVoice(data.channels,data.stems,data.amount,data.rate);
       self.postMessage({type:'result',stems:channels},channels.map(c=>c.buffer));return
     }
     if(data.engine==='pitch'){
@@ -939,7 +1009,7 @@ self.onmessage=async({data})=>{
       try{const profile=new Float32Array(tensor.data);self.postMessage({type:'result',profile},[profile.buffer])}finally{tensor.dispose()}
       return
     }
-    const changed=await revoice(data.source,data.reference,data.profile,{shift:data.shift,strength:data.strength,sourcePrint:data.sourcePrint,part:data.part,parts:data.parts});
+    const changed=await revoice(data.source,data.reference,data.profile,{shift:data.shift,strength:data.strength,sourcePrint:data.sourcePrint,range:data.range,part:data.part,parts:data.parts});
     self.postMessage({type:'result',changed},[changed.buffer])
   }catch(error){self.postMessage({type:'error',message:String(error.message||error)})}
 };
@@ -950,12 +1020,20 @@ self.onmessage=async({data})=>{
 // the accompaniment is attenuated further, so the new voice is heard alone.
 const eraseSize=2048,eraseHop=512,eraseTransform=complexFFT(eraseSize);
 const eraseWindow=Float32Array.from({length:eraseSize},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/eraseSize)));
-function eraseOriginalVoice(mix,stems,amount='strong'){
+function eraseOriginalVoice(mix,stems,amount='strong',rate=44100){
   const [weight,floor]=amount==='max' ? [8,.04] : amount==='normal' ? [1.2,.35] : [3,.12];
+  // Preserve the established spectral mask in every mode. Only Maximal
+  // also subtracts a coherent copy left behind by a partial separation.
   const bins=eraseSize/2+1,length=mix[0].length,frames=Math.ceil((length+eraseSize)/eraseHop)+1,hold=Math.exp(-eraseHop/44100/.32);
+  const adaptive=amount==='max',smooth=1-Math.exp(-eraseHop/rate/.09);
+  const low=Math.max(2,Math.ceil(90*eraseSize/rate)),high=Math.min(bins-3,Math.floor(5600*eraseSize/rate));
+  const pitchLimit=Math.floor(560*eraseSize/rate);
   const out=[];
   for(let c=0;c<mix.length;c++){
-    const m=mix[c],v=stems[Math.min(c,stems.length-1)],acc=new Float32Array(length),sum=new Float32Array(length);
+    const m=mix[c],v=stems[Math.min(c,stems.length-1)];
+    if(adaptive && !v.some(Boolean)){out.push(m.slice());continue}
+    const acc=new Float32Array(length),sum=new Float32Array(length);
+    const powerV=adaptive&&new Float32Array(bins),powerA=adaptive&&new Float32Array(bins),cross=adaptive&&new Float32Array(bins);
     const ar=new Float32Array(eraseSize),ai=new Float32Array(eraseSize),vr=new Float32Array(eraseSize),vi=new Float32Array(eraseSize);
     const held=new Float32Array(bins),gains=[new Float32Array(bins),new Float32Array(bins)];
     for(let f=0;f<frames;f++){
@@ -966,10 +1044,43 @@ function eraseOriginalVoice(mix,stems,amount='strong'){
       }
       eraseTransform(ar,ai);eraseTransform(vr,vi);
       const gain=gains[f&1],previous=gains[(f+1)&1];
+      let peak=0,distinct=0;
+      if(adaptive){
+        // A uniformly scaled copy of the mix is not evidence of a singer.
+        // Require a distinct stem with a prominent peak in the vocal range.
+        let av=0,aa=0,vv=0,pitchPeak=0;
+        for(let k=0;k<bins;k++){
+          const voice=vr[k]**2+vi[k]**2;
+          peak=Math.max(peak,voice);
+          if(k>=low && k<=pitchLimit)pitchPeak=Math.max(pitchPeak,voice);
+          vv+=voice;aa+=ar[k]**2+ai[k]**2;av+=ar[k]*vr[k]+ai[k]*vi[k]
+        }
+        const independent=1-av*av/(aa*vv+1e-12);
+        if(peak>0)distinct=Math.min(1,(independent-1e-5)/.00005,(pitchPeak/peak-.34)*4)
+      }
       for(let k=0;k<bins;k++){
         const a=ar[k]**2+ai[k]**2,voice=vr[k]**2+vi[k]**2;
         held[k]=Math.max(voice,held[k]*hold*hold);
-        const g=Math.max(floor,a/(a+weight*held[k]+1e-12));
+        const g=adaptive && !held[k]?1:Math.max(floor,a/(a+weight*held[k]+1e-12));
+        if(adaptive && k>=low && k<=high){
+          // Estimate the in-phase residual per bin over 90 ms. Subtract
+          // only its projection on the vocal, leaving unrelated audio in
+          // the same bin in place. Never invert the instantaneous projection.
+          const dot=vr[k]*ar[k]+vi[k]*ai[k];
+          const vv=powerV[k]+=smooth*(voice-powerV[k]);
+          const aa=powerA[k]+=smooth*(a-powerA[k]);
+          const av=cross[k]+=smooth*(dot-cross[k]);
+          if(f>=4 && distinct>0 && av>0 && dot>0 && voice>Math.max(.015,peak*.0006) && vv>aa*.006 && aa>vv*.25){
+            let crest=voice;
+            for(let j=k-2;j<=k+2;j++)crest=Math.max(crest,vr[j]**2+vi[j]**2);
+            const coherence=av*av/(vv*aa+1e-12);
+            const confidence=Math.min(distinct,(coherence-.962)/.034,(vv/aa-.006)/.006,(crest/peak-.21)/.15);
+            if(confidence>0){
+              const remove=confidence*Math.min(.94*av/vv,.98*dot/voice);
+              ar[k]-=remove*vr[k];ai[k]-=remove*vi[k]
+            }
+          }
+        }
         // Smooth over time and neighbouring bins: no "musical noise".
         gain[k]=f ? .5*g+.5*previous[k] : g
       }

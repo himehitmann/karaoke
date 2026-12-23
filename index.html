@@ -19,8 +19,8 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=377374630c55" as="script">
-<link rel="stylesheet" href="./studio.css?v=6cd0580863bc">
+<link rel="preload" href="./studio.js?v=52aaba927495" as="script">
+<link rel="stylesheet" href="./studio.css?v=7c93fcb071bc">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -733,7 +733,7 @@
 <label class="field">Audio du morceau<select id="refMix"><option value="mix">Chant avec accompagnement · séparation automatique</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
 <details class="fold" id="voiceDetail"><summary><span class="fold-title">Réglages du timbre et de la hauteur</span></summary><div class="fold-body">
 <label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · atténuation renforcée</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · décale d’une octave si les voix sont très éloignées</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut (voix d’homme → voix aiguë)</option><option value="-12">Une octave plus bas (voix aiguë → voix grave)</option></select></label>
-<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Intensité du transfert de timbre <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="120"></label>
+<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Intensité du transfert de timbre <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="100"></label>
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
 </div></details>
 <p id="refNetwork" class="hint"></p>
@@ -764,8 +764,15 @@
 <label class="voice-all" id="voicePolishRow"><input id="voicePolish" type="checkbox" checked>Recaler le chant et atténuer les résidus dans les silences</label>
 <div class="voice-mix-row"><span class="hint">Un décalage positif retarde le chant après le calage.</span><button type="button" class="textbtn" id="voiceMixDefault">Remettre à zéro</button></div>
 </div>
-<label class="voice-all"><input id="voiceMatch" type="checkbox" checked>Équilibrer le volume à l’écoute du mix</label>
+<div class="voice-mix-row">
+<label class="voice-all"><input id="voiceMatch" type="checkbox" checked>Équilibrer le volume à l’écoute</label>
+<label class="voice-all" id="voiceLoopRow" hidden title="Répéter l’extrait pour comparer les voix A et B"><input type="checkbox" id="voiceABLoop">Boucle A/B</label>
+</div>
 <div class="toolrow" id="voiceComparisons"><button type="button" class="btn small" id="voiceListenBand" hidden>Écouter l’instrumental</button><button type="button" class="btn small" id="voiceListenSolo" hidden>Écouter le chant seul</button><button id="voiceListenDry" type="button" class="btn small"><i data-i="play"></i>Écouter l’original</button><button id="voiceListenWet" type="button" class="btn small tint"><i data-i="play"></i>Écouter l’effet</button></div>
+<div id="voiceAB" hidden role="group" aria-label="Comparer au même instant">
+  <button type="button" class="btn small" id="voiceA" aria-pressed="false">A · Original</button>
+  <button type="button" class="btn small" id="voiceB" aria-pressed="true">B · Nouveau mix</button>
+</div>
 </div>
 </fieldset>
 <div id="voiceProgress" hidden><label id="voiceProgressLabel" for="voiceProgressBar"></label><progress id="voiceProgressBar" value="0" max="1"></progress></div>
@@ -922,5 +929,5 @@
 <script src="./publish.js?v=8dee09fd4404"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=377374630c55"></script>
+<script src="./studio.js?v=52aaba927495"></script>
 </body></html>
