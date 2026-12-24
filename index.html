@@ -19,8 +19,8 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=e8321b32a827" as="script">
-<link rel="stylesheet" href="./studio.css?v=edb03d8836fb">
+<link rel="preload" href="./studio.js?v=93aa1872ef89" as="script">
+<link rel="stylesheet" href="./studio.css?v=c581dab0ceb1">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -86,7 +86,7 @@
     <p class="hint">Dagstuhl ChoirSet · S. Rosenzweig et al. · Extraits de 8 s, CC BY-NC-SA 4.0 · usage non commercial. Ne publie pas un résultat vocal sans les autorisations nécessaires.</p>
   </div>
 </section>
-<div class="media-tabs" aria-label="Médias à afficher"><button data-library="audio" aria-pressed="true">Sons <span id="audioCount" class="counter">0</span></button><button data-library="images" aria-pressed="false">Images <span id="imageCount" class="counter">0</span></button></div><div class="library-panes">
+<div class="media-tabs" aria-label="Médias à afficher"><button data-library="audio" aria-pressed="true">Sons <span id="audioCount" class="counter">0</span></button><button data-library="images" aria-pressed="false">Images <span id="imageCount" class="counter">0</span></button><button data-library="videos" aria-pressed="false">Vidéos <span id="videoCount" class="counter">0</span></button></div><div class="library-panes">
 <section id="audioPane">
 
 <div class="droparea" id="audioDrop"><button class="dropaction" id="pickAudio"><span class="dropicon"><i data-i="musicPlus"></i></span><strong>Ajouter des sons</strong><small>Sons + paroles · même nom</small></button></div>
@@ -106,6 +106,12 @@
 <div id="emptyImages" class="empty compact"><i data-i="image"></i><strong>Aucune image ici</strong><span>JPG, PNG, WebP et autres formats lisibles par ton navigateur.</span></div>
 <button class="btn stretch" id="assignImages"><i data-i="layers"></i>Associer dans l’ordre</button><p class="hint" id="imageHint">Clique sur une image pour l’associer au morceau sélectionné.</p>
 <button class="btn small stretch" id="openFraming"><i data-i="frame"></i>Cadrer l’image</button>
+</section>
+<section id="videosPane" hidden>
+  <div class="droparea" id="videoDrop"><button class="dropaction" id="pickVideo"><span class="dropicon"><i data-i="videoPlus"></i></span><strong>Ajouter une vidéo</strong><small id="videoHelp">Montage automatique sur la musique</small></button></div>
+  <label class="field image-target" id="videoTargetRow">Morceau<select id="videoTarget" aria-label="Morceau pour la vidéo"></select></label>
+  <div id="videoSources"></div>
+  <button type="button" class="btn small stretch" id="videoEdit"><i data-i="wave"></i>Ouvrir le montage</button>
 </section>
 </div>
 <div id="importStatus" role="status" class="import-notice" hidden></div>
@@ -243,43 +249,73 @@
 </section></div>
 <div id="panel-clips" class="edit-body" hidden>
 <section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
-  <div class="cut-title"><h2 id="cutHeading">Montage du morceau</h2></div>
-  <button type="button" id="openShorts"><i data-i="wave"></i><span><strong>Créer des clips courts</strong><small>Extraits automatiques · Shorts, Reels, TikTok</small></span><i data-i="next"></i></button>
+  <div class="cut-title"><h2 id="cutHeading">Montage</h2><span id="autoCount"></span></div>
   <div class="cut-grid">
     <div>
-      <button id="clipDrop" class="cut-drop"><i data-i="layers"></i><strong>Dépose tes vidéos ou clique ici</strong><small id="clipDropHint">MP4, WebM, MOV · son des clips coupé</small></button>
+      <button id="clipDrop" class="cut-drop"><i data-i="videoPlus"></i><strong id="clipInvite">Ajouter une vidéo</strong><small id="clipDropHint">Une seule vidéo suffit.</small></button>
       <input id="clipFiles" type="file" accept="video/*,.webm,.mov,.mp4" multiple hidden>
-      <section id="activeEdit" hidden>
-        <div aria-live="polite"><small>À l’écran</small><strong id="activeLabel"></strong><span id="activeSummary"></span></div>
-        <button id="continuousClip" type="button" class="btn small">Sans coupes</button>
+      <label id="autoStartRow" class="switch-label"><input id="autoStart" type="checkbox" checked><span class="switch"></span>Monter dès l’import</label>
+      <section id="activeEdit" hidden aria-label="Montage en cours">
+        <div class="mix-head">
+          <div aria-live="polite"><small>À l’écran</small><strong id="activeLabel"></strong></div>
+          <button id="playEdit" type="button" class="btn small"><i data-i="play"></i>Lire</button>
+        </div>
+        <span id="activeSummary"></span>
+        <div id="shotStrip" hidden>
+          <div id="shotRail" role="group" aria-label="Aller à un plan"></div>
+          <div class="shot-nav">
+            <button type="button" id="backShot" aria-label="Voir le plan précédent"><i data-i="prev"></i></button>
+            <span id="shotName"></span>
+            <button type="button" id="aheadShot" aria-label="Voir le plan suivant"><i data-i="next"></i></button>
+          </div>
+        </div>
       </section>
+      <div class="cut-actions mix-actions"><button class="textbtn" id="undoCuts" hidden>Annuler la modification</button><button class="textbtn" id="cancelClips" hidden>Annuler l’import</button></div>
+      <p class="hint" id="clipStatus" role="status"></p>
       <section id="autoEditor" aria-labelledby="autoTitle">
-        <div class="auto-head"><h3 id="autoTitle">Choisir un montage</h3><span id="autoCount"></span></div>
+        <div class="auto-head"><h3 id="autoTitle">Rythme du montage</h3></div>
         <div id="autoStyles" role="group" aria-label="Choisir le rythme du montage">
-          <button type="button" data-edit="amv" aria-pressed="true"><strong>Anime</strong><small>Impacts</small></button>
+          <button type="button" data-edit="musical" aria-pressed="true"><strong>Musical</strong><small>Sur les temps forts</small></button>
+          <button type="button" data-edit="amv" aria-pressed="false"><strong>Anime</strong><small>Impacts</small></button>
           <button type="button" data-edit="cinema" aria-pressed="false"><strong>Cinéma</strong><small>Plans longs</small></button>
           <button type="button" data-edit="velocity" aria-pressed="false"><strong>Velocity</strong><small>Ralentis</small></button>
           <button type="button" data-edit="lyrics" aria-pressed="false"><strong>Paroles</strong><small>Sur le chant</small></button>
           <button type="button" data-edit="portrait" aria-pressed="false"><strong>Portrait</strong><small>Gros plans</small></button>
-          <button type="button" data-edit="burst" aria-pressed="false"><strong>Rafale</strong><small>Coupes rapides</small></button>
+          <button type="button" data-edit="burst" aria-pressed="false"><strong>Rafale</strong><small>Plans rapides</small></button>
           <button type="button" data-edit="story" aria-pressed="false"><strong>Récit</strong><small>Refrains</small></button>
         </div>
         <p id="autoNote" class="hint"></p>
-        <label class="field">Effets sur la playlist<select id="autoLook">
+        <div id="musicalSettings" hidden>
+          <label for="musicFx">Transitions</label>
+          <select id="musicFx">
+            <option value="auto">Au rythme du son</option>
+            <option value="soft">Fondus doux</option>
+            <option value="dry">Coupes nettes</option>
+            <option value="style">Réglage de Styles</option>
+          </select>
+          <label for="musicView">Image</label>
+          <select id="musicView">
+            <option value="full">Vidéo plein cadre</option>
+            <option value="layout">Mon modèle</option>
+          </select>
+        </div>
+        <label id="autoLookRow" class="field">Effets sur la playlist<select id="autoLook">
           <option value="cuts">Coupes seules · garder les réglages</option>
           <option value="keep">Avec effets · garder le format</option>
           <option value="vertical">Avec effets · passer en 9:16</option>
         </select></label>
-        <button id="autoBuild" class="btn accent" type="button" aria-describedby="autoNote"><i data-i="wave"></i><span>Créer le montage</span></button>
+        <button id="autoBuild" class="btn accent" type="button" aria-describedby="autoNote"><i data-i="wave"></i><span>Monter sur la musique</span></button>
       </section>
-      <div class="cut-actions"><button class="textbtn" id="undoCuts" hidden>Annuler la dernière modification</button><button class="textbtn" id="cancelClips" hidden>Annuler l’import des clips</button></div>
-      <p class="hint" id="clipStatus" role="status"></p>
-      <ol id="clipRows" aria-label="Ordre des clips"></ol>
-      <label class="switch-label"><input type="checkbox" id="useClips"><span class="switch"></span>Afficher les vidéos du montage</label>
+      <div id="editSources" hidden>
+        <div class="mix-head"><h3>Vidéos sources</h3><button type="button" class="textbtn" id="addShot">+ Ajouter</button></div>
+        <ol id="clipRows" aria-label="Ordre des clips"></ol>
+        <button id="continuousClip" type="button" class="textbtn" title="Revenir à la vidéo dans l’ordre">Lire la source sans coupes</button>
+        <label class="switch-label"><input type="checkbox" id="useClips"><span class="switch"></span>Afficher les vidéos du montage</label>
+      </div>
     </div>
     <details class="fold" id="editFine"><summary>Régler les plans et le tempo</summary><div class="fold-body">
       <div class="two-fields">
-        <label class="field">Rythme actuel<select id="clipMode"><option value="continuous">Lecture continue</option><option value="2">Énergique · 2 temps</option><option value="4" selected>Équilibré · 4 temps</option><option value="8">Sobre · 8 temps</option><option value="strong">Sur les impacts forts</option><option value="flow">Énergie adaptative</option><option value="rise">Montée et impact</option><option value="line">Phrases sur le rythme</option><optgroup label="Automatique"><option value="amv">Anime</option><option value="cinema">Cinéma</option><option value="velocity">Velocity</option><option value="lyrics">Paroles</option><option value="portrait">Portrait</option><option value="burst">Rafale</option><option value="story">Récit</option></optgroup></select></label>
+        <label class="field">Rythme actuel<select id="clipMode"><option value="continuous">Lecture continue</option><option value="2">Énergique · 2 temps</option><option value="4" selected>Équilibré · 4 temps</option><option value="8">Sobre · 8 temps</option><option value="strong">Sur les impacts forts</option><option value="flow">Énergie adaptative</option><option value="rise">Montée et impact</option><option value="line">Phrases sur le rythme</option><optgroup label="Automatique"><option value="musical">Musical</option><option value="amv">Anime</option><option value="cinema">Cinéma</option><option value="velocity">Velocity</option><option value="lyrics">Paroles</option><option value="portrait">Portrait</option><option value="burst">Rafale</option><option value="story">Récit</option></optgroup></select></label>
         <label class="field">Zoom du fond<select id="pulseMode"><option value="off">Désactivé</option><option value="all">Chaque pulsation</option><option value="strong">Impacts forts</option><option value="major">Accents majeurs</option></select></label>
       </div>
       <label class="field">Intensité du zoom<span class="inline-range"><input id="pulseAmount" type="range" min="0" max="12" step=".5"><output for="pulseAmount" id="pulseValue"></output></span></label>
@@ -309,6 +345,7 @@
       </details>
     </div></details>
   </div>
+  <button type="button" id="openShorts"><i data-i="frame"></i><span><strong>Créer des clips courts</strong><small>Extraire un passage pour Shorts ou Reels</small></span><i data-i="next"></i></button>
 </section>
 </div>
 <div class="edit-body" id="panel-lyrics" hidden>
@@ -986,5 +1023,5 @@
 <script src="./portrait-models.js?v=c2c43d2e9143"></script>
 <script src="./portrait.js?v=059cf70b8842"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=e8321b32a827"></script>
+<script src="./studio.js?v=93aa1872ef89"></script>
 </body></html>

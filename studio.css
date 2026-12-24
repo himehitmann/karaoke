@@ -884,18 +884,11 @@ main{flex:1 1 0;min-height:0;display:flex}
 .auto-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:9px}
 .auto-head h3{margin:0;font-size:.95rem;font-weight:650}
 #autoCount{font-size:.77rem;color:var(--lav)}
-#autoStyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-#autoStyles button{display:grid;gap:4px;padding:10px 1px;border-radius:10px;border:1px solid #ffffff24;background:#ffffff06;color:#f8f6ff;cursor:pointer;line-height:1.15}
-#autoStyles button:hover{background:#ffffff10}
-#autoStyles strong{font-size:.8rem}
-#autoStyles small{font-size:.69rem;color:#bab6c7;white-space:nowrap}
-#autoStyles [aria-pressed=true]{border-color:#b9a2ff;background:#b9a2ff1f;color:#e4d7ff}
-#autoStyles [aria-pressed=true] small{color:#d7c6ff}
 #autoEditor #autoBuild{width:100%;justify-content:center;min-height:40px}
 #autoEditor #autoNote{margin:9px 0;color:#c4c0d0}
 #autoEditor .switch-label{font-size:.82rem}
 #cutPanel #clipRows{max-height:168px;overflow:auto;scrollbar-width:thin}
-#clipRows:empty,#cutPanel .cut-actions:has(> #undoCuts[hidden] + #cancelClips[hidden]){display:none}
+#clipRows:empty{display:none}
 #cutReel button[aria-pressed=true]{background:#e2d6ff;color:#221a36;border-color:#e2d6ff}
 @media(max-width:365px){#autoStyles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #cinemaBars .bar-shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
@@ -1360,18 +1353,102 @@ body .topbar{background:#141519;border-bottom:1px solid #303136}
 #panel-lyrics #lyricsLook{flex:1.55}
 #panel-lyrics #sceneLyrics>summary{color:var(--lav)}
 #fxFreeRow{margin:8px 0 12px}
-#autoStyles [data-edit="story"]{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:8px}
-#activeEdit{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:9px 0;padding:10px 9px;border:1px solid #78dbca40;background:#18333166;border-radius:9px}
-#activeEdit div{display:grid;gap:3px}
-#activeEdit small{color:#86e2d3;text-transform:uppercase;letter-spacing:.07em;font-size:.66rem;font-weight:650}
-#activeEdit strong{font-size:.88rem}
-#activeEdit span{font-size:.76rem;color:#c5ccce;line-height:1.35}
-#continuousClip{flex-shrink:0;white-space:nowrap}
-#autoEditor #autoBuild{margin-top:8px}
-#editFine{margin-top:8px}
+/* Clip editing. Keep the current sequence visibly separate from the next rhythm. */
+#cutPanel .cut-title,.mix-head,.shot-nav,#cutPanel .mix-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#cutPanel h3{margin:0;font-size:.88rem;font-weight:650}
+#cutHeading{font-size:1rem;letter-spacing:-.02em}
+#autoCount{flex:none;color:var(--muted)}
+#activeEdit{background:#121316;border:1px solid var(--line);border-radius:11px;padding:11px}
+#activeEdit .mix-head>div{display:grid;gap:1px;min-width:0}
+#activeEdit small{text-transform:uppercase;letter-spacing:.085em;font-size:.65rem;color:#82dece;font-weight:650}
+#activeEdit strong{font-size:1rem;line-height:1.35;letter-spacing:-.01em}
+#playEdit{background:#29433f;color:#b5eee4;min-height:34px;border:1px solid #47726b;gap:5px}
+#playEdit:hover{background:#345a54}
+#activeSummary,#shotName{font-size:.77rem;line-height:1.4;color:#c5c6cf;font-variant-numeric:tabular-nums}
+#activeSummary{display:block;margin:4px 0 0}
+#shotRail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:10px 0 6px}
+#shotRail button{position:relative;cursor:pointer;min-height:38px;aspect-ratio:1.15;overflow:hidden;padding:0;background:#33363b;color:white;border:0;border-radius:5px}
+#shotRail canvas{display:block;width:100%;height:100%;object-fit:cover}
+#shotRail button::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,#060715aa);border-radius:5px}
+#shotRail button[aria-pressed=true]::after{box-shadow:inset 0 0 0 2px var(--lav)}
+#shotRail button:hover::after{box-shadow:inset 0 0 0 2px white}
+#shotRail span{position:absolute;z-index:1;bottom:4px;left:6px;color:white;font:600 .68rem "IBM Plex Mono",monospace;text-shadow:0 1px 3px #000b}
+#shotStrip .shot-nav{margin-bottom:-4px;line-height:1}
+.shot-nav button{background:#24262b;border:0;color:var(--ink);border-radius:6px;width:32px;height:29px;display:grid;place-items:center;cursor:pointer}
+.shot-nav button:enabled:hover{background:#383d45}
+.shot-nav .ico{width:14px}
+#cutPanel .mix-actions{margin:2px 0 0;justify-content:flex-end;gap:16px}
+#cutPanel .mix-actions:not(:has(button:not([hidden]))),#clipStatus:empty{display:none}
+#continuousClip{margin-right:auto;color:#c1c3c9}
+#undoCuts::before{content:"↶";margin-right:5px}
+#cutPanel .cut-drop{border:1px dashed #825b4c;background:#ff976205;padding:18px 8px;gap:5px}
+#cutPanel .cut-drop:hover{background:#ff976211;border-color:var(--lav)}
+#cutPanel .cut-drop .ico{color:var(--lav)}
+#clipDropHint{max-width:28ch;color:var(--muted);line-height:1.4}
+#cutPanel #autoStartRow{margin:12px 0}
+#autoEditor{padding:9px 0 0}
+#autoStyles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#autoStyles button{position:relative;text-align:left;padding:7px 10px;display:grid;gap:3px;border-radius:8px;background:#222429;border:1px solid #34363c;min-height:45px}
+#autoStyles button:hover{background:#303239;border-color:#55575f}
+#autoStyles strong{font-size:.81rem;font-weight:600;letter-spacing:-.005em}
+#autoStyles small{font-size:.7rem;white-space:normal;color:var(--muted)}
+#autoStyles button[aria-pressed=true]{border-color:#ed977b;background:#382721;color:#ffb397}
+#autoStyles button[aria-pressed=true] small{color:#f3cab9}
+#autoStyles button[aria-pressed=true]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--lav);position:absolute;top:10px;right:9px}
+#autoEditor #autoNote{color:#c1c3c9;font-size:.77rem;line-height:1.44;margin:9px 0 11px}
+#musicalSettings{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:.79rem}
+#musicalSettings select{font-size:.78rem;min-height:34px;padding:5px 7px;min-width:0;width:100%}
+#autoEditor #autoBuild{margin-top:10px}
+#autoEditor #autoBuild:enabled:hover{background:#ffb9a2}
+#editSources{padding-top:15px}
+#cutPanel #clipRows li{padding:5px 4px 5px 8px;background:#23252a}
+#clipRows button{background:#303239;border-color:#404249;color:var(--ink)}
+#cutPanel #editFine{margin:0;border-top:1px solid var(--line)}
+#cutPanel #openShorts{background:none;border:0;border-top:1px solid var(--line);margin:0;border-radius:0;padding:13px 0;gap:9px}
+#cutPanel #openShorts strong{font-size:.86rem}
+#cutPanel #openShorts small{font-size:.75rem;color:var(--muted)}
+#cutPanel #openShorts:hover strong{color:var(--lav)}
+#cutPanel :focus-visible{outline:2px solid #ffbc9b;outline-offset:2px}
+@media(max-width:600px){
+  #shotRail button{width:100%;max-height:65px}
+  .shot-nav button{width:38px;height:34px}
+  #musicalSettings select{min-height:39px}
+}
 #portraitGuide{width:100%;height:auto;display:block;margin:10px 0;background:#111114;border-radius:8px;touch-action:none;cursor:crosshair}
 .portrait-actions,.portrait-parts{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .portrait-parts{font-size:.8rem;margin:11px 0 7px}
 .portrait-parts label{display:flex;gap:4px;align-items:center;cursor:pointer}
 .portrait-parts input{accent-color:var(--lav);margin:0}
 #portraitClear{margin-top:5px}
+
+/* The library shares the selected song with the editor. */
+.workspace .media-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.workspace .media-tabs button{font-size:.8rem;min-width:0;padding:2px;gap:3px}
+.workspace .media-tabs .counter{padding:1px 3px;min-width:14px;font-size:.67rem}
+#videoSources{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0}
+#videosPane #videoTargetRow{margin-top:14px}
+.video-source{overflow:hidden;text-align:left;background:#222429;border:1px solid #383b42;color:var(--ink);border-radius:8px;padding:0 0 9px;min-width:0;cursor:pointer}
+.video-source:hover{border-color:var(--lav)}
+.video-source strong,.video-source small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:7px 10px 0}
+.video-source strong{font-size:.82rem}
+.video-source small{font-size:.75rem;color:#c7c7cf;margin-top:3px}
+.source-stills{display:flex;gap:1px;background:#141518}
+.source-stills canvas{width:calc((100% - 2px)/3);min-width:0;display:block}
+#editSources #continuousClip{margin:0 0 8px;padding:4px 0;color:var(--lav)}
+#autoEditor:has(.busy) #autoStyles,#autoEditor:has(.busy) #musicalSettings,#autoEditor:has(.busy) #autoLookRow,#autoEditor:has(.busy) #autoNote,#autoEditor:has(.busy) .auto-head{display:none}
+#autoEditor #autoBuild.busy{background:#242529;color:#ffb397;border-color:#785449;margin:0}
+#autoEditor+#editSources{padding-top:14px}
+#autoEditor + #editSources:before{display:block;content:"";border-top:1px solid var(--line);margin-bottom:9px}
+#cutPanel #openShorts{margin-top:12px}
+#cutPanel .mix-actions button{font-size:.77rem}
+@media(min-width:1040px) and (max-height:850px), (max-width:1039px){
+  #autoStyles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #autoStyles button{display:block;text-align:center;padding:5px 0;min-height:36px}
+  #autoStyles small,#autoStyles button[aria-pressed=true]::after{display:none}
+  #autoStyles strong{font-size:.76rem}
+  #activeEdit{padding:8px}
+  #shotRail button{width:100%;aspect-ratio:1.55}
+}
+@media(max-width:350px){#autoStyles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#autoEditor.new-edit #autoBuild{position:sticky;bottom:0;z-index:1;box-shadow:0 6px 0 var(--panel),0 -6px 15px #191a1ed9}
+#cutPanel #clipStatus:not(:empty){overflow-wrap:anywhere}

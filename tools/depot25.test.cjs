@@ -36,7 +36,7 @@ function studio(probe=async()=>{}){
     ${part('function bindDrops(','const decodeContexts')}
     ${part('bindDrops("audioDrop",','$("imageKind").onchange')}
     ${part('async function himeMixedDrop(','async function himeAddClips(')}
-    ${part('  for(const node of [$("screen"),$("clipDrop"),$("quickBar")]){','\n}\n// EXPRESS-END')}
+    ${part('  for(const node of [$("screen"),$("clipDrop"),$("videoDrop"),$("editSources"),$("quickBar")]){','\n}\n// EXPRESS-END')}
     return {get project(){return project},reset(){project=empty()},busy(){return importing},notes,edges,files,practiceItems,
       setExport(value){exporting=value}}
   `)($,probe);
@@ -51,8 +51,8 @@ function studio(probe=async()=>{}){
 }
 const file=(name,type='')=>new File(['[00:02.30]Le port'],name,{type});
 const batch=k=>[file(k+'.mp4'),file(k+'.lrc'),file(k+'.mp3'),file(k+'.png')];
-test('Hors cible et dans les trois zones mixtes, le même lot est associé une seule fois',async()=>{
-  for(const id of ['doc','screen','quickBar','clipDrop']){
+test('Hors cible et dans les cinq zones mixtes, le même lot est associé une seule fois',async()=>{
+  for(const id of ['doc','screen','quickBar','clipDrop','videoDrop','editSources']){
     const s=studio(),event=await s.drop(id,batch('vague'));
     assert.equal(event.defaultPrevented,true);
     const {tracks,images}=s.project;

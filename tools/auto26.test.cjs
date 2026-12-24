@@ -85,7 +85,7 @@ test('Quatre styles · plans continus, phrases et impacts, variations réversibl
   assert.ok(counts.amv>counts.velocity && counts.velocity>counts.cinema);
   assert.ok(counts.lyrics<counts.amv)
 });
-test('Menu automatique · sept choix identiques, format conservé et option verticale réversible',async()=>{
+test('Menu automatique · huit choix identiques, format conservé et option verticale réversible',async()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
   const options=html.match(/<select id="clipMode">.*?<optgroup label="Automatique">(.*?)<\/optgroup>/s)[1];
   const names=Array.from(options.matchAll(/<option value="(\w+)">([^<]+)<\/option>/g),m=>m.slice(1));
@@ -94,7 +94,7 @@ test('Menu automatique · sept choix identiques, format conservé et option vert
   const e=app(),{tr,$,project}=e;
   assert.deepEqual(names,Object.entries(e.himeAutoProfiles).map(([k,p])=>[k,p.title]));
   assert.deepEqual(buttons.map(b=>[b.dataset.edit,b.title]),names);
-  assert.equal(names.length,7);
+  assert.equal(names.length,8);
   $('autoStyles').querySelectorAll=()=>buttons;$('autoBuild').querySelector=()=>({});
   e.himeAutoUI(tr,tr.clips,true);
   assert.equal($('autoLook').value,'cuts');

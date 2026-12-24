@@ -24,3 +24,9 @@ Le lecteur Écouteurs reprend le principe du téléphone incliné de [jaeyithree
 Les animations s’inspirent des entrées typographiques de [Yurikago](https://x.com/Yurikago_55/status/2013085637134729373), des rangées de mots de [tanmraa](https://x.com/tanmraa/status/2135814565279793205) et du travail sur les reflets de [Fe_Glass](https://febrero-company.com/glass/en). Les signatures explorent trois autres pistes proposées par [Inoshita](https://x.com/Inoshita0427/status/2136039641581330606), [Cor](https://x.com/Cor_09_/status/2136062398901719320) et [Do1](https://x.com/Do1_1of1/status/2136140304705331337). Tous les dessins et les effets sont générés par Hime. Aucun pack ni module After Effects n’est embarqué.
 
 La détection locale utilise les cascades LBP de [nagadomi](https://github.com/nagadomi/lbpcascade_animeface) et d’[OpenCV 3.4](https://github.com/opencv/opencv/blob/3.4/data/lbpcascades/lbpcascade_frontalface.xml), sous licences MIT et BSD à trois clauses. Les notices font partie de `portrait-models.js` et du fichier HTML autonome. Le script `tools/portrait-models.py` convertit les tables XML en tableaux JavaScript. Le studio ne télécharge aucun modèle pour animer les portraits.
+
+## Montage musical
+
+Le panneau sépare les plans visibles du prochain choix de rythme. La vignette entourée de corail suit le plan en cours. Les repères turquoise sur la forme d’onde indiquent les transitions de Musical, les blancs les coupes franches. Sur un petit écran, les légendes du rythme laissent la place au nom et au descriptif de la sélection.
+
+Les onglets Vidéos et Montage partagent la sélection du morceau, les fichiers et leurs limites de découpe. Cliquer sur une vidéo dans la médiathèque ouvre le réglage de sa source. Cliquer sur un plan dans le panneau de montage déplace le curseur. L’action de création reste accessible pendant le défilement quand un autre rythme est sélectionné.

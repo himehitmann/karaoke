@@ -42,6 +42,7 @@ const paths = {
   clock: 'M12 7v5l3 2 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
   library: 'M3 5v15 M7 5v15 M11 5v15 M15 6l3-1 4 14-3 1Z',
   image: 'M3 4h18v16H3z M4 17l5-6 4 4 3-3 5 5 M16 8h.1',
+  videoPlus: 'M21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8 M9 9l5 3-5 3Z M19 2v8m-4-4h8',
   imagePlus: 'M20 14v6H3V4h12 M4 17l5-6 4 4 3-3 M19 2v8m-4-4h8',
   queue: 'M3 6h13 M3 11h10 M3 16h6 M16 13l5 3-5 3Z',
   play: 'm8 4 12 8-12 8Z',
@@ -773,6 +774,7 @@ function normalize(p) {
     }:null,
     clips:himeClips(t).filter(v=>v && typeof v.id==="string" && Number.isFinite(v.duration) && v.duration>=.12).map(v=>({id:v.id,kind:"video",name:String(v.name||"Vidéo").slice(0,255),duration:v.duration,...himeWindow(v),...himeSceneState(v)})),
     ...himeEditState(t),
+    musicFx:["soft","dry","style"].includes(t.musicFx)?t.musicFx:"auto",musicFull:t.musicFull!==false,
     clipMode:himeCutMode(t),clipsOn:t.clipsOn!==false,
     motionPoints:validMotionPoints(t.motionPoints),
     portrait:typeof HimePortrait==="undefined"?null:HimePortrait.valid(t.portrait),
@@ -1273,7 +1275,14 @@ function rhythmFor(track) {
       worker.onerror=e=>{worker.terminate();no(Error(e.message||"Analyse audio interrompue."))};
       worker.postMessage({pcm:mono,rate:buffer.sampleRate},[mono.buffer]);
     });
-  }).catch(e=>{entry.error=e}).finally(()=>{if(typeof scheduleEnergy==="function")scheduleEnergy();if(track===selected())himeBeatStatus(track);if(!playing && !exporting) previewFrame()});
+  }).catch(e=>{entry.error=e}).finally(()=>{
+    if(typeof scheduleEnergy==="function")scheduleEnergy();
+    if(track===selected()){
+      himeBeatStatus(track);
+      if(!$("cutPanel").hidden&&!himePending)himeAutoUI(track,himeClips(track),true)
+    }
+    if(!playing && !exporting)previewFrame()
+  });
   rhythmQueue=entry.ready;
   return entry;
 }
@@ -1497,6 +1506,7 @@ function colorFilter(ctx,x,y,w,h,tint=paintTint,scale=1) {
 const motionMedia = new Map();
 const motionStandby = Symbol("next excerpt");
 const motionFade = Symbol("outgoing layer");
+const motionJoinKeys = new WeakMap();
 let motionExact = false;
 function motionOf(track) {
   const m = track?.motionBg;
@@ -1560,16 +1570,21 @@ function motionEntry(m,track,local) {
     layer.owner=track.id;
     return motionDecoder(m,motionFade)
   }
-  // Two non-contiguous shots often refer to the same file. Promote the
-  // prepared decoder only while playing at the cut, never on exact export.
+  // A slow preview may miss the first display tick of a cut. Keep the decoded
+  // frame and catch up progressively instead of seeking the primary again.
   const warm=motionMedia.get(motionStandby);
-  if(playing && !exporting && track && warm?.track===track && warm.id===m.id &&
-      local>=warm.at && local-warm.at<.15 && warm.ready && !warm.video.seeking &&
-      warm.video.readyState>=2 && Math.abs(m.sourceTime-warm.video.currentTime)<=.085){
-    const previous=motionMedia.get(m.id);
-    if(previous?.video){
+  if(track && warm?.track===track && warm.id===m.id && !motionExact &&
+      (playing||exporting||(typeof HimeShorts!=="undefined"&&HimeShorts.advancing())) &&
+      local>=warm.at && local-warm.at<.24 && warm.ready && !warm.video.seeking &&
+      warm.video.readyState>=2 && Math.abs(m.sourceTime-warm.video.currentTime)<.24){
+    const previous=motionMedia.get(m.id),v=previous?.video;
+    // If the preload finished late, the primary may already have reached the
+    // right frame. Swapping then would replay the beginning of the new shot.
+    const aligned=v && !v.seeking && v.readyState>=2 && Math.abs(v.currentTime-m.sourceTime)<.035;
+    if(aligned)warm.track=null;
+    else if(v){
       previous.video.pause();
-      warm.track=null;
+      warm.track=null;warm.catchUpUntil=local+.85;
       motionMedia.set(motionStandby,previous);
       motionMedia.set(m.id,warm)
     }
@@ -1601,7 +1616,11 @@ function motionDecoder(m,key) {
       if(e.ready && (playing || exporting) && !motionExact && e.preloadAt!=null)primeMotion(e)
     }, {once: true});
     v.addEventListener("error", () => done(false), {once: true});
-    v.addEventListener("seeked", () => { if (!e.disposed && !playing && !exporting) previewFrame() });
+    v.addEventListener("seeked", () => {
+      if(e.disposed)return;
+      if(e.preloadAt!=null && !motionExact)primeMotion(e);
+      if(!playing && !exporting)previewFrame()
+    });
     v.src = assetURL(m.id);
     e.video = v;
   } else {
@@ -1674,15 +1693,24 @@ function motionFrame(track, local, overlay=null) {
   const v = e.video;
   if (!(exporting && motionExact)) {
     const {a, b, len} = motionWindow(m, e);
-    if ((playing || exporting || (typeof HimeShorts!=="undefined"&&HimeShorts.advancing())) && m.shutterRate!==0) {
+    const pinned=m.sourceTime!=null && want>=b-.0011;
+    if ((playing || exporting || (typeof HimeShorts!=="undefined"&&HimeShorts.advancing())) && m.shutterRate!==0 && !pinned) {
       const base = m.shutterRate ?? (m.mode === "stretch" && track.duration > 0 ? len / track.duration : 1);
-      const rate = clamp(base*(project.settings.playbackSpeed||1),.0625,16);
+      const drift=want-v.currentTime;
+      const settling=m.sourceTime!=null && local<e.catchUpUntil && local>=e.catchUpUntil-.86;
+      const correct=settling && Math.abs(drift)>.018 && Math.abs(drift)<.26 ? clamp(3*drift,-.18,.26) : 0;
+      const rate = clamp((base+correct)*(project.settings.playbackSpeed||1),.0625,16);
       if (Math.abs(v.playbackRate - rate) > .001) v.playbackRate = rate;
       if (v.paused) v.play().catch(() => {});
-      if (!v.seeking && (v.currentTime < a - .05 || v.currentTime >= b || Math.abs(v.currentTime - want) > (!overlay && m.sourceTime==null?.35:.085))) v.currentTime = want;
+      const tolerance=settling?.26:!overlay && m.sourceTime==null?.35:.085;
+      if (!v.seeking && (v.currentTime < a - .05 || v.currentTime >= b || Math.abs(drift)>tolerance)){
+        v.currentTime=want;
+        if(m.sourceTime!=null)e.catchUpUntil=local+.85
+      }
     } else {
       if (!v.paused) v.pause();
-      if (!v.seeking && Math.abs(v.currentTime - want) > .02) v.currentTime = want;
+      e.catchUpUntil=0;
+      if (!v.seeking && Math.abs(v.currentTime - want) > (m.sourceTime==null?.02:.004)) v.currentTime = want;
     }
   }
   return v.readyState >= 2 ? v : null
@@ -1705,19 +1733,39 @@ function primeMotion(e){
   const v=e.video;
   if(e.ready && v?.paused && !v.seeking){
     const target=clamp(e.preloadAt,0,Math.max(0,e.duration-.001));
-    if(Math.abs(v.currentTime-target)>.02)v.currentTime=target
+    if(Math.abs(v.currentTime-target)>.004)v.currentTime=target
   }
 }
-function prepareMotionCut(track,cut,outgoingId) {
+function prepareMotionCut(track,cut,outgoingId,local,s=project.settings) {
   const at=cut.t+cut.duration;
   const next=himeSource(track,at+.00001);
   if(!next || next.id===outgoingId)return;
   const current=track.clips[cut.clip];
+  // On short shots the current dissolve can overlap the next preload window.
+  // Do not move its held image while it is still visible.
+  if(track.clipMode==="musical"){
+    const active=local!=null && motionJoin(track,local,s);
+    if(!active || active.future){
+      const join=motionJoin(track,at+.00001,s);
+      if(join && !join.future){
+        const held=primeMotionJoin(track,join);
+        if(held)held.missedAt=null
+      }
+    }
+  }
   let e;
   if(next.id===current.id){
-    if(exporting || next.kind!=="video")return;
-    const finish=himeWindow(current).start+cut.indexInClip+cut.duration;
-    if(Math.abs(finish-next.sourceTime)<.02)return;
+    if(motionExact || next.kind!=="video")return;
+    const finish=himeWindow(current).start+cut.indexInClip+(cut.sourceSpan??cut.duration);
+    if(Math.abs(finish-next.sourceTime)<.02){
+      // The primary can just play through a contiguous cut. A pre-beat
+      // dissolve still needs the upcoming frame before the playhead gets there.
+      if(track.clipMode==="musical"){
+        const join=motionJoin(track,at-.00001,s);
+        if(join?.future)primeMotionJoin(track,join)
+      }
+      return
+    }
     const spare=motionMedia.get(motionStandby);
     if(spare && spare.id!==next.id)dropMotion(motionStandby);
     e=motionDecoder(next,motionStandby);
@@ -1726,30 +1774,75 @@ function prepareMotionCut(track,cut,outgoingId) {
   e.preloadAt=next.sourceTime;
   primeMotion(e)
 }
+// The signed blend selects a neighbour. Before the beat, introduce the first
+// incoming frame. After it, fade out the last outgoing frame. Both times
+// come from the plan, so a direct seek and a full render are identical.
+function motionJoin(track,t,s){
+  if(track?.clipMode!=="musical" || typeof himeMusicalBlend!=="function" || !himeHasEdit(track))return null;
+  const opacity=himeMusicalBlend(track,t,s);
+  if(!Number.isFinite(opacity) || !opacity)return null;
+  const plan=himePlan(track),cut=himeFindCut(plan,t),future=opacity<0;
+  if(!cut || (!future && cut.t<=0))return null;
+  const neighbour=himeFindCut(plan,future?cut.t+cut.duration+.00001:cut.t-.001);
+  if(!neighbour || neighbour===cut)return null;
+  const at=future?neighbour.t:cut.t-.001,source=track.clips[neighbour.clip];
+  if(source?.kind!=="video")return null;
+  return {source,opacity:Math.min(1,Math.abs(opacity)),at,future}
+}
+function motionJoinEntry(track,join){
+  const source=join.source,side=join.future?"before":"after";
+  let keys=motionJoinKeys.get(track);
+  if(!keys){keys={};motionJoinKeys.set(track,keys)}
+  let key=keys[side];
+  if(!key || key.id!==source.id){
+    if(key)dropMotion(key);
+    keys[side]=key={id:source.id}
+  }
+  return motionDecoder(source,key)
+}
+function primeMotionJoin(track,join){
+  const m=himeSource(track,join.at);
+  if(!Number.isFinite(m?.sourceTime))return null;
+  if(join.future){
+    // At playback the incoming clip is usually already parked at its first
+    // frame. Read it without moving either the primary or the outgoing hold.
+    const standby=motionMedia.get(motionStandby);
+    const e=standby?.track===track && Math.abs(standby.at-join.at)<.0001 ? standby : motionMedia.get(m.id);
+    if(e?.id===m.id && e.video?.paused && e.preloadAt!=null && Math.abs(e.preloadAt-m.sourceTime)<.004)return e
+  }
+  const e=motionJoinEntry(track,join);
+  e.preloadAt=m.sourceTime;
+  primeMotion(e);
+  return e
+}
 // Offline export: put every visible video exactly on the frame's time before drawing it.
-async function syncMotion(t, seq) {
+async function syncMotion(t, seq, settings=project.settings) {
   const a = atTime(t, seq);
   if (!a) return;
   routeMotionLayers(a,t);
   const jobs=[];
   for(const part of [a.now,a.prev])if(part){
     jobs.push(syncMotionLayer(part,t));
+    const join=motionJoin(part.track,t-part.start,settings);
+    if(join)jobs.push(syncMotionLayer(part,t,null,join));
     const overlay=part.track.particleVideo;
     if(overlay?.opacity>0)jobs.push(syncMotionLayer(part,t,overlay))
   }
   await Promise.all(jobs)
 }
-async function syncMotionLayer(part,t,overlay=null){
-  const local=t-part.start,m=overlay||himeSource(part.track,local);
+async function syncMotionLayer(part,t,overlay=null,join=null){
+  const local=join?join.at:t-part.start,m=overlay||himeSource(part.track,local);
+  if(join && !m)throw Error("Vidéo à réassocier · "+join.source.name);
   if(!m)return;
   if(overlay && !files.has(m.id))throw Error("Vidéo à réassocier · "+m.name);
-  const e=overlay?motionDecoder(m,m):motionEntry(m,part.track,local);
+  const e=join?motionJoinEntry(part.track,join):overlay?motionDecoder(m,m):motionEntry(m,part.track,local);
+  e.preloadAt=null;
   if(!e.ready)await motionReady(e);
   if(!e.ready)throw Error("Vidéo non lisible · "+m.name);
   if(!e.video)return;
   const v=e.video,want=motionClock(m,e,local,finite(part.track.duration,0));
   if(!v.paused)v.pause();
-  if(Math.abs(v.currentTime-want)<.004 && !v.seeking)return;
+  if(Math.abs(v.currentTime-want)<.004 && !v.seeking && v.readyState>=2)return;
   await new Promise((resolve,reject)=>{
     const finish=error=>{
       clearTimeout(timer);
@@ -1765,44 +1858,61 @@ async function syncMotionLayer(part,t,overlay=null){
   })
 }
 
-// Blur for moving pictures: one reusable surface, redone every frame.
+// Blur for moving pictures: the outgoing shot must not overwrite the incoming
+// surface when the transition painter invokes its callback more than once.
 const liveSurface=document.createElement("canvas");
-function liveBlur(frame,blur) {
+let joinSurface;
+function liveBlur(frame,blur,surface=liveSurface) {
   if(!blur) return frame;
   const iw=frame.videoWidth||frame.naturalWidth||frame.width, ih=frame.videoHeight||frame.naturalHeight||frame.height;
   if(!iw||!ih) return frame;
   const k=Math.min(1,960/Math.max(iw,ih)), w=Math.max(2,Math.round(iw*k)), h=Math.max(2,Math.round(ih*k));
-  if(liveSurface.width!==w||liveSurface.height!==h){liveSurface.width=w;liveSurface.height=h}
-  const g=liveSurface.getContext("2d"), r=blur*Math.min(w,h)/720;
+  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+  const g=surface.getContext("2d"), r=blur*Math.min(w,h)/720;
   g.filter="none"; g.drawImage(frame,0,0,w,h);
-  if("filter" in g){g.filter="blur("+r.toFixed(2)+"px)"; g.drawImage(liveSurface,-r*2,-r*2,w+r*4,h+r*4); g.filter="none"}
-  return liveSurface
+  if("filter" in g){g.filter="blur("+r.toFixed(2)+"px)"; g.drawImage(surface,-r*2,-r*2,w+r*4,h+r*4); g.filter="none"}
+  return surface
 }
 // A seek can temporarily take a video back to HAVE_METADATA. A clip is
 // still the chosen source then. Never substitute the bundled demo photo.
 // Two slots cover an overlapping pair of songs, even in a long playlist.
 const heldBackgrounds=[];
-function backgroundVideo(track,t){
+function rememberMotionFrame(cache,video){
+  if(cache.live===video && cache.time===video.currentTime)return;
+  const scale=Math.min(1,1440/Math.max(video.videoWidth,video.videoHeight));
+  const w=Math.round(scale*video.videoWidth),h=Math.round(scale*video.videoHeight);
+  const surface=cache.surface;
+  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+  surface.getContext("2d").drawImage(video,0,0,w,h);
+  cache.live=video;cache.time=video.currentTime
+}
+function backgroundVideo(track,t,join=null,other=null){
   const live=motionFrame(track,t);
+  if(exporting&&motionExact)return live;
   const edit=himeHasEdit(track);
   const group=edit?track.clips:track?.motionBg;
   if(!group || (!edit&&!motionOf(track)))return live;
-  const slot=heldBackgrounds.find(o=>o.track===track && o.group===group);
-  if(!live||live.seeking||live.readyState<2)return slot?.surface||null;
-  if(!live.videoWidth || !live.videoHeight || (exporting&&motionExact))return live;
-  let cache=slot;
-  if(!cache){
+  let cache=heldBackgrounds.find(o=>o.track===track && o.group===group);
+  const ready=live && !live.seeking && !(live.readyState<2);
+  const upcoming=join?.future && other?.videoWidth && other.videoHeight;
+  if(!cache && (upcoming || (ready && live.videoWidth && live.videoHeight))){
     if(heldBackgrounds.length===2)heldBackgrounds.shift();
     cache={track,group,surface:document.createElement("canvas")};heldBackgrounds.push(cache)
-  }else if(cache!==heldBackgrounds.at(-1))heldBackgrounds.reverse();
-  if(cache.live!==live || cache.time!==live.currentTime){
-    const scale=Math.min(1,1440/Math.max(live.videoWidth,live.videoHeight));
-    const w=Math.round(scale*live.videoWidth),h=Math.round(scale*live.videoHeight);
-    const surface=cache.surface;
-    if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
-    surface.getContext("2d").drawImage(live,0,0,w,h);
-    cache.live=live;cache.time=live.currentTime
+  }else if(cache && cache!==heldBackgrounds.at(-1))heldBackgrounds.reverse();
+  if(upcoming){
+    const first=cache.first??={surface:document.createElement("canvas")};
+    first.at=join.at;rememberMotionFrame(first,other)
   }
+  if(!ready){
+    // The incoming shot may have been visible for several frames before the
+    // beat. Never jump back to 100% outgoing while its active decoder seeks.
+    const first=cache?.first;
+    if(first && t>=first.at && track.clipMode==="musical" && himeFindCut(himePlan(track),t)?.t===first.at)return first.surface;
+    return cache?.live?cache.surface:null
+  }
+  if(!live.videoWidth || !live.videoHeight)return live;
+  if(cache.first && t>=cache.first.at)cache.first.at=Infinity;
+  rememberMotionFrame(cache,live);
   return live
 }
 function portraitImage(img,tr,id,t,s){
@@ -1833,7 +1943,16 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
     sx=amount*Math.cos(angle)*wave;sy=amount*Math.sin(angle)*wave;
     margin=amount*2;
   }
-  const live=backgroundVideo(track,t);
+  const join=motionJoin(track,t,s);
+  const held=join && (exporting&&motionExact?motionJoinEntry(track,join):primeMotionJoin(track,join));
+  let other=held?.ready && !held.video.seeking && held.video.readyState>=2 ? held.video : null;
+  if(held && !join.future && !motionExact && (playing||exporting||(typeof HimeShorts!=="undefined"&&HimeShorts.advancing()))){
+    // Once a late outgoing decoder has missed the beat, bringing that shot
+    // back for a few frames would reverse the dissolve.
+    if(!other)held.missedAt=join.at;
+    if(held.missedAt===join.at)other=null
+  }
+  const live=backgroundVideo(track,t,join,other)||other;
   if(!live && (himeHasEdit(track)||track?.motionBg)){
     ctx.save();ctx.fillStyle="#101015";ctx.fillRect(0,0,w,h);ctx.restore();return
   }
@@ -1841,7 +1960,16 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   const img=live ? liveBlur(live,s.backBlur) : deformImage(still===bg?blurredPhoto(bg,s.backBlur):liveBlur(still,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
   ctx.save();
   ctx.translate(sx,sy);
-  himeCutDraw(ctx,w,h,track,t,s,()=>coverDraw(ctx,img,-margin,-margin,w+2*margin,h+2*margin,frame,drift ? .5+.10*Math.sin(clock/19):.5,drift ? .5+.065*Math.sin(clock/23):.5,zoom*himeZoom(track,t,s),live||bg));
+  const pan=drift?.5+.10*Math.sin(clock/19):.5,tilt=drift?.5+.065*Math.sin(clock/23):.5;
+  const scale=zoom*himeZoom(track,t,s);
+  const paint=(image,source)=>coverDraw(ctx,image,-margin,-margin,w+2*margin,h+2*margin,frame,pan,tilt,scale,source);
+  const neighbour=other && other!==live && (s.backBlur?liveBlur(other,s.backBlur,joinSurface??=document.createElement("canvas")):other);
+  himeCutDraw(ctx,w,h,track,t,s,()=>{
+    paint(img,live||bg);
+    if(neighbour){
+      ctx.save();ctx.globalAlpha*=join.opacity;paint(neighbour,other);ctx.restore()
+    }
+  });
   ctx.restore();
 }
 
@@ -4976,6 +5104,12 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
 
 const templateLayouts=["winter-player","mist-player","petal-player","sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop","pocket-player","reflet-player","window-player","diptych","signal-player","sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
+  // Full-frame is local to this track. A playlist may still use the same
+  // album player on every other song and on the other side of a crossfade.
+  const film=!placeholder && track.clipMode==="musical" && track.musicFull!==false && himeHasEdit(track);
+  const fittedLyrics=film && s.paintLyrics;
+  if(film)s={...s,layout:"caption-film",extraDisc:false,filmTitles:false,templateBack:"",
+    showTemplateProgress:false,backVeil:Math.min(10,s.backVeil),lyricsOn:fittedLyrics?false:s.lyricsOn};
   const before=paintTint,previousPass=mediaPass;paintTint=tintFrom(s);
   mediaPass=null;
   try {
@@ -4994,6 +5128,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
     if(player)drawMusicTemplate(ctx,canvas.width,canvas.height,track,t,{...s,templateType:s.font},placeholder,1);
     else drawSceneBody(ctx, canvas, track, t, s.gradeOnModel?{...s,grade:"raw"}:s, placeholder, reveal);
     const {width:w,height:h}=canvas,u=Math.min(w,h);
+    if(fittedLyrics)drawLyricFx(ctx,canvas,track,t,{...s,lyricsOn:true},beatEnvelope(track,t));
     // A compact record is opt-in on typography, photo and stream layouts.
     // It never replaces a layout or changes the dimensions of the video.
     if(s.discOn!==false && s.extraDisc && ["pocket-player","reflet-player","window-player","diptych","signal-player","mist-player","caption-film","stream-player","type","full","lyric-notebook"].includes(s.layout)){
@@ -6471,7 +6606,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
       active=cut && tr.clips[cut.clip].id;
       const stop=seq.excerpt?seq.duration-a.now.start:tr.duration;
       if(cut && cut.t+cut.duration-local<=.7 && cut.t+cut.duration<stop-.0001){
-        prepareMotionCut(tr,cut,outgoingKey)
+        prepareMotionCut(tr,cut,outgoingKey,local,s)
       }
     }else active=motionOf(a?.now.track)?.id;
     for(const [id,e] of motionMedia){
@@ -7613,6 +7748,7 @@ function bindVisualEditor() {
     for(const tab of document.querySelectorAll("[data-library]")){
       const active=tab===b;tab.setAttribute("aria-pressed",active);$(tab.dataset.library+"Pane").hidden=!active;
     }
+    himeVideoLibrary(selected());
   };
   $("pickThumb").onclick=()=>$("thumbnailFile").click();
   nativeFile("thumbnailFile",async list=>{
@@ -8475,6 +8611,7 @@ function rebuildTimeline(keep=true) {
 }
 
 function paintSeek() {
+  if(typeof himeShotClock==="function")himeShotClock();
   if(typeof paintWordCursor==='function')paintWordCursor();
   const seek = $("seek"), end = lineup.duration || 1;
   seek.value = String(position);
@@ -9227,7 +9364,10 @@ function refreshLyrics() {
     // reuse, without rebuilding the montage for unrelated UI changes.
     const plan=himePlans.get(tr);
     if(plan)plan.checkLyrics=true;
-    if(!$("cutPanel").hidden && !exporting)himeBeatStatus(tr)
+    if(!$("cutPanel").hidden && !exporting){
+      himeBeatStatus(tr);
+      if(!himePending)himeAutoUI(tr,himeClips(tr),files.has(playbackFileId(tr)))
+    }
   }
   if ($("cueDetails").open) drawCues()
 }
@@ -13577,6 +13717,12 @@ function himeExportVisuals(part,seq){
   if(!seq.excerpt)return [...tr.clips,...overlay];
   const from=-part.start,to=seq.duration-part.start;
   const clips=new Set();
+  if(tr.clipMode==="musical"){
+    for(const t of [from,Math.max(from,to-.00001)]){
+      const blend=motionJoin(tr,t,project.settings);
+      if(blend)clips.add(blend.source)
+    }
+  }
   for(const cut of himePlan(tr)){
     if(cut.t>=to)break;
     if(cut.t+cut.duration>from)clips.add(tr.clips[cut.clip])
@@ -13905,7 +14051,7 @@ async function renderFast(seq, s, plan, sink, sig, onProgress) {
         if (error) throw error;
         const t = frame / fps, next = Math.min(duration, (frame + 1) / fps);
         const sourceTime=t*speed;
-        await syncMotion(sourceTime, seq);
+        await syncMotion(sourceTime, seq, s);
         renderFrame(c, sourceTime, seq, s);
         const vf = new VideoFrame(c, {timestamp: Math.round(t * 1e6), duration: Math.max(1, Math.round(next * 1e6) - Math.round(t * 1e6))});
         try {
@@ -13956,7 +14102,7 @@ async function renderRealtime(seq, s, plan, sink, sig, onProgress, ctx) {
     if(seq.excerpt){
       // A seek several minutes into a movie is not instantaneous. Start the
       // recorder's clock only when both decoders are at the requested frame.
-      await Promise.all([himePrimeAudio(first.audio,-seq.parts[0].start,sig),syncMotion(0,seq)]);
+      await Promise.all([himePrimeAudio(first.audio,-seq.parts[0].start,sig),syncMotion(0,seq,s)]);
       aborted(sig);
       renderFrame(c,0,seq,s)
     }else if (first && first.audio.readyState < 2) await new Promise((ok, no) => {
@@ -14810,7 +14956,10 @@ function changePlaybackSpeed(value,commit=true){
     $("thumbTimeLabel").textContent=timeLabel((project.settings.thumbTime||0)/speed);
     updatePosition();showPlaybackSpeed();dirty();previewFrame()
   }
-  if(commit){drawSequence();drawMediaList("audio")}
+  if(commit){
+    drawSequence();drawMediaList("audio");
+    if(typeof himeRefresh==="function" && !$("cutPanel").hidden)himeRefresh()
+  }
 }
 $("playbackSpeed").oninput=e=>changePlaybackSpeed(e.target.value,false);
 $("playbackSpeed").onchange=e=>changePlaybackSpeed(e.target.value);
@@ -14886,7 +15035,7 @@ function showMedia(isMedia) {
 }
 $("switchPane").onclick=()=>showMedia(!$("workspace").classList.contains("show-media"));
 const compactStudio=window.matchMedia("(max-width: 1039px)");
-compactStudio.addEventListener?.("change",()=>showMedia(false));
+compactStudio.addEventListener?.("change",()=>{showMedia(false);himeVideoLibrary(selected())});
 if(compactStudio.matches)showMedia(true);
 function panel(name) {
   if(name!=="lyrics"){
@@ -14899,6 +15048,7 @@ function panel(name) {
   if(compareSource){compareSource=false;refreshQuality();previewFrame()}
   showMedia(false);
   $("cutPanel").hidden=name!=="clips";
+  if(name!=="clips" && himeRail){himeRail.job?.abort();himeRail=null;scheduleEnergy()}
   $("inspectorScroll").scrollTop=0;
   for (const b of document.querySelectorAll("[data-panel]")) {
     const yes = b.dataset.panel === name;
@@ -15035,6 +15185,7 @@ for (const id of montageInputs) {
     if(id==="fxInk" && settings.lyricMotion==="negative")settings.fxNegativeAuto=false;
     if(id==="lyricMotion"&&value==="negative"&&settings.fxNegativeAuto==null)settings.fxNegativeAuto=true;
     project.settings[id] = id==="signSpan"?Number(value):value;
+    if(id==="layout" && selected()?.clipMode==="musical")selected().musicFull=false;
     if(id==="enhanceMode" || id==="enhanceAmount")compareSource=false;
     if(id==="subjectAmount"){
       $("stageStrength").value=value+" %";
@@ -16383,31 +16534,39 @@ function himeBeatMap(audioBuffer) {
   const hop = Math.max(1, Math.round(sr / 100)), dt = hop / sr;
   const frames = Math.ceil(length / hop);
   const energy = new Float32Array(frames), bass = new Float32Array(frames);
+  // Initial brightness catches a snare or clap over a held pad whose
+  // total power hardly changes. Keep each channel separate through analysis.
+  const treble = new Float32Array(frames);
   const alpha = 1 - Math.exp(-2 * Math.PI * 150 / sr);
   for (let c = 0; c < numberOfChannels; c++) {
     const samples = audioBuffer.getChannelData(c);
-    let low = 0;
+    let low = 0, lastSample = 0;
     for (let i = 0, k = 0; k < frames; k++) {
-      let e = 0, b = 0;
+      let e = 0, b = 0, h = 0;
       const end = Math.min(i + hop, length);
       for (; i < end; i++) {
         const s = samples[i];
         low += alpha * (s - low);
         e += s * s;
         b += low * low;
+        h += (s - lastSample) ** 2;
+        lastSample = s;
       }
       energy[k] += e;
       bass[k] += b;
+      treble[k] += h;
     }
   }
 
   // Positive changes only, with extra weight on kick attacks.
   const flux = new Float32Array(frames), sum = new Float64Array(frames + 1);
-  let prev = 0, prevBass = 0;
+  let prev = 0, prevBass = 0, prevHigh = 0;
   const scale = 1 / (numberOfChannels * hop);
   for (let i = 0; i < frames; i++) {
     const e = Math.sqrt(energy[i] * scale), b = Math.sqrt(bass[i] * scale);
-    flux[i] = Math.max(0, e - prev) + 1.4 * Math.max(0, b - prevBass);
+    const high = Math.sqrt(treble[i] * scale);
+    flux[i] = Math.max(0, e - prev) + 1.4 * Math.max(0, b - prevBass) + .42 * Math.max(0, high - prevHigh);
+    prevHigh = high;
     prev = e;
     prevBass = b;
     sum[i + 1] = sum[i] + flux[i];
@@ -16419,14 +16578,17 @@ function himeBeatMap(audioBuffer) {
     const a = Math.max(0, i - 30), z = Math.min(frames, i + 31);
     if (x <= 2.4 * (sum[z] - sum[a]) / Math.max(10, z - a)) continue;
     // Test a real rise across the attack, ignoring periodic ripple from long notes.
-    let e = 0, b = 0, before = 0, beforeBass = 0;
+    let e = 0, b = 0, h = 0, before = 0, beforeBass = 0, beforeHigh = 0;
     for (let j = 0; j < 4; j++) {
       e += energy[i + j] || 0;
       b += bass[i + j] || 0;
+      h += treble[i + j] || 0;
+      beforeHigh += treble[i - 1 - j] || 0;
       before += energy[i - 1 - j] || 0;
       beforeBass += bass[i - 1 - j] || 0;
     }
-    if (e <= before * 1.18 && b <= beforeBass * 1.3 + .04 * before) continue;
+    if (e <= before * 1.18 && b <= beforeBass * 1.3 + .04 * before &&
+        h <= beforeHigh * 1.95 + .0015 * before) continue;
     const last = peaks[peaks.length - 1];
     if (last && i - last.i < 16) {
       if (flux[last.i] >= x) continue;
@@ -16456,6 +16618,15 @@ function himeBeatMap(audioBuffer) {
   let lag = 0;
   for (let i = 31; i <= 100; i++) {
     if (lags[i] >= lags[i - 1] && lags[i] > lags[i + 1] && lags[i] > lags[lag] * 1.035) lag = i;
+  }
+  // A sparse intro and an alternating kick/snare can make the strongest
+  // correlation one full second. Only promote the subdivision if it also
+  // has strong independent support over many successive attacks.
+  if(lag>=80 && peaks.length>=8){
+    const half=Math.round(lag/2);
+    let step=half;
+    for(const i of [half-1,half+1])if(lags[i]>lags[step])step=i;
+    if(lags[step]>=.77*lags[lag] && lags[step]>=.47*weight)lag=step
   }
   const confidence = peaks.length < 3 ? 0 : Math.min(1, lags[lag] / weight);
   if (lag > 31 && lag < 100) {
@@ -16499,6 +16670,11 @@ function himeBeatMap(audioBuffer) {
       const i=at[k],p=levels[k],before=power(i-120,i),after=power(i,i+120);
       const level=range>.7?1+Math.log((p+1e-12)/(top+1e-12))/Math.min(range,6):.5;
       b.energy=Math.max(0,Math.min(1,level));
+      // Compare attack sharpness with nearby transients rather than raw
+      // song volume. Energy describes the section, attack the actual hit.
+      let localPeak=0;
+      for(let j=Math.max(0,k-6);j<=Math.min(at.length-1,k+6);j++)localPeak=Math.max(localPeak,flux[at[j]]);
+      b.attack=localPeak?flux[i]/localPeak:0;
       const restart=k>0 && b.t-beats[k-1].t>1.3;
       const peak=b.strong && b.strength>=.85 && after>=top*.37;
       b.drop=i>=90 && frames-i>=30 && b.t-last>=3 && peak && after>before*3.6 &&
@@ -16619,6 +16795,7 @@ function himeClips(track) {
 // Cadence, motion and typography are chosen together. These profiles also
 // work in an existing horizontal project without applying a vertical look.
 const himeAutoProfiles={
+  musical:{title:"Musical",note:"Suit les attaques, accélère sur les temps forts et laisse respirer les passages calmes.",stride:[6,4,2],ramp:.24,grade:"raw",lyricMotion:"sweep",fxAccent:"#ffe09f"},
   amv:{title:"Anime",note:"Accents rapides, fouettés et zooms sur les impacts.",stride:[4,2,1],ramp:.40,grade:"night",lyricMotion:"ink",fxAccent:"#ffcf70"},
   cinema:{title:"Cinéma",note:"Plans longs, coupes franches et fondus sur les reprises.",stride:[8,6,4],ramp:0,grade:"peach",lyricMotion:"fade",fxAccent:"#ffe6bd"},
   velocity:{title:"Velocity",note:"Accélération aux raccords, ralenti au cœur du plan.",stride:[4,2,2],ramp:.68,grade:"iris",lyricMotion:"focus",fxAccent:"#b7f4ff"},
@@ -16645,8 +16822,10 @@ function himeEditState(tr){
     const c=clips.find(c=>c?.id===l.id),last=clipLocks.at(-1);
     if(!c||!Number.isFinite(c.duration)||l.t<0||l.length<=0||l.t+l.length>tr.duration+1e-7||last&&l.t<last.t+last.length-1e-7)continue;
     const {start,end}=himeWindow(c);
-    if(l.source<start-1e-7||l.source+l.length>end+1e-7)continue;
+    const span=Number.isFinite(l.sourceSpan)&&l.sourceSpan>0&&l.sourceSpan<l.length?l.sourceSpan:l.length;
+    if(l.source<start-1e-7||l.source+span>end+1e-7)continue;
     const lock={id:l.id,t:l.t,length:l.length,source:l.source};
+    if(span<l.length)lock.sourceSpan=span;
     if(Number.isFinite(l.ramp) && l.ramp>0)lock.ramp=Math.min(.68,l.ramp);
     if(lock.ramp && l.settle===true)lock.settle=true;
     clipLocks.push(lock)
@@ -16694,7 +16873,7 @@ function himeOverlay(base,locks,clips){
     const index=clips.findIndex(c=>c.id===l.id);if(index<0)continue;
     while(i<base.length&&base[i].t+base[i].duration<=l.t+1e-7)out.push(base[i++]);
     if(i<base.length&&base[i].t<l.t-1e-7)out.push({...base[i],duration:l.t-base[i].t});
-    out.push({t:l.t,duration:l.length,clip:index,indexInClip:l.source-himeWindow(clips[index]).start,locked:true,...(l.ramp?{ramp:l.ramp}:{}),...(l.settle?{settle:true}:{})});
+    out.push({t:l.t,duration:l.length,clip:index,indexInClip:l.source-himeWindow(clips[index]).start,locked:true,...(l.sourceSpan?{sourceSpan:l.sourceSpan}:{}),...(l.ramp?{ramp:l.ramp}:{}),...(l.settle?{settle:true}:{})});
     const end=l.t+l.length;
     while(i<base.length&&base[i].t+base[i].duration<=end+1e-7)i++;
     if(i<base.length&&base[i].t<end){
@@ -17090,9 +17269,139 @@ function himeFreshOffset(scene,span,wanted){
   if(wanted<last.b && wanted+span>last.a)return last.a>room/2?0:room;
   return wanted
 }
+// Pick real attacks around a changing phrase length. A drop and the first
+// attack after a rest are anchors: a weaker off-beat cannot steal their cut.
+function himeMusicalMarks(map,duration,lines,words,manual,locks,pins,sources,clips,speed){
+  const beats=map?.beats||[],period=map?.bpm>0?60/map.bpm:.5;
+  const minimum=.54*Math.max(1,finite(speed,1));
+  const lengths=clips.map(()=>0);
+  for(const s of sources)lengths[s.clip]=Math.max(lengths[s.clip],s.length);
+  const primary=lengths.reduce((best,n,i)=>n>lengths[best]?i:best,0);
+  const longest=lengths[primary],other=lengths.reduce((n,len,i)=>i===primary?n:Math.max(n,len),0);
+  const fixed=[{t:0,rank:9},{t:duration,rank:9}];
+  for(const l of locks)fixed.push({t:l.t,rank:9},{t:l.t+l.length,rank:9});
+  for(const t of manual)fixed.push({t,rank:8,reason:"manuel"});
+  for(const [i,b] of beats.entries()){
+    if(b.t<=0 || b.t>=duration)continue;
+    if(b.drop)fixed.push({t:b.t,rank:7,reason:"impact"});
+    else if(b.t-(beats[i-1]?.t??0)>Math.max(1.35,period*2.7))fixed.push({t:b.t,rank:6,reason:"reprise"})
+  }
+  const anchors=himeMergeMarks(fixed,locks,minimum),marks=[];
+  const pulse=i=>{
+    const gaps=[];
+    for(let k=Math.max(1,i-2);k<Math.min(i+5,beats.length);k++){
+      const gap=beats[k].t-beats[k-1].t;
+      if(gap>=.25 && gap<=1.5)gaps.push(gap)
+    }
+    if(!gaps.length)return period;
+    const local=gaps.sort((a,b)=>a-b)[gaps.length>>1];
+    // Double-time hats often fill an entire bar. Use the main pulse for
+    // pacing while still allowing a cut on an actual off-beat attack.
+    return map.bpm>=92 && local>=period*.41 && local<=period*.63?period:local
+  };
+  const quiet=[6,4,6,8],verse=[4,4,2,2,4],chorus=[2,2,4,2,2,4];
+  const sourceLimit=Math.max(minimum*1.5,longest);
+  let bar=0,accent=0;
+  function push(m){
+    if(m.t && m.rank<8){
+      if(m.reason==="impact")m.fx="surge";
+      else if(m.reason==="reprise" || m.reason==="respiration")m.fx="dissolve";
+      else if(m.reason==="accent"){
+        const gap=m.t-marks.at(-1).t;
+        // Space out camera moves. Let longer phrases resolve naturally,
+        // with occasional straight cuts to punctuate fast pairs.
+        accent++;
+        m.fx=gap>=3.2?"dissolve":accent%3===0?"surge":accent%4===0?"none":accent%5===0?"dissolve":"glide"
+      }
+      else m.fx=marks.length%3===1?"glide":"none"
+    }
+    marks.push(m)
+  }
+  // With no usable attack map, prefer confirmed phrases. Long silence in
+  // an otherwise analysed song is held through the next real onset.
+  const detected=beats.length>1,events=detected?beats:lines;
+  for(let i=0;i<anchors.length-1;i++){
+    const m=anchors[i],end=anchors[i+1].t;
+    push(m);
+    if(pins.has(m.t))continue;
+    if(m.rank===6||m.rank===7)bar=0;
+    let t=m.t;
+    while(end-t>=2*minimum-1e-7){
+      const k=himeLower(beats,t-.025),beat=beats[k];
+      const p=pulse(k),remaining=end-t;
+      // Section energy trails the instantaneous attack by up to a bar.
+      // Tighten the last two beats of a build and follow the first hit
+      // immediately, even when it comes straight out of silence.
+      const build=anchors[i+1].reason==="impact" && remaining<=4.2*p;
+      const energy=beat?.drop||build?1:beat?.energy??.5;
+      const pattern=energy<.29?quiet:energy>.72?chorus:verse;
+      let target=clamp(p*(build?2:pattern[bar%pattern.length]),minimum,3.8);
+      // A single continuous take needs room for a different source offset.
+      target=Math.min(target,Math.max(minimum,longest*(sources.length===1?.71:1)));
+      if(remaining<=target*1.29 && remaining<=sourceLimit*1.08)break;
+      const earliest=t+minimum-1e-7;
+      const latest=Math.min(end-minimum+1e-7,t+Math.min(sourceLimit*1.12,target+.94*p));
+      let best,score=-Infinity;
+      for(let j=himeLower(events,earliest);j<events.length && events[j].t<=latest;j++){
+        const point=events[j],span=point.t-t;
+        const line=himeNearest(lines,point.t),word=himeNearest(words,point.t);
+        const phrase=line && Math.abs(line.t-point.t)<=.12;
+        const sung=word && Math.abs(word.t-point.t)<=.075;
+        const attack=point.attack??point.strength??.5;
+        const weight=(point.strong?.32:0)+attack*.29+(phrase?.38:sung?.13:0);
+        const value=weight-Math.abs(span-target)/p-(span>longest+1e-7?.52:0);
+        if(value>score){
+          best={t:point.t,rank:3,reason:energy<.29?"respiration":point.strong?"accent":phrase?"paroles":"rythme"};
+          score=value
+        }
+      }
+      if(!best && detected){
+        // A syncopation can fall just outside the target window. Advance
+        // to the next attack instead of abandoning the rest of the verse.
+        const next=events[himeLower(events,earliest)];
+        if(!next || next.t>end-minimum+1e-7)break;
+        best={t:next.t,rank:2,reason:next.strong?"accent":"rythme"}
+      }
+      if(!best)best={t:t+Math.min(target,remaining-minimum),rank:1,reason:"régulier"};
+      push(best);t=best.t;bar++
+    }
+  }
+  marks.push(anchors.at(-1));
+  // Only a source shortage justifies introducing non-musical boundaries.
+  // Divide the *whole* gap so no tiny remainder survives at a scene edge.
+  const out=[];
+  for(let i=0;i<marks.length-1;i++){
+    const m=marks[i],span=marks[i+1].t-m.t;
+    out.push(m);
+    if(pins.has(m.t)||span<=sourceLimit*1.12)continue;
+    const count=Math.min(Math.ceil(span/sourceLimit),Math.floor((span+1e-7)/minimum));
+    for(let j=1;j<count;j++)out.push({t:m.t+span*j/count,rank:1,reason:"durée du clip",fx:"none"})
+  }
+  out.push(marks.at(-1));
+  return {marks:out,primary,other,longest}
+}
+// A long single shot is also an edit source. Reject an invisible join at
+// the previous out point and strongly penalise replaying its opening.
+function himeMusicalOffset(scene,span,index,seed){
+  const room=scene.length-span;
+  if(room<=1e-7)return 0;
+  const recent=scene.recent,last=recent.at(-1),separation=Math.min(.18,room*.42);
+  let best=0,cost=Infinity;
+  for(let i=0;i<16;i++){
+    const x=i===14?0:i===15?room:room*((.61803398875*(index+seed+i))%1);
+    let loss=Math.abs(x-last.b)<separation?5:0;
+    if(Math.abs(x-last.a)<separation)loss+=4;
+    for(let j=recent.length-1;j>=0;j--){
+      const r=recent[j],overlap=Math.max(0,Math.min(x+span,r.b)-Math.max(x,r.a));
+      loss+=overlap/span/(recent.length-j)
+    }
+    if(loss<cost){best=x;cost=loss}
+  }
+  return best
+}
 // Score distinct passages by movement and recency. A stable rotation
 // breaks ties, so a saved edit is identical after a seek or reload.
-function himeChooseScene(sources,penalty,prev,avoid,wanted,weight,offset,span,index){
+function himeChooseScene(sources,penalty,prev,avoid,wanted,weight,offset,span,index,musical=false){
   let chosen=null,best=Infinity;
   for(let i=0;i<sources.length;i++){
     const s=sources[i];
@@ -17102,12 +17411,12 @@ function himeChooseScene(sources,penalty,prev,avoid,wanted,weight,offset,span,in
     // ties in original source order, including for seeded variations.
     const bonus=offset!==null && s.peak!==null && !s.usedPeak && s.peak>=offset && s.peak-offset+span<=s.length ? .85 : 0;
     if(base-bonus>=best)continue;
-    const cost=base-bonus+(s.last<0?0:s.last===index-1?2:1/(index-s.last))+s.rot;
+    const cost=base-bonus+(s.last<0?0:s.last===index-1?(musical?6:2):1/(index-s.last))+s.rot;
     if(cost<best){best=cost;chosen=s}
   }
   return chosen
 }
-function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],words=[]){
+function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],words=[],playbackSpeed=1){
   if(!clips.length||!(duration>0)||!Number.isFinite(duration))return [];
   const profile=himeAutoMode(mode)?himeAutoProfiles[mode]:null;
   const sources=[];
@@ -17117,7 +17426,14 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
   for(const [clip,c] of clips.entries()){
     const win=himeWindow(c),before=sources.length;
     for(const scene of himeSceneState(c).scenes||[]){
-      const start=Math.max(win.start,scene.start),end=Math.min(win.end,scene.end);
+      const start=Math.max(win.start,scene.start);
+      let end=Math.min(win.end,scene.end);
+      if(mode==="musical" && scene.end<c.duration-.001){
+        // Detected scene changes straddle two decoded frames. Leave the
+        // outgoing edge clear even with preview decoder latency.
+        const guard=clamp(scene.end-start-.12,0,.12);
+        end=Math.min(end,scene.end-guard)
+      }
       if(end-start>=.12-1e-8)add(clip,start-win.start,end-start,scene.motion,
         scene.peak>start && scene.peak<end?scene.peak-start:null)
     }
@@ -17125,8 +17441,10 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
   }
   if(!sources.length)return [];
   const beats=map?.beats||[],pins=new Map(locks.map(l=>[l.t,l]));
-  const anchors=himeStoryMarks(map,duration,mode,lines,manual,locks,words);
-  const {marks,primary,other,longest}=himeStorySplits(anchors,beats,sources,clips,pins);
+  const musical=mode==="musical";
+  const {marks,primary,other,longest}=musical?
+    himeMusicalMarks(map,duration,lines,words,manual,locks,pins,sources,clips,playbackSpeed):
+    himeStorySplits(himeStoryMarks(map,duration,mode,lines,manual,locks,words),beats,sources,clips,pins);
   const use=new Uint32Array(clips.length),penalty=new Float64Array(clips.length),cuts=[];
   const reprises=mode==="story"?new Map():null;
   const movementWeight=profile?2.1:1.25;
@@ -17147,16 +17465,17 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
       const energy=beat && Math.abs(beat.t-t)<1.6?beat.energy??.5:0;
       const drop=!!beat?.drop && Math.abs(beat.t-t)<.03;
       const meta={energy,drop,reason:t===m.t?m.reason:"durée du clip"};
+      if(musical && t>0 && m.rank>=8)meta.fx="none";
       if(pin){
         const clip=clips.findIndex(c=>c.id===pin.id);
         if(clip>=0){
-          cuts.push({t,duration:pin.length,clip,indexInClip:pin.source-himeWindow(clips[clip]).start,locked:true,...meta,...(pin.ramp?{ramp:pin.ramp}:{}),...(pin.settle?{settle:true}:{})});
+          cuts.push({t,duration:pin.length,clip,indexInClip:pin.source-himeWindow(clips[clip]).start,locked:true,...meta,...(pin.sourceSpan?{sourceSpan:pin.sourceSpan}:{}),...(pin.ramp?{ramp:pin.ramp}:{}),...(pin.settle?{settle:true}:{})});
           used(clip);break
         }
       }
       // Divide overlong intervals before choosing a clip, to avoid flash frames
       // and to make "Varier" preserve the timing when sources have different lengths.
-      const parts=Math.ceil((end-t-1e-8)/longest);
+      const parts=musical?1:Math.ceil((end-t-1e-8)/longest);
       let finish=parts>1?t+(end-t)/parts:end;
       if(parts>1){
         const b=himeNearest(beats,finish);
@@ -17168,7 +17487,9 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
       const rapid=mode==="burst" && span>=.17 && span<=.4;
       const settle=mode==="portrait" && span>=.55;
       let ramp=0;
-      if(mode==="story"){
+      if(musical){
+        if(!pin && m.rank<8 && span>=.65 && (drop || m.fx==="surge" || m.fx==="glide"))ramp=profile.ramp*(drop?1:.7)
+      }else if(mode==="story"){
         if(meta.reason==="refrain" || drop)ramp=profile.ramp
       }else if(rapid)ramp=profile.ramp*(m.fx==="pan"?.6:1);
       else if(settle)ramp=profile.ramp;
@@ -17178,37 +17499,49 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
       const hit=drop || meta.reason==="refrain" || mode==="burst" && ["mot","paroles","accent"].includes(meta.reason);
       let target=profile?himeActionTarget(beats,words,t,finish,mode,hit):undefined;
       if(profile && target==null && meta.reason==="paroles")target=t;
-      const offset=target==null?null:himeRampTime(target-t,span,ramp,settle);
+      const required=musical?Math.min(span,longest)*.86:span;
+      let offset=target==null?null:himeRampTime(target-t,span,ramp,settle);
       const movement=meta.reason==="respiration" ? .05 : mode==="portrait" ? .12+energy*.26 : (rapid || hit&&profile) ? 1 : energy;
       const motif=t===m.t && m.motif,previous=cuts.at(-1)?.clip,avoid=finish===end?reserved:-1;
       const recall=motif && reprises.get(motif);
       const reuse=recall && recall.clip!==previous && recall.clip!==avoid && recall.length+1e-7>=span;
       const chosen=reuse?recall:himeChooseScene(sources,penalty,previous,avoid,
-        movement,movementWeight,offset,span,cuts.length);
+        movement,movementWeight,offset,required,cuts.length,musical);
       if(!chosen || !(span>0))throw Error("Aucun extrait assez long pour ce plan.");
       if(motif && !recall)reprises.set(motif,chosen);
-      if(chosen.cursor+span>chosen.length+1e-8)chosen.cursor=0;
+      // When all takes are short, slow the chosen excerpt uniformly. A
+      // single short scene keeps a little room for a different in point.
+      let read=span;
+      if(musical){
+        const room=sources.length===1 && chosen.length>.28?Math.min(.2,chosen.length*.14):0;
+        read=Math.min(span,chosen.length-room);
+        if(offset!==null)offset*=read/span
+      }
+      if(read<span-1e-7)meta.sourceSpan=read;
+      if(chosen.cursor+read>chosen.length+1e-8)chosen.cursor=0;
       if(seed && !chosen.cursor){
         // Changing the variation should also change the take when a single
         // long scene is a much better fit than any alternate clip.
-        chosen.cursor=Math.max(0,chosen.length-span)*((seed*.61803398875)%1)
+        chosen.cursor=Math.max(0,chosen.length-read)*((seed*.61803398875)%1)
       }
       if(ramp)meta.ramp=ramp;
       if(settle)meta.settle=true;
       let synced=null;
       if(offset!==null && chosen.peak!==null && !chosen.usedPeak){
-        const fits=delta=>chosen.peak>=delta && chosen.peak-delta+span<=chosen.length;
+        const fits=delta=>chosen.peak>=delta && chosen.peak-delta+read<=chosen.length;
         if(fits(offset))synced=offset;
         else if(words.length&&!hit){
           // A stronger word may be too early to align without crossing a
           // scene boundary. Try another confirmed word inside this shot.
-          const delta=at=>himeRampTime(at-t,span,ramp,settle);
+          const delta=at=>himeRampTime(at-t,span,ramp,settle)*(read/span);
           target=himeActionTarget(beats,words,t,finish,mode,false,at=>fits(delta(at)));
           if(target!=null)synced=delta(target)
         }
       }
       if(synced!==null){
         chosen.cursor=chosen.peak-synced;chosen.usedPeak=true;meta.syncAt=target
+      }else if(musical && chosen.last>=0){
+        chosen.cursor=himeMusicalOffset(chosen,read,cuts.length,seed)
       }else if(profile && chosen.last>=0 && chosen.length>span && (!chosen.cursor || chosen.last===cuts.length-1)){
         // A single continuous take still needs real jump cuts. Prefer a
         // non-overlapping excerpt, then a different part of a very short take.
@@ -17219,17 +17552,17 @@ function himeStoryCuts(map,duration,clips,mode,seed,manual=[],locks=[],lines=[],
         else chosen.cursor=before>room/2?0:room
       }
       if(profile){
-        if(synced===null)chosen.cursor=himeFreshOffset(chosen,span,chosen.cursor);
+        if(synced===null && !musical)chosen.cursor=himeFreshOffset(chosen,span,chosen.cursor);
         const recent=chosen.recent??=[];
-        recent.push({a:chosen.cursor,b:chosen.cursor+span});
+        recent.push({a:chosen.cursor,b:chosen.cursor+read});
         if(recent.length>8)recent.shift();
         // A 2 s reaction shot runs out of fresh footage sooner than a long
         // travelling shot, even when both were chosen the same number of times.
-        chosen.spent=(chosen.spent||0)+span;
+        chosen.spent=(chosen.spent||0)+read;
         chosen.fatigue=Math.min(3,.32+2.45*chosen.spent/chosen.length)
       }
       cuts.push({t,duration:span,clip:chosen.clip,indexInClip:chosen.offset+chosen.cursor,...meta});
-      chosen.cursor+=span;chosen.last=cuts.length-1;used(chosen.clip);t=finish
+      chosen.cursor+=read;chosen.last=cuts.length-1;used(chosen.clip);t=finish
     }
   }
   return cuts
@@ -17242,9 +17575,10 @@ function himePlan(track,owner=track){
   const seed=track.clipSeed||0,locks=track.clipLocks,manual=track.manualCuts;
   const auto=himeAutoMode(mode),lyricCuts=mode==="line"||auto;
   const cues=lyricCuts?track.cues:null,kind=lyricCuts?track.cueKind:null,words=auto?track.wordCues:null;
+  const speed=mode==="musical"&&typeof project!=="undefined"?project.settings?.playbackSpeed||1:1;
   const old=himePlans.get(owner);
   const same=old && old.map===map && old.mode===mode && old.clips===clips && old.duration===duration &&
-    old.seed===seed && old.locks===locks && old.manual===manual;
+    old.seed===seed && old.locks===locks && old.manual===manual && old.speed===speed;
   if(same && !old.checkLyrics && old.cues===cues && old.kind===kind && old.words===words)return old.cuts;
   let cuts,lineTimes,wordTimes,narrative;
   if(mode==="continuous"){
@@ -17271,13 +17605,13 @@ function himePlan(track,owner=track){
     }
     lineTimes=Float64Array.from(lines,p=>p.t);
     wordTimes=Float64Array.from(marks,p=>p.t);
-    cuts=himeStoryCuts(map,duration,clips,mode,seed,manual,locks,lines,marks)
+    cuts=himeStoryCuts(map,duration,clips,mode,seed,manual,locks,lines,marks,speed)
   }else{
     const lengths=clips.map(c=>{const {start,end}=himeWindow(c);return end-start});
     const edges=locks?.length?[...manual||[],...locks.flatMap(l=>[l.t,l.t+l.length])].sort((a,b)=>a-b):manual;
     cuts=himeOverlay(himeMakeCuts(map,duration,lengths,mode,seed,edges),locks,clips)
   }
-  himePlans.set(owner,{map,mode,clips,duration,seed,locks,manual,cues,kind,words,cuts,lineTimes,wordTimes,narrative});
+  himePlans.set(owner,{map,mode,clips,duration,speed,seed,locks,manual,cues,kind,words,cuts,lineTimes,wordTimes,narrative});
   return cuts
 }
 function himeFindCut(cuts,t){
@@ -17295,23 +17629,25 @@ function himeSource(track,t){
   // The photobooth shutter holds the first frame and catches up inside the
   // same source window. A seek or offline render samples exactly the same time.
   const s=typeof project!=="undefined" ? project.settings : null;
+  const rate=cut.sourceSpan?cut.sourceSpan/cut.duration:1;
   if(cut.ramp && !s?.calmCuts){
     const elapsed=clamp(t-cut.t,0,cut.duration);
     const time=himeRampTime(elapsed,cut.duration,cut.ramp,cut.settle);
     const u=cut.settle?Math.max(0,1-(cut.duration-elapsed)/Math.min(1.5,cut.duration)):0;
     const shutterRate=1+cut.ramp*(cut.settle?u*(2-3*u):Math.cos(2*Math.PI*elapsed/cut.duration));
-    return {...video,start,end,shutterRate,sourceTime:clamp(start+cut.indexInClip+time,start,end-.001)}
+    return {...video,start,end,shutterRate:shutterRate*rate,sourceTime:clamp(start+cut.indexInClip+time*rate,start,end-.001)}
   }
-  if(track.clipMode!=="continuous" && s?.cutFx==="booth" && s.cutPower>0 && !s.calmCuts && !cut.locked && cut.t>0){
+  if(track.clipMode!=="continuous" && (track.clipMode!=="musical"||track.musicFx==="style") && s?.cutFx==="booth" && s.cutPower>0 && !s.calmCuts && !cut.locked && cut.t>0){
     const elapsed=t-cut.t,hold=Math.min(.16,.18*cut.duration)*s.cutPower/100;
     const span=Math.min(.5,.60*cut.duration);
     if(elapsed<hold+span){
       const p=clamp((elapsed-hold)/span,0,1);
       const time=elapsed<hold?0:elapsed-hold*(1-p*p*(3-2*p));
       const shutterRate=elapsed<hold?0:1+6*p*(1-p)*hold/span;
-      return {...video,start,end,shutterRate,sourceTime:clamp(start+cut.indexInClip+time,start,end-.001)}
+      return {...video,start,end,shutterRate:shutterRate*rate,sourceTime:clamp(start+cut.indexInClip+time*rate,start,end-.001)}
     }
   }
+  if(rate!==1)return {...video,start,end,shutterRate:rate,sourceTime:clamp(start+cut.indexInClip+(t-cut.t)*rate,start,end-.001)};
   return {...video,start,end,sourceTime:clamp(start+cut.indexInClip+(t-cut.t),start,end-.001)}
 }
 function himeZoom(track,t,s){
@@ -17883,42 +18219,69 @@ function himeOpenCredits(){
   himeRefreshCredits();$("credits").showModal()
 }
 let himePending=false,himeUndo=null;
-let himeAutoTrack,himeAutoChoice="story",himeAutoJob=false,himeAutoConfigured=false;
+let himeAutoTrack,himeAutoChoice="musical",himeAutoJob=false,himeAutoConfigured=false;
 function himeAutoUI(tr,clips,can){
-  if(himeAutoTrack!==tr){
+  const changed=himeAutoTrack!==tr;
+  if(changed){
     if(himeAutoTrack || !himeAutoConfigured){
-      himeAutoChoice=himeAutoMode(tr?.clipMode)?tr.clipMode:"story";
-      $("autoLook").value="cuts"
+      himeAutoChoice=himeAutoMode(tr?.clipMode)?tr.clipMode:"musical";
+      $("autoLook").value="cuts";
+      $("musicFx").value=tr?.musicFx||"auto";
+      $("musicView").value=tr?.musicFull===false?"layout":"full"
     }
     himeAutoTrack=tr;
     himeAutoConfigured=false
   }
-  const active=himeAutoProfiles[himeAutoChoice],n=clips.length;
+  const active=himeAutoProfiles[himeAutoChoice],n=clips.length,musical=himeAutoChoice==="musical";
   for(const button of $("autoStyles").querySelectorAll("button")){
     button.setAttribute("aria-pressed",String(button.dataset.edit===himeAutoChoice));
-    button.disabled=himePending
+    button.disabled=himePending;
+    button.title=himeAutoProfiles[button.dataset.edit].note
   }
   $("autoCount").textContent=n?n+" vidéo"+(n>1?"s":""):"";
   $("autoLook").disabled=himePending;
+  $("autoLookRow").hidden=musical;
+  $("musicalSettings").hidden=!musical;
+  $("musicFx").disabled=$("musicView").disabled=himePending;
+  $("clipDrop").hidden=!!n;
+  $("editSources").hidden=!n;
+  $("addShot").disabled=himePending||importing;
+  $("autoStartRow").hidden=!!n;
+  $("autoStart").disabled=himePending;
+  $("editFine").hidden=!n;
   const applying=$("autoLook").value,enabled=himeHasEdit(tr);
   const actual=enabled?himeCutMode(tr):"",plain=actual==="continuous";
   const label=himeAutoProfiles[actual]?.title||({continuous:"Lecture continue",strong:"Accents",flow:"Énergie",line:"Phrases",rise:"Montée"})[actual]||(actual?actual+" temps":"Clips désactivés");
   const ready=n&&clips.every(c=>files.has(c.id));
-  const parts=enabled&&ready?himePlan(tr):[];
+  const parts=enabled&&ready&&!plain?himePlan(tr):[];
+  const map=ready&&can&&himeGrid(tr,rhythmFor(tr)?.map);
+  const speed=project.settings.playbackSpeed||1;
+  const tempo=map?.bpm?" · "+String(Math.round(map.bpm*speed*10)/10).replace(".",",")+" BPM":"";
   $("activeEdit").hidden=!n;
-  $("activeLabel").textContent=ready?label:"Vidéos à réassocier";
-  $("activeSummary").textContent=!ready?"Choisis les originaux dans Projet.":plain?
-    (parts.length>n?"Boucle à la fin des clips":"Vidéo sans découpage"):
-    enabled?parts.length+(parts.length===1?" plan":" plans")+" · "+(tr.duration/Math.max(1,parts.length)).toFixed(1).replace(".",",")+" s en moyenne":"Le fond du morceau est visible.";
-  $("continuousClip").hidden=plain||!n;
+  $("activeLabel").textContent=himeAutoJob?"Création du montage…":ready?label:"Vidéos à réassocier";
+  $("activeSummary").textContent=himeAutoJob?"Détection des scènes et des temps forts":!ready?"Choisis les originaux dans Projet.":plain?"Vidéo dans l’ordre"+tempo:
+    enabled?parts.length+(parts.length===1?" plan":" plans")+tempo+" · "+(tr.duration/speed/Math.max(1,parts.length)).toFixed(1).replace(".",",")+" s en moyenne":"Le fond du morceau est visible.";
+  $("continuousClip").hidden=plain||!n||!enabled;
   $("continuousClip").disabled=himePending||!ready;
+  $("playEdit").disabled=himePending||!ready||!can;
+  if(actual==="musical"){
+    $("musicFx").value=tr.musicFx||"auto";
+    $("musicView").value=tr.musicFull===false?"layout":"full"
+  }
   const note=applying==="vertical"?"Les effets et le 9:16 s’appliquent à toute la playlist.":
     applying==="keep"?"Couleurs, transitions et paroles sur la playlist. Format conservé.":"Seules les coupes de ce titre changeront.";
-  $("autoNote").textContent=active.note+" "+note;
-  $("autoTitle").textContent=actual===himeAutoChoice?"Montage automatique":"Nouveau montage";
-  $("autoBuild").disabled=!himeAutoJob && (himePending || importing || !n || !can || !clips.every(c=>files.has(c.id)));
-  $("autoBuild").querySelector("span").textContent=himeAutoJob?"Arrêter l’analyse":(actual===himeAutoChoice?"Recréer":"Appliquer")+" le montage "+active.title;
-  $("clipDropHint").textContent=tr?"MP4, WebM, MOV · son des clips coupé":"Sans morceau, la première vidéo fournit le son."
+  $("autoNote").textContent=musical?active.note:active.note+" "+note;
+  $("autoTitle").textContent=n&&actual&&actual!==himeAutoChoice&&!plain?"Nouveau montage":"Rythme du montage";
+  $("autoBuild").hidden=!n&&!himeAutoJob;
+  $("autoBuild").classList?.toggle("busy",!!himeAutoJob);
+  $("autoEditor").classList?.toggle("new-edit",!!n&&actual!==himeAutoChoice&&!himeAutoJob);
+  $("autoBuild").disabled=!himeAutoJob && (himePending || importing || !ready || !can);
+  const vary=actual==="musical"&&musical&&parts.length&&himeVariants(tr)>1&&!parts.every(c=>c.locked);
+  $("autoBuild").querySelector("span").textContent=himeAutoJob?"Arrêter l’analyse":vary?"Varier les plans":musical?"Monter sur la musique":
+    (actual===himeAutoChoice?"Recréer":"Appliquer")+" le montage "+active.title;
+  $("clipInvite").textContent=$("autoStart").checked?"Ajouter et monter une vidéo":"Ajouter une vidéo";
+  $("clipDropHint").textContent=tr?"Une seule vidéo suffit · le son du morceau est conservé":"Avec ton morceau ou le son de la vidéo";
+  if(typeof himeShowRail==="function")himeShowRail(tr,parts)
 }
 function himeRefresh(){
   const tr=selected(),s=project.settings,clips=himeClips(tr);
@@ -17927,8 +18290,9 @@ function himeRefresh(){
   const dims=dimensions(s);
   himeControl("quickInfo").textContent=!tr?"Dépose tes sons pour commencer":!can?"Son à réassocier":clips.length?clips.length+" clip"+(clips.length>1?"s":"")+" · "+tr.title.slice(0,28):dims.join(" × ")+" px · "+s.fps+" i/s";
   himeControl("clipTotal").hidden=!clips.length;$("clipTotal").textContent=clips.length;
-  himeControl("cutHeading").textContent=tr?"Montage · "+tr.title:"Ajoute une vidéo ou un morceau";
+  himeControl("cutHeading").textContent="Montage automatique";
   himeAutoUI(tr,clips,can);
+  himeVideoLibrary(tr);
   const view=himeRecordView(s);
   himeControl("recordView").value=view;
 
@@ -17955,7 +18319,7 @@ function himeRefresh(){
     "Les plans s’allongent dans les passages calmes et accélèrent quand l’énergie monte.";
   $("cutStyleHint").textContent=tr?.clipMode==="continuous"?"Les vidéos se suivent dans l’ordre, sans zoom rythmique ni transition automatique.":dynamic?choice+" L’analyse privilégie les scènes en mouvement sur les passages forts.":"L’analyse des scènes passe en énergie adaptative. Les plans verrouillés sont conservés.";
   himeControl("cancelClips").hidden=!himeClipImport;
-  himeControl("undoCuts").hidden=!tr || !himeHistory.get(tr)?.length;
+  himeControl("undoCuts").hidden=himePending || !tr || !himeHistory.get(tr)?.length;
   himeControl("undoCuts").disabled=himePending;
   himeControl("useClips").disabled=!clips.length||himePending;
   himeControl("clipMode").disabled=!tr||himePending;
@@ -17977,6 +18341,7 @@ function himeRefresh(){
     trim.onclick=()=>himeTrimOpen(tr,clip);
     name.title=clip.name;row.append(name,trim);
     for(const [label,symbol,delta] of [["Monter","↑",-1],["Descendre","↓",1],["Retirer","×",0]]){
+      if(delta && clips.length===1)continue;
       const b=el("button","",symbol);b.type="button";b.setAttribute("aria-label",label+" "+clip.name);
       b.disabled=himePending || i+delta<0 || i+delta>=clips.length;
       b.onclick=()=>{
@@ -17992,8 +18357,158 @@ function himeRefresh(){
     }
     list.append(row)
   }
-  if(!himePending)$("clipStatus").textContent=himeClipNote(tr);
+  if(!himePending)$("clipStatus").textContent=!clips.length||himeHasEdit(tr)?"":himeClipNote(tr);
   himeBeatStatus(tr)
+}
+// The video tab and inspector share media IDs, trim windows and selectors.
+// No second copy of the input file is added to the project.
+let himeLibraryView=null;
+function himeVideoLibrary(tr){
+  const clips=himeClips(tr);
+  $("videoCount").textContent=clips.length;
+  $("videoEdit").hidden=!$("cutPanel").hidden&&!compactStudio.matches;
+  if($("videosPane").hidden){
+    himeLibraryView?.job.abort();himeLibraryView=null;return
+  }
+  $("videoHelp").textContent=clips.length?"Le son et le rythme actuels sont conservés":
+    $("autoStart").checked?"Montage automatique sur la musique":"Glisse ta vidéo ici";
+  $("videoTargetRow").hidden=project.tracks.length<2;
+  const target=$("videoTarget");
+  if(target.options.length!==project.tracks.length||project.tracks.some((song,i)=>
+    target.options[i].value!==song.id||target.options[i].textContent!==song.title)){
+    target.replaceChildren(...project.tracks.map(song=>new Option(song.title,song.id)))
+  }
+  if(tr)target.value=tr.id;
+  target.disabled=himePending||exporting;
+  $("pickVideo").disabled=himePending||exporting||importing;
+  const root=$("videoSources");
+  if(himeLibraryView?.clips===clips&&himeLibraryView.ready===!himePending&&clips.every((c,i)=>himeLibraryView.files[i]===files.get(c.id)))return;
+  himeLibraryView?.job.abort();root.replaceChildren();
+  const job=new AbortController(),cells=[];
+  himeLibraryView={job,clips,ready:!himePending,files:clips.map(c=>files.get(c.id))};
+  for(const [i,clip] of clips.entries()){
+    const file=files.get(clip.id),{start,end}=himeWindow(clip);
+    const card=el("button","video-source"),name=el("strong","",clip.name);
+    name.title=clip.name;card.type="button";card.disabled=himePending||!file;
+    card.setAttribute("aria-label","Découper la vidéo "+clip.name);
+    if(i<5&&file){
+      const strip=el("span","source-stills");
+      for(const f of [.15,.48,.82]){
+        const canvas=el("canvas");canvas.width=144;canvas.height=100;
+        canvas.setAttribute("aria-hidden","true");strip.append(canvas);
+        cells.push({canvas,file,at:start+(end-start)*f})
+      }
+      card.append(strip)
+    }
+    card.append(name,el("small","",file?timeLabel(end-start)+" · Découper":"Vidéo à réassocier"));
+    card.onclick=()=>{if(tr===selected()&&!exporting&&!himePending)himeTrimOpen(tr,clip)};
+    root.append(card)
+  }
+  if(!himePending)himeShotPictures(cells,job.signal).catch(()=>{})
+}
+// Only the visible five thumbnails are decoded. Keep the scrubbing decoder
+// independent of both playback heads, release it on a tab or song change.
+const himeStoryboards=new WeakMap();
+let himeRail=null;
+async function himeShotPictures(cells,signal){
+  const groups=new Map();
+  for(const {file,at,canvas} of cells){
+    if(!file)continue;
+    const cache=himeStoryboards.get(file)||new Map();
+    himeStoryboards.set(file,cache);
+    const key=Math.round(at*30),hit=cache.get(key);
+    if(hit){canvas.getContext("2d").drawImage(hit,0,0);continue}
+    if(!groups.has(file))groups.set(file,[]);
+    groups.get(file).push({key,at,canvas,cache})
+  }
+  for(const [file,items] of groups){
+    if(signal.aborted)return;
+    await himeProbeClip(file,signal,async video=>{
+      for(const {at,canvas,cache,key} of items.sort((a,b)=>a.at-b.at)){
+        if(signal.aborted)return;
+        if(Math.abs(video.currentTime-at)>.001){
+          const ok=await new Promise(resolve=>{
+            const fail=()=>end(false),timer=setTimeout(fail,2300);
+            function end(ok){
+              clearTimeout(timer);
+              video.onseeked=video.onerror=null;signal.removeEventListener("abort",fail);
+              resolve(ok)
+            }
+            video.onerror=fail;video.onseeked=()=>end(true);
+            signal.addEventListener("abort",fail,{once:true});
+            try{video.currentTime=at}catch{fail()}
+          });
+          if(!ok||signal.aborted)return
+        }
+        const w=canvas.width,h=canvas.height,scale=Math.max(w/video.videoWidth,h/video.videoHeight);
+        const sw=w/scale,sh=h/scale;
+        canvas.getContext("2d").drawImage(video,(video.videoWidth-sw)/2,(video.videoHeight-sh)/2,sw,sh,0,0,w,h);
+        // Keep only pixels. Caching a button's canvas would keep its old
+        // parent, listeners and entire editing session alive.
+        const pic=document.createElement("canvas");
+        pic.width=w;pic.height=h;pic.getContext("2d").drawImage(canvas,0,0);
+        if(cache.size>=48)cache.delete(cache.keys().next().value);
+        cache.set(key,pic)
+      }
+    })
+  }
+}
+function himeShotClock(){
+  const rail=himeRail;
+  if(!rail)return;
+  const {tr,part,cuts}=rail;
+  if(tr!==selected()||$("cutPanel").hidden){rail.job?.abort();himeRail=null;return}
+  if(rail.playing!==playing){
+    rail.playing=playing;
+    $("playEdit").replaceChildren(icon(playing?"pause":"play"),playing?"Pause":"Lire")
+  }
+  if(!cuts.length)return;
+  const local=clamp(position-part.start,0,tr.duration);
+  const c=himeFindCut(cuts,local);
+  if(!c||rail.shot===c)return;
+  rail.shot=c;
+  const i=cuts.indexOf(c);
+  himeCursor.set(tr,c.t);
+  const fx=tr.clipMode==="musical"?himeMusicalFx(tr,c,project.settings):null;
+  const name={glide:"Travelling",surge:"Zoom",dissolve:"Fondu",none:"Coupe nette"}[fx];
+  const info=i>0&&name&&project.settings.cutPower?name:c.locked?"Fixé":(c.duration/(lineup.speed||1)).toFixed(1).replace(".",",")+" s";
+  $("shotName").textContent="Plan "+(i+1)+" / "+cuts.length+" · "+info;
+  $("backShot").disabled=i===0;$("aheadShot").disabled=i===cuts.length-1;
+  const start=Math.min(Math.max(0,cuts.length-5),Math.floor(i/5)*5);
+  const list=$("shotRail");
+  if(rail.start!==start){
+    rail.start=start;
+    rail.job?.abort();rail.job=new AbortController();
+    const cells=[];
+    list.replaceChildren();
+    for(const [j,shot] of cuts.slice(start,start+5).entries()){
+      const btn=el("button"),canvas=el("canvas"),clip=tr.clips[shot.clip];
+      btn.type="button";btn.append(canvas,el("span","",String(start+j+1).padStart(2,"0")));
+      canvas.width=144;canvas.height=100;canvas.setAttribute("aria-hidden","true");
+      btn.title="Plan "+(start+j+1)+" · "+timeLabel(shot.t/(lineup.speed||1));
+      btn.setAttribute("aria-label",btn.title);
+      btn.onclick=()=>himePreviewShot(tr,shot);
+      const at=himeWindow(clip).start+shot.indexInClip+.42*(shot.sourceSpan??shot.duration);
+      cells.push({file:files.get(clip.id),at,canvas});
+      list.append(btn)
+    }
+    himeShotPictures(cells,rail.job.signal).catch(()=>{})
+  }
+  Array.from(list.children).forEach((btn,j)=>btn.setAttribute("aria-pressed",String(start+j===i)));
+  if($("editFine").open)himeBeatStatus(tr)
+}
+function himeShowRail(tr,cuts){
+  const part=tr&&lineup.parts.find(p=>p.track===tr);
+  if((himeRail||!$("cutPanel").hidden)&&typeof scheduleEnergy==="function")scheduleEnergy();
+  if(!part||$("cutPanel").hidden||himePending||$("activeEdit").hidden){
+    himeRail?.job?.abort();himeRail=null;$("shotStrip").hidden=true;return
+  }
+  if(himeRail?.tr!==tr || himeRail.cuts!==cuts || himeRail.part!==part){
+    himeRail?.job?.abort();himeRail={tr,part,cuts}
+  }
+  himeRail.shot=null;
+  $("shotStrip").hidden=!cuts.length;
+  himeShotClock()
 }
 function himeBeatStatus(tr){
   if(tr!==selected() || $("cutPanel").hidden)return;
@@ -18005,6 +18520,7 @@ function himeBeatStatus(tr){
   const plain=tr?.clipMode==="continuous";
   himeControl("cutEdit").hidden=plain||!cuts.length;
   if(!cuts.length||plain)return;
+  if(!$("editFine").open)return;
   const current=himeFindCut(cuts,himeCursor.get(tr)??0),i=cuts.indexOf(current);
   const start=Math.max(0,i-24);
   for(const c of cuts.slice(start,start+50)){
@@ -18026,7 +18542,7 @@ const himeHistory=new WeakMap(),himeCursor=new WeakMap();
 let himeTempoTrack=null,himeTaps=[],himeClipImport=null;
 function himeRemember(tr){
   const clips=himeClips(tr),stack=himeHistory.get(tr)||[];
-  stack.push({state:{...himeEditState(tr),clips,clipsOn:tr.clipsOn,clipMode:himeCutMode(tr)},media:clips.map(c=>[c.id,files.get(c.id)])});
+  stack.push({state:{...himeEditState(tr),musicFull:tr.musicFull,musicFx:tr.musicFx,clips,clipsOn:tr.clipsOn,clipMode:himeCutMode(tr)},media:clips.map(c=>[c.id,files.get(c.id)])});
   if(stack.length>15)stack.shift();
   himeHistory.set(tr,stack);
   return stack.at(-1)
@@ -18034,10 +18550,19 @@ function himeRemember(tr){
 function himeApplyEdit(tr,patch){
   himeRemember(tr);Object.assign(tr,patch);pauseMotion();dirty();himeRefresh();previewFrame()
 }
-function himeSelectCut(tr,c,focus=false){
+// A paused thumbnail should show the incoming image on its own. The precise
+// controls in the cut editor still land at the centre of the transition.
+function himePreviewShot(tr,c){
+  if(!c||exporting||himePending)return;
+  const s=project.settings;
+  const offset=!playing && tr.clipMode==="musical" && himeMusicalBlend(tr,c.t,s)
+    ? Math.min(c.duration*.42,himeBlendSpan(tr,c,c,s)+.001) : 0;
+  himeSelectCut(tr,c,false,offset)
+}
+function himeSelectCut(tr,c,focus=false,offset=0){
   const p=lineup.parts.find(p=>p.track===tr);
   if(!c||!p||selected()!==tr)return;
-  himeCursor.set(tr,c.t);seekTo(p.start+c.t,false);himeBeatStatus(tr);
+  himeCursor.set(tr,c.t);seekTo(p.start+c.t+offset,false);himeBeatStatus(tr);
   if(focus)$("cutReel").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
 }
 function himePin(tr,c){
@@ -18046,6 +18571,7 @@ function himePin(tr,c){
   if(c.locked){himeApplyEdit(tr,{clipLocks:locks.filter(l=>l.t!==c.t)});return}
   if(locks.length>=2000){notify("Limite de 2 000 plans verrouillés atteinte.");return}
   const pin={t:c.t,length:c.duration,id:clip.id,source:himeWindow(clip).start+c.indexInClip};
+  if(c.sourceSpan)pin.sourceSpan=c.sourceSpan;
   if(c.ramp)pin.ramp=c.ramp;
   if(c.settle)pin.settle=true;
   himeApplyEdit(tr,{clipLocks:[...locks,pin].sort((a,b)=>a.t-b.t)})
@@ -18151,7 +18677,7 @@ function himeScenes(samples,duration){
       if(a!==null&&before.t-a>=.35)steps.push({start:a,end:before.t});
       a=null
     }else if(a===null)a=s.t;
-    else if(s.change>48 && s.t-a>=.45 && end-s.t>=.45){
+    else if((s.cut||s.change>48) && s.t-a>=.45 && end-s.t>=.45){
       steps.push({start:a,end:s.t});a=s.t
     }
   }
@@ -18165,6 +18691,118 @@ function himeScenes(samples,duration){
 // Blob with the same name must be scanned again. A trim-only scan is lower
 // resolution and cannot substitute for a montage scan.
 const himeSceneCache=new WeakMap();
+// The probe is a private, muted decoder. Sequential decoding avoids seeking
+// back to the same H.264 keyframe for every sample of a short clip.
+async function himeFramePass(video,duration,signal,read,progress){
+  if(typeof video.requestVideoFrameCallback!=="function" || typeof video.cancelVideoFrameCallback!=="function" ||
+     !video.paused || !video.muted || video.seeking || video.currentTime>.01 || document.hidden)return null;
+  const rate=video.playbackRate,frames=[{t:0,rgba:read()}];
+  let callback,deadline,stalled,done=false,misses=0,warming=true;
+  return new Promise(resolve=>{
+    const fail=()=>finish(null),complete=()=>finish(frames);
+    function finish(result){
+      if(done)return;
+      done=true;clearTimeout(deadline);clearTimeout(stalled);
+      video.removeEventListener("ended",complete);video.removeEventListener("error",fail);
+      signal.removeEventListener("abort",fail);
+      if(callback!=null)video.cancelVideoFrameCallback(callback);
+      video.pause();video.playbackRate=rate;
+      resolve(result)
+    }
+    function collect(now,meta){
+      if(done)return;
+      try{
+        const t=meta.mediaTime;
+        if(!Number.isFinite(t) || signal.aborted || document.hidden){fail();return}
+        const gap=t-frames.at(-1).t;
+        if(gap>=.075 && t<duration){
+          // A loaded device may skip too many pictures at 6×. Throttle this
+          // private decoder before those holes require an entire second scan.
+          if(warming && t>=.8){
+            // Audio analysis and thumbnail generation also start at import.
+            // Accelerate only after the decoder has delivered several frames.
+            if(frames.length>=4 && gap<=.23)video.playbackRate=6;
+            warming=false
+          }
+          misses=gap>.30?misses+1:Math.max(0,misses-1);
+          if(misses>=2 && video.playbackRate>2){
+            video.playbackRate=Math.max(2,video.playbackRate*.65);
+            misses=0
+          }
+          frames.push({t,rgba:read()});
+          clearTimeout(stalled);stalled=setTimeout(fail,1300);
+          progress(t/duration);
+          if(done)return
+        }
+        callback=video.requestVideoFrameCallback(collect)
+      }catch{fail()}
+    }
+    video.addEventListener("ended",complete);
+    video.addEventListener("error",fail);
+    signal.addEventListener("abort",fail,{once:true});
+    stalled=setTimeout(fail,1300);
+    deadline=setTimeout(fail,1600+duration*560);
+    try{
+      video.playbackRate=3;
+      callback=video.requestVideoFrameCallback(collect);
+      video.play().catch(fail)
+    }catch{fail()}
+  })
+}
+// Repair occasional missed callbacks. Reject a sparse or truncated pass
+// entirely so an incomplete overview never enters the shared cache.
+async function himeSequentialFrames(video,duration,signal,read,seek,progress){
+  const frames=await himeFramePass(video,duration,signal,read,progress);
+  if(!frames || frames.length<duration*3 || frames.at(-1).t<duration-.8)return null;
+  const holes=[];
+  for(const [i,frame] of frames.entries()){
+    if(!i)continue;
+    const a=frames[i-1].t,gap=frame.t-a;
+    if(gap<=.45)continue;
+    // A delayed first callback must not cost a new seek for every frame
+    // in the rest of the clip. Fill long holes at the normal seek density.
+    const parts=Math.ceil(gap/(gap>1.5 ? .125 : .26));
+    for(let j=1;j<parts;j++)holes.push(a+gap*j/parts)
+  }
+  if(holes.length>Math.min(48,Math.ceil(duration*2.5)))return null;
+  if(frames.at(-1).t<duration-.14)holes.push(duration-.01);
+  for(const t of holes){
+    await seek(t);frames.push({t,rgba:read()})
+  }
+  return frames.sort((a,b)=>a.t-b.t)
+}
+// A moderate change of palette can be a real cut. Require a spatially
+// widespread, persistent change above the motion on both sides.
+function himeQuietCut(samples,i){
+  const a=samples[i-1],s=samples[i],b=samples[i+1];
+  if(!a || !b || !b.rgba || !a.rgba || !s.rgba || s.black || a.black || b.black ||
+    s.change<24 || s.change<3*Math.max(a.change,b.change))return false;
+  let changed=0;
+  for(let k=0;k<s.rgba.length;k+=4){
+    const d=Math.abs(s.rgba[k]-a.rgba[k])+Math.abs(s.rgba[k+1]-a.rgba[k+1])+Math.abs(s.rgba[k+2]-a.rgba[k+2]);
+    if(d>60)changed++
+  }
+  return changed>s.rgba.length*.1 && himeFrameStats(b.rgba,a.rgba).change>s.change*.7
+}
+// Refine only the edges, by comparing the sought image with the two
+// neighbouring shots. The new scene starts on its first confirmed image.
+async function himeRefineCuts(samples,seek,read,progress){
+  let budget=24;
+  for(let i=1;i<samples.length-1 && budget>0;i++){
+    const s=samples[i],a=samples[i-1],b=samples[i+1];
+    if(!s.cut || s.black || a.black || !a.rgba || !s.rgba)continue;
+    let low=a.t,high=Math.min(s.t+.055,b.t-.001);
+    for(let k=0;k<4 && high-low>.04 && budget>0;k++){
+      const t=(low+high)*.5;
+      await seek(t);
+      const rgba=read();
+      if(himeFrameStats(rgba,a.rgba).change<himeFrameStats(rgba,s.rgba).change)low=t;
+      else high=t;
+      budget--;progress(1-budget/24)
+    }
+    s.t=Math.round(high*1000)/1000
+  }
+}
 async function himeScanScenes(video,duration,signal,report,forMontage=false,file=null){
   if(signal.aborted)throw new Error("Analyse arrêtée.");
   const cached=himeSceneCache.get(file);
@@ -18185,8 +18823,19 @@ async function himeScanScenes(video,duration,signal,report,forMontage=false,file
     }
   }else for(let i=0;i<=n;i++)times.add(Math.round(stop*i/n*1000)/1000);
   for(const t of [.1,.25,.5,1,1.5,2])if(t<stop){times.add(t);times.add(stop-t)}
-  const samples=[];let prev,older,lastPaint=-Infinity;
-  for(const t of [...times].sort((a,b)=>a-b)){
+  const samples=[];let prev,older,lastPaint=-Infinity,reported=0;
+  const short=forMontage && duration>=5 && duration<=60;
+  const read=()=>{
+    ctx.drawImage(video,0,0,32,18);
+    return ctx.getImageData(0,0,32,18).data
+  };
+  const progress=count=>{
+    const now=Date.now();
+    if(count>reported && (now-lastPaint>=80 || count===times.size)){
+      lastPaint=now;reported=count;report(count,times.size)
+    }
+  };
+  const seekFrame=async t=>{
     if(signal.aborted)throw new Error("Analyse arrêtée.");
     const seek=video.seeking||video.readyState<2||Math.abs(video.currentTime-t)>.002;
     if(seek){
@@ -18204,25 +18853,45 @@ async function himeScanScenes(video,duration,signal,report,forMontage=false,file
       })
     }
     if(signal.aborted)throw new Error("Analyse arrêtée.");
-    if(seek || !prev){
-      ctx.drawImage(video,0,0,32,18);
-      const rgba=ctx.getImageData(0,0,32,18).data;
-      const sample={t,...himeFrameStats(rgba,prev)},last=samples.at(-1),before=samples.at(-2);
-      // Suppress a single white flash only when the image returns to the
-      // same content. A white transition into a different shot remains a cut.
-      if(older && last.change>48 && sample.change>48 && t-before.t<=.52 &&
-         last.luma>190 && last.luma>Math.max(sample.luma,before.luma)+65 &&
-         himeFrameStats(rgba,older).change<12)last.change=sample.change=0;
-      samples.push(sample);older=prev;prev=rgba
-    }else{
+    return seek
+  };
+  const append=(t,rgba)=>{
+    const sample={t,...himeFrameStats(rgba,prev)},last=samples.at(-1),before=samples.at(-2);
+    // Suppress a single white flash only when the image returns to the
+    // same content. A white transition into a different shot remains a cut.
+    if(older && last.change>48 && sample.change>48 && t-before.t<=.52 &&
+       last.luma>190 && last.luma>Math.max(sample.luma,before.luma)+65 &&
+       himeFrameStats(rgba,older).change<12)last.change=sample.change=0;
+    if(short)sample.rgba=rgba;
+    samples.push(sample);older=prev;prev=rgba
+  };
+  let fast=null;
+  if(short){
+    try{
+      fast=await himeSequentialFrames(video,duration,signal,read,seekFrame,
+        ratio=>progress(Math.max(1,Math.floor(times.size*.78*ratio))))
+    }catch{ /* Unsupported decoder or interrupted pass. Seek instead. */ }
+  }
+  if(fast){
+    for(const frame of fast)append(frame.t,frame.rgba)
+  }
+  const resume=reported;
+  if(!fast)for(const t of [...times].sort((a,b)=>a-b)){
+    if(await seekFrame(t)||!prev)append(t,read());
+    else{
       // Nearby edge and grid samples sometimes refer to the same paused
       // frame. Preserve its timestamp without a second canvas readback.
       samples.push({t,black:samples.at(-1).black,change:0})
     }
-    const now=Date.now();
-    if(now-lastPaint>=80 || samples.length===times.size){
-      lastPaint=now;report(samples.length,times.size)
+    progress(resume+Math.floor(samples.length*(times.size-resume)/times.size))
+  }
+  if(short){
+    for(let i=1;i<samples.length;i++){
+      const sample=samples[i];
+      sample.cut=sample.change>48||himeQuietCut(samples,i)
     }
+    if(fast)await himeRefineCuts(samples,seekFrame,read,ratio=>progress(Math.floor(times.size*(.78+.22*ratio))));
+    progress(times.size)
   }
   if(signal.aborted)throw new Error("Analyse arrêtée.");
   const overview=himeScenes(samples,duration);
@@ -18282,6 +18951,11 @@ async function himeInspectClip(clip,signal,report){
   return result.scenes
 }
 let himeSceneJob=null;
+function himeAutoOptions(){
+  const musical=himeAutoChoice==="musical";
+  return {mode:himeAutoChoice,look:!musical&&$("autoLook").value!=="cuts",keepFormat:$("autoLook").value==="keep",
+    musicFx:$("musicFx").value||"auto",musicFull:$("musicView").value!=="layout"}
+}
 async function himeInspectClips(auto=null){
   if(himeSceneJob){himeSceneJob.abort();return}
   const tr=selected(),owner=project,clips=himeClips(tr);
@@ -18292,7 +18966,7 @@ async function himeInspectClips(auto=null){
   const stale=()=>ctl.signal.aborted || owner!==project || selected()!==tr || tr.clips!==clips ||
     (auto && (audio!==files.get(playbackFileId(tr)) || exporting));
   const status=$("clipStatus");
-  let done=0,count=0,summary="";
+  let done=0,count=0,summary="",applied=false;
   if(auto)himeAutoJob=true;
   stopPlay();himeRefresh();
   try{
@@ -18316,7 +18990,7 @@ async function himeInspectClips(auto=null){
             if(!scan || scan.duration!==c.duration){
               const task=himeInspectClip(c,ctl.signal,(n,total)=>{
                 if(stale())ctl.abort();
-                else if(!parallel)status.textContent=msg+" · "+n+" / "+total+" images";
+                else if(!parallel)status.textContent=msg+" · "+Math.floor(100*n/total)+" %";
                 else{
                   progress[slot]=n/total;
                   const pct=Math.floor((finished+progress[0]+progress[1])*100/clips.length);
@@ -18354,6 +19028,10 @@ async function himeInspectClips(auto=null){
       const streaming=!!audio&&!rhythm && typeof himeStreamSource==="function"&&himeStreamSource(tr);
       if(!rhythm?.map && !tr.cutBpm && !streaming){summary="Rythme indisponible. Le montage est conservé.";return}
       const patch={clips:staged,clipsOn:true,clipMode:auto.mode};
+      if(auto.mode==="musical"){
+        patch.musicFx=auto.musicFx??tr.musicFx??"auto";
+        patch.musicFull=auto.musicFull??tr.musicFull??true
+      }
       const cuts=himePlan({...tr,...patch},tr);
       if(!cuts.length){summary="Aucun plan utilisable. Le montage est conservé.";return}
       const edit=himeRemember(tr);
@@ -18363,13 +19041,19 @@ async function himeInspectClips(auto=null){
         himeUndo=null;
         Object.assign(s,look)
       }
-      Object.assign(tr,patch);
+      Object.assign(tr,patch);applied=true;
       const part=lineup.parts.find(p=>p.track===tr);
       himeCursor.set(tr,part?.fade||0);
       if(part)seekTo(part.start+part.fade,false);
       dirty();updateUI();
       const synced=cuts.filter(c=>c.syncAt!=null).length;
       const returns=cuts.filter(c=>c.reason==="refrain").length;
+      if(auto.mode==="musical"){
+        summary=streaming?"Son trop long pour l’analyse. Rythme régulier de secours.":
+          !tr.cutBpm&&!rhythm?.map?.beats?.length?"Aucune pulsation détectée. Vérifie le tempo dans les réglages.":
+          !done?"Scènes non détectées. Les coupes utilisent la vidéo entière.":"";
+        return
+      }
       summary=himeAutoProfiles[auto.mode].title+" · "+cuts.length+" plans · "+count+" passages détectés"+
         (returns?" · "+returns+" reprise"+(returns>1?"s":"")+" du texte":"")+
         (tr.cutBpm?" · tempo manuel":streaming?" · cadence régulière sans analyse du son":"")+
@@ -18389,8 +19073,9 @@ async function himeInspectClips(auto=null){
     if($("exportDialog").open&&!exporting)probeExport();
     himeRefresh();
     if(owner===project && selected()===tr){
+      if(applied)$("inspectorScroll").scrollTop=0;
       if(ctl.signal.aborted)status.textContent="Analyse arrêtée. Ton montage est conservé.";
-      else if(summary)status.textContent=summary;
+      else if(summary||applied)status.textContent=summary;
       else if(!done)status.textContent="Aucune scène exploitable. Le montage est conservé.";
       else{
         status.textContent=count+" passage"+(count>1?"s":"")+" sur "+done+" / "+clips.length+" clips. Vérifie les raccords à l’écoute.";
@@ -18528,7 +19213,10 @@ async function himeMixedDrop(items){
 async function himeAddClips(input,inspect=false){
   if(himePending || exporting)return;
   const owner=project,initial=selected();
-  let tr=initial;
+  // Only a first import starts a new edit. Adding another file must never
+  // replace a saved rhythm, a manual cut or the user's locked selections.
+  const autoStart=!inspect && !initial?.clips?.length && $("autoStart").checked && himeAutoOptions();
+  let tr=initial,runAuto=false;
   const stale=()=>signal.aborted || project!==owner || selected()!==initial || (initial && !owner.tracks.includes(initial));
   himeClipImport=new AbortController();
   const {signal}=himeClipImport;
@@ -18600,7 +19288,9 @@ async function himeAddClips(input,inspect=false){
         rebuildTimeline(false);
         if(typeof himeStreamSource!=="function"||!himeStreamSource(tr))queueLyricSync(tr)
       }
-      dirty();updateUI();await himeScan(tr)
+      dirty();updateUI();
+      if(autoStart)runAuto=true;
+      else await himeScan(tr)
     }
   }catch(error){
     if(!signal.aborted)notify("Import vidéo interrompu. Vérifie le format et la disponibilité des fichiers.")
@@ -18610,6 +19300,10 @@ async function himeAddClips(input,inspect=false){
     if($("exportDialog").open&&!exporting)probeExport();
     if(project===owner)releaseUnusedMedia();
     himeRefresh();previewFrame();
+    if(runAuto&&!signal.aborted&&project===owner&&tr===selected()){
+      himeAutoChoice=autoStart.mode;
+      await himeInspectClips(autoStart)
+    }
     if(project===owner && tr===selected() && rejected.length)$("clipStatus").textContent="Clips non lisibles · "+rejected.join(", ")
   }
 }
@@ -18659,10 +19353,60 @@ function himeAdaptiveFx(track,t){
     case "velocity": return accent?"crash":line?"mist":"whip";
     case "lyrics": return next.drop?"shutter":line?"light":"none";
     case "portrait": return next.drop?"light":line?"mist":accent?"pan":"none";
+    case "musical":
     case "story":
     case "burst": return next.fx || "none";
     default: return accent?"punch":line?"light":"none"
   }
+}
+// Both sides of a musical cut use the incoming shot's easing. The virtual
+// camera accelerates into the beat, then settles as the new shot takes over.
+// Never brighten, darken or replace the frame to simulate an impact.
+function himeMusicalFx(track,cut,s){
+  if(!cut || !cut.t || cut.locked || cut.reason==="manuel" || track.musicFx==="dry")return "none";
+  if(track.musicFx==="style" && s.cutFx!=="adaptive")return s.cutFx||"none";
+  if(track.musicFx==="soft")return "dissolve";
+  return cut.fx||"none"
+}
+function himeTightBlend(track,s){
+  return track.musicFx!=="style" && track.musicFx!=="soft" && !s.calmCuts
+}
+function himeBlendSpan(track,cut,incoming,s){
+  const fx=himeMusicalFx(track,incoming,s);
+  const tight=himeTightBlend(track,s);
+  const length=fx==="dissolve"?(tight?.11:.20):fx==="glide"?.095:fx==="surge"?.082:0;
+  return Math.min(.38*cut.duration,length*(s.playbackSpeed||1))
+}
+function himeMusicalBlend(track,t,s){
+  if(track?.clipMode!=="musical" || !himeHasEdit(track))return 0;
+  const cuts=himePlan(track),cut=himeFindCut(cuts,t);
+  if(!cut)return 0;
+  // Negative means reveal the first frame of the incoming shot. Positive
+  // means retain the outgoing one. Their weights meet exactly on the beat.
+  const before=t-cut.t>=.5*cut.duration;
+  const incoming=before?himeFindCut(cuts,cut.t+cut.duration+.00001):cut;
+  if(before && incoming===cut)return 0;
+  const span=himeBlendSpan(track,cut,incoming,s);
+  if(!span)return 0;
+  // In auto mode, limit the overlap of two different shots to a few frames.
+  // An explicit choice of soft fades keeps the longer dissolve.
+  const tight=himeTightBlend(track,s);
+  const x=clamp(Math.abs(t-incoming.t)/span,0,1);
+  const u=tight?x*(1.55-.55*x):x;
+  return (before?-.5:.5)*(1-1.5*u+.5*u*u*u)*clamp(finite(s.cutPower,75)/60,0,1)
+}
+function himeMusicalMove(track,t,s){
+  const cuts=himePlan(track),cut=himeFindCut(cuts,t);
+  if(!cut)return {gain:0,dir:1};
+  const entering=t-cut.t<.5*cut.duration;
+  const incoming=entering?cut:himeFindCut(cuts,cut.t+cut.duration+.00001);
+  if(!incoming||(!entering&&incoming===cut))return {gain:0,dir:1};
+  const span=Math.min(.46*cut.duration,(entering?.36:.215)*(s.playbackSpeed||1));
+  const x=clamp((t-incoming.t)/span,-1,1),v=1-Math.abs(x);
+  const gain=v*v*(3-2*v);
+  // Continuous lateral travel through the join. The direction is tied to
+  // the source window rather than the frame count, including after a seek.
+  return {gain,dir:Math.floor(incoming.indexInClip*10)%2?1:-1,phase:Math.sin(x*Math.PI)*gain}
 }
 function himeCutEnvelope(track,t,s){
   const cut=himeHasEdit(track)?himeFindCut(himePlan(track),t):null;
@@ -18685,10 +19429,16 @@ function himeCutEnvelope(track,t,s){
 }
 function himeCutDraw(c,w,h,track,t,s,paint){
   if(track?.clipMode==="continuous"&&himeHasEdit(track))s={...s,cutFx:"none"};
+  if(track?.clipMode==="musical" && himeHasEdit(track) && track.musicFx!=="style"){
+    const fx=track.musicFx==="dry"?"none":track.musicFx==="soft"?"dissolve":himeAdaptiveFx(track,t);
+    s={...s,cutFx:fx}
+  }
   if(s.cutFx==="adaptive")s={...s,cutFx:himeAdaptiveFx(track,t)};
   const power=clamp(finite(s.cutPower,75)/100,0,1),mode=s.cutFx;
   if(!power || (mode==="none" && s.grade==="raw")){paint();return}
-  const {gain,dir,phase=gain}=mode==="none"?{gain:0,dir:1}:himeCutEnvelope(track,t,s);
+  const move=mode==="surge"||mode==="glide";
+  const {gain,dir,phase=gain}=move?himeMusicalMove(track,t,s):
+    mode==="none"||mode==="dissolve"?{gain:0,dir:1}:himeCutEnvelope(track,t,s);
   const a=gain*power*(s.calmCuts?.24:1),u=Math.min(w,h);
   function layer(k,dx=0,dy=0,theta=0,opacity=1){
     const co=Math.abs(Math.cos(theta)),si=Math.abs(Math.sin(theta));
@@ -18697,7 +19447,11 @@ function himeCutDraw(c,w,h,track,t,s,paint){
     const scale=Math.max(cover,k);c.scale(scale,scale);c.translate(-w/2,-h/2);paint();c.restore()
   }
   if(a<.003||s.calmCuts)paint();
-  else if(mode==="rip"){
+  else if(mode==="surge"){
+    layer(1+.235*a,0,-u*.017*a,.013*phase*power*dir)
+  }else if(mode==="glide"){
+    layer(1+.143*a,w*.083*power*phase*dir,-u*.01*a)
+  }else if(mode==="rip"){
     // Follow the same torn edge before and after the edit. The fibres are
     // fixed in paper space; only the sheet's position advances with time.
     layer(1+.055*a,-dir*u*.03*a);
@@ -19130,6 +19884,7 @@ function himeLookBindings(){
     el[key==="cutPower"?"oninput":"onchange"]=()=>{
       const s=project.settings;s[key]=el.type==="range"?Number(el.value):el.type==="checkbox"?el.checked:el.value;
       if(key==="grade")s.gradeOnModel=true;
+      if(key==="cutFx" && selected()?.clipMode==="musical")selected().musicFx="style";
       if(key==="filmTitles"){
         if(s.filmTitles)s.showTemplateArtist=s.showTemplateTitle=true;
         refreshVisualEditor()
@@ -19221,10 +19976,34 @@ function himeGuide(c){
 function himeStudioUI(){
   himeLookBindings();
   himeEditBindings();
+  $("pickVideo").onclick=$("addShot").onclick=()=>$("clipFiles").click();
+  $("videoEdit").onclick=()=>panel("clips");
+  $("videoTarget").onchange=()=>selectTrack($("videoTarget").value);
+  $("editFine").ontoggle=()=>{if($("editFine").open)himeBeatStatus(selected())};
+  $("autoStart").onchange=()=>himeRefresh();
+  $("playEdit").onclick=()=>{
+    if(himePending||exporting)return;
+    const part=lineup.parts.find(p=>p.track===selected());
+    if(!part)return;
+    if(!playing&&(position<part.start||position>=part.start+part.track.duration-.04))seekTo(part.start+part.fade,false);
+    playPlaylist()
+  };
+  for(const [id,direction] of [["backShot",-1],["aheadShot",1]])$(id).onclick=()=>{
+    if(!himeRail||himePending||exporting)return;
+    const {tr,shot,cuts}=himeRail;
+    himePreviewShot(tr,cuts[cuts.indexOf(shot)+direction])
+  };
+  for(const id of ["musicFx","musicView"])$(id).onchange=()=>{
+    const tr=selected();
+    if(himePending||exporting)return;
+    himeAutoConfigured=true;
+    if(tr?.clipMode==="musical"&&himeHasEdit(tr))himeApplyEdit(tr,{musicFx:$("musicFx").value,musicFull:$("musicView").value==="full"})
+  };
   $("continuousClip").onclick=()=>{
     const tr=selected();
     if(!tr||himePending||exporting||!himeClips(tr).length)return;
-    himeApplyEdit(tr,{clipMode:"continuous",clipsOn:true})
+    himeApplyEdit(tr,{clipMode:"continuous",clipsOn:true});
+    $("inspectorScroll").scrollTop=0
   };
   $("autoStyles").onclick=event=>{
     const mode=event.target.closest("[data-edit]")?.dataset.edit;
@@ -19239,7 +20018,16 @@ function himeStudioUI(){
     const tr=selected();
     himeAutoUI(tr,himeClips(tr),!!tr && files.has(playbackFileId(tr)))
   };
-  $("autoBuild").onclick=()=>himeInspectClips({mode:himeAutoChoice,look:$("autoLook").value!=="cuts",keepFormat:$("autoLook").value==="keep"});
+  $("autoBuild").onclick=()=>{
+    const tr=selected();
+    if(himeAutoJob)return himeInspectClips();
+    if(himePending||exporting||!tr)return;
+    if(himeAutoChoice==="musical"&&tr.clipMode==="musical"&&himeHasEdit(tr)&&himeVariants(tr)>1&&himePlan(tr).some(c=>!c.locked)){
+      himeApplyEdit(tr,{clipSeed:((tr.clipSeed||0)+1)%himeVariants(tr)});
+      return
+    }
+    return himeInspectClips(himeAutoOptions())
+  };
 
 
   himeControl("quickBuild").addEventListener("click",himeBuild);
@@ -19306,7 +20094,7 @@ function himeStudioUI(){
     }
     dirty();updateUI()
   };
-  for(const node of [$("screen"),$("clipDrop"),$("quickBar")]){
+  for(const node of [$("screen"),$("clipDrop"),$("videoDrop"),$("editSources"),$("quickBar")]){
     node.addEventListener("dragover",e=>{if(himeFileDrop(e.dataTransfer)){e.preventDefault();node.classList.add("over")}});
     node.addEventListener("dragleave",()=>node.classList.remove("over"));
     node.addEventListener("drop",async e=>{
@@ -19371,7 +20159,9 @@ function bindSettingFinder(){
     ["findLyrics","Trouver les paroles","recherche ligne"],
     ["trackTitle","Modifier le titre et l’artiste","morceau nom"],
     ["clipDrop","Ajouter des vidéos","import clips"],
-    ["autoStyles","Montage automatique","rythme coupes"],
+    ["musicFx","Transitions musicales","montage fondu doux temps forts zoom travelling"],
+    ["musicView","Vidéo plein cadre","montage musical mon modèle"],
+    ["autoStyles","Montage automatique","rythme coupes musique beat une seule vidéo"],
     ["activeEdit","Lecture continue","vidéo sans coupes sans clignotement original"],
     ["autoLook","Effets sur la playlist","montage garder format 9:16 vertical coupes seules"],
     ["openShorts","Créer des clips courts","shorts reels extrait"],
@@ -19443,6 +20233,13 @@ function bindSettingFinder(){
       return
     }
     if(pane)panel(pane);
+    if(["musicFx","musicView"].includes(node.id)&&himeAutoChoice!=="musical"){
+      $("autoStyles").querySelector('[data-edit="musical"]').click()
+    }
+    if(node.id==="clipDrop" && node.hidden)node=$("addShot");
+    if(node.id==="autoLook" && himeAutoChoice==="musical"){
+      node=$("autoStyles");notify("Choisis un autre rythme pour appliquer un habillage à la playlist. Musical garde ton format.")
+    }
     if(pane==="lyrics"){
       const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
       $(tab).click()
@@ -19592,7 +20389,20 @@ var scheduleEnergy=(()=>{
         if(!value)return;
         const h=Math.min(76,4+Math.round(value*94));
         ctx.fillRect(j*8,40-h/2,5,h)
-      })
+      });
+      if(himeRail && !$("cutPanel").hidden){
+        const {cuts,part,tr}=himeRail;
+        let last=-Infinity;
+        for(const cut of cuts){
+          const x=Math.round((part.start+cut.t)*canvas.width/lineup.duration);
+          if(!cut.t||x-last<7)continue;
+          last=x;
+          const fx=tr.clipMode==="musical"&&himeMusicalFx(tr,cut,project.settings);
+          ctx.fillStyle="#101216";ctx.fillRect(x-3,0,7,80);
+          ctx.fillStyle=fx&&fx!=="none"?"#83dacb":"#e2dddb";
+          ctx.fillRect(x-1,4,2,72);ctx.fillRect(x-4,2,8,7)
+        }
+      }
     });
     view.hidden=false
   }

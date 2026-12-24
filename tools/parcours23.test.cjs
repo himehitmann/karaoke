@@ -146,7 +146,7 @@ function importApp(probe=async()=>({ready:true,duration:3})){
     part('bindDrops("audioDrop",','document.addEventListener("dragover"'),
     part('function himeClips(', 'function himeCutMode('),
     part('async function himeMixedDrop(','async function himeScan('),
-    part('  for(const node of [$("screen"),$("clipDrop"),$("quickBar")]){','\n}\n// EXPRESS-END'),
+    part('  for(const node of [$("screen"),$("clipDrop"),$("videoDrop"),$("editSources"),$("quickBar")]){','\n}\n// EXPRESS-END'),
     part('$("demo").onclick =','$("play").onclick ='),
     line('$("cancelClips").onclick='),
     'return {himeAddClips,busy:()=>himePending}'
@@ -178,8 +178,8 @@ test('dropImage · seul le PNG est retenu, dans la catégorie choisie, même san
   assert.equal(image.kind,'back');assert.equal(files.get(image.id).type,'image/png');
   assert.equal(project.tracks.length,0)
 });
-test('dropMixed · vidéo, piste, image et paroles déposées ensemble sur chacun des trois points d’entrée',async()=>{
-  for(const id of ['screen','quickBar','clipDrop']){
+test('dropMixed · vidéo, piste, image et paroles déposées ensemble sur chacun des cinq points d’entrée',async()=>{
+  for(const id of ['screen','quickBar','clipDrop','videoDrop','editSources']){
     const {$,project,files}=importApp();
     const e=transfer([new File(['video'],'c.mp4'),new File(['piste'],'a.mp3'),new File(['[00:01.20]Bonjour'],'a.lrc'),new File(['img'],'b.jpg')]);
     await $(id).dispatchEvent(e);assert.equal(e.stopped,true);

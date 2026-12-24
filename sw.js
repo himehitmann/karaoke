@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "a1cb9da15e7dda7f8cea1493daf055fe7d58edbf57d099edc950cde2719d71ca";
+const RELEASE = "35046d746786ce9ecf3caa17420afc55a21a44f31de8e2b3e05a5054733167f1";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';

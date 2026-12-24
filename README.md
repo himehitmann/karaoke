@@ -13,7 +13,7 @@ Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour a
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
 2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
-3. **Monte les clips.** Sélectionne un morceau et dépose une ou plusieurs vidéos sur l’aperçu. Dans **Montage**, choisis le rythme puis **Appliquer le montage**. Dans un projet vide, tu peux aussi commencer avec une vidéo dont le son est lisible. Pour des vidéos muettes, dépose le morceau et les clips ensemble.
+3. **Monte ta vidéo.** Dans **Médiathèque → Vidéos**, dépose une vidéo. **Musical** crée le premier montage sur la musique du morceau sélectionné. Si le projet est vide, le studio peut prendre le son de la vidéo. Pour une vidéo muette, ajoute d’abord la musique ou dépose les deux fichiers ensemble sur l’aperçu.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
 
@@ -29,16 +29,23 @@ Pour un morceau de plus de 20 minutes ou une vidéo source d’au moins 256 Mio,
 
 ## Créer un montage automatique
 
-Dans **Montage**, le bloc **À l’écran** indique ce que tu regardes. Une première vidéo ajoutée seule se lit dans l’ordre. Si elle est plus courte que le son, elle reprend au début. Le bouton **Sans coupes** revient à cette lecture et suspend les transitions et le zoom rythmique. **Annuler la dernière modification** restaure le montage précédent.
+Dans **Montage**, laisse **Monter dès l’import** activé pour lancer le montage à la première importation. Une seule vidéo suffit. Pour un morceau qui a déjà des clips, choisis **Musical → Monter sur la musique**. Le format reste celui du projet. Les autres morceaux conservent leurs réglages.
 
-Le choix d’un rythme prépare la prochaine version. Par exemple, si **À l’écran** indique *Anime* et que tu sélectionnes *Récit*, clique sur **Appliquer le montage Récit** pour remplacer les coupes d’Anime. Le nombre de plans et leur durée moyenne s’actualisent. **Régler les plans et le tempo** ouvre le détail des raccords. Si tes plans s’enchaînent trop vite, essaie **Cinéma** ou **Sans coupes**.
+- **Lire** permet de vérifier le résultat. En pause, les vignettes et les flèches montrent chaque plan après son fondu. Pour atteindre le point de coupe exact, clique sur son horaire dans **Régler les plans et le tempo**. Dans le panneau, **À l’écran** indique le rythme actif, le nombre de plans et leur durée moyenne. Le tempo affiché tient compte de la vitesse de lecture.
+- **Varier les plans** essaie d’autres extraits aux mêmes moments. Pour conserver un passage, choisis sa vignette, puis **Régler les plans et le tempo → Verrouiller ce plan**.
+- **Transitions → Au rythme du son** alterne fondus, travellings, zooms et coupes nettes. Les repères sur la forme d’onde indiquent les raccords. **Fondus doux** allonge les fondus, **Coupes nettes** retire le mélange et **Réglage de Styles** reprend la transition de la playlist.
+- **Image → Vidéo plein cadre** donne la priorité au film. **Mon modèle** retrouve le lecteur, la pochette ou la mise en page de la playlist. Le studio conserve les paroles, la signature et le format.
+- **Annuler la modification** rétablit l’état précédent. **Lire la source sans coupes** permet de revoir les vidéos dans l’ordre.
 
-Pendant un saut dans une vidéo, le lecteur garde la dernière image décodée jusqu’à l’arrivée de la suivante. L’export image par image attend le décodage du plan demandé.
+Pour essayer un autre rythme, sélectionne sa vignette et vérifie le nom sur le bouton **Appliquer le montage**. Le bloc **À l’écran** indique quel montage est réellement affiché pendant ce choix.
+
+Sur les navigateurs compatibles, le studio parcourt les vidéos de 5 à 60 secondes en lecture accélérée et affine les limites entre scènes. Si cette lecture échoue ou saute trop d’images, il examine des images fixes. Le lecteur prépare le plan suivant et garde l’image disponible pendant un saut. L’export image par image attend le décodage des deux côtés d’un raccord.
 
 Le morceau sélectionné donne la durée et le rythme. Si tu commences par une vidéo, le son de la première vidéo lisible reste continu. Les autres clips sont muets. Un LRC du même nom peut accompagner la vidéo. Le montage utilise les repères disponibles et se recalcule si tu modifies les paroles. Vérifie le résultat après le calage.
 
 | Style | Rythme et image |
 |---|---|
+| Musical | Repère les attaques et les changements d’énergie, varie la durée des plans et choisit différents passages de la vidéo. Les fondus se croisent sur les temps sélectionnés. |
 | Anime | De quatre temps à un temps selon l’énergie. Zoom sur la reprise et panoramique fouetté sur les accents. |
 | Cinéma | Quatre à huit temps. Plans tenus, coupes franches et passages au noir. |
 | Velocity | Accélération aux deux bords du plan et ralenti au centre. Sur les plans de 0,38 à 4 secondes, la vitesse de l’image varie de 0,32× à 1,68×. |
@@ -53,7 +60,7 @@ Pour une vidéo de plus de 80 secondes, le studio observe 16 courts passages ré
 
 Si le navigateur peut lire la vidéo mais manque de mémoire pour analyser toute la bande-son, le montage reste disponible. Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
 
-Dans **Montage**, choisis le rythme, puis règle **Effets sur la playlist** avant de cliquer sur **Appliquer le montage**. Le nom du rythme apparaît sur ce bouton. Les coupes s’appliquent au morceau sélectionné.
+Pour les sept autres rythmes, règle **Effets sur la playlist** avant de cliquer sur **Appliquer le montage**. Le nom du rythme apparaît sur ce bouton. Les coupes s’appliquent au morceau sélectionné.
 
 - **Coupes seules · garder les réglages** conserve la présentation actuelle. C’est le choix par défaut.
 - **Avec effets · garder le format** adapte les couleurs, les transitions et l’animation des paroles sur toute la playlist. Le format, la résolution et le modèle restent en place.
