@@ -9,6 +9,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
     p.setDefaultTimeout(25000);
     await p.goto(process.argv[2]||"http://127.0.0.1:8435/",{waitUntil:"domcontentloaded"});
     await p.evaluate(()=>studioReady);
+    if(!new URL(p.url()).searchParams.has("essai"))await p.click("#startProject");
+    await p.locator("#homeHub").waitFor({state:"hidden"});
     await p.evaluate(async()=>{
       const payload=await readProject(await (await fetch("./exemples/Les-heures-bleues.hime")).blob());
       const tr=payload.p.tracks[0];payload.p.tracks=[tr];
@@ -20,7 +22,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
     await p.click("#quickClips");
     await p.click('[data-edit="story"]');
     assert.equal(await p.textContent("#activeLabel"),"Anime");
-    await p.selectOption("#autoLook","vertical");
+    await p.selectOption("#autoLook","keep");
     await p.click("#autoBuild");
     await p.waitForFunction(()=>selected().clipMode==="story"&&!himePending);
     assert.equal(await p.textContent("#activeLabel"),"Récit");

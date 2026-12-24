@@ -10,6 +10,8 @@ const assert=require("node:assert/strict");
     await p.goto(process.argv[2]||"http://127.0.0.1:8000/",{waitUntil:"domcontentloaded"});
     await p.waitForFunction(()=>typeof studioReady!=="undefined");
     await p.evaluate(()=>studioReady);
+    if(!new URL(p.url()).searchParams.has("essai"))await p.click("#startProject");
+    await p.locator("#homeHub").waitFor({state:"hidden"});
     await p.click("#hideLibrary");
     assert.ok(!await p.isVisible("#mediaLibrary"));
     await p.click("#showLibrary");

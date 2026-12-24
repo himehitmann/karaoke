@@ -16,7 +16,8 @@ const out=suffix=>path.join(dir,"Musical"+(tall?"-vertical":"")+suffix);
   try{
     await p.goto(url||"http://127.0.0.1:8455/");
     await p.evaluate(()=>studioReady);
-    if(await p.isVisible("#enterStudio"))await p.click("#enterStudio");
+    if(!new URL(p.url()).searchParams.has("essai"))await p.click("#startProject");
+    await p.locator("#homeHub").waitFor({state:"hidden"});
     if(!embedded){
       await p.setInputFiles("#audioFiles",song);
       await p.waitForFunction(()=>!!selected()&&!importing)
@@ -29,7 +30,7 @@ const out=suffix=>path.join(dir,"Musical"+(tall?"-vertical":"")+suffix);
     assert.equal(await p.isChecked("#autoStart"),true);
     const start=Date.now();
     if(embedded){
-      await p.click('[data-library="videos"]');
+      if(!await p.isVisible("#pickVideo"))await p.click("#switchPane");
       const picker=p.waitForEvent("filechooser");
       await p.click("#pickVideo");
       await (await picker).setFiles(file)

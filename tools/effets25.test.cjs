@@ -52,7 +52,7 @@ const sample=(text,translation='Night follows day')=>({
 test(modes.length+' animations · la traduction reste unique, visible et liée au vers courant',()=>{
   const lyric='Une pluie de lumière',tr=sample(lyric);
   const sheet=createCanvas(1200,240*Math.ceil(modes.length/3)),c=sheet.getContext('2d');
-  assert.equal(modes.length,29);
+  assert.equal(modes.length,33);
   for(const [j,mode] of modes.entries()){
     const {cv,words}=draw(tr,1.9,mode);
     const lines=words.filter(r=>r.text==='Night follows day');

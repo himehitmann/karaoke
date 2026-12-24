@@ -56,7 +56,8 @@ function frame(track,t,mode,opt={},w=680,h=380,back='#213465'){
 }
 test('Négatif · une seule inscription par mot, inversion réelle des canaux et soulignement sur la voix',()=>{
   for(const [t,i] of [[.39,0],[.64,1],[.98,-1],[1.45,2]]){
-    const {words,cv,marks}=frame(tr,t,'negative');
+    const {words,cv,marks}=frame(tr,t,'negative',{fxLineOn:true});
+    assert.deepEqual(frame(tr,t,'negative').marks,[],'pas de soulignement par défaut');
     assert.deepEqual(words.map(w=>w.text),['ÉCLAT','DE','LUMIÈRE']);
     assert.ok(words.every(w=>w.op==='difference'));
     assert.deepEqual(marks,i<0?[]:[words[i].x]);

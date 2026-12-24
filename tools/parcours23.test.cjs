@@ -278,7 +278,7 @@ test('a3, a16, a19, a20, a21 · adresses et isolation des cinq liens statiques, 
   const html=fs.readFileSync(index,'utf8');
   const links=[...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g)].map(([tag,href])=>({tag,href}));
   const route=href=>links.filter(l=>l.href===href);
-  assert.equal(route('?essai=clip').length,2);
+  assert.equal(route('?essai=clip').length,1);
   assert.equal(route('?essai=1').length,1);
   assert.equal(route('https://huggingface.co/settings/tokens').length,1);
   assert.equal(links.filter(l=>/^https:\/\/(?:www\.)?cartesia\.ai\//.test(l.href)).length,0);

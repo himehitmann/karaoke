@@ -20,6 +20,13 @@ const part=(first,last)=>{
   assert.ok(a>=0 && b>a,first);
   return src.slice(a,b)
 };
+test('Aperçu · aucune photo de démonstration pour un son seul ou un média absent',()=>{
+  const photo={},files=new Map([['photo',{}]]),images=new Map([['photo',photo]]);
+  const get=Function('files','imageCache','defaultArt',part('function getImage(id)','function dimensions(')+';return getImage')(files,images,{});
+  assert.equal(get(),null);
+  assert.equal(get('absent'),null);
+  assert.equal(get('photo'),photo);
+});
 function monitor({storage=new Map(),mode,speed=1,delay=.075,observer=true}={}){
   const frames=[],audio=[],queue=[],buttons={},listeners={};
   const screen={width:1920,height:1080};

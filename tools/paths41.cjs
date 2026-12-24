@@ -8,6 +8,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
   p.setDefaultTimeout(20000);
   await p.goto(process.argv[2]||"http://127.0.0.1:8423/",{waitUntil:"domcontentloaded"});
   await p.evaluate(()=>studioReady);
+  if(!new URL(p.url()).searchParams.has("essai"))await p.click("#startProject");
+  await p.locator("#homeHub").waitFor({state:"hidden"});
   if(process.env.HIME_DEMO){
     await p.click("#demo");
     await p.waitForFunction(()=>project.tracks.length===2&&!$("demo").disabled);

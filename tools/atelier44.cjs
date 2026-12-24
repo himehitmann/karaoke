@@ -53,6 +53,8 @@ async function reel(p,dir){
     p.setDefaultTimeout(30000);
     await p.goto(process.argv[2]||"http://127.0.0.1:8435/",{waitUntil:"domcontentloaded"});
     await p.evaluate(()=>studioReady);
+    if(!new URL(p.url()).searchParams.has("essai"))await p.click("#startProject");
+    await p.locator("#homeHub").waitFor({state:"hidden"});
     await p.evaluate(async()=>{
       const payload=await readProject(await (await fetch("./exemples/Les-heures-bleues.hime")).blob());
       const image=await (await fetch("./exemples/portrait-hime.png")).blob();

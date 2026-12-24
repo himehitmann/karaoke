@@ -14,10 +14,13 @@ const root=path.resolve(__dirname,'..');
     if(url.origin!=='http://127.0.0.1:8513'||!fs.existsSync(file)||!fs.realpathSync(file).startsWith(root+path.sep)||!fs.statSync(file).isFile())return route.abort();
     return route.fulfill({path:file});
   });
-  const ready=async()=>{await p.evaluate(()=>studioReady);await p.waitForTimeout(300)};
-  await p.goto('http://127.0.0.1:8513/');await ready();
-  await p.click('[data-starter="sky"]');
-  await p.waitForFunction(()=>selected()?.exampleSound&&!loading&&!importing);
+  const ready=async()=>{
+    await p.evaluate(()=>studioReady);
+    await p.waitForFunction(()=>selected()?.himeStarter==="sky"&&!loading&&!importing);
+    await p.locator("#homeHub").waitFor({state:"hidden"});
+  };
+  await p.goto('http://127.0.0.1:8513/?essai=etoiles');await ready();
+  assert.ok(await p.evaluate(()=>selected().exampleSound));
   const initial=await p.evaluate(async()=>{await flushSave();return [selected().id,selected().fileId,selected().backId,selected().duration]});
   console.log('Initial',initial);
   await p.reload();await ready();

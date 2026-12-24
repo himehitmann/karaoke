@@ -1,35 +1,37 @@
 # Hime · Lyrics Studio
 [Ouvrir le studio](https://himehitmann.github.io/karaoke/) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant)
 
-## Démarrer avec tes fichiers ou un modèle
+## Commencer et reprendre un projet
 
-Dépose ensemble musique, vidéo, image et paroles sur l’accueil. Donne le même nom au son et à son fichier de paroles pour les associer. Pour retrouver cet écran, clique sur **Onde**, la petite onde bleue à côté du nom Hime. Si tu as déjà un projet, sauvegarde-le avant de le remplacer. La lune dans le studio change le thème de l’interface.
+Clique sur **Commencer un projet** pour ouvrir un éditeur vide. Tu peux aussi déposer directement des fichiers sur l’accueil. Les sons, vidéos, images et paroles peuvent arriver ensemble. Donne le même nom à un son et à son fichier de paroles pour les associer.
 
-| Modèle modifiable | Format | Premier essai |
-| --- | --- | --- |
-| [Sous les étoiles](https://himehitmann.github.io/karaoke/?essai=etoiles) | 16:9 | Dans **Paroles**, modifie la première ligne et garde son horaire. |
-| [Pastèque givrée](https://himehitmann.github.io/karaoke/?essai=pasteque) | 16:9 | Choisis un des deux morceaux et change la pochette du vinyle. |
-| [Minuit](https://himehitmann.github.io/karaoke/?essai=minuit) | 9:16 | Remplace l’image puis essaie d’autres animations de texte. |
-| [Rose de brume](https://himehitmann.github.io/karaoke/?essai=beaute) | 9:16 | Remplace le flacon et les trois légendes par ton produit et tes mots. |
+Chaque projet s’enregistre automatiquement dans le navigateur, sur cet appareil. Clique sur Hime en haut à gauche ou sur **Projet → Mes projets** pour retrouver la liste, avec la date de modification. La corbeille demande confirmation et ne supprime que le projet choisi. **Projet → Nouveau projet** conserve le précédent. Tu peux ouvrir des projets différents dans plusieurs onglets.
 
-Chaque **lien direct** du tableau possède sa propre sauvegarde locale. Les cartes de l’accueil servent à démarrer un projet dans l’espace actuel. La médiathèque propose **Changer le son** pour remplacer la musique d’exemple. Les repères suivent proportionnellement la nouvelle durée. Vérifie-les à l’écoute, surtout si les paroles diffèrent. Sur mobile, ouvre **Médias** pour ces remplacements.
+**Projet → Télécharger une copie .hime** garde aussi les médias. C’est utile pour changer de navigateur, passer sur un autre appareil ou protéger ton travail avant de vider le stockage local. Réimporter le fichier crée une copie indépendante. Laisse les imports se terminer avant de fermer la page. La navigation privée et l’effacement des données du site peuvent faire disparaître les projets locaux.
 
-Pour essayer des coupes vidéo, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Effets → Brume** et lance la lecture. Quatre clips accompagnent trois instrumentaux avec des sous-titres d’illustration. Chaque démo se sauvegarde séparément de ta playlist.
+## La médiathèque
+
+**Importer des fichiers** accepte plusieurs types de médias ensemble. Le bouton **+** de chaque liste ouvre le sélecteur correspondant. Sélectionne le morceau à modifier, puis clique sur **Pochette** ou **Fond** sous l’image. Un second clic sur le bouton actif retire son association sans effacer le fichier. Tu peux réordonner les morceaux et les images, puis utiliser **Associer dans l’ordre** pour traiter une série.
+
+À l’arrêt, clique directement sur une photo ou un disque dans l’aperçu. Sélectionne une image déjà importée, importe un fichier ou glisse une vignette de la médiathèque sur le cadre. Dans **Fenêtres roses**, les quatre emplacements sont indépendants. Pendant la lecture et à l’export, les commandes disparaissent. Le fond plein écran reste accessible sous chaque image.
+
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Effets → Brume** et lance la lecture.
+
 ## Retrouver un réglage
 
 Écris directement dans **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
 
 Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour aller directement à sa vignette. Tu peux examiner le résultat avant de l’appliquer.
 
-**Modèles** organise le lecteur et ses éléments. **Effets** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
+**Mise en page** organise le lecteur et ses éléments. **Effets** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
 
 ## Créer ta vidéo
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
-2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Effets**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
+2. **Choisis le format.** Choisis **Paysage · 16:9**, **Vertical · 9:16** ou un autre format au-dessus de l’aperçu. Les morceaux s’enchaînent automatiquement. Le karaoké s’active dans **Paroles**. Dans **Effets**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
 3. **Monte ta vidéo.** Dans **Médiathèque → Vidéos**, dépose une vidéo. **Musical** crée le premier montage sur la musique du morceau sélectionné. Si le projet est vide, le studio peut prendre le son de la vidéo. Pour une vidéo muette, ajoute d’abord la musique ou dépose les deux fichiers ensemble sur l’aperçu.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
-5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
+5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Télécharger une copie .hime**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
 
 ## Extraire un clip court
 
@@ -78,7 +80,6 @@ Pour les sept autres rythmes, règle **Effets sur la playlist** avant de cliquer
 
 - **Coupes seules · garder les réglages** conserve la présentation actuelle. C’est le choix par défaut.
 - **Avec effets · garder le format** adapte les couleurs, les transitions et l’animation des paroles sur toute la playlist. Le format, la résolution et le modèle restent en place.
-- **Avec effets · passer en 9:16** prépare aussi la playlist pour un clip vertical en plein écran.
 
 Pour essayer **Récit**, ajoute plusieurs clips et des paroles calées. Choisis **Avec effets · garder le format** pour associer **Trame** aux paroles et **Volets obliques** aux retours de refrain. Le studio repère les répétitions à partir du texte. Il peut donc manquer un refrain dont les mots changent. Sur un passage instrumental, il s’appuie sur les temps et les variations d’énergie.
 
@@ -86,35 +87,30 @@ Dans **Effets → Transitions et couleurs → Transition entre les plans**, choi
 
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
-## Composer une playlist de plusieurs morceaux
+## Choisir une mise en page
 
-Dans **Modèles → Mise en page**, choisis l’un des 24 modèles. Le menu donne accès aux mêmes compositions que la galerie.
+Ouvre **Mise en page**. Les flèches permettent d’essayer les 24 compositions sans quitter l’aperçu. **Voir toutes les mises en page** les présente côte à côte. Changer de composition conserve le format et les particules que tu as choisis.
 
-- **Écouteurs** place la pochette dans un téléphone incliné. Sans pochette, l’écran affiche le clip en cours. L’onde se colore au fil du morceau et la liste suit la piste active.
-- **Viseur** entoure le fond vidéo d’un cadre fin avec compteur, spectre et petite pochette. Le titre et la ligne de chant occupent des zones distinctes.
-- **Pochette miroir** associe la pochette à son reflet et garde une zone de lecture à droite en paysage ou en dessous en portrait.
-- **Fenêtre** place l’image ou la vidéo dans un cadre entouré de pétales. Les crédits et les paroles restent à l’extérieur du cadre.
-- **Diptyque** rapproche le plan en cours et la pochette le long d’une diagonale. Sans pochette, le second volet montre un détail du même plan. Les paroles occupent la bande du bas.
-- **Veillée de Noël** place un lecteur et un disque sous verre en bas de ta vidéo. Ses lumières s’allument au fil du morceau. Désactive **Mouvement du fond** pour figer la neige.
-- **Lecteur brume** garde la pochette à gauche en paysage. Choisis **Défilement** pour faire remonter les paroles en douceur. Les phrases les plus éloignées s’estompent.
-- **Vinyle pastel** glisse le disque derrière la pochette. Passe au format 4:5 pour disposer le titre et les commandes juste en dessous.
-- **Coffret menthe** et **Index minuit** gardent le lecteur et la liste en place. La liste montre six titres par page ou dix avec **Liste compacte**. Masque le disque pour voir la pochette à sa place. En mode portrait, la liste passe sous le lecteur.
-- **Baladeur azur** place le lecteur au milieu, avec une liste de morceaux et deux disques. **Platine azur** reprend cette idée avec un lecteur horizontal.
-- La liste affiche le nom du projet et suit l’ordre des sons. La ligne active est mise en couleur. Quand la liste déborde, la page s’adapte au morceau en cours. **Liste compacte** affiche davantage de titres à la fois, jusqu’à 16 en paysage. Le lecteur garde sa position aux changements de morceaux, même avec une transition de pochette.
-- **Bureau rose** utilise la pochette du morceau, son fond et la pochette suivante dans des fenêtres disposées autour du disque. Ajoute les pochettes dans **Images** pour personnaliser ces fenêtres.
+Dans **Éléments visibles**, tu peux masquer séparément **Titre du morceau**, **Artiste** et **Barre de progression**. Le nom du projet reste dans l’éditeur. Pour voir la durée sur la vidéo, active **Barre de progression** et choisis **Style de la barre**. Essaie **Ligne simple**, **Guirlande de Noël**, **Étoiles**, **Onde sonore** ou **Segments**. La barre suit la position dans le morceau. L’onde est décorative. Pour suivre le signal du son, active aussi **Spectre audio** sur les mises en page qui le proposent.
 
-Dans **Paroles → Couleurs des paroles**, choisis **Une seule couleur pour tous les mots** pour désactiver le surlignage et l’inversion. Sur les lecteurs avec un trait vertical, tu peux aussi masquer ce trait ou lui donner sa propre couleur.
+| Pour obtenir… | Essaie… |
+| --- | --- |
+| Un lecteur avec sa liste de morceaux | **Baladeur bleu**, **Baladeur horizontal**, **CD vert**, **CD violet**, **CD en orbite** ou **Écouteurs** |
+| Une pochette et un disque | **Vinyle rose**, **Pochette et vinyle**, **Vinyle et photo** ou **Fenêtres roses** |
+| Un disque au premier plan | **Grand vinyle**, **Vinyle clair** ou **Vinyle en verre** |
+| Un lecteur centré sur une image | **Lecteur flou**, **Lecteur audio**, **Pochette et reflet** ou **Image encadrée** |
+| Des photos ou deux plans côte à côte | **Photos et paroles**, **Deux images** ou **Viseur** |
+| Des paroles sur la vidéo | **Sous-titres**, **Plein écran** ou **Texte centré** |
+| Une décoration suspendue et une guirlande | **Boule de Noël** |
 
-Dans **Signature**, **Iris de lumière** révèle le logo depuis le centre. **Vague de soie** le fait apparaître de gauche à droite. Coche **Une seule fois** pour le garder fixe après son apparition.
+Les listes suivent l’ordre des morceaux et mettent en couleur celui qui passe. **Liste compacte** affiche davantage de titres à la fois. Dans **Deux images**, la seconde zone montre un détail du même plan tant que tu ne lui as pas associé de pochette.
 
-Avec chaque composition, tu peux masquer le titre du morceau, l’artiste et la barre de lecture séparément. Règle **Disque** sur **Masqué**, **Immobile** ou **En rotation**. Sur les modèles sans disque d’origine, un petit disque apparaît en haut de l’image quand tu l’actives. Les réglages s’appliquent à l’aperçu et à la vidéo exportée.
-
-Active **Barre de lecture** et choisis **Progression** pour garder celle du modèle ou essayer **Ligne simple**, **Guirlande de Noël**, **Étoiles**, **Onde sonore** ou **Segments**. La barre suit la position dans le morceau. L’onde est décorative. Pour suivre le signal du son, active aussi **Spectre audio** sur les modèles qui le proposent.
+Le menu **Disque** propose **Masqué**, **Immobile** et **En rotation**. Sur les mises en page sans disque d’origine, un petit disque apparaît en haut de l’image quand tu l’actives. Pour **Boule de Noël**, un interrupteur dédié masque la boule en verre tout en conservant la guirlande. Pour ajouter de la neige, ouvre **Effets → Particules**.
 
 ## Animer un portrait
 
 1. Associe une image fixe à un morceau. Pour essayer, utilise [le portrait de démonstration](exemples/portrait-hime.png).
-2. Ouvre **Modèles → Animer un portrait → Détecter le visage**. Si plusieurs visages sont repérés, **Autre visage** change de sujet. Un seul portrait est animé à la fois sur un morceau. Une vidéo active reste prioritaire sur le fond fixe.
+2. Ouvre **Cadrage → Animer un portrait → Détecter le visage**. Si plusieurs visages sont repérés, **Autre visage** change de sujet. Un seul portrait est animé à la fois sur un morceau. Une vidéo active reste prioritaire sur le fond fixe.
 3. Déplace les deux repères verts au centre des yeux et le repère corail sur la bouche. Si la détection échoue, choisis **Placer 3 points**. Commence par l’œil à gauche de l’image, puis l’œil à droite et la bouche.
 4. Essaie **Voir le mouvement**, puis choisis les zones à animer et l’intensité. **Grands yeux de dessin** augmente la hauteur de la paupière. La prévisualisation locale fait bouger les lèvres pour montrer l’effet. Dans le montage, les mots donnent le rythme quand les paroles sont calées.
 
@@ -122,16 +118,18 @@ Les deux détecteurs intégrés travaillent sur l’appareil. Ils sont prévus p
 
 ## Ajouter des particules ou une superposition vidéo
 
-Dans **Modèles → Particules et paillettes**, essaie **Poussière spectrale**, **Rayures argentiques**, **Éclats de papier** ou **Anneaux optiques**. Tu peux aussi ajouter ta propre vidéo en boucle sur le morceau. Dans **Superposition vidéo**, choisis **Importer une vidéo de particules**, puis règle son opacité. La fusion Écran rend le noir invisible. Le son du fichier est ignoré.
+Dans **Effets → Particules**, choisis par exemple **Flocons de neige**, **Neige légère**, **Pétales de cerisier** ou **Paillettes**. Règle la densité, la taille et la vitesse pour toute la vidéo. **Pulser avec la musique** fait varier l’éclat et la taille sur les temps forts. Désactive **Afficher** pour comparer avec et sans particules. Réactive-le pour retrouver ton dernier effet et ses réglages.
+
+Pour ajouter ta propre vidéo en boucle sur un seul morceau, sélectionne le morceau, ouvre **Effets → Vidéo de particules** et choisis **Importer une vidéo de particules**. La fusion Écran rend le noir invisible. L’opacité se règle séparément. Le son du fichier est ignoré.
 
 Pour utiliser [les particules de Yurikago](https://drive.google.com/drive/folders/1vWcNfbePvlvB32ocY_IiDF6d_nUl9w72), sélectionne la version **黒背景** sur fond noir. La version **青背景** sert de démonstration. La licence autorise la modification et l’utilisation dans des vidéos, y compris commerciales. Elle interdit de redistribuer le fichier brut. Un projet **.hime** avec médias contient ses fichiers sources, garde-le pour ton usage et partage la vidéo exportée.
 
 ## Améliorer l’image et animer les bandes
-Dans **Image → Netteté et agrandissement**, les nouveaux projets démarrent en **Auto**. Le studio adapte le traitement des images, GIF et vidéos à leur définition, à leur grain et à l’agrandissement demandé. Une source déjà nette peut rester intacte.
+Dans **Cadrage → Netteté et agrandissement**, les nouveaux projets démarrent en **Auto**. Le studio adapte le traitement des images, GIF et vidéos à leur définition, à leur grain et à l’agrandissement demandé. Une source déjà nette peut rester intacte.
 
 Pour régler toi-même le rendu, essaie **Douceur** pour atténuer le bruit, **Relief** pour préciser les détails ou **Anime** pour renforcer les contours. Ajuste **Intensité** et compare avec **Avant**. La comparaison change seulement l’aperçu. L’export conserve le traitement choisi. Tout se fait sur ton appareil, sans IA générative. Les détails absents de la source ne peuvent pas être récupérés et une intensité excessive peut accentuer les traces de compression.
 
-Dans **Modèles → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
+Dans **Mise en page → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
 
 ## Réutiliser une signature et un style
 
@@ -237,7 +235,7 @@ Le détourage estime le premier plan à partir des contours et des couleurs sur 
 Le panneau **Paroles** regroupe le texte, les langues, la synchronisation et les animations. Les raccourcis en haut font défiler le panneau. Le lecteur réserve sa zone de paroles à l’animation. Pour choisir une autre position, ouvre **Taille et position** et coche **Sortir de la zone du modèle**. Le modèle Film et les placements manuels ou suivis utilisent directement la scène.
 
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
-Dans **Paroles → Animation → Animation des paroles**, la galerie de 32 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+Dans **Paroles → Animation → Animation des paroles**, la galerie de 36 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
 
 **Pastille** entoure l’initiale et décale les mots sur la diagonale. **Cristalline** ajoute des reflets aux lettres. **Plume** trace la ligne avec une pointe de pinceau. **Salve RVB** dispose les mots sur quatre rangées au maximum, puis écarte les franges colorées à la sortie.
 
@@ -245,15 +243,15 @@ Dans **Paroles → Animation → Animation des paroles**, la galerie de 32 anima
 
 Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes passées rétrécissent au-dessus de la phrase chantée. Le mouvement suit aussi les mots quand une phrase occupe plusieurs lignes. **Capsule** déplace un fond coloré sous le mot chanté, **Prisme** dessine un contour irisé et **Volet** révèle le texte verticalement.
 
-### Choisir séparément la couleur des lettres, du mot chanté et du trait
+### Régler le texte et le karaoké
 
-Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 32 animations. Le titre du morceau garde sa couleur.
+Dans **Paroles**, le menu **Casse** règle le rendu sur les 36 animations. **Original** respecte les majuscules du texte saisi ou reconnu. **MAJUSCULES** et **minuscules** imposent ton choix. **Selon l’animation** reprend la typographie du style. Les mots et leurs horaires restent intacts.
 
-Pour obtenir un texte blanc avec un mot rose et un trait noir dans **Négatif**, choisis du blanc dans **Couleur du texte**, active **Mot chanté** et choisis du rose, puis active **Soulignement** et choisis du noir. Si tu veux toutes les lettres blanches, désactive **Mot chanté**. Tu peux garder le trait ou le masquer séparément.
+Active **Karaoké** et choisis le guidage. **Mot chanté** colore le mot en cours. **Lettres progressives** avance à l’intérieur des mots. **Trait sous le mot** suit la voix avec une ligne. **Phrase entière** met en valeur la ligne active. Le choix automatique suit l’animation. La couleur se règle à côté de l’interrupteur.
 
-Dans **Négatif**, le studio passe aux couleurs fixes avec un fin contour inversé dès que tu choisis la couleur des lettres ou du mot chanté. Réactive **Inverser le fond dans les lettres** pour que le remplissage suive à nouveau la vidéo. **Réinitialiser** rétablit la palette de départ et conserve l’animation, la police et le décor.
+Les traits décoratifs et le curseur de saisie sont désactivés à l’ouverture des anciens projets. Si tu les réactives dans **Animation**, le studio garde ce choix. Dans **Négatif**, réactive **Inverser le fond dans les lettres** pour que le remplissage suive la vidéo.
 
-Pour **Défilement**, **Fondu** et **Direct**, active **Surlignage karaoké** pour suivre le chant. Ailleurs, le nom de la deuxième couleur indique l’élément qu’elle modifie, par exemple **Mots clés**, **Halo** ou **Capsule**. Le réglage du trait apparaît sur les animations qui le dessinent. Dans **Saisie**, il s’appelle **Curseur**.
+Pour varier le rendu, essaie **Opaline** pour les reflets nacrés, **Photogramme** pour le cadre de pellicule, **Papier plié** pour les mots en relief ou **Constellation** pour les étoiles.
 
 Les repères internes LRC et VTT peuvent placer une syllabe au milieu d’un mot. Sans repères fournis, vérifie le calage à l’écoute dans **Ajuster les repères**. Les corrections restent possibles à la main.
 
@@ -271,7 +269,7 @@ Dans **Paroles → Synchro → Caler un mot**, choisis une ligne et clique sur l
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
 ## Comparer les 22 styles de montage
-Un style conserve le format et le modèle. Il règle la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Appliquer seulement le filtre couleur** avant de choisir une vignette. Dans **Modèles → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
+Un style conserve le format et le modèle. Il règle la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Appliquer seulement le filtre couleur** avant de choisir une vignette. Dans **Mise en page → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
 
 Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
 
@@ -280,7 +278,7 @@ Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secon
 - [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4)
 - [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4)
 
-Pour un vinyle, choisis **Playlist → Modèles → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Image → Cadrage du morceau**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
+Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×) et le curseur de 0,70× à 1,50× modifient localement la vitesse et la hauteur du son. Les repères restent en temps d’origine. La vidéo, les paroles, les chapitres et le SRT suivent la vitesse choisie.
 
 ## Essayer une autre voix

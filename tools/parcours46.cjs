@@ -5,7 +5,7 @@
 // HIME_SWEEP=1 checks named search destinations and HIME_OPTIONS=1 visits
 // every layout, motion, look and multiple selector lists. HIME_RENDER=1 also
 // encodes a short video from the bundled demo. HIME_ROOT compares a git archive.
-// HIME_HUB=1 covers the four starter projects and direct file pickers in fresh sessions.
+// HIME_HUB=1 checks project history, isolated example URLs and local recovery.
 // HIME_MONTAGE=1 checks automatic cuts, optionally with HIME_PROJECT=/path/to/fixture.hime.
 // Requests are answered from the selected local checkout, never a live site.
 const {chromium}=require("playwright");
@@ -14,13 +14,15 @@ const fs=require("node:fs"),path=require("node:path");
 const root=fs.realpathSync(process.env.HIME_ROOT||path.join(__dirname,".."));
 const origin="http://127.0.0.1:8519";
 const file=process.env.HIME_OFFLINE?"Hime-Lyrics-Studio.html":"index.html";
+const studioURL=origin+"/"+file;
 const out=process.env.HIME_OUTPUT;
 const sizes=[[1440,900],[390,844],[1024,768],[320,680]];
 
 async function isolatedStudio(browser,width,height){
   const touch=width<500;
-  const page=await browser.newPage({viewport:{width,height},reducedMotion:"reduce",
+  const context=await browser.newContext({viewport:{width,height},reducedMotion:"reduce",
     serviceWorkers:"block",isMobile:touch,hasTouch:touch,permissions:[]});
+  const page=await context.newPage();
   page.setDefaultTimeout(18000);
   const errors=[];
   page.on("pageerror",error=>errors.push(String(error.stack||error)));
@@ -33,11 +35,12 @@ async function isolatedStudio(browser,width,height){
        !fs.statSync(local).isFile())return route.abort();
     return route.fulfill({path:local});
   });
-  const result=await page.goto(origin+"/"+file);
-  assert.equal(page.url(),origin+"/"+file);
+  const result=await page.goto(studioURL);
+  assert.equal(page.url(),studioURL);
   assert.ok(result.ok()&&(await result.body()).equals(fs.readFileSync(path.join(root,file))));
   await page.evaluate(()=>studioReady);
-  assert.equal(await page.evaluate(()=>project.tracks.length),0);
+  await page.locator("#startProject").waitFor();
+  assert.equal(await page.locator("[data-open-project]").count(),0);
   return new Studio(page,width,touch,errors);
 }
 
@@ -76,7 +79,7 @@ class Studio{
   async screen(name){
     await this.frame();
     const faults=await this.page.evaluate(()=>{
-      const ids=["homeHub","inspectorScroll","settingResults","cutPanel","videosPane","shotRail"];
+      const ids=["homeHub","projectHistory","inspectorScroll","settingResults","cutPanel","videosPane","shotRail"];
       const boxes=[document.documentElement,document.querySelector(".transport"),...ids.map($)];
       return boxes.filter(el=>el?.clientWidth&&el.scrollWidth>el.clientWidth+1)
         .map(el=>(el.id||el.className||el.tagName)+" +"+(el.scrollWidth-el.clientWidth)+"px")
@@ -115,9 +118,57 @@ class Studio{
     assert.equal(await p.getAttribute("#hubMotion","aria-pressed"),animation);
     await p.emulateMedia({reducedMotion:"reduce"});
     await p.locator("#hubMotion").waitFor({state:"hidden"});
-    await this.click("#enterStudio");
-    await p.locator("#homeHub").waitFor({state:"hidden"});
-    assert.equal(await p.evaluate(()=>project.tracks.length),0);
+  }
+  async newProject(){
+    await this.click("#startProject");
+    await this.page.locator("#homeHub").waitFor({state:"hidden"});
+    await this.page.waitForFunction(()=>!loading&&!importing);
+    assert.deepEqual(await this.page.evaluate(()=>[project.tracks.length,project.images.length]),[0,0]);
+    assert.ok(await this.page.isVisible("#format"));
+    assert.equal(await this.page.locator("#buildList,#buildSing,#quickBuild").count(),0)
+  }
+  async rename(title){
+    await this.click("#renameProject");
+    await this.page.fill("#projectNameInput",title);
+    await this.click("#projectConfirm");
+    assert.equal(await this.page.textContent("#projectTitle"),title)
+  }
+  async history(size){
+    const p=this.page;
+    await p.locator("#startProject").waitFor();
+    await p.waitForFunction(n=>$("projectHistory").querySelectorAll("[data-open-project]").length===n,size);
+    assert.equal(await p.locator("#projectHistory [data-delete-project]").count(),size);
+    assert.ok(!await p.isVisible("#demo"));
+    return p.locator("#projectHistory [data-open-project]").evaluateAll(nodes=>nodes.map(el=>el.dataset.openProject))
+  }
+  async open(id){
+    await this.click('[data-open-project="'+id+'"]');
+    await this.page.locator("#homeHub").waitFor({state:"hidden"});
+    await this.page.waitForFunction(()=>!loading&&!importing)
+  }
+  async backup(){
+    await this.click("#projectMenuButton");
+    const [download]=await Promise.all([this.page.waitForEvent("download"),this.click("#backup")]);
+    assert.ok(download.suggestedFilename().endsWith(".hime"));
+    return {name:"Essai.hime",mimeType:"application/octet-stream",buffer:fs.readFileSync(await download.path())}
+  }
+  async restore(projectFile){
+    const p=this.page;
+    await this.click("#projectMenuButton");
+    const [pick]=await Promise.all([p.waitForEvent("filechooser"),this.click("#restore")]);
+    const old=await p.evaluateHandle(()=>project);
+    try{
+      await pick.setFiles(projectFile);
+      await p.waitForFunction(previous=>project!==previous&&!loading&&!importing,old,{timeout:60000})
+    }finally{await old.dispose()}
+  }
+  async start(){
+    const p=this.page;
+    await this.history(0);
+    assert.equal(await p.locator("#homeHub [data-starter]").count(),0);
+    await this.screen("empty");
+    await this.homeControls();
+    await this.newProject();
     if(await p.isVisible("#themeSwitch")){
       const mode=await p.getAttribute("#themeSwitch","aria-pressed");
       await this.click("#themeSwitch");
@@ -126,39 +177,21 @@ class Studio{
       await this.click("#themeSwitch");
       assert.equal(await p.getAttribute("#themeSwitch","aria-pressed"),mode)
     }
-    await this.click("#homeButton");
-    await p.locator("#homeHub").waitFor()
-  }
-  async start(){
-    const p=this.page;
-    await this.screen("empty");
-    const home=await p.isVisible("#startDemo");
-    if(home)await this.homeControls();
     await this.click("#demo");
     await p.waitForFunction(()=>project.tracks.length===2&&!$("demo").disabled);
     await this.screen("demo");
-    if(home){
-      await this.click("#homeButton");
-      await p.locator("#homeHub").waitFor();
-      await this.click('[data-starter="mint"]');
-      await this.click("#projectCancel");
-      const saved=p.waitForEvent("download");
-      await this.click("#hubBackup");
-      assert.ok((await saved).suggestedFilename().endsWith(".hime"));
-      await this.click("#enterStudio");
-      await p.locator("#homeHub").waitFor({state:"hidden"});
-      assert.equal(await p.evaluate(()=>project.tracks.length),2)
-    }
+    const title=await p.textContent("#projectTitle");
+    await this.click("#homeButton");
+    const [id]=await this.history(1);
+    await this.open(id);
+    assert.equal(await p.textContent("#projectTitle"),title);
+    assert.equal(await p.evaluate(()=>project.tracks.length),2);
     for(const library of ["images","videos","audio"]){
       if(!await p.isVisible("#mediaLibrary"))await this.click("#switchPane");
-      await this.click('[data-library="'+library+'"]');
       assert.ok(await p.isVisible("#"+library+"Pane"));
       if(library==="videos")await this.screen("videos")
     }
-    await this.click("#renameProject");
-    await p.fill("#projectNameInput","Mon essai");
-    await this.click("#projectConfirm");
-    assert.equal(await p.textContent("#projectTitle"),"Mon essai");
+    await this.rename("Mon essai");
     await this.click("#play");
     await p.waitForFunction(()=>playing&&position>0);
     await this.click("#play");
@@ -207,6 +240,23 @@ class Studio{
     await this.click('[data-motion="negative"]');
     assert.equal(await p.inputValue("#lyricMotion"),"negative");
     if(await p.isVisible("#motionClose"))await this.click("#motionClose");
+    assert.equal(await p.locator("#panel-lyrics #karaokeOn").count(),1);
+    assert.equal(await p.locator("#fxHighlightRow").count(),0);
+    const karaoke=await p.isChecked("#karaokeOn");
+    for(const value of [!karaoke,karaoke]){
+      await this.click("#karaokeOn + .switch");
+      assert.equal(await p.isChecked("#karaokeOn"),value);
+      assert.equal(await p.evaluate(()=>project.settings.karaokeOn),value);
+      assert.equal(await p.isVisible("#karaokeGuide"),value);
+      const id=value?"karaokeGuide":"lyricCase";
+      const before=await p.inputValue("#"+id);
+      for(const option of await p.locator("#"+id+" option").evaluateAll(options=>options.map(o=>o.value))){
+        await p.selectOption("#"+id,option);
+        assert.equal(await p.evaluate(id=>project.settings[id],id),option);
+      }
+      await p.selectOption("#"+id,before);
+      assert.equal(await p.inputValue("#lyricMotion"),"negative");
+    }
     await this.panel("signature");
     await p.fill("#signText","Hime");
     assert.ok(await p.isChecked("#signOn"));
@@ -332,11 +382,7 @@ class Studio{
   async montage(){
     const p=this.page;
     if(process.env.HIME_PROJECT){
-      await this.click("#projectMenuButton");
-      const pick=p.waitForEvent("filechooser");
-      await this.click("#restore");
-      await (await pick).setFiles(path.resolve(process.env.HIME_PROJECT));
-      await this.click("#projectConfirm")
+      await this.restore(path.resolve(process.env.HIME_PROJECT))
     }else{
       await this.panel("clips");
       const pick=p.waitForEvent("filechooser");
@@ -368,20 +414,9 @@ class Studio{
     await this.click("#quickDesc");
     assert.ok((await p.inputValue("#creditsText")).trim());
     await this.click("#closeCredits");
-    await this.click("#projectMenuButton");
-    const saved=p.waitForEvent("download");
-    await this.click("#backup");
-    const backup=await saved;
-    assert.ok(backup.suggestedFilename().endsWith(".hime"));
-    await this.click("#renameProject");
-    await p.fill("#projectNameInput","Avant restauration");
-    await this.click("#projectConfirm");
-    assert.equal(await p.textContent("#projectTitle"),"Avant restauration");
-    await this.click("#projectMenuButton");
-    const pick=p.waitForEvent("filechooser");
-    await this.click("#restore");
-    await (await pick).setFiles({name:"Essai.hime",mimeType:"application/octet-stream",buffer:fs.readFileSync(await backup.path())});
-    await this.click("#projectConfirm");
+    const backup=await this.backup();
+    await this.rename("Avant restauration");
+    await this.restore(backup);
     await p.waitForFunction(()=>project.title==="Mon essai"&&project.settings.layout==="cd-night"&&!importing);
     await this.time("export","#openExport");
     await this.screen("export");
@@ -404,59 +439,168 @@ class Studio{
   }
 }
 
-// Fresh storage for every entry path, including the project picker. This
-// makes a restore confirmation on top of an existing project a real failure.
-async function homeJourneys(browser,width,height){
-  const starts=["sky","mint","train","bloom","import","drop","open"];
+// Use the same browser profile through the whole sequence. The two sources
+// deliberately share a filename. Importing A's backup reuses its media IDs.
+async function historyJourneys(browser,width,height){
+  const s=await isolatedStudio(browser,width,height),p=s.page;
+  try{
+    const songs=JSON.parse(fs.readFileSync(path.join(root,"exemples/sons-demo.json")));
+    async function importPair(i,title){
+      if(!await p.isVisible("#mediaLibrary"))await s.click("#switchPane");
+      if(!await p.isVisible("#pickAudio"))await s.click("#switchPane");
+      const [pick]=await Promise.all([p.waitForEvent("filechooser"),s.click(i?"#pickAudio":"#emptyPrompt")]);
+      await pick.setFiles([
+        {name:"Piste.mp3",mimeType:"audio/mpeg",buffer:Buffer.from(songs.tracks[i],"base64")},
+        {name:"Piste.lrc",mimeType:"text/plain",buffer:Buffer.from("[00:00.15]"+title)}
+      ]);
+      await p.waitForFunction(t=>selected()?.lyrics?.includes(t)&&!importing,title);
+      await p.selectOption("#format",i?"square":"tall");
+      await s.rename(title)
+    }
+    const snapshot=()=>p.evaluate(async()=>{
+      const tr=selected(),file=files.get(tr.fileId);
+      return {title:project.title,format:project.settings.format,lyrics:tr.lyrics,
+        cues:tr.cues.map(c=>[c.t,c.text]),bytes:file.size,
+        sample:Array.from(new Uint8Array(await file.slice(1024,1064).arrayBuffer()))}
+    });
+    const reload=async count=>{
+      await p.reload();
+      await p.evaluate(()=>studioReady);
+      assert.equal(p.url(),studioURL);
+      return s.history(count)
+    };
+    await s.newProject();
+    await importPair(0,"Clair de lune");
+    const a=await snapshot();
+    await s.click("#homeButton");
+    const [first]=await s.history(1);
+    assert.deepEqual(await reload(1),[first]);
+    for(const key of ["Space","Control+k","Escape"]){
+      await p.keyboard.press(key);await s.frame();
+      assert.ok(await p.isVisible("#homeHub"),key);
+      assert.ok(!await p.isVisible("#settingsFinder"),key)
+    }
+    await s.open(first);
+    assert.deepEqual(await snapshot(),a);
+    const backup=await s.backup();
+    await s.click("#projectMenuButton");
+    await s.click("#newProject");
+    await p.waitForFunction(()=>!project.tracks.length&&!loading&&!importing);
+    await importPair(1,"Marée haute");
+    const b=await snapshot();
+    assert.notEqual(a.bytes,b.bytes);
+    await s.click("#homeButton");
+    const pair=await s.history(2);
+    const second=pair.find(id=>id!==first);
+    assert.ok(pair.includes(first)&&second!==undefined);
+    await s.open(second);
+    assert.deepEqual(await snapshot(),b);
+    await s.restore(backup);
+    assert.deepEqual(await snapshot(),a);
+    await s.rename("Copie de lune");
+    await s.click("#homeButton");
+    const entries=await s.history(3);
+    const copy=entries.find(id=>!pair.includes(id));
+    assert.equal(new Set(entries).size,3);
+    await s.screen("history");
+    const remove='[data-delete-project="'+first+'"]';
+    await s.click(remove);await s.click("#projectCancel");
+    assert.deepEqual(await s.history(3),entries);
+    await s.click(remove);await s.click("#projectConfirm");
+    assert.deepEqual(new Set(await s.history(2)),new Set([second,copy]));
+    assert.deepEqual(new Set(await reload(2)),new Set([second,copy]));
+    await s.open(copy);
+    assert.deepEqual(await snapshot(),{...a,title:"Copie de lune"});
+    await s.click("#homeButton");
+    await s.history(2);
+    await s.open(second);
+    assert.deepEqual(await snapshot(),b);
+    // A second tab shares IndexedDB. Exercise the fallback for browsers
+    // without database enumeration and ensure it cannot overwrite B.
+    const side=await p.context().newPage();
+    side.setDefaultTimeout(18000);
+    side.on("pageerror",error=>s.errors.push(error.message));
+    await side.addInitScript(()=>Object.defineProperty(indexedDB,"databases",{value:undefined}));
+    await side.goto(studioURL);
+    await side.click('[data-open-project="'+second+'"]');
+    await side.getByText(/autre onglet/).first().waitFor();
+    assert.ok(await side.isVisible("#homeHub"));
+    await side.click('[data-open-project="'+copy+'"]');
+    await side.locator("#homeHub").waitFor({state:"hidden"});
+    assert.equal(await side.textContent("#projectTitle"),"Copie de lune");
+    await side.click("#homeButton");
+    await side.locator("#startProject").waitFor();
+    await side.close();
+    assert.deepEqual(await snapshot(),b);
+    await s.click("#homeButton");
+    await s.history(2);
+    const [chooser]=await Promise.all([p.waitForEvent("filechooser"),s.click("#startOpen")]);
+    await chooser.setFiles(backup);
+    await p.locator("#homeHub").waitFor({state:"hidden"});
+    assert.deepEqual(await snapshot(),a);
+    await s.click("#homeButton");
+    await s.history(3);
+    const art=fs.readFileSync(path.join(root,"exemples/portrait-hime.png"),"base64");
+    await p.evaluate(encoded=>{
+      const files=new DataTransfer();
+      files.items.add(new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],
+        "Image.png",{type:"image/png"}));
+      for(const type of ["dragover","drop"]){
+        $("startDrop").dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:files}))
+      }
+    },art);
+    await p.waitForFunction(()=>project.images.length===1&&!importing);
+    assert.equal(await p.evaluate(()=>project.tracks.length),0);
+    assert.ok(await p.isVisible("#imagesPane"));
+    assert.ok(!await p.isVisible("#homeHub"));
+    await s.screen("start-drop");
+    await s.click("#homeButton");
+    const ids=await s.history(4);
+    // Older builds stored the only project in the unsuffixed database.
+    // A newer recovery journal should win on opening it, without replacing
+    // any of the four independent projects saved by this browser session.
+    await p.evaluate(async()=>{
+      const request=indexedDB.open("hime-studio-montage",1);
+      request.onupgradeneeded=()=>{
+        request.result.createObjectStore("project");
+        request.result.createObjectStore("media")
+      };
+      const db=await reqResult(request);
+      const tx=db.transaction("project","readwrite"),done=txDone(tx);
+      const old={...blankProject(),title:"Ancien projet",savedAt:1};
+      tx.objectStore("project").put(old,"current");
+      await done;
+      db.close();
+      const draft={...old,title:"Ancien projet récupéré",savedAt:2};
+      localStorage.setItem("hime-studio-reprise-v1",JSON.stringify({p:draft,media:[]}))
+    });
+    assert.deepEqual(new Set(await reload(5)),new Set([...ids,"main"]));
+    await s.open("main");
+    assert.equal(await p.textContent("#projectTitle"),"Ancien projet récupéré");
+    await s.click("#homeButton");
+    await s.history(5);
+    await s.open(second);
+    assert.deepEqual(await snapshot(),b);
+    assert.deepEqual(s.issues,[]);
+    assert.deepEqual(s.errors,[]);
+    console.log("Historique",width,"création, sauvegarde, copie, annulation, suppression, isolation et réouverture OK")
+  }finally{await p.context().close()}
+}
+
+// Follow the public example URLs in one storage context. A different example
+// must not inherit the previous song, visual, or user edits.
+async function exampleJourneys(browser,width,height){
+  const studio=await isolatedStudio(browser,width,height),p=studio.page;
+  const links={etoiles:"sky",pasteque:"mint",minuit:"train",beaute:"bloom"};
   const profiles=new Set();
-  for(const name of starts){
-    const studio=await isolatedStudio(browser,width,height),p=studio.page;
-    try{
-      await p.locator("#homeHub").waitFor();
-      if(name==="drop"){
-        const art=fs.readFileSync(path.join(root,"exemples/portrait-hime.png"),"base64");
-        await p.evaluate(encoded=>{
-          const files=new DataTransfer();
-          files.items.add(new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],
-            "Image.png",{type:"image/png"}));
-          for(const type of ["dragover","drop"]){
-            $("startDrop").dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:files}))
-          }
-        },art);
-        await p.waitForFunction(()=>project.images.length===1&&!importing);
-        assert.equal(await p.evaluate(()=>project.tracks.length),0);
-        assert.ok(await p.isVisible("#imagesPane"));
-        assert.ok(!await p.isVisible("#homeHub"));
-        await studio.screen("start-drop");
-        assert.deepEqual(studio.issues,[]);
-        assert.deepEqual(studio.errors,[]);
-        continue
-      }else if(name==="import"||name==="open"){
-        const pick=p.waitForEvent("filechooser");
-        await studio.click(name==="import"?"#startImport":"#startOpen");
-        const chooser=await pick;
-        if(name==="import"){
-          const songs=JSON.parse(fs.readFileSync(path.join(root,"exemples/sons-demo.json")));
-          await chooser.setFiles([
-            {name:"Afterglow.mp3",mimeType:"audio/mpeg",buffer:Buffer.from(songs.tracks[0],"base64")},
-            {name:"Afterglow.lrc",mimeType:"text/plain",buffer:fs.readFileSync(path.join(root,"exemples/Afterglow.lrc"))}
-          ]);
-          await p.waitForFunction(()=>selected()?.lyrics?.includes("lavender")&&!importing)
-        }else await chooser.setFiles(path.join(root,"exemples/Les-heures-bleues.hime"))
-      }else await studio.click('[data-starter="'+name+'"]');
+  try{
+    for(const [key,name] of Object.entries(links)){
+      await p.goto(studioURL+"?essai="+key);
+      await p.evaluate(()=>studioReady);
+      await p.waitForFunction(name=>selected()?.himeStarter===name&&!importing&&!loading,name);
       await p.locator("#homeHub").waitFor({state:"hidden"});
-      await p.waitForFunction(()=>selected()&&!importing&&!himePending);
-      assert.equal(studio.taps,1);
-      const snapshot=()=>p.evaluate(()=>JSON.stringify([project.title,selected().id,project.settings.layout,
-        project.settings.format,project.settings.lyricMotion,project.settings.signText]));
-      const initial=await snapshot();
-      if(name!=="import"&&name!=="open")profiles.add(await p.evaluate(()=>JSON.stringify(project.settings)));
+      profiles.add(await p.evaluate(()=>JSON.stringify(project.settings)));
       await studio.screen("start-"+name);
-      await studio.click("#homeButton");
-      await p.locator("#homeHub").waitFor();
-      await studio.click("#enterStudio");
-      await p.locator("#homeHub").waitFor({state:"hidden"});
-      assert.equal(await snapshot(),initial,"La reprise a remplacé le projet "+name);
       if(name==="sky"||name==="mint"){
         if(!await p.isVisible("#mediaLibrary"))await studio.click("#switchPane");
         const imageField=name==="sky"?"backId":"coverId";
@@ -473,14 +617,32 @@ async function homeJourneys(browser,width,height){
         await p.waitForFunction(()=>!selected().exampleSound);
         assert.deepEqual(await p.evaluate(key=>[selected()[key],selected().cues.map(c=>c.text)],imageField),before)
       }
-      assert.deepEqual(studio.issues,[]);
-      assert.deepEqual(studio.errors,[])
-    }finally{
-      await p.context().close()
+      await p.evaluate(()=>flushSave())
     }
-  }
-  assert.equal(profiles.size,4);
-  console.log("Accueil",width,starts.join(", "))
+    assert.equal(profiles.size,4);
+    await p.goto(studioURL+"?essai=etoiles");
+    await p.evaluate(()=>studioReady);
+    await p.waitForFunction(()=>selected()?.himeStarter==="sky"&&!loading&&!importing);
+    assert.ok(!await p.evaluate(()=>selected().exampleSound));
+    await p.goto(studioURL);
+    const entries=await studio.history(4);
+    assert.ok(entries.includes("modele-sky"));
+    await studio.open("modele-sky");
+    assert.equal(await p.evaluate(()=>selected()?.himeStarter),"sky");
+    assert.ok(!await p.evaluate(()=>selected().exampleSound));
+    if(width===1440&&!process.env.HIME_OFFLINE){
+      for(const key of ["1","clip","atelier","chant","reprise"]){
+        await p.goto(studioURL+"?essai="+key);
+        await p.evaluate(()=>studioReady);
+        assert.ok(!await p.isVisible("#homeHub"),key);
+        if(key==="atelier")assert.ok(await p.isVisible("#practice"));
+        else assert.ok(await p.evaluate(()=>project.tracks.length>0),key)
+      }
+    }
+    assert.deepEqual(studio.issues,[]);
+    assert.deepEqual(studio.errors,[]);
+    console.log("Liens directs",width,Object.keys(links).join(", "))
+  }finally{await p.context().close()}
 }
 
 (async()=>{
@@ -490,7 +652,10 @@ async function homeJourneys(browser,width,height){
     const run=sizes.filter(([width])=>!process.env.HIME_WIDTH||width===Number(process.env.HIME_WIDTH));
     assert.ok(run.length,"HIME_WIDTH doit correspondre à un des écrans de test");
     for(const [width,height]of run){
-      if(process.env.HIME_HUB)await homeJourneys(browser,width,height);
+      if(process.env.HIME_HUB){
+        await historyJourneys(browser,width,height);
+        await exampleJourneys(browser,width,height)
+      }
       const s=await isolatedStudio(browser,width,height);
       try{
         await s.start();

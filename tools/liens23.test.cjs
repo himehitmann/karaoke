@@ -28,7 +28,7 @@ async function boot(url,{saved=false,unavailable=false}={}){
     part('const himeExample =','function blankProject('),line('const magic ='),
     part('function makeWavDemo(', '// Store portable'),part('function unpackBytes(', 'function discardParts('),
     part('async function readProject(', '// Positions use playlist time'),
-    'let loading,position,project=source,files=new Map();const dirtyBlobs=new Set();',
+    'let loading,position,project=source,files=new Map();const dirtyBlobs=new Set(),currentProjectStore={};',
     part('async function initialise()','// Identification is optional.'),
     'return {initialise,storageSuffix,read:()=>({files,project,dirtyBlobs})}'
   ],{source,location:url,document,loadStored:noop,studioFonts:noop,importing:false,
@@ -47,27 +47,26 @@ async function boot(url,{saved=false,unavailable=false}={}){
   await state.initialise();assert.equal(document.body.dataset.ready,'true');
   return {...state.read(),suffix:state.storageSuffix,req,imports,notes}
 }
-test('a3 et a21 · chaque lien ouvre le vrai projet avec les trois sons et quatre clips, uniquement si le projet est vide',async()=>{
-  for(const name of ['Ouvrir un clip déjà monté','Montage avec quatre clips']){
-    const url=link(name);
-    const launched=await boot(url);
-    assert.deepEqual(launched.notes,[]);
-    assert.equal(launched.req.length,1);assert.equal(launched.req[0].options.credentials,'omit');
-    assert.equal(launched.suffix,'-clip-1');assert.equal(launched.project.tracks.length,3);
-    const media=[...launched.files.values()];
-    const films=media.filter(f=>f.type.startsWith('video/')&&f.size>0);
-    // Each track can own a separate ID for the same clip.
-    const distinct=new Set(await Promise.all(films.map(async f=>require('node:crypto').createHash('sha256').update(new Uint8Array(await f.arrayBuffer())).digest('hex'))));
-    assert.equal(distinct.size,4);
-    for(const tr of launched.project.tracks){
-      assert.ok(launched.files.has(tr.fileId));
-      for(const clip of tr.clips)assert.ok(launched.files.has(clip.id))
-    }
-    assert.equal(media.filter(f=>f.type.startsWith('audio/')&&f.size>0).length,3);
-    assert.deepEqual(new Set(launched.files.keys()),launched.dirtyBlobs);
-    const resume=await boot(url,{saved:true});assert.equal(resume.req.length,0);
-    assert.equal(resume.files.size,0);assert.equal(resume.project.savedAt,1)
+test('Aide · le lien unique ouvre le projet avec trois sons et quatre clips et respecte les projets existants',async()=>{
+  assert.equal(html.match(/href="\?essai=clip"/g).length,1);
+  const url=link('Montage avec quatre clips');
+  const launched=await boot(url);
+  assert.deepEqual(launched.notes,[]);
+  assert.equal(launched.req.length,1);assert.equal(launched.req[0].options.credentials,'omit');
+  assert.equal(launched.suffix,'-clip-1');assert.equal(launched.project.tracks.length,3);
+  const media=[...launched.files.values()];
+  const films=media.filter(f=>f.type.startsWith('video/')&&f.size>0);
+  // Each track can own a separate ID for the same clip.
+  const distinct=new Set(await Promise.all(films.map(async f=>require('node:crypto').createHash('sha256').update(new Uint8Array(await f.arrayBuffer())).digest('hex'))));
+  assert.equal(distinct.size,4);
+  for(const tr of launched.project.tracks){
+    assert.ok(launched.files.has(tr.fileId));
+    for(const clip of tr.clips)assert.ok(launched.files.has(clip.id))
   }
+  assert.equal(media.filter(f=>f.type.startsWith('audio/')&&f.size>0).length,3);
+  assert.deepEqual(new Set(launched.files.keys()),launched.dirtyBlobs);
+  const resume=await boot(url,{saved:true});assert.equal(resume.req.length,0);
+  assert.equal(resume.files.size,0);assert.equal(resume.project.savedAt,1)
   const interrupted=await boot(link('Montage avec quatre clips'),{unavailable:true});
   assert.equal(interrupted.project.tracks.length,0);assert.equal(interrupted.files.size,0);
   assert.match(interrupted.notes[0],/Exemple indisponible/)

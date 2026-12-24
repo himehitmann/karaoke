@@ -32,8 +32,23 @@ test('Particules · chaque effet du menu reste accessible et les ressources exte
   const menu=html.match(/<select id="particleKind">([\s\S]*?)<\/select>/)[1];
   const options=Array.from(menu.matchAll(/<option value="(.+?)">/g),m=>m[1]);
   assert.deepEqual(options.sort(),particleKinds.slice().sort());
+  assert.match(html.slice(html.indexOf('id="panel-looks"'),html.indexOf('id="panel-clips"')),/id="particlesEnabled"[\s\S]*id="particleKind"/);
   assert.ok(html.includes('https://drive.google.com/drive/folders/1vWcNfbePvlvB32ocY_IiDF6d_nUl9w72'));
   assert.ok(source.includes('$("particleKind").textContent'));
+});
+test('Neige, pétales et paillettes suivent le temps et disparaissent sur demande',()=>{
+  const all=['snow','powder','petals','sparkle'];
+  for(const layout of ['winter-player','window-player','sky-player','cd-astral']){
+    const off=pixels("none",0,0,{layout}),seen=[off];
+    for (const kind of all) {
+      const frame=pixels(kind,2,0,{layout});
+      assert.ok(seen.every(other=>!frame.equals(other)),layout+' '+kind);
+      assert.ok(!frame.equals(pixels(kind,4,0,{layout})));
+      assert.ok(frame.equals(pixels(kind,2,0,{layout})));
+      assert.ok(off.equals(pixels(kind,2,0,{layout,particleOpacity:0})));
+      seen.push(frame)
+    }
+  }
 });
 for(const kind of kinds)test(kind+' · temps absolu, couleur, intensité, arrêt et réduction du mouvement',()=>{
   const still=pixels(kind,2.1);

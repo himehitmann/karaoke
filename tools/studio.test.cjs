@@ -457,7 +457,7 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','starlit','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack','duet','halftone','medallion','caustic','quill','salvo'];
+const modes = ['scroll','fade','still','starlit','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack','duet','halftone','medallion','caustic','quill','salvo','opal','filmstrip','fold','constellation'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -638,7 +638,7 @@ for(const file of scripts){
     assert.equal(JSON.stringify(api.project),before);
     save('motion-list')(page.toBuffer('image/png'))
   });
-  test(scenario+' · Vinyle classique garde la pochette et les crédits intacts pour les 32 animations',()=>{
+  test(scenario+' · Vinyle classique garde la pochette et les crédits intacts pour les 36 animations',()=>{
     const base={format:"wide",layout:"vinyl",lyricsOn:true,fxSize:160};
     const protectedPixels=mode=>{
       const cv=frame({...base,lyricMotion:mode});
@@ -652,13 +652,28 @@ for(const file of scripts){
       for(const i of [0,1])assert.equal(diff(reference[i],areas[i]).count,0,mode+" / "+(i?"crédits":"pochette"))
     }
   });
+  test(scenario+' · Platine sans image, disque seul puis pochette associée',()=>{
+    const audio={...tracks[0],coverId:null,backId:null};
+    const s={format:'wide',layout:'sleeve-player',discOn:true};
+    content(frame(s,0,[audio]));
+    const solo=api.currentDisc();
+    assert.ok(solo && solo.r>0);
+    content(frame(s,0,[tracks[0]]));
+    assert.ok(api.currentDisc().x>solo.x,'La pochette partage l’espace avec le disque');
+    content(frame({...s,discOn:false},0,[audio]));
+    assert.equal(api.currentDisc(),null);
+  });
   test(scenario+' · Inventaire et rendu sans média',()=>{
     assert.equal(new Set(layouts).size,24);
     assert.deepEqual([...api.lyricFxModes],modes.slice(3));
     for(const format of formats){
-      const cv=frame({format},0,[]);
+      const cv=frame({format},0,[],frame({format}));
       assert.deepEqual([cv.width,cv.height],format==='wide'?[640,360]:[360,640]);
-      content(cv);
+      const rgba=pixels(cv);
+      assert.deepEqual(Array.from(rgba.subarray(0,4)),[16,21,38,255]);
+      assert.ok(rgba.every((value,i)=>value===rgba[i%4]),'Un projet vierge efface tout le rendu précédent');
+      api.project.images.push({id:tracks[0].coverId});
+      try { content(frame({format},0,[])); } finally { api.project.images.pop() }
     }
   });
   for (const format of formats) {

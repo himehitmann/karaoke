@@ -73,7 +73,7 @@ test('Une sauvegarde interrompue libère les seuls fragments provisoires et pré
   const media={delete:k=>{deleted.push(k);stored.delete(k)}};
   let message='';
   const api=use([part('function deepCopy','function makeWavDemo'),part('function flushSave()','async function loadStored()')],{
-    saveTimer:0,queuedVersion:0,saveVersion:1,project:{},dirtyBlobs:new Set(['A','B']),files:new Map([['A',1],['B',2]]),
+    currentProjectStore:{base:0},journalVersion:-1,saveTimer:0,queuedVersion:0,saveVersion:1,project:{},dirtyBlobs:new Set(['A','B']),files:new Map([['A',1],['B',2]]),
     neededIds:()=>['A','B'],saveQueue:Promise.resolve(),clearMediaOnSave:false,
     dbOpen:Promise.resolve({transaction:()=>({objectStore:()=>media})}),txDone:async()=>{},
     stageMedia:async(_,f)=>{if(f===2)throw Error('QuotaExceededError');return {prefix:'nouveau/',count:2}},

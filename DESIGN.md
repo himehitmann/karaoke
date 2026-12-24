@@ -8,7 +8,9 @@ La silhouette à trois crêtes évoque un fragment de forme d’onde. Ses deux y
 
 [Les bots de Libraries](https://libraries.dev/bots) et [le regard interactif de Bencho](https://bencho.dev/blocks/eye-tracker) ont servi de références. L’illustration d’Onde et les quatre décors ont été générés pour Hime. Les yeux sont dessinés en CSS. Leur position utilise le pointeur local, sans caméra ni enregistrement. Le suivi s’arrête pendant la lecture et l’export. Le bouton de pause sur l’accueil et la réduction des animations du système coupent aussi le clignement.
 
-Les ressources locales `exemples/onde.webp` et `exemples/collections.webp` sont intégrées au HTML autonome. `hub.js` crée des projets Hime normaux en utilisant les instrumentaux de la démo. Les vignettes de l’accueil sont des illustrations de leurs ambiances. Le studio calcule les paroles, le vinyle et les particules à partir des réglages modifiables.
+Le bouton principal de l’accueil ouvre un projet sans aucun média. Les anciens liens d’essai utilisent encore les exemples intégrés. Les images de la galerie servent à comparer les mises en page et restent hors du rendu du projet.
+
+La liste **Mes projets** lit les résumés et les vignettes dans IndexedDB. Chaque projet utilise son propre stockage de médias et son journal de récupération. Le verrou du navigateur protège un projet ouvert dans un autre onglet. Une vérification de la dernière version enregistrée complète cette protection. La médiathèque montre les trois listes en même temps et les boutons de chaque image précisent son rôle.
 
 ## Repères visuels
 
@@ -37,4 +39,4 @@ La détection locale utilise les cascades LBP de [nagadomi](https://github.com/n
 
 Le panneau sépare les plans visibles du prochain choix de rythme. La vignette entourée de bleu suit le plan en cours. Les repères turquoise sur la forme d’onde indiquent les transitions de Musical, les blancs les coupes franches. Sur un petit écran, les légendes du rythme laissent la place au nom et au descriptif de la sélection.
 
-Les onglets Vidéos et Montage partagent la sélection du morceau, les fichiers et leurs limites de découpe. Cliquer sur une vidéo dans la médiathèque ouvre le réglage de sa source. Cliquer sur un plan dans le panneau de montage déplace le curseur. L’action de création reste accessible pendant le défilement quand un autre rythme est sélectionné.
+La liste Vidéos et le panneau Montage partagent la sélection du morceau, les fichiers et leurs limites de découpe. Cliquer sur une vidéo dans la médiathèque ouvre le réglage de sa source. Cliquer sur un plan dans le panneau de montage déplace le curseur. L’action de création reste accessible pendant le défilement quand un autre rythme est sélectionné.

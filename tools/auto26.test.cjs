@@ -54,7 +54,7 @@ function app(){
     let wordView=null,tapIndex=0;
     $('lyricsText').focus=noop;
     ${part('$("himeUndoText").onclick=', '$("himeDetect").onclick')}
-    ${part('$("autoStyles").onclick=', 'himeControl("quickBuild").addEventListener')}
+    ${part('$("autoStyles").onclick=', 'himeControl("revertStyle").onclick')}
     bindWordEditor();himeEditBindings();
     function adjustWord(i,k,t){
       wordView={tr,i,k,row:wordRow(tr,i)};
@@ -85,7 +85,7 @@ test('Quatre styles · plans continus, phrases et impacts, variations réversibl
   assert.ok(counts.amv>counts.velocity && counts.velocity>counts.cinema);
   assert.ok(counts.lyrics<counts.amv)
 });
-test('Menu automatique · huit choix identiques, format conservé et option verticale réversible',async()=>{
+test('Menu automatique · huit choix identiques, format conservé en paysage et en vertical',async()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
   const options=html.match(/<select id="clipMode">.*?<optgroup label="Automatique">(.*?)<\/optgroup>/s)[1];
   const names=Array.from(options.matchAll(/<option value="(\w+)">([^<]+)<\/option>/g),m=>m.slice(1));
@@ -114,8 +114,7 @@ test('Menu automatique · huit choix identiques, format conservé et option vert
   assert.equal(project.settings.format,'wide');
   assert.equal(project.settings.layout,'diptych');
   assert.equal(project.settings.resolution,720);
-  $('autoLook').value='vertical';
-  $('autoLook').onchange();
+  project.settings.format='tall';
   for(const [mode,lyricMotion,subjectBehind] of [['portrait','poster',true],['burst','match',false]]){
     const b=buttons.find(b=>b.dataset.edit===mode);
     $('autoStyles').onclick({target:{closest:()=>b}});
@@ -123,6 +122,8 @@ test('Menu automatique · huit choix identiques, format conservé et option vert
     assert.equal($('autoBuild').disabled,false);
     await $('autoBuild').onclick();
     assert.equal(project.settings.lyricMotion,lyricMotion);
+    assert.equal(project.settings.format,'tall');
+    assert.equal(project.settings.layout,'diptych');
     assert.equal(project.settings.subjectBehind,subjectBehind);
     assert.equal(tr.clipMode,mode);
     assert.equal((await e.readProject(e.projectBlob())).p.tracks[0].clipMode,mode)
@@ -248,12 +249,12 @@ test('Une seule prise sans rupture · vraies ellipses, source bornée et variati
   e.$('rollCuts').onclick();assert.notDeepEqual(e.himePlan(tr),cuts);
   assert.deepEqual(e.himePlan(tr).map(c=>c.t),cuts.map(c=>c.t))
 });
-test('Montage vertical en un geste · choix de la présentation, réemploi des analyses, annulation et retouche',async()=>{
+test('Montage sans changement de format · choix de la présentation, réemploi des analyses, annulation et retouche',async()=>{
   const e=app(),{tr,project,mocks,$}=e;
   let visits=0;mocks.inspect=async c=>{visits++;return c.scenes};
   const original=tr.clips;
   await e.himeInspectClips({mode:'amv',look:true});
-  assert.equal(tr.clipMode,'amv');assert.equal(project.settings.cutFx,'adaptive');assert.equal(project.settings.format,'tall');
+  assert.equal(tr.clipMode,'amv');assert.equal(project.settings.cutFx,'adaptive');assert.equal(project.settings.format,'wide');
   assert.match($('clipStatus').textContent,/Anime/);assert.equal(visits,2);
   await e.himeInspectClips({mode:'cinema',look:false});
   assert.equal(tr.clipMode,'cinema');assert.equal(visits,2);

@@ -54,6 +54,8 @@ async function preview(p,dir){
     p.setDefaultTimeout(20000);
     await p.goto(process.argv[2]||"http://127.0.0.1:8435/",{waitUntil:"domcontentloaded"});
     await p.evaluate(()=>studioReady);
+    if(!new URL(p.url()).searchParams.has("essai"))await p.click("#startProject");
+    await p.locator("#homeHub").waitFor({state:"hidden"});
     await p.evaluate(async()=>{
       const payload=await readProject(await (await fetch("./exemples/Les-heures-bleues.hime")).blob());
       const tr=payload.p.tracks[0],lines=["La ville dort","Au bord de l’eau","Un trait de lumière","Et la mer se lève","La ville dort","Sous le même ciel"];

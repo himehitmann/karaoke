@@ -54,16 +54,32 @@ test("Les nouveaux lecteurs affichent le bon titre, même après un déplacement
     }
   }
 });
-test('Tous les modèles peuvent masquer titre, artiste, disque et progression indépendamment',()=>{
+test('Un renommage de projet ne modifie aucun des 24 rendus',()=>{
+  const anonymous=tracks.map(t=>({...t,title:""}));
+  for(const [layout,name] of api.studioLayouts){
+    for (const list of [tracks,anonymous]) {
+      const {text}=render(layout,1,{filmTitles:true},640,360,list);
+      assert.doesNotMatch(text,/Ciel de minuit|Ma playlist/i,name)
+    }
+  }
+});
+test('La boule de Noël se masque indépendamment et ne tourne pas comme un vinyle',()=>{
+  const paint=over=>render("winter-player",1,{showTemplateProgress:false,...over},640,360).cv.data();
+  const on=paint({winterOrnament:true});
+  assert.ok(on.equals(paint({discOn:false,extraDisc:true,discStyle:'gold',spinOn:false})));
+  assert.ok(!on.equals(paint({winterOrnament:false})));
+});
+test('Tous les modèles peuvent masquer titre, artiste, ornement et progression indépendamment',()=>{
   for(const [layout] of api.studioLayouts){
-    const fixed={discOn:false,extraDisc:false,showTemplateProgress:false,lyricsOn:false};
+    const fixed={discOn:false,extraDisc:false,winterOrnament:false,showTemplateProgress:false,lyricsOn:false};
     const bare=render(layout,1,{...fixed,showTemplateArtist:false,showTemplateTitle:false});
     assert.doesNotMatch(bare.text,/Piste |Artiste /,layout);
     const title=render(layout,1,{...fixed,showTemplateArtist:false});
     assert.match(title.text,/Piste 02/i,layout);assert.doesNotMatch(title.text,/Artiste 2/i,layout);
     const artist=render(layout,1,{...fixed,showTemplateTitle:false});
     assert.match(artist.text,/Artiste 2/i,layout);assert.doesNotMatch(artist.text,/Piste 02/i,layout);
-    for(const delta of [{discOn:true,extraDisc:true},{showTemplateProgress:true}]){
+    const ornament=layout==='winter-player'?{winterOrnament:true}:{discOn:true,extraDisc:true};
+    for(const delta of [ornament,{showTemplateProgress:true}]){
       const on=render(layout,1,{...fixed,showTemplateTitle:false,showTemplateArtist:false,...delta});
       assert.ok(!bare.cv.data().equals(on.cv.data()),layout+' '+JSON.stringify(delta))
     }
@@ -98,7 +114,7 @@ test('La guirlande allume chaque ampoule dans l’ordre et revient à son état 
 });
 test('Lecteurs CD · le trait vertical se règle indépendamment des paroles',()=>{
   for(const layout of ['cd-mint','cd-night','cd-astral']){
-    const snap=change=>render(layout,3,{fxInk:'#cf301a',...change}).cv.data();
+    const snap=change=>render(layout,3,{fxLineOn:true,fxInk:'#cf301a',...change}).cv.data();
     const red=snap({fxLine:'#ff0000'}),blue=snap({fxLine:'#0000ff'});
     assert.ok(!red.equals(blue));
     assert.ok(snap({fxLineOn:false,fxLine:'#ff0000'}).equals(snap({fxLineOn:false,fxLine:'#0000ff'})))

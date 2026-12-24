@@ -8,12 +8,18 @@ Les parcours de `tools/parcours46.cjs` utilisent Playwright et Chromium. Le scri
 HIME_HUB=1 HIME_SWEEP=1 HIME_OPTIONS=1 HIME_RENDER=1 HIME_MONTAGE=1 node tools/parcours46.cjs
 HIME_OFFLINE=1 HIME_HUB=1 node tools/parcours46.cjs
 node tools/remplacement46.cjs
+node tools/emplacements47.cjs
 ```
 
 | Manipulation | Résultat attendu |
 | --- | --- |
-| Sur un profil vierge, choisir une des quatre cartes | L’image, le son et les options sont chargés en une action. Les deux exemples verticaux gardent le format 9:16. |
-| Cliquer sur Onde, essayer un autre modèle, puis annuler | Reprendre le projet conserve la sélection et les modifications. |
+| Cliquer sur Commencer un projet, y compris après un premier montage | Aucun son, image ou clip. La médiathèque présente les trois listes ensemble. |
+| Déposer deux fichiers portant le même nom dans deux projets, puis recharger | Mes projets permet de rappeler les deux montages avec leurs propres fichiers et leurs repères. |
+| Importer une copie .hime puis supprimer son original | Annuler garde les deux projets. Confirmer retire uniquement l’original. |
+| Reprendre le même projet dans un deuxième onglet | Le premier reste protégé. Un autre projet est disponible. |
+| Ouvrir un ancien lien d’exemple puis revenir à l’accueil | L’exemple reste un projet séparé. Le prochain projet démarre vide. |
+| Sélectionner une animation, changer la casse et les quatre guidages | Le texte source et ses horaires sont inchangés. Le trait ne suit le chant que sur demande. |
+| Déposer quatre images dans Fenêtres roses et ouvrir la copie .hime | Chaque cadre retrouve son image. Les boutons ne sont pas inclus dans le rendu. |
 | Changer le son d’un modèle puis rouvrir le fichier .hime | Les mots et les temps des coupes manuelles suivent le rapport des durées. Les images et les traductions restent présentes. |
 | Lire une vidéo en mode Musical puis varier les plans | Les extraits changent si le moteur trouve une variante. Les raccords et les plans verrouillés sont conservés. Une annulation retrouve le montage précédent. |
 | Passer au thème sombre, puis recharger le studio | La préférence reste sur cet appareil sans modifier les couleurs du projet. |
@@ -166,7 +172,7 @@ Après reconstruction, lance `node --test tools/*29.test.cjs`. Complète les con
 | Ouvrir **Paroles → Animation des paroles** pendant la lecture. | La galerie intégrée laisse l’aperçu visible. Les 21 animations sont accessibles. Dans **Styles**, les 22 modèles comprennent les six nouveautés de Cascade à Alizé. |
 | Essayer **Défilement** avec une phrase longue, une reprise rapide et un silence. | Les lignes à venir montent, les anciennes rétrécissent au-dessus du chant. Le passage à la ligne suit les mots. Le surlignage s’arrête pendant le silence. |
 | Sur une copie d’un ancien projet, relancer le calage automatique et écouter les passages rapides puis les notes tenues. | Les entrées et les fins de surlignage suivent le chant. Contrôler à l’oreille les passages couverts par la musique. |
-| Passer de **Droites** à **Ondulées** sous **Apparence → Bandes cinéma**, puis réduire l’intensité à zéro. | En **Auto · coupes et musique**, le mouvement accompagne les coupes et les accents. À zéro, les bandes restent fixes. |
+| Passer de **Droites** à **Ondulées** sous **Mise en page → Bandes cinéma**, puis réduire l’intensité à zéro. | En **Auto · coupes et musique**, le mouvement accompagne les coupes et les accents. À zéro, les bandes restent fixes. |
 | Créer un projet avec une petite image, un GIF et une vidéo compressée. Comparer **Auto**, **Douceur**, **Relief** et **Anime** dans **Image**. | **Auto** est actif à la création. Le bouton **Avant** permet de comparer avec l’original sans modifier l’export. Vérifier les contours et le grain sur la vidéo exportée. |
 | Changer de police dans **Paroles** puis dans **Signature** et ouvrir **Projet → Créer une miniature**. | Les cinq nouvelles polices locales sont disponibles indépendamment. La miniature peut être enregistrée en PNG. |
 
@@ -472,13 +478,13 @@ Sur la version corrigée, les dix modèles ont été sélectionnés à la suite 
 
 | Essai | Résultat attendu |
 | --- | --- |
-| Renommer un projet de 31 titres et sélectionner le 27e sur **Baladeur azur** puis **Platine azur**. Réordonner la liste, essayer **Liste compacte** et passer en portrait. | Le nom du projet, le total et l’ordre sont à jour. La page affiche le titre en cours. Au changement de morceau, le châssis reste en place. |
-| Dans **Bureau rose**, choisir plusieurs pochettes et un fond pour le premier titre. Avancer jusqu’au dernier morceau. | Les cartes montrent les images choisies et le morceau suivant revient au début de la liste. |
+| Renommer un projet de 31 titres et sélectionner le 27e sur **Baladeur bleu** puis **Baladeur horizontal**. Réordonner la liste, essayer **Liste compacte** et passer en portrait. | Le nom du projet reste dans l’éditeur. Seuls le titre en cours, le total et l’ordre sont actualisés sur la vidéo. Au changement de morceau, le châssis reste en place. |
+| Dans **Fenêtres roses**, choisir plusieurs pochettes et un fond pour le premier titre. Avancer jusqu’au dernier morceau. | Les cartes montrent les images choisies et le morceau suivant revient au début de la liste. |
 | Sur chacune des compositions, masquer le titre puis l’artiste, la progression et le disque. Réactiver les options une par une. | Aucun changement de composition. La vidéo et les paroles restent à la même position temporelle. L’export reprend les options visibles. |
 | Activer **Appliquer le filtre seul**, sélectionner un style vertical sur un projet horizontal puis annuler. | Les dimensions, les paroles et les coupes d’origine restent intactes. L’annulation rétablit la couleur. |
 | Faire varier l’épaisseur des bandes droites et ondulées, avec et sans mouvement. | La valeur affichée correspond à chaque bord au repos. Les battements s’ajoutent uniquement quand le mouvement est actif. |
 | Essayer les six animations avec texte et logo. Activer le maintien final, enregistrer, rappeler le modèle puis revenir en arrière et exporter. | Même phase à temps identique, aucun décalage après un retour arrière. La signature reste fixe après sa première animation. |
-| Dans **Veillée de Noël**, avancer, reculer et revenir à la première seconde. Essayer les cinq variantes de **Progression**, puis désactiver la barre. | La première lampe est allumée dès le départ. Les suivantes s’allument selon la position. Le masquage enlève toutes les variantes et conserve le choix. |
-| Dans **Vinyle pastel**, activer **Sur la pochette · en haut à droite**, changer de format et masquer le disque. Tester aussi sur **Bureau rose**. | La signature reste dans le cadre de la pochette, suit son inclinaison et ne s’affiche pas en double. |
-| Dans **Lecteur brume**, choisir **Défilement**, traduire en deux langues puis alterner les options **Sous l’original**. | Pendant le chant et en pause, chaque phrase reste au-dessus de ses traductions. Le choix reste enregistré par titre sans nouvel appel au traducteur. |
-| Dans les seize compositions, vérifier des paroles sur trois langues avec une ligne laissée vide, en portrait et paysage. | Les blocs visibles glissent dans le même ordre. Un blanc ne décale ni la seconde traduction ni le morceau suivant. |
+| Dans **Boule de Noël**, avancer, reculer et revenir à la première seconde. Essayer les cinq variantes de la barre, puis la désactiver. | La boule de verre reste suspendue. La guirlande commence avec la première lampe allumée. Les suivantes s’allument selon la position. Le masquage enlève toutes les variantes et conserve le choix. |
+| Dans **Vinyle rose**, activer **Sur la pochette · en haut à droite**, changer de format et masquer le disque. Tester aussi sur **Fenêtres roses**. | La signature reste dans le cadre de la pochette, suit son inclinaison et ne s’affiche pas en double. |
+| Dans **Lecteur flou**, choisir **Défilement**, traduire en deux langues puis alterner les options **Sous l’original**. | Pendant le chant et en pause, chaque phrase reste au-dessus de ses traductions. Le choix reste enregistré par titre sans nouvel appel au traducteur. |
+| Dans les vingt-quatre compositions, vérifier des paroles sur trois langues avec une ligne laissée vide, en portrait et paysage. | Les blocs visibles glissent dans le même ordre. Un blanc ne décale ni la seconde traduction ni le morceau suivant. |

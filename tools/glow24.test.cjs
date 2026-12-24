@@ -129,6 +129,16 @@ test("Tous les modèles et animations réagissent au chant, en portrait et paysa
     fs.writeFileSync(path.join(process.env.HIME_OUTPUT,"karaoke-glow.png"),sheet.toBuffer("image/png"))
   }
 });
+test("Film · deux lignes équilibrées sans mot isolé ni décalage après un saut",()=>{
+  const text="a b c de f", tr={duration:5,cues:[{text,t:0,e:5}],
+    wordCues:[text.split(" ").map((text,t)=>({text,t,e:t+1}))]};
+  for(const t of [4.1,.4,2.1]){
+    const p=api.himeCaptionPage(measure,tr,api.lyricWindow(tr,t),t,{capPlace:"high"},100,100,10);
+    assert.deepEqual([...p.lines],["a b c","de f"]);
+    assert.equal(p.skip,0);
+    assert.ok(p.base>=29 && p.base+12<90)
+  }
+});
 test("Film · un mot de 30 lettres traverse trois pages sans sauter le mot suivant",()=>{
   const text='a'.repeat(30);
   const tr={duration:4,cues:[{text:text+' jour',t:0,e:4}],wordCues:[[{text,t:0,e:3},{text:'jour',t:3,e:4}]]};
@@ -163,7 +173,7 @@ test("Encre · accent choisi, lecture répétable, arrêt du mouvement et format
   for(const [w,h,x,y] of [[450,800,8,10],[720,405,468,10],[390,390,468,423],[312,390,866,423]]){
     const cv=createCanvas(w,h),g=cv.getContext("2d");
     const draw=(t,beat=0,changes={})=>{
-      const s={...api.defaults,lyricMotion:"ink",fxInk:"#ffffff",fxAccent:"#ffab37",fxPlace:"center",fxSize:100,...changes};
+      const s={...api.defaults,lyricMotion:"ink",fxLineOn:true,fxInk:"#ffffff",fxAccent:"#ffab37",fxPlace:"center",fxSize:100,...changes};
       g.clearRect(0,0,w,h);
       api.drawLyricFx(g,cv,line,t,s,beat);
       return Buffer.from(cv.data())

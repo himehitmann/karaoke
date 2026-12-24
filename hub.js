@@ -4,7 +4,7 @@
   const hub=$("homeHub"),body=document.body,root=document.documentElement;
   const hasMedia=()=>!!(project.tracks.length||project.images.length);
   const busy=()=>loading||exporting||importing||himePending||preparing;
-  let preparing=false,returning=null;
+  let preparing=false;
   const store=(key,value)=>{try{localStorage.setItem("hime.ui."+key,value)}catch{}};
   const get=key=>{try{return localStorage.getItem("hime.ui."+key)}catch{return null}};
   const theme=dark=>{
@@ -51,91 +51,168 @@
   document.documentElement.addEventListener("pointerleave",reset);
   motion.addEventListener?.("change",animate);animate();
 
-  const demo=$("demo"),slot=$("startDemo"),demoParent=demo.parentNode,after=demo.nextSibling;
-  const arts=document.querySelectorAll(".cover img");
-  for(const image of arts)if(!image.getAttribute("src"))image.src=$("albumArt").src;
-  function enter(){
-    if(hub.hidden)return;
-    reset();hub.hidden=true;body.removeAttribute("data-hub");
-    demoParent.insertBefore(demo,after);
-    requestAnimationFrame(()=>{if(hub.hidden)previewFrame()})
+  // The list is deliberately separate from the editing session. Visiting
+  // home does not restore a song, initialise a player or write a new project.
+  let listVersion=0,rows=[];
+  const dates=new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  function warning(text=""){
+    $("historyWarning").textContent=text;
+    $("historyWarning").hidden=!text
+  }
+  function historyRow(row){
+    const item=el("div","project-row"),open=el("button","project-open");
+    open.dataset.openProject=row.id;
+    open.title="Reprendre "+row.title;
+    const art=el("span","project-art");
+    if(/^data:image\/(webp|png|jpeg);base64,/.test(row.thumb||"")){
+      const img=el("img");img.alt="";img.src=row.thumb;art.append(img)
+    }else art.append(icon(row.videos?"videoPlus":row.songs?"music":row.pictures?"image":"folder"));
+    const text=el("span","project-text"),info=[];
+    if(row.songs)info.push(row.songs+" morceau"+(row.songs>1?"x":""));
+    if(row.videos)info.push(row.videos+" vidéo"+(row.videos>1?"s":""));
+    if(row.pictures)info.push(row.pictures+" image"+(row.pictures>1?"s":""));
+    if(!info.length)info.push("Projet vide");
+    const ratio=({wide:"16:9",tall:"9:16",square:"1:1",portrait:"4:5"})[row.format]||"Sur mesure";
+    const title=el("strong","",row.title);title.dir="auto";
+    if(row.first&&/^Projet \d+$/.test(row.title))title.textContent+=" · "+row.first;
+    text.append(title,el("span","project-info",info.join(" · ")+" · "+ratio));
+    const date=el("time","project-date",row.savedAt?dates.format(row.savedAt):"");
+    const resume=el("span","project-resume","Reprendre");
+    resume.append(icon("next"));
+    open.append(art,text,date,resume);
+    open.onclick=()=>run(async()=>{
+      const session=await HimeProjects.acquire(row.id);
+      try{
+        const result=await readStored(session);
+        if(!result)throw Error("Ce projet n’est plus disponible sur cet appareil.");
+        await installProject(result,session);
+        enter()
+      }catch(error){if(session!==currentProjectStore)session.close();throw error}
+    });
+    const del=iconButton("trash","Supprimer "+row.title,()=>{
+      askDialog("Supprimer ce projet ?","« "+row.title+" » et ses médias seront retirés de cet appareil. Tes autres projets et tes fichiers d’origine resteront intacts.","Supprimer",null,()=>run(async()=>{
+        await HimeProjects.remove(row);
+        await refreshHistory()
+      }));
+      $("projectCancel").focus()
+    });
+    del.dataset.deleteProject=row.id;
+    item.append(open,del);
+    return item
+  }
+  async function refreshHistory(){
+    const n=++listVersion;
+    try{
+      const data=await HimeProjects.list();
+      if(n!==listVersion||hub.hidden)return;
+      rows=data.rows;
+      $("projectHistory").replaceChildren(...rows.map(historyRow));
+      $("historyState").hidden=!!rows.length;
+      $("historyState").textContent="Tes prochains projets apparaîtront ici.";
+      if(data.incomplete)warning("Certains projets n’ont pas pu être lus. Vérifie le stockage de ce navigateur.")
+    }catch{
+      $("historyState").hidden=true;
+      warning("Impossible de lire les projets sur cet appareil. Vérifie les autorisations de stockage.")
+    }
   }
   function home(){
-    if(busy()){notify("Attends la fin de l’opération en cours.");return}
-    const resume=hasMedia();
-    stopPlay();closeMenu();reset();
-    returning=project;
-    $("hubTitle").textContent=resume?project.title:"Crée ton clip musical";
-    if(resume){
-      $("hubLead").textContent="Reprends ton montage ou ajoute de nouveaux fichiers à ce projet.";
-    }else{
-      $("hubLead").replaceChildren("Dépose tes sons, vidéos, images ou paroles ici. ",document.createElement("br"),"Hime cale le montage sur ta musique.")
-    }
-    $("startImport").lastChild.textContent=resume?"Ajouter des fichiers":"Importer des fichiers";
-    $("enterStudio").firstChild.textContent=resume?"Reprendre le projet ":"Studio vide ";
-    $("startOpen").lastChild.textContent=resume?"Ouvrir un autre projet":"Ouvrir un projet";
-    slot.hidden=resume;
-    if(!resume)slot.append(demo);
-    $("hubBackup").hidden=!resume;
+    reset();closeMenu();warning();
     body.setAttribute("data-hub","");hub.hidden=false;hub.scrollTop=0;
+    $("toast").hidden=true;
+    if(location.search.includes("essai=")){
+      const url=new URL(location.href);url.searchParams.delete("essai");
+      try{history.replaceState(null,"",url)}catch{}
+    }
+    return refreshHistory()
   }
-  $("homeButton").onclick=()=>{home();if(!hub.hidden)$("enterStudio").focus({preventScroll:true})};
-  $("hubBackup").onclick=()=>$("backup").click();
-  $("enterStudio").onclick=()=>{
-    enter();$("homeButton").focus({preventScroll:true})
-  };
+  function enter(){
+    reset();hub.hidden=true;body.removeAttribute("data-hub");
+    $("toast").hidden=true;
+    if(compactStudio.matches)showMedia(!selected());
+    requestAnimationFrame(()=>{if(hub.hidden)previewFrame()})
+  }
+  async function run(action){
+    if(busy()){notify("Une opération est en cours. Attends sa fin.");return}
+    preparing=true;warning();hub.setAttribute("aria-busy","true");
+    $("workspace").inert=true;
+    try{await action()}
+    catch(error){
+      const msg=error.message||"Impossible d’ouvrir ce projet.";
+      if(hub.hidden)notify(msg);else warning(msg)
+    }finally{
+      $("workspace").inert=false;
+      preparing=false;hub.removeAttribute("aria-busy")
+    }
+  }
+  let nextTitle=1;
+  function freshTitle(){
+    const titles=new Set(rows.map(row=>row.title));
+    titles.add(project.title);
+    while(titles.has("Projet "+nextTitle))nextTitle++;
+    return "Projet "+nextTitle++
+  }
+  async function create(){
+    const p=blankProject();p.title=freshTitle();
+    await installProject({p,blobs:new Map()});
+    enter()
+  }
+  $("startProject").onclick=$("newProject").onclick=()=>run(create);
+  $("allProjects").onclick=$("homeButton").onclick=()=>run(async()=>{
+    await closeProject();
+    await home()
+  });
   $("hubHelp").onclick=()=>$("help").click();
   $("startOpen").onclick=()=>$("projectFile").click();
-  $("startImport").onclick=()=>$("startFiles").click();
-  document.addEventListener("keydown",e=>{
+  async function importProject(file){
+    const payload=await readProject(file);
+    await installProject(payload);enter();
+    if(payload.legacy)notify("Projet importé. Ajoute les sons d’origine pour les réassocier.")
+  }
+  window.importHimeProject=file=>run(()=>importProject(file));
+  window.addEventListener("focus",()=>{if(!hub.hidden&&!preparing)refreshHistory()});
+  document.addEventListener("keydown",event=>{
     if(hub.hidden||document.querySelector("dialog[open]"))return;
-    if(e.key==="Escape"||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"))enter();
-    else if(e.code==="Space"&&!e.target.closest("button,a,input"))e.stopPropagation()
+    if(event.code==="Space"&&!event.target.closest("button,a,input"))event.stopPropagation();
+    if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="k"){
+      event.stopPropagation();event.preventDefault()
+    }
   },true);
-  // Keep the home screen separate from the editor, including keyboard focus.
-  // Restoring media through the native file chooser follows the same path.
   function sync(){
-    if(!hub.hidden && (project!==returning||(!slot.hidden&&hasMedia())))enter();
     const tr=selected();
     $("starterActions").hidden=!tr?.himeStarter;
     $("swapSong").hidden=!tr?.exampleSound;
-    $("swapArt").textContent=tr?.coverId?"Changer la pochette":"Changer l’image";
+    $("swapArt").textContent=tr?.coverId?"Changer la pochette":"Changer l’image"
   }
   window.syncHimeHub=sync;
-  function confirmNew(action){
-    if(!hasMedia())return action();
-    askDialog("Ouvrir un autre projet ?", "Ce projet remplacera « "+project.title+" » sur cet appareil. Pour garder une copie, sauvegarde-le d’abord.","Remplacer le projet",null,action)
-  }
+
   async function importFiles(list){
-    if(!list.length||busy())return;
+    if(!list.length)return;
     const packs=list.filter(f=>/\.hime$/i.test(f.name));
     if(packs.length){
-      if(list.length!==1){notify("Ouvre un fichier .hime à la fois, sans autres médias.");return}
-      const owner=project;
-      const payload=await readProject(packs[0]);
-      if(project===owner&&!busy())confirmNew(()=>installProject(payload));
-      return
+      if(list.length!==1)throw Error("Ouvre un fichier .hime à la fois, sans autres médias.");
+      return importProject(packs[0])
     }
-    enter();
+    if(!hub.hidden)await create();
+    // Release the editor while the normal import UI takes over.
+    $("workspace").inert=false;
     await himeMixedDrop(list);
-    if(project.images.length&&!project.tracks.length)document.querySelector('[data-library="images"]').click();
     if(selected()?.clips?.length){
-      document.querySelector('[data-library="videos"]').click();
       if(compactStudio.matches)panel("clips")
     }else if(selected()?.lyrics)panel("lyrics")
   }
-  nativeFile("startFiles",importFiles);
+  nativeFile("emptyImport",list=>run(()=>importFiles(list)));
   hub.ondragover=e=>{
     if(himeFileDrop(e.dataTransfer)){e.preventDefault();$("startDrop").classList.add("over")}
   };
   hub.ondragleave=e=>{if(!hub.contains(e.relatedTarget))$("startDrop").classList.remove("over")};
-  hub.ondrop=async e=>{
+  hub.ondrop=e=>{
     if(!himeFileDrop(e.dataTransfer))return;
     e.preventDefault();e.stopPropagation();$("startDrop").classList.remove("over");
-    const owner=project;
-    try{const items=await directoryFiles(e.dataTransfer);if(project===owner)await importFiles(items)}
-    catch{notify("Ouverture impossible. Vérifie les fichiers déposés.")}
+    run(async()=>importFiles(await directoryFiles(e.dataTransfer)))
   };
+
+  // Support previously shared example URLs. These files are never loaded
+  // by a regular visit, or by the blank project action.
   const presets={
     sky:{title:"Sous les étoiles",type:"sing",motion:"starlit",panel:"lyrics",cell:0,
       lines:["Sous les étoiles","La ville s’endort","Il reste nos voix"]},
@@ -146,7 +223,8 @@
       lines:["Rose de brume","Eau de parfum","La nouvelle collection"]}
   };
   async function collectionArt(spec){
-    const sheet=$("albumArt");
+    const sheet=new Image();
+    sheet.src=$("legacyArt").content.querySelector("img").getAttribute("src");
     await sheet.decode();
     const side=sheet.naturalWidth/2,pic=document.createElement("canvas");
     pic.width=pic.height=side-6;
@@ -167,7 +245,7 @@
       if(spec.motion)Object.assign(p.settings,{lyricMotion:spec.motion,fxLineOn:false,fxHighlight:false,karaokeOn:false,backVeil:12});
       if(key==="bloom")Object.assign(p.settings,{fxPlace:"low",lyricFace:"bodoni",fxInk:"#fffaff",fxSize:143,backVeil:3,pulseMode:"off",motion:false,
         particleKind:"sparkle",particleOpacity:52,particleSize:108,particleDensity:10,particleSpeed:30});
-      if(key==="sky")Object.assign(p.settings,{lyricFace:"caveat",fxSize:112,fxAccent:"#ffddaa",fxLineOn:true,fxLine:"#ffefb6",
+      if(key==="sky")Object.assign(p.settings,{lyricFace:"caveat",fxSize:112,fxAccent:"#ffddaa",fxLineOn:false,fxLine:"#ffefb6",
         particleKind:"stars",particleOpacity:52,particleSize:90,particleDensity:19,particleSpeed:26});
       for(let i=0;i<(key==="mint"?2:1);i++){
         const song=makeWavDemo(sounds,i),duration=await readMedia(song,"audio");
@@ -182,7 +260,8 @@
       }
       if(owner!==project||importing||hub.hidden)return;
       p.selected=p.tracks[0].id;p.playhead=.8;
-      await installProject({p,blobs});
+      await installProject({p,blobs,repaired:blobs.keys(),recover:true},currentProjectStore);
+      enter();
       panel(spec.panel);$("imageKind").value=art.kind;drawMediaList("image");
       if(spec.lines.length){
         $("lyricsWords").click();
@@ -191,9 +270,6 @@
       $("toast").hidden=true
     }catch{notify("Modèle indisponible. Réessaie ou ouvre la version autonome.")}
     finally{preparing=false;hub.removeAttribute("aria-busy")}
-  }
-  for(const button of hub.querySelectorAll("[data-starter]")){
-    button.onclick=()=>{if(!busy())confirmNew(()=>example(button.dataset.starter))}
   }
   $("swapArt").onclick=()=>$("swapArtFile").click();
   nativeFile("swapArtFile",async list=>{
@@ -279,9 +355,12 @@
     }else swap()
   });
   studioReady.then(()=>{
-    if(!hasMedia()&&!practiceMode&&!studioDemo&&!clipExample&&!project.savedAt){
+    if(!currentProjectStore){
       home();
-      if(starterKey)example(starterKey)
+      if(storageSuffix)warning("Espace d’essai indisponible. Ferme les autres onglets qui utilisent ce projet.")
+    }else if(starterKey&&!hasMedia()&&!project.savedAt){
+      hub.hidden=false;body.setAttribute("data-hub","");
+      example(starterKey)
     }
     sync()
   })

@@ -35,7 +35,7 @@ const phrase="Pluie douce lumière",tr=Object.assign(api.trackRecord({name:"Samp
 });
 api.project.tracks=[tr];
 const ink="#fc1a6a",accent="#21fa54",line="#1665fe",other="#ecd732";
-const palette={fxInk:ink,fxAccent:accent,fxLine:line,lyricsOn:true,fxSize:120,karaokeOn:true,
+const palette={fxLineOn:true,fxInk:ink,fxAccent:accent,fxLine:line,lyricsOn:true,fxSize:120,karaokeOn:true,
   fxPlace:"center",filmTitles:false,showTemplateProgress:false,layout:"caption-film"};
 const modes=Object.keys(api.motionNames),bars=["quill","duet","starlit","glitch","negative","kinetic","shutter","label","verse","ink","type","whisper"];
 function image(mode,patch={},t=1.57,scene=false){
@@ -74,8 +74,35 @@ test("Négatif · blanc, noir ou encre choisie, mot chanté et ligne ont des pix
   assert.ok(inverse.equals(image("negative",{fxInk:"",fxNegativeAuto:null})));
   assert.ok(matches(inverse,line,0)>15)
 });
-test("Les 32 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
-  assert.equal(modes.length,32);
+test("Karaoké · le premier et le dernier mot suivent le chant même si le mot clé est au centre",()=>{
+  for(const mode of modes){
+    for(const t of [.57,2.4]){
+      const on=image(mode,{fxLineOn:false,fxNegativeAuto:true},t);
+      const off=image(mode,{fxLineOn:false,fxNegativeAuto:true,karaokeOn:false,fxHighlight:false},t);
+      assert.ok(!on.equals(off),mode+" à "+t+" s")
+    }
+  }
+});
+test("Guidage et casse · les 36 animations respectent les quatre guidages et la casse sans toucher au morceau",()=>{
+  const before=JSON.stringify(tr);
+  for(const mode of modes){
+    const choices=[];
+    for(const karaokeGuide of ["letters","word","underline","line"]){
+      const params={karaokeGuide,lyricCase:"original",karaokeOn:true,fxLineOn:false,fxNegativeAuto:true};
+      const current=image(mode,params);
+      assert.ok(!current.equals(image(mode,{...params,fxAccent:other})),mode+" "+karaokeGuide);
+      assert.ok(!choices.some(buffer=>buffer.equals(current)),mode+" "+karaokeGuide);
+      choices.push(current)
+    }
+    const original=image(mode,{lyricCase:"original"},.51);
+    for(const lyricCase of ["upper","lower"]){
+      assert.ok(!original.equals(image(mode,{lyricCase},.51)),mode+" "+lyricCase)
+    }
+    assert.equal(JSON.stringify(tr),before)
+  }
+});
+test("Les 36 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
+  assert.equal(modes.length,36);
   for(const mode of modes){
     const patch={fxHighlight:false,karaokeOn:false,fxLineOn:false};
     const pic=image(mode,patch);
@@ -144,7 +171,12 @@ test("Rechargement des couleurs · réglages persistants, valeurs invalides éca
   assert.equal(settings.fxLine,line);assert.equal(settings.fxLineOn,false);assert.equal(settings.fxHighlight,false);
   assert.equal(settings.fxNegativeAuto,true);assert.equal(api.fxColors(settings).invert,true);
   const old=restore({fxInk:"",fxNegativeAuto:"non",fxLine:"encre",fxLineOn:0});
-  assert.equal(old.fxLine,"");assert.equal(old.fxLineOn,true);assert.equal(api.fxColors(old).invert,true);
+  assert.equal(restore({fxLineOn:true}).fxLineOn,false,"ancien trait automatique");
+  const saved=restore({fxLineOn:true,fxLineChosen:true,karaokeGuide:"letters",lyricCase:"lower"});
+  assert.equal(saved.fxLineOn,true);assert.equal(saved.karaokeGuide,"letters");assert.equal(saved.lyricCase,"lower");
+  const invalid=restore({karaokeGuide:"inconnu",lyricCase:"inconnue"});
+  assert.equal(invalid.karaokeGuide,"auto");assert.equal(invalid.lyricCase,"auto");
+  assert.equal(old.fxLine,"");assert.equal(old.fxLineOn,false);assert.equal(api.fxColors(old).invert,true);
   assert.equal(api.fxColors(restore({fxInk:"#000000"})).invert,false)
 });
 test("Suivi · le négatif inverse le fond sous les mots déplacés et préserve le soulignement",()=>{
@@ -172,9 +204,9 @@ test("Panneau d’animation · du négatif automatique au texte fixe, puis retou
   const canvas=createCanvas(288,144);
   canvas.dataset={};nodes.motionCurrent=canvas;
   $("motionPicker").hidden=true;
-  const s=api.project.settings={...api.defaults,lyricMotion:"negative",lyricFace:"manrope",fxPlace:"low",templateInk:"#fffcea"};
+  const s=api.project.settings={...api.defaults,fxLineOn:true,lyricMotion:"negative",lyricFace:"manrope",fxPlace:"low",templateInk:"#fffcea"};
   for(const name of ["fxInk","fxAccent","fxLine"])$(name).type="color";
-  for(const name of ["fxNegativeAuto","fxHighlight","fxLineOn","karaokeOn"])$(name).type="checkbox";
+  for(const name of ["fxNegativeAuto","fxLineOn","karaokeOn"])$(name).type="checkbox";
   Object.assign(context,{dirty(){},previewFrame(){},updateSettings(){api.refreshLyricPalette(s)}});
   vm.runInContext(part("const particleRanges =","for (const [key, th]"),context);
   api.refreshLyricPalette(s);
@@ -185,13 +217,21 @@ test("Panneau d’animation · du négatif automatique au texte fixe, puis retou
   assert.equal($("fxLine").value,initial);assert.ok(!old.equals(Buffer.from(canvas.data())));
   $("fxAccent").value=other;$("fxAccent").input();assert.equal($("fxLine").value,initial);
   $("fxLine").value=line;$("fxLine").input();assert.equal(s.fxLine,line);
-  $("fxHighlight").checked=false;$("fxHighlight").change();
+  $("karaokeOn").checked=false;$("karaokeOn").change();
   assert.equal($("fxAccent").disabled,true);assert.equal($("fxLine").disabled,false);
   $("fxLineOn").checked=false;$("fxLineOn").change();
   assert.equal($("fxLine").disabled,true);
   $("fxColorsReset").onclick();
-  assert.equal($("fxNegativeAuto").checked,true);assert.equal($("fxLine").disabled,false);
+  assert.equal($("fxNegativeAuto").checked,true);assert.equal($("fxLine").disabled,true);
   assert.equal(s.lyricFace,"manrope");assert.equal(s.fxPlace,"low");assert.equal(s.templateInk,"#fffcea");
+  assert.equal(s.karaokeOn,false,"le nuancier ne doit pas réactiver le karaoké");
+  s.lyricsOn=false;
+  const before={...s};
+  $("karaokeOn").checked=true;$("karaokeOn").change();
+  assert.deepEqual({...s},{...before,lyricsOn:true,karaokeOn:true,fxHighlight:true});
+  assert.equal($("fxAccent").disabled,false);
+  $("karaokeOn").checked=false;$("karaokeOn").change();
+  assert.deepEqual({...s},{...before,lyricsOn:true,karaokeOn:false,fxHighlight:false});
   for(const m of modes){
     s.lyricMotion=m;api.refreshLyricPalette(s);
     const classic=!api.lyricFxModes.includes(m);
@@ -205,6 +245,6 @@ test("Panneau d’animation · du négatif automatique au texte fixe, puis retou
       assert.equal(s.fxInk,"#123456");assert.equal(s.karaokeOn,false)
     }
     assert.equal($("fxInverseRow").hidden,m!=="negative");
-    assert.equal($("karaokeToggle").hidden,api.lyricFxModes.includes(m))
+    assert.equal($("karaokeOn").checked,false)
   }
 });

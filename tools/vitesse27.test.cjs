@@ -58,8 +58,8 @@ function saveFixture(){
   const api=run(part('function dirty()','async function loadStored()')+
     ';return {dirty,saveOnExit,flushSave,done:()=>saveQueue}',{
     loading:false,playing:false,project,saveVersion:0,lastStamp:0,firstEditAt:0,saveTimer:0,saveQueue:Promise.resolve(),
-    queuedVersion:-1,durableVersion:0,clearMediaOnSave:false,storageLabel:()=>{},dirtyBlobs:new Set(),
-    journalKey:'test',localStorage:{setItem:(_,s)=>{writes++;journal=s},getItem:()=>journal,removeItem:()=>journal=null},
+    currentProjectStore:{base:0},journalVersion:-1,queuedVersion:-1,durableVersion:0,clearMediaOnSave:false,storageLabel:()=>{},dirtyBlobs:new Set(),
+    HimeProjects:{summary:p=>({title:p.title})},journalKey:'test',localStorage:{setItem:(_,s)=>{writes++;journal=s},getItem:()=>journal,removeItem:()=>journal=null},
     Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++serial,{fn,ms});return serial},clearTimeout:id=>timers.delete(id),
     files:new Map([['a',1]]),neededIds:()=>['a'],dbOpen:Promise.resolve(db),finite:n=>Number(n)||0,reqResult:async r=>r,txDone:async()=>{}
   });
@@ -141,11 +141,16 @@ test('Médiathèque · 100 titres, navigation sans recréer les lignes, doublons
   });
   $('imageKind').value='cover';draw('audio');draw('image');
   const rows=$('tracks').children,before=rows.slice(),count=nodes;
+  const thumb=i=>rows[i].children[2].children[0];
+  assert.equal(thumb(9).tag,'span');
+  assert.equal(thumb(9).src,undefined);
   project.selected=9;tracks[9].coverId='p';tracks[2].fileName=tracks[1].fileName;
   draw('audio');draw('image');
   assert.ok(rows[1].classList.contains('possible-repeat'));
   assert.ok(!rows[1].classList.contains('selected') && rows[9].classList.contains('selected'));
   assert.ok($('images').children[0].classList.contains('selected'));
+  assert.equal(thumb(9).tag,'img');
+  assert.equal(thumb(9).src,'p');
   assert.notEqual(rows[9],before[9]);assert.equal(rows[1],before[1]);assert.ok(nodes>count);
   const updated=nodes;
   for(let i=10;i<60;i++){project.selected=i;draw('audio');draw('image')}
