@@ -6,7 +6,7 @@ const source=fs.readFileSync(process.env.HIME_STUDIO||path.join(__dirname,"..","
 const part=(first,last)=>source.slice(source.indexOf(first),source.indexOf(last,source.indexOf(first)+1));
 const studio=Function("project","files","rhythmFor",
   part("const clamp =","const uid =")+part("function himeBeatMap(","function himeZoom(")+
-  "\nreturn {himeBeatMap,himeStoryCuts,himePlan,himeSource,himeFindCut,himeEditState}");
+  "\nreturn {himeBeatMap,himeStoryCuts,himePlan,himeSource,himeFindCut,himeEditState,himeNextVariation}");
 function groove(count=88,step=.5){
   return {bpm:60/step,confidence:1,beats:Array.from({length:count},(_,i)=>({
     t:i*step,strong:i%4===0,strength:i%4===0?1:.6,energy:.5
@@ -57,6 +57,23 @@ test("Musical · un fichier continu donne des raccords réels sur les attaques, 
   assert.notDeepEqual(other.map(c=>c.indexInClip),cuts.map(c=>c.indexInClip));
   track.clipSeed=0;
   assert.deepEqual(cuts.toReversed().map(c=>e.himeSource(track,c.t+.22).sourceTime),sample.toReversed())
+});
+test("Musical · Varier saute une proposition identique et conserve les temps des raccords",()=>{
+  const scenes=[.05,.15,.05,.8,.85].map((motion,i)=>({
+    start:4*i,end:4*i+4,peak:4*i+(i===4?2:1.5),motion
+  }));
+  const {track,himePlan,himeNextVariation}=fixture(groove(),3,{duration:20,sceneVersion:3,scenes});
+  const initial=himePlan(track);
+  assert.deepEqual(himePlan({...track,clipSeed:1},track),initial);
+  const clipSeed=himeNextVariation(track);
+  assert.equal(clipSeed,2);
+  assert.equal(track.clipSeed,undefined);
+  track.clipSeed=clipSeed;
+  const changed=himePlan(track);
+  assert.deepEqual(changed.map(c=>c.t),initial.map(c=>c.t));
+  assert.notDeepEqual(changed.map(c=>c.indexInClip),initial.map(c=>c.indexInClip));
+  track.clipLocks=changed.map(c=>({id:"A",source:c.indexInClip,t:c.t,length:c.duration}));
+  assert.equal(himeNextVariation(track),null)
 });
 test("Musical · silence sans coupe, reprise sur le premier coup et accélération après la montée",()=>{
   const map=groove();

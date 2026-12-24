@@ -1,5 +1,24 @@
 # Recette du studio
 
+## Accueil, reprise et édition directe
+
+Les parcours de `tools/parcours46.cjs` utilisent Playwright et Chromium. Le script sert les fichiers du dépôt en local et bloque les requêtes vers les autres origines. Choisis au besoin le navigateur avec `CHROMIUM=/chemin/vers/chromium`. Lance `python3 tools/build.py` avant la passe autonome.
+
+```sh
+HIME_HUB=1 HIME_SWEEP=1 HIME_OPTIONS=1 HIME_RENDER=1 HIME_MONTAGE=1 node tools/parcours46.cjs
+HIME_OFFLINE=1 HIME_HUB=1 node tools/parcours46.cjs
+node tools/remplacement46.cjs
+```
+
+| Manipulation | Résultat attendu |
+| --- | --- |
+| Sur un profil vierge, choisir une des quatre cartes | L’image, le son et les options sont chargés en une action. Les deux exemples verticaux gardent le format 9:16. |
+| Cliquer sur Onde, essayer un autre modèle, puis annuler | Reprendre le projet conserve la sélection et les modifications. |
+| Changer le son d’un modèle puis rouvrir le fichier .hime | Les mots et les temps des coupes manuelles suivent le rapport des durées. Les images et les traductions restent présentes. |
+| Lire une vidéo en mode Musical puis varier les plans | Les extraits changent si le moteur trouve une variante. Les raccords et les plans verrouillés sont conservés. Une annulation retrouve le montage précédent. |
+| Passer au thème sombre, puis recharger le studio | La préférence reste sur cet appareil sans modifier les couleurs du projet. |
+
+
 ## Fidélité renforcée et paroles d’un extrait
 
 Exécuter `HIME_VOICE_REAL=1 node --test tools/{fidelite39,choix39,ab39,paroles39}.test.cjs` avec FFmpeg et les modèles fournis. Le test des deux prises de huit secondes compare la distance entre empreintes, l’écart spectral en dB, l’écart mélodique en cents et la part du chant mesurable avant et après réglage automatique. Les métadonnées sont lues dans des fichiers réellement encodés. Les réponses du catalogue sont simulées.

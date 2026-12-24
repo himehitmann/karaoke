@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111217">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7ff">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
@@ -19,18 +19,74 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=93aa1872ef89" as="script">
-<link rel="stylesheet" href="./studio.css?v=c581dab0ceb1">
+<link rel="preload" href="./studio.js?v=4bf28279c915" as="script">
+<link rel="stylesheet" href="./studio.css?v=2a3c176ac94d">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
+<section id="homeHub" hidden aria-labelledby="hubTitle">
+  <div class="hub-bar">
+    <div class="hub-brand"><span class="hub-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>hime<span>.</span></div>
+    <div class="hub-tools">
+      <button id="startOpen"><i data-i="folderOpen"></i>Ouvrir un projet</button>
+      <button id="enterStudio">Studio vide <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13 13 3M3 3h10v10"/></svg></span></button>
+    </div>
+  </div>
+  <div class="hub-wrap">
+    <div id="startDrop" class="hub-hero">
+      <div class="hub-copy">
+        <h1 id="hubTitle">Crée ton clip musical</h1>
+        <p id="hubLead">Dépose tes sons, vidéos, images ou paroles ici. <br>Hime cale le montage sur ta musique.</p>
+        <div class="hub-actions">
+          <button id="startImport"><i data-i="upload"></i>Importer des fichiers</button>
+          <span id="startDemo"></span><button id="hubBackup" hidden><i data-i="save"></i>Sauvegarder</button>
+        </div>
+        <input hidden type="file" id="startFiles" multiple accept="audio/*,video/*,image/*,.mp4,.mov,.webm,.lrc,.srt,.vtt,.txt,.hime">
+        <span class="hub-local"><i data-i="drive"></i>Montage et export sur cet appareil</span>
+      </div>
+      <div class="hub-art" aria-hidden="true">
+        <svg class="orbit-lines" viewBox="0 0 640 360" fill="none">
+          <defs><linearGradient id="trackLight"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".4"/></linearGradient></defs>
+          <g stroke="url(#trackLight)" stroke-width="1.6"><path d="M-60 210Q100 400 346 179T780 113"/><path d="M-60 222Q100 412 346 191T780 125"/><path d="M-60 234Q100 424 346 203T780 137"/><path d="M-60 246Q100 436 346 215T780 149"/><path d="M-60 258Q100 448 346 227T780 161"/></g>
+        </svg>
+        <span class="glass-note">♫</span><span class="glass-note second">♪</span>
+        <b class="spark"></b><b class="spark"></b><b class="spark"></b>
+        <div class="onde-shadow"></div>
+        <div id="heroOnde" class="onde"><img src="./exemples/onde.webp?v=39fd8187e47c" width="640" height="640" alt=""><span class="onde-face"><i></i><i></i></span></div>
+      </div>
+    </div>
+    <div class="hub-collection">
+      <h2>Partir d’un modèle</h2>
+      <p>Chaque exemple s’ouvre dans le studio avec sa musique et ses réglages.</p>
+    </div>
+    <div class="hub-tiles">
+      <button data-starter="sky">
+        <span class="cover"><img src="./exemples/collections.webp?v=ae138f68a4a9" id="albumArt" width="1254" height="1254" alt=""><span class="sky-line">Sous les étoiles</span></span>
+        <strong>Paroles animées</strong><small>Fil étoilé <span>16:9</span></small>
+      </button>
+      <button data-starter="mint">
+        <span class="cover"><img width="1254" height="1254" alt=""><i class="record"></i></span>
+        <strong>Playlist d’été</strong><small>Vinyle <span>16:9</span></small>
+      </button>
+      <button data-starter="train">
+        <span class="cover"><img width="1254" height="1254" alt=""><span class="night-text">Minuit</span></span>
+        <strong>Clip nocturne</strong><small>Typo rythmée <span>9:16</span></small>
+      </button>
+      <button data-starter="bloom">
+        <span class="cover"><img width="1254" height="1254" alt=""></span>
+        <strong>Nouveauté beauté</strong><small>Présentation produit <span>9:16</span></small>
+      </button>
+    </div>
+    <div class="hub-footer"><button id="hubHelp"><i data-i="info"></i>Mode d’emploi</button><button id="hubMotion" aria-pressed="true">Animer Onde</button></div>
+  </div>
+</section>
 <header class="topbar"><div class="topinner">
-<div class="brand"><svg class="soundmark" aria-hidden="true" viewBox="0 0 40 40"><g fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round"><path d="M5 18v6M12 6v26M19 16v11M26 11v23M33 18v8"/></g></svg><span class="wordmark">hime<span>.</span></span><i class="brandrule"></i><span class="branddesc">Lyrics Studio</span></div>
+<div class="brand"><button id="homeButton" aria-label="Accueil et modèles" title="Accueil et modèles"><span class="onde" aria-hidden="true"><img src="./exemples/onde.webp?v=39fd8187e47c" alt="" width="44" height="44"><span class="onde-face"><i></i><i></i></span></span><span class="wordmark">hime<span>.</span></span></button></div>
 <section class="project-heading">
 <div><div class="title-row"><h1 id="projectTitle">Ma playlist</h1><button id="renameProject" class="iconbtn quiet" aria-label="Renommer la playlist" title="Renommer la playlist"><i data-i="pencil"></i></button></div></div>
 <div class="project-meta"><span><i data-i="music"></i><span id="totalTracks">0 morceau</span></span><span class="meta-sep"></span><span><i data-i="clock"></i><span id="totalDuration">0:00</span></span></div>
 </section>
-<div class="topactions"><span id="saveState" class="save-state" role="status"><i data-i="drive"></i><span>Sur cet appareil</span></span>
+<div class="topactions"><button id="themeSwitch" class="iconbtn" aria-label="Mode sombre" title="Mode sombre" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="19" height="19"><path d="M20.9 13A9 9 0 0 1 11 3a9 9 0 1 0 9.9 10Z"/></svg></button><span id="saveState" class="save-state" role="status"><i data-i="drive"></i><span>Sur cet appareil</span></span>
 <div class="menuwrap"><button id="projectMenuButton" class="btn" aria-haspopup="true" aria-expanded="false"><i data-i="folder"></i> Projet <i data-i="chevron"></i></button>
 <div id="projectMenu" class="menu" hidden>
   <button id="backup"><i data-i="save"></i>Sauvegarder le projet</button>
@@ -86,6 +142,7 @@
     <p class="hint">Dagstuhl ChoirSet · S. Rosenzweig et al. · Extraits de 8 s, CC BY-NC-SA 4.0 · usage non commercial. Ne publie pas un résultat vocal sans les autorisations nécessaires.</p>
   </div>
 </section>
+<div id="starterActions" hidden><button id="swapSong" class="btn small">Changer le son</button><button id="swapArt" class="btn small">Changer l’image</button><input id="swapSongFile" hidden type="file" accept="audio/*"><input id="swapArtFile" hidden type="file" accept="image/*"></div>
 <div class="media-tabs" aria-label="Médias à afficher"><button data-library="audio" aria-pressed="true">Sons <span id="audioCount" class="counter">0</span></button><button data-library="images" aria-pressed="false">Images <span id="imageCount" class="counter">0</span></button><button data-library="videos" aria-pressed="false">Vidéos <span id="videoCount" class="counter">0</span></button></div><div class="library-panes">
 <section id="audioPane">
 
@@ -190,7 +247,7 @@
 <button id="quickLyrics" data-panel="lyrics" aria-pressed="false" aria-controls="panel-lyrics"><i data-i="lyrics"></i>Paroles</button>
 <button id="quickClips" data-panel="clips" aria-pressed="false" aria-controls="panel-clips"><i data-i="wave"></i>Montage<span id="clipTotal" hidden></span></button>
 <button data-panel="framing" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Cadrage</button>
-<button data-panel="looks" aria-pressed="false" aria-controls="panel-looks"><i data-i="layers"></i>Styles</button>
+<button data-panel="looks" aria-pressed="false" aria-controls="panel-looks"><i data-i="layers"></i>Effets</button>
 <button data-panel="signature" aria-pressed="false" aria-controls="panel-signature"><i data-i="pencil"></i>Signature</button></div>
 <div id="inspectorScroll" role="region" aria-label="Options du montage" tabindex="0">
 <div id="panel-looks" class="edit-body" hidden>
@@ -206,7 +263,7 @@
     <p class="hint" id="stylePresetHint" role="status">Conserve ici l’apparence, les effets et la cadence du morceau sélectionné. Un style s’applique à toute la playlist.</p>
   </div>
 </details>
-<section id="looks"><div class="styleTitle"><h2>Styles de la playlist</h2><span id="lookName"></span></div>
+<section id="looks"><div class="styleTitle"><h2>Effets de la playlist</h2><span id="lookName"></span></div>
   <div class="look-scope">
     <label class="switch-label"><input id="onlyGrade" type="checkbox"><span class="switch"></span>Appliquer seulement le filtre couleur</label>
     <p id="lookScope" class="hint">Couleur, transitions, rythme des coupes et animation des paroles. Le modèle et le format restent en place.</p>
@@ -291,7 +348,7 @@
             <option value="auto">Au rythme du son</option>
             <option value="soft">Fondus doux</option>
             <option value="dry">Coupes nettes</option>
-            <option value="style">Réglage de Styles</option>
+            <option value="style">Réglage des effets</option>
           </select>
           <label for="musicView">Image</label>
           <select id="musicView">
@@ -355,94 +412,11 @@
   <button type="button" id="lyricsLook" aria-controls="lyricsLookPanel" aria-pressed="false">Animation</button>
   <button type="button" id="lyricsScene" aria-pressed="false" aria-controls="sceneLyrics">Suivi</button>
 </div>
-<section id="batchLyrics" aria-labelledby="batchTitle" hidden>
-  <div class="batch-head">
-    <strong id="batchTitle">Toute la playlist</strong>
-    <button id="batchSettings" type="button" class="textbtn" aria-expanded="false" aria-controls="batchOptions">Options</button>
-  </div>
-  <div id="batchOptions" hidden>
-    <label>Action<select id="batchMode">
-      <option value="both">Trouver et traduire</option>
-      <option value="find">Trouver les paroles</option>
-      <option value="translate">Traduire les paroles</option>
-    </select></label>
-    <label id="batchExtraRow">3e langue<select id="batchExtra" aria-label="Troisième langue de la playlist"><option value="">Aucune</option></select></label>
-    <label id="batchEngineRow">Traduction<select id="batchEngine" autocomplete="off" aria-label="Traduction de la playlist">
-      <option value="local">Sur cet appareil</option>
-      <option value="mymemory">MyMemory en ligne</option>
-    </select></label>
-    <label id="batchReplaceRow" class="switch-label"><input type="checkbox" id="batchReplace" autocomplete="off"><span class="switch"></span>Remplacer les autres traductions</label>
-    <p class="hint" id="batchHint">Le studio garde tes paroles et détecte la langue de chaque titre. Les versions incertaines restent à vérifier.</p>
-  </div>
-  <div class="batch-command" id="batchCommand">
-    <select id="batchTo" aria-label="Langue de traduction de la playlist"></select>
-    <button id="batchStart" type="button" class="btn small accent" aria-describedby="batchInfo">Trouver et traduire</button>
-  </div>
-  <p id="batchInfo" class="hint"></p>
-  <div id="batchActivity" hidden>
-    <div class="batch-head"><span id="batchCurrent"></span>
-      <button id="batchStop" type="button" class="textbtn">Arrêter</button>
-    </div>
-    <progress id="batchProgress" max="1" value="0" aria-label="Avancement de la playlist"></progress>
-    <div id="batchResume" class="batch-command" hidden>
-      <button type="button" class="btn small tint" id="batchContinue">Continuer</button>
-      <button type="button" class="textbtn" id="batchSkip">Passer ce titre</button>
-    </div>
-  </div>
-  <p id="batchStatus" role="status" aria-live="polite"></p>
-  <details id="batchResults" hidden>
-    <summary><span id="batchCount">Bilan</span></summary>
-    <div id="batchList"></div>
-  </details>
-  <div class="batch-command" id="batchAfter" hidden>
-    <button type="button" class="textbtn" id="batchRetry">Réessayer les titres à vérifier</button>
-    <button type="button" class="textbtn" id="batchRestore">Annuler les traductions</button>
-  </div>
-</section>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
-<details id="sceneLyrics" class="fold">
-<summary><span class="fold-title">Derrière le sujet et suivi</span><span id="sceneBadge">Fixe</span></summary>
-<div class="scene-controls">
-  <p class="hint">Sur une image, place la phrase puis règle le masquage. Sur un GIF ou une vidéo, choisis « Suivre un point » et clique sur un détail contrasté du visage, par exemple un sourcil. Le suivi vaut pour la phrase.</p>
-  <div id="stagePhrase" hidden>
-    <div class="stage-row">
-      <button id="stagePrev" class="iconbtn" type="button" aria-label="Phrase précédente" title="Phrase précédente"><i data-i="prev"></i></button>
-      <span id="stageLine" dir="auto"></span>
-      <button id="stageNext" class="iconbtn" type="button" aria-label="Phrase suivante" title="Phrase suivante"><i data-i="next"></i></button>
-    </div>
-    <label class="stage-row"><input id="stageTime" type="range" min="0" max="1" step="1" value="0" aria-label="Position dans la phrase"><output id="stageClock" for="stageTime"></output></label>
-  </div>
-  <div class="scene-buttons">
-    <button id="stagePick" class="btn small tint" type="button" aria-pressed="false" aria-controls="previewCanvas">Suivre un point</button>
-    <button id="stagePlace" class="btn small" type="button" aria-pressed="false" aria-controls="previewCanvas">Placer le texte</button>
-    <button id="stageUndo" type="button" class="textbtn" hidden>Annuler</button>
-  </div>
-  <p id="stageStatus" class="hint" role="status">Choisis une phrase, puis un point dans l’aperçu.</p>
-  <div id="stagePosition" hidden>
-    <div class="stage-row" id="stageFollowTools" hidden>
-      <span id="stageConfidence"></span>
-      <button id="stageFix" type="button" class="btn small" aria-pressed="false" aria-controls="previewCanvas">Corriger ici</button>
-    </div>
-    <label class="stage-axis">Gauche / droite<input id="stageAcross" aria-label="Décalage horizontal" type="range" min="-60" max="60" step="1" value="0"><output id="stageX" for="stageAcross"></output></label>
-    <label class="stage-axis">Haut / bas<input id="stageOffset" aria-label="Décalage vertical" type="range" min="-40" max="40" step="1" value="-10"><output id="stageShift" for="stageOffset"></output></label>
-  </div>
-  <div id="stageNav" hidden>
-    <select id="stageMarks" aria-label="Placements enregistrés"></select>
-    <button id="stageClear" class="textbtn" type="button">Retirer</button>
-    <button id="stageRevert" type="button" class="textbtn" hidden>Annuler la modification</button>
-  </div>
-  <div class="stage-depth">
-    <div class="stage-row">
-      <label class="switch-label"><input type="checkbox" id="subjectBehind"><span class="switch"></span>Paroles derrière le sujet</label>
-      <button type="button" id="stageMask" hidden class="btn small" aria-pressed="false" title="Colorer en turquoise le sujet détecté dans l’aperçu">Voir le masque</button>
-    </div>
-    <label id="stageDepth" class="stage-axis" hidden>Masquage<input id="subjectAmount" type="range" min="0" max="100" step="5" value="100"><output id="stageStrength" for="subjectAmount"></output></label>
-    <label class="field scene-mode">Matière du texte<select id="sceneInk">
-      <option value="solid">Normale</option><option value="glass">Reflet de la scène</option><option value="trail">Ombre décalée</option>
-    </select></label>
-  </div>
-</div></details>
 <div id="lyricsTextPanel"><h2>Texte et langues</h2>
+<div id="lyricControls">
+<label class="field"><textarea aria-label="Texte des paroles" id="lyricsText" rows="4" placeholder="Colle les paroles, une ligne par phrase. Le calage démarre automatiquement."></textarea></label>
+</div>
 <div id="songLookup" hidden>
   <div id="lyricActions">
     <button id="findLyrics" class="btn small tint" type="button" aria-describedby="lookupPrivacy" aria-controls="himeOfferBox lyricsText" title="Rechercher sur LRCLIB à partir du titre et de l’artiste"><i data-i="wave"></i>Trouver les paroles</button>
@@ -536,11 +510,53 @@
     <textarea id="rejectedText" aria-label="Ancienne transcription" rows="3" readonly dir="auto"></textarea>
   </div>
 </details>
-<div id="lyricControls">
-<label class="field">Texte<textarea id="lyricsText" rows="4" placeholder="Colle les paroles, une ligne par phrase. Le calage démarre automatiquement."></textarea></label>
-</div></div>
+</div>
 <div id="lyricStatusBlock"><p id="syncStatus" role="status" class="hint"></p>
 </div>
+<section id="batchLyrics" aria-labelledby="batchTitle" hidden>
+  <div class="batch-head">
+    <strong id="batchTitle">Toute la playlist</strong>
+    <button id="batchSettings" type="button" class="textbtn" aria-expanded="false" aria-controls="batchOptions">Options</button>
+  </div>
+  <div id="batchOptions" hidden>
+    <label>Action<select id="batchMode">
+      <option value="both">Trouver et traduire</option>
+      <option value="find">Trouver les paroles</option>
+      <option value="translate">Traduire les paroles</option>
+    </select></label>
+    <label id="batchExtraRow">3e langue<select id="batchExtra" aria-label="Troisième langue de la playlist"><option value="">Aucune</option></select></label>
+    <label id="batchEngineRow">Traduction<select id="batchEngine" autocomplete="off" aria-label="Traduction de la playlist">
+      <option value="local">Sur cet appareil</option>
+      <option value="mymemory">MyMemory en ligne</option>
+    </select></label>
+    <label id="batchReplaceRow" class="switch-label"><input type="checkbox" id="batchReplace" autocomplete="off"><span class="switch"></span>Remplacer les autres traductions</label>
+    <p class="hint" id="batchHint">Le studio garde tes paroles et détecte la langue de chaque titre. Les versions incertaines restent à vérifier.</p>
+  </div>
+  <div class="batch-command" id="batchCommand">
+    <select id="batchTo" aria-label="Langue de traduction de la playlist"></select>
+    <button id="batchStart" type="button" class="btn small accent" aria-describedby="batchInfo">Trouver et traduire</button>
+  </div>
+  <p id="batchInfo" class="hint"></p>
+  <div id="batchActivity" hidden>
+    <div class="batch-head"><span id="batchCurrent"></span>
+      <button id="batchStop" type="button" class="textbtn">Arrêter</button>
+    </div>
+    <progress id="batchProgress" max="1" value="0" aria-label="Avancement de la playlist"></progress>
+    <div id="batchResume" class="batch-command" hidden>
+      <button type="button" class="btn small tint" id="batchContinue">Continuer</button>
+      <button type="button" class="textbtn" id="batchSkip">Passer ce titre</button>
+    </div>
+  </div>
+  <p id="batchStatus" role="status" aria-live="polite"></p>
+  <details id="batchResults" hidden>
+    <summary><span id="batchCount">Bilan</span></summary>
+    <div id="batchList"></div>
+  </details>
+  <div class="batch-command" id="batchAfter" hidden>
+    <button type="button" class="textbtn" id="batchRetry">Réessayer les titres à vérifier</button>
+    <button type="button" class="textbtn" id="batchRestore">Annuler les traductions</button>
+  </div>
+</section>
 <div id="lyricsTimingPanel"><h2>Synchronisation</h2>
 <p class="hint" id="timingEmpty" hidden>Ajoute des paroles dans Texte et langues pour ajuster leur synchronisation.</p>
 <div id="timingTools"><div class="batch-head"><strong>Décaler les paroles</strong><select id="timingStep" aria-label="Pas du décalage"><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.25">250 ms</option></select></div><div class="batch-command"><button type="button" id="earlier" class="btn small" title="Avancer toutes les paroles">− Avancer</button><button type="button" id="later" class="btn small" title="Retarder toutes les paroles">+ Retarder</button></div></div>
@@ -622,6 +638,48 @@
       <button id="resetMargins" class="textbtn">Marges automatiques</button></details>
 </div></details>
 </div>
+<details id="sceneLyrics" class="fold">
+<summary><span class="fold-title">Derrière le sujet et suivi</span><span id="sceneBadge">Fixe</span></summary>
+<div class="scene-controls">
+  <p class="hint">Sur une image, place la phrase puis règle le masquage. Sur un GIF ou une vidéo, choisis « Suivre un point » et clique sur un détail contrasté du visage, par exemple un sourcil. Le suivi vaut pour la phrase.</p>
+  <div id="stagePhrase" hidden>
+    <div class="stage-row">
+      <button id="stagePrev" class="iconbtn" type="button" aria-label="Phrase précédente" title="Phrase précédente"><i data-i="prev"></i></button>
+      <span id="stageLine" dir="auto"></span>
+      <button id="stageNext" class="iconbtn" type="button" aria-label="Phrase suivante" title="Phrase suivante"><i data-i="next"></i></button>
+    </div>
+    <label class="stage-row"><input id="stageTime" type="range" min="0" max="1" step="1" value="0" aria-label="Position dans la phrase"><output id="stageClock" for="stageTime"></output></label>
+  </div>
+  <div class="scene-buttons">
+    <button id="stagePick" class="btn small tint" type="button" aria-pressed="false" aria-controls="previewCanvas">Suivre un point</button>
+    <button id="stagePlace" class="btn small" type="button" aria-pressed="false" aria-controls="previewCanvas">Placer le texte</button>
+    <button id="stageUndo" type="button" class="textbtn" hidden>Annuler</button>
+  </div>
+  <p id="stageStatus" class="hint" role="status">Choisis une phrase, puis un point dans l’aperçu.</p>
+  <div id="stagePosition" hidden>
+    <div class="stage-row" id="stageFollowTools" hidden>
+      <span id="stageConfidence"></span>
+      <button id="stageFix" type="button" class="btn small" aria-pressed="false" aria-controls="previewCanvas">Corriger ici</button>
+    </div>
+    <label class="stage-axis">Gauche / droite<input id="stageAcross" aria-label="Décalage horizontal" type="range" min="-60" max="60" step="1" value="0"><output id="stageX" for="stageAcross"></output></label>
+    <label class="stage-axis">Haut / bas<input id="stageOffset" aria-label="Décalage vertical" type="range" min="-40" max="40" step="1" value="-10"><output id="stageShift" for="stageOffset"></output></label>
+  </div>
+  <div id="stageNav" hidden>
+    <select id="stageMarks" aria-label="Placements enregistrés"></select>
+    <button id="stageClear" class="textbtn" type="button">Retirer</button>
+    <button id="stageRevert" type="button" class="textbtn" hidden>Annuler la modification</button>
+  </div>
+  <div class="stage-depth">
+    <div class="stage-row">
+      <label class="switch-label"><input type="checkbox" id="subjectBehind"><span class="switch"></span>Paroles derrière le sujet</label>
+      <button type="button" id="stageMask" hidden class="btn small" aria-pressed="false" title="Colorer en turquoise le sujet détecté dans l’aperçu">Voir le masque</button>
+    </div>
+    <label id="stageDepth" class="stage-axis" hidden>Masquage<input id="subjectAmount" type="range" min="0" max="100" step="5" value="100"><output id="stageStrength" for="subjectAmount"></output></label>
+    <label class="field scene-mode">Matière du texte<select id="sceneInk">
+      <option value="solid">Normale</option><option value="glass">Reflet de la scène</option><option value="trail">Ombre décalée</option>
+    </select></label>
+  </div>
+</div></details>
 </div>
 <div id="panel-style" class="edit-body"><div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement du fond</label></div><div class="layout-shortcut"><button id="prevLayout" type="button" aria-label="Modèle précédent">‹</button><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Veillée de Noël</option><option value="mist-player">Lecteur brume</option><option value="petal-player">Vinyle pastel</option><option value="sky-player">Baladeur azur</option><option value="sky-deck">Platine azur</option><option value="cd-mint">Coffret menthe</option><option value="cd-night">Index minuit</option><option value="cd-astral">Orbite solaire</option><option value="rose-desktop">Bureau rose</option></optgroup><option value="pocket-player">Écouteurs</option><option value="reflet-player">Pochette miroir</option><option value="window-player">Fenêtre</option><option value="diptych">Diptyque</option><option value="signal-player">Viseur</option><option value="stream-player">Lecteur streaming</option><option value="vinyl-airy">Vinyle aérien</option><option value="vinyl-crystal">Vinyle cristal</option><option value="sleeve-player">Platine</option><option value="cinema-disc">Disque cinéma</option><option value="lyric-notebook">Carnet de paroles</option><option value="caption-film">Film sous-titré</option><option value="vinyl">Vinyle classique</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label><button id="nextLayout" type="button" aria-label="Modèle suivant">›</button></div>
 <div class="layout-samples" role="group" aria-label="Modèles voisins"><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button></div>
@@ -1023,5 +1081,6 @@
 <script src="./portrait-models.js?v=c2c43d2e9143"></script>
 <script src="./portrait.js?v=059cf70b8842"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./studio.js?v=93aa1872ef89"></script>
+<script src="./studio.js?v=4bf28279c915"></script>
+<script src="./hub.js?v=26edde4cdb57"></script>
 </body></html>

@@ -1,18 +1,32 @@
 # Hime · Lyrics Studio
 [Ouvrir le studio](https://himehitmann.github.io/karaoke/) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant)
-Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Styles → Brume** et lance la lecture. Quatre clips accompagnent trois instrumentaux avec des sous-titres d’illustration. Chaque démo se sauvegarde séparément de ta playlist.
+
+## Démarrer avec tes fichiers ou un modèle
+
+Dépose ensemble musique, vidéo, image et paroles sur l’accueil. Donne le même nom au son et à son fichier de paroles pour les associer. Pour retrouver cet écran, clique sur **Onde**, la petite onde bleue à côté du nom Hime. Si tu as déjà un projet, sauvegarde-le avant de le remplacer. La lune dans le studio change le thème de l’interface.
+
+| Modèle modifiable | Format | Premier essai |
+| --- | --- | --- |
+| [Sous les étoiles](https://himehitmann.github.io/karaoke/?essai=etoiles) | 16:9 | Dans **Paroles**, modifie la première ligne et garde son horaire. |
+| [Pastèque givrée](https://himehitmann.github.io/karaoke/?essai=pasteque) | 16:9 | Choisis un des deux morceaux et change la pochette du vinyle. |
+| [Minuit](https://himehitmann.github.io/karaoke/?essai=minuit) | 9:16 | Remplace l’image puis essaie d’autres animations de texte. |
+| [Rose de brume](https://himehitmann.github.io/karaoke/?essai=beaute) | 9:16 | Remplace le flacon et les trois légendes par ton produit et tes mots. |
+
+Chaque **lien direct** du tableau possède sa propre sauvegarde locale. Les cartes de l’accueil servent à démarrer un projet dans l’espace actuel. La médiathèque propose **Changer le son** pour remplacer la musique d’exemple. Les repères suivent proportionnellement la nouvelle durée. Vérifie-les à l’écoute, surtout si les paroles diffèrent. Sur mobile, ouvre **Médias** pour ces remplacements.
+
+Pour essayer des coupes vidéo, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Effets → Brume** et lance la lecture. Quatre clips accompagnent trois instrumentaux avec des sous-titres d’illustration. Chaque démo se sauvegarde séparément de ta playlist.
 ## Retrouver un réglage
 
 Écris directement dans **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
 
 Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour aller directement à sa vignette. Tu peux examiner le résultat avant de l’appliquer.
 
-**Modèles** organise le lecteur et ses éléments. **Styles** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
+**Modèles** organise le lecteur et ses éléments. **Effets** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
 
 ## Créer ta vidéo
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
-2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
+2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Effets**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
 3. **Monte ta vidéo.** Dans **Médiathèque → Vidéos**, dépose une vidéo. **Musical** crée le premier montage sur la musique du morceau sélectionné. Si le projet est vide, le studio peut prendre le son de la vidéo. Pour une vidéo muette, ajoute d’abord la musique ou dépose les deux fichiers ensemble sur l’aperçu.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
@@ -68,7 +82,7 @@ Pour les sept autres rythmes, règle **Effets sur la playlist** avant de cliquer
 
 Pour essayer **Récit**, ajoute plusieurs clips et des paroles calées. Choisis **Avec effets · garder le format** pour associer **Trame** aux paroles et **Volets obliques** aux retours de refrain. Le studio repère les répétitions à partir du texte. Il peut donc manquer un refrain dont les mots changent. Sur un passage instrumental, il s’appuie sur les temps et les variations d’énergie.
 
-Dans **Styles → Transitions et couleurs → Transition entre les plans**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou choisis un effet pour tous les plans. Pour un raccord marqué, essaie **Papier déchiré**, **Brûlure de pellicule** ou **Lentille prismatique**. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
+Dans **Effets → Transitions et couleurs → Transition entre les plans**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou choisis un effet pour tous les plans. Pour un raccord marqué, essaie **Papier déchiré**, **Brûlure de pellicule** ou **Lentille prismatique**. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
 
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
@@ -135,7 +149,7 @@ Dans **Mouvement**, ajoute une ondulation douce, un balancement ou un souffle à
 
 Les paroles et la signature proposent cinq nouvelles polices locales, **Manrope**, **Bebas Neue**, **Bodoni Moda**, **Caveat** et **Barlow Condensed**. Tu peux choisir une police différente dans chaque onglet.
 
-Dans **Styles → Mes styles**, enregistre l’apparence de la playlist et la cadence du morceau sélectionné. Le rappel s’applique à tous les titres et laisse les médias, les paroles et la signature en place. Tu peux revenir en arrière avec **Annuler le style**. Les deux bibliothèques de modèles restent dans ce navigateur sur cet appareil. La sauvegarde du projet conserve les réglages appliqués.
+Dans **Effets → Mes styles**, enregistre l’apparence de la playlist et la cadence du morceau sélectionné. Le rappel s’applique à tous les titres et laisse les médias, les paroles et la signature en place. Tu peux revenir en arrière avec **Annuler le style**. Les deux bibliothèques de modèles restent dans ce navigateur sur cet appareil. La sauvegarde du projet conserve les réglages appliqués.
 
 ## Écouter et relire
 
@@ -259,7 +273,7 @@ Dans **Paroles → Synchro → Caler un mot**, choisis une ligne et clique sur l
 ## Comparer les 22 styles de montage
 Un style conserve le format et le modèle. Il règle la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Appliquer seulement le filtre couleur** avant de choisir une vignette. Dans **Modèles → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
 
-Dans **Styles**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
+Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
@@ -333,4 +347,4 @@ Pour une copie partielle sans les modèles binaires, `python3 tools/build.py --r
 
 ## Vérifications et retour arrière
 
-Consulte [le rapport de recette](RECETTE.md). Pour revenir à la version précédente, sauvegarde les projets avec leurs médias. Crée une branche, rétablis le contenu de la [révision de départ](https://github.com/himehitmann/karaoke/commit/5855377b71cc2c8c23d9fe6df91d4aef12d350ab) dans un nouveau commit et vérifie les tests avant de publier sur la branche de Pages. Conserve une copie des projets récents pour préserver leurs nouveaux réglages. Pour les appareils configurés hors ligne, rouvre le studio en ligne et actualise l’installation depuis **Projet**.
+Consulte [le rapport de recette](RECETTE.md). Pour revenir à la version précédente, sauvegarde les projets avec leurs médias. Rétablis le contenu de la [révision de départ](https://github.com/himehitmann/karaoke/commit/5855377b71cc2c8c23d9fe6df91d4aef12d350ab) dans un nouveau commit et vérifie les tests avant de publier sur la branche de Pages. Conserve une copie des projets récents pour préserver leurs nouveaux réglages. Pour les appareils configurés hors ligne, rouvre le studio en ligne et actualise l’installation depuis **Projet**.

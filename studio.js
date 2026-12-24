@@ -158,7 +158,10 @@ const defaults = {
 const himeExample = new URLSearchParams(location.search || "").get("essai");
 const studioDemo = himeExample==="1",clipExample=himeExample==="clip";
 const practiceMode=["chant","atelier","reprise"].includes(himeExample);
-const storageSuffix=practiceMode?"-practice-"+himeExample:clipExample?"-clip-1":studioDemo?"-essai":"";
+// A creator can link directly to a model without touching the visitor's work.
+const starterLinks={etoiles:"sky",pasteque:"mint",minuit:"train",beaute:"bloom"};
+const starterKey=Object.hasOwn(starterLinks,himeExample)?starterLinks[himeExample]:"";
+const storageSuffix=starterKey?"-modele-"+starterKey:practiceMode?"-practice-"+himeExample:clipExample?"-clip-1":studioDemo?"-essai":"";
 
 function blankProject() {
   return {v: 2, title: "Ma playlist", tracks: [], images: [], selected: null, settings: {...defaults,enhanceMode:"auto"}}
@@ -767,6 +770,8 @@ function normalize(p) {
   cleanVisualSettings(s);
   const tracks = p.tracks.map(t => ({
     ...t,
+    himeStarter:["sky","mint","train","bloom"].includes(t.himeStarter)?t.himeStarter:undefined,
+    exampleSound:t.exampleSound===true && ["sky","mint","train","bloom"].includes(t.himeStarter),
     motionBg: cleanMotion(t.motionBg),
     particleVideo:t.particleVideo?.kind==="video" && typeof t.particleVideo.id==="string" && t.particleVideo.id ? {
       id:t.particleVideo.id,name:String(t.particleVideo.name||"Particules.mp4").slice(0,255),kind:"video",
@@ -7601,7 +7606,10 @@ function refreshGallery(s) {
     }
   }
   const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font,s.progressStyle,s.showTemplateProgress].join("|");
-  for(const b of gallery.children) b.setAttribute("aria-pressed",b.dataset.layout===s.layout);
+  if(gallery.dataset.currentLayout!==s.layout){
+    gallery.dataset.currentLayout=s.layout;
+    for(const b of gallery.children)b.setAttribute("aria-pressed",b.dataset.layout===s.layout)
+  }
   clearTimeout(galleryTimer);
   if(galleryFrame)cancelAnimationFrame(galleryFrame);
   if($("panel-style").hidden || !$("compositionList").open || key===galleryKey) return;
@@ -7695,6 +7703,35 @@ function refreshVisualEditor() {
   refreshGallery(s);if(typeof scheduleSamples==="function")scheduleSamples();refreshPinEditor();himeRefresh();
   if(!$("panel-thumbnail").hidden) drawThumbnailPreview();
 }
+// Commit input and its readout immediately. Ancillary previews only need
+// the last state before paint. Read the current project in case the user
+// opened a different project or restored a preset in the same frame.
+const pendingInspector=new Set();
+function scheduleInspector(update){
+  if(!pendingInspector.size)requestAnimationFrame(()=>{
+    const work=[...pendingInspector];pendingInspector.clear();
+    for(const run of work)run(project.settings)
+  });
+  pendingInspector.add(update)
+}
+function updateThumbnail(){
+  if(!$("panel-thumbnail").hidden)drawThumbnailPreview()
+}
+function liveVisualInput(id,s){
+  if(visualRanges[id])$(id+"Value").value=s[id].toLocaleString("fr-FR")+visualRanges[id][2];
+  if(id.startsWith("thumb")){
+    scheduleInspector(updateThumbnail);
+    return
+  }
+  if(id==="tintAmount"){
+    $("tintEnabled").checked=s.tintEnabled;
+    if(s.tintEnabled&&!s.tintColor)s.tintColor=$("tintColor").value;
+    scheduleInspector(refreshLyricPalette);
+    scheduleInspector(refreshGallery)
+  }
+  if(id==="discSpeed"||id==="backBlur"||id==="backVeil"||id==="tintAmount")scheduleInspector(himeStyleState);
+  previewFrame()
+}
 function bindVisualEditor() {
   $("compositionList").ontoggle=()=>{if($("compositionList").open)refreshGallery(project.settings)};
   // Une seule section ouverte par onglet : le panneau reste court et on retrouve vite chaque réglage.
@@ -7713,14 +7750,22 @@ function bindVisualEditor() {
       }
       project.settings[id]=node.type==="checkbox"?node.checked:node.type==="range"?Number(node.value):node.value;
       if(id==="tintAmount")project.settings.tintEnabled=node.valueAsNumber>0;
+      if(["range","text","color"].includes(node.type)){
+        liveVisualInput(id,project.settings);dirty();return
+      }
       dirty();refreshVisualEditor();previewFrame();
     });
   }
-  for(const id of ["templateAccent","templateInk","templateBack"]) $(id).oninput=e=>{project.settings[id]=e.target.value;dirty();refreshVisualEditor();previewFrame()};
+  for(const id of ["templateAccent","templateInk","templateBack"]) $(id).oninput=e=>{
+    project.settings[id]=e.target.value;
+    dirty();scheduleInspector(refreshVisualEditor);previewFrame()
+  };
   $("discColor").oninput=e=>{
     const s=project.settings;s.discColor=e.target.value;
     if(["auto","black","picture"].includes(s.discStyle))s.discStyle="color";
-    dirty();refreshVisualEditor();previewFrame()
+    $("discStyle").value=s.discStyle;
+    $("discColorField").hidden=false;
+    dirty();scheduleInspector(refreshGallery);previewFrame()
   };
   $("tintEnabled").onchange=e=>{
     const s=project.settings;s.tintEnabled=e.target.checked;
@@ -7734,9 +7779,9 @@ function bindVisualEditor() {
     project.settings.tintEnabled=true;
     const s=project.settings;s.tintColor=e.target.value;
     if(!(s.tintAmount>0))s.tintAmount=55;
-    dirty();refreshVisualEditor();previewFrame()
+    $("tintAmount").value=s.tintAmount;
+    liveVisualInput("tintAmount",s);dirty()
   };
-  $("tintAmount").addEventListener("input",()=>{const s=project.settings;if(!s.tintColor&&s.tintAmount>0){s.tintColor=$("tintColor").value;dirty();previewFrame()}});
   $("templateColorsReset").onclick=()=>{Object.assign(project.settings,{templateAccent:"",templateInk:"",templateBack:"",tintColor:"",tintAmount:0});dirty();refreshVisualEditor();previewFrame()};
   $("discReset").onclick=()=>{Object.assign(project.settings,{discOn:true,spinOn:true,discStyle:"auto",discColor:"",discLabel:"cover",discSpeed:25});dirty();refreshVisualEditor();previewFrame()};
   for(const b of document.querySelectorAll("[data-shake]")) b.onclick=()=>{
@@ -8248,7 +8293,7 @@ function drawMediaList(kind) {
   const sameLength=previous.length===arr.length && box.children.length===arr.length;
   arr.forEach((v, i) => {
     const isSel = audio ? v.id === project.selected : v.id === chosen?.[v.kind === "cover" ? "coverId" : "backId"];
-    const url=audio ? (assetURL(v.coverId) || coverThumbURL) : assetURL(v.id);
+    const url=audio ? (assetURL(v.coverId) || assetURL(v.backId) || coverThumbURL) : assetURL(v.id);
     const title=v.title||v.name;
     const details=audio ? (files.has(playbackFileId(v))
       ? [repeats.has(v.id)&&"Doublon possible", timeLabel(v.duration/(project.settings.playbackSpeed||1)), v.voice && files.has(v.voice.fileId) && voiceName(v.voice), v.cues.length && "Paroles"].filter(Boolean).join(" · ")
@@ -15174,6 +15219,39 @@ $("fxColorsReset").onclick=()=>{
   Object.assign(project.settings,{fxInk:"",fxAccent:"",fxHighlight:true,fxLine:"",fxLineOn:true,fxNegativeAuto:null});
   dirty();updateSettings();previewFrame()
 };
+// Sliders, text edits and colour pickers do not invalidate the entire
+// inspector. Only their dependent controls and the preview need updates.
+function liveMontageInput(id,s){
+  const value=s[id];
+  switch(id){
+    case "fxSize": case "textSize":
+      $(id+"Value").value=value+" %";
+      scheduleInspector(himeStyleState);break;
+    case "fxInk": case "fxAccent": case "fxLine":
+      if(id==="fxInk" && s.lyricMotion==="negative")$("fxNegativeAuto").checked=false;
+      scheduleInspector(refreshLyricPalette);
+      if(id!=="fxLine")scheduleInspector(himeStyleState);
+      break;
+    case "signSize": case "signAlpha":
+      $(id==="signAlpha"?"alphaValue":"signSizeValue").value=value+" %";break;
+    case "signPeriod":$("signPeriodValue").value=value+" s";break;
+    case "signText":$("signOn").checked=s.signOn;break;
+    case "signX": case "signY": case "signColor":
+    case "particleCustom": case "barsColor":break;
+    case "barsSize":$("barsSizeValue").value=(value/2).toLocaleString("fr-FR")+" % par côté";break;
+    case "barsBeat":
+      $("barsBeatValue").value=value+" %";
+      if($("barsSync").disabled!==!value)updateSettings();
+      break;
+    case "glowPower": case "glowColor":
+      $("glowOn").checked=s.glowOn;$("glowValue").value=s.glowPower+" %";break;
+    case "enhanceAmount":refreshQuality(s);break;
+    default:
+      if(particleRanges.includes(id))$(id+"Value").value=value+" %";
+      else return false
+  }
+  return true
+}
 for (const id of montageInputs) {
   const node = $(id);
   node.addEventListener(["range","text","color"].includes(node.type) ? "input" : "change", () => {
@@ -15202,7 +15280,7 @@ for (const id of montageInputs) {
       $("totalDuration").textContent = timeLabel(lineup.outputDuration??lineup.duration)
     }
     dirty();
-    updateSettings();
+    if(typeof requestAnimationFrame!=="function" || !liveMontageInput(id,settings))updateSettings();
     previewFrame()
   })
 }
@@ -15225,9 +15303,26 @@ $("trackTitle").oninput = e => {
   if (tr) {
     tr.title = e.target.value;himeSelectionNote(tr);
     dirty();
-    drawMediaList("audio");
-    drawSequence();
-    $("lyricSelection").textContent = "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title;
+    // A rename changes labels only. Preserve row focus, thumbnails and
+    // timeline buttons, and keep both media selectors in sync.
+    const i=project.tracks.indexOf(tr),row=mediaRowState.get($("tracks"))?.[i];
+    if(row?.item===tr && row.row===$("tracks").children[i]){
+      const main=row.row.querySelector(".media-main");
+      row.title=tr.title||tr.name;
+      main.querySelector("strong").textContent=row.title||"";
+      main.title="Sélectionner "+tr.title;
+      main.setAttribute("aria-label",main.title);
+      row.row.querySelector(".position-btn").setAttribute("aria-label","Changer la position de "+(row.title||""))
+    }else drawMediaList("audio");
+    const part=lineup.parts[i],button=$("sequence").children[i];
+    if(part?.track===tr && button?.dataset.id===tr.id){
+      button.textContent=String(part.index+1).padStart(2,"0")+"  "+(tr.title||"Sans titre");
+      button.title=tr.title+" · "+timeLabel(part.start/(lineup.speed||1))
+    }else drawSequence();
+    const image=$("imageTarget").options[i],video=$("videoTarget").options[i];
+    if(image?.value===tr.id)image.textContent=(i+1)+". "+tr.title;
+    if(video?.value===tr.id)video.textContent=tr.title;
+    $("lyricSelection").textContent = "Morceau " + (i + 1) + " · " + tr.title;
     previewFrame()
   }
 };
@@ -15718,11 +15813,10 @@ function bindMotionPicker(){
   };
   const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
     for(const entry of entries){
-      if(entry.isIntersecting){
+      if(entry.isIntersecting && !picker.hidden){
         const canvas=entry.target;
         visible.add(canvas);
-        if(!picker.hidden && (playing || $("motionPause").getAttribute("aria-pressed")==="true"))
-          drawMotionSample(canvas,canvas.dataset.mode,elapsed,sample)
+        drawMotionSample(canvas,canvas.dataset.mode,elapsed,sample)
       }else visible.delete(entry.target)
     }
   },{root:list}):null;
@@ -15741,7 +15835,7 @@ function bindMotionPicker(){
     if(!picker.hidden && source!==selected()){refreshSource();refreshTiles()}
   });
   function refreshTiles(){
-    for(const b of tiles)drawMotionSample(b.firstChild,b.dataset.motion,elapsed,sample)
+    for(const canvas of visible)drawMotionSample(canvas,canvas.dataset.mode,elapsed,sample)
   }
   function animate(now){
     if(picker.hidden || $("motionPause").getAttribute("aria-pressed")==="true")return;
@@ -15819,8 +15913,12 @@ function bindMotionPicker(){
     for(const b of tiles){
       const canvas=b.firstChild;
       b.setAttribute("aria-pressed",String(b.dataset.motion===select.value));
-      drawMotionSample(canvas,b.dataset.motion,elapsed,sample);
-      if(observer)observer.observe(canvas);else visible.add(canvas)
+      // Paint each canvas when it actually enters the scroll viewport.
+      if(observer)observer.observe(canvas);
+      else {
+        visible.add(canvas);
+        drawMotionSample(canvas,b.dataset.motion,elapsed,sample)
+      }
     }
     const active=tiles.find(b=>b.dataset.motion===select.value);
     if(active)list.scrollTop=Math.max(0,active.offsetTop-4);
@@ -15900,6 +15998,7 @@ function drawSequence() {
 }
 
 function updateUI() {
+  if(typeof window!=="undefined")window.syncHimeHub?.();
   const n = project.tracks.length;
   const missing=[...mediaNames()].filter(([id])=>!files.has(id));
   $("repairBox").hidden=!missing.length;
@@ -17614,6 +17713,24 @@ function himePlan(track,owner=track){
   himePlans.set(owner,{map,mode,clips,duration,speed,seed,locks,manual,cues,kind,words,cuts,lineTimes,wordTimes,narrative});
   return cuts
 }
+function himeNextVariation(track){
+  const count=himeVariants(track),seed=track.clipSeed||0;
+  if(track.clipMode!=="musical")return (seed+1)%Math.max(1,count);
+  const current=himePlan(track),saved=himePlans.get(track);
+  if(!current.some(c=>!c.locked))return null;
+  // Matching peaks to the beat can give adjacent seeds the same source
+  // frames. Check the actual takes before recording a single undo step.
+  // Bound the search even for long edits with hundreds of detected scenes.
+  const tries=Math.min(12,count-1);
+  for(let i=0;i<tries;i++){
+    const clipSeed=(seed+1+Math.floor(i*(count-1)/tries))%count;
+    const next=himePlan({...track,clipSeed},track);
+    if(current.some((c,j)=>!c.locked && (c.clip!==next[j].clip ||
+      Math.abs(c.indexInClip-next[j].indexInClip)>=1/30)))return clipSeed
+  }
+  himePlans.set(track,saved);
+  return null
+}
 function himeFindCut(cuts,t){
   let a=0,b=cuts.length;
   while(a<b){const m=(a+b)>>>1;if(cuts[m].t<=t)a=m+1;else b=m}
@@ -18550,6 +18667,11 @@ function himeRemember(tr){
 function himeApplyEdit(tr,patch){
   himeRemember(tr);Object.assign(tr,patch);pauseMotion();dirty();himeRefresh();previewFrame()
 }
+function himeVaryEdit(tr){
+  const clipSeed=himeNextVariation(tr);
+  if(clipSeed===null){notify("Aucune autre prise trouvée. Déverrouille un plan ou ajoute une vidéo.");return}
+  himeApplyEdit(tr,{clipSeed})
+}
 // A paused thumbnail should show the incoming image on its own. The precise
 // controls in the cut editor still land at the centre of the transition.
 function himePreviewShot(tr,c){
@@ -18585,7 +18707,7 @@ function himeEditBindings(){
   $("prevCut").onclick=act((tr,c,cuts)=>himeSelectCut(tr,cuts[cuts.indexOf(c)-1]));
   $("nextCut").onclick=act((tr,c,cuts)=>himeSelectCut(tr,cuts[cuts.indexOf(c)+1]));
   $("pinCut").onclick=act(himePin);
-  $("rollCuts").onclick=act(tr=>himeApplyEdit(tr,{clipSeed:((tr.clipSeed||0)+1)%Math.max(1,himeVariants(tr))}));
+  $("rollCuts").onclick=act(himeVaryEdit);
   $("markCut").onclick=act((tr,c,cuts)=>{
     const t=position-(lineup.parts.find(p=>p.track===tr)?.start??Infinity),cut=himeFindCut(cuts,t);
     if(!cut||cut.locked||t-cut.t<.12||cut.t+cut.duration-t<.12){notify("Choisis un point à plus de 0,12 s des bords d’un plan libre.");return}
@@ -19754,8 +19876,9 @@ function himeLookUI(s){
     const patch=lookSettings(id),button=$("look-"+id);
     const match=Object.keys(patch).every(k=>s[k]===patch[k]) && (!tr || himeCutMode(tr)===look.pace);
     if(match)active=look;
-    button.setAttribute("aria-pressed",String(match));
-    button.disabled=exporting || himePending || importing
+    if(button.getAttribute("aria-pressed")!==String(match))button.setAttribute("aria-pressed",String(match));
+    const busy=exporting || himePending || importing;
+    if(button.disabled!==busy)button.disabled=busy
   }
   $("lookName").textContent=active?active.title:s.cutFx!=="none"||s.grade!=="raw"?"Sur mesure":himeLookData.length+" styles";
   $("cutPower").value=s.cutPower;
@@ -20023,7 +20146,7 @@ function himeStudioUI(){
     if(himeAutoJob)return himeInspectClips();
     if(himePending||exporting||!tr)return;
     if(himeAutoChoice==="musical"&&tr.clipMode==="musical"&&himeHasEdit(tr)&&himeVariants(tr)>1&&himePlan(tr).some(c=>!c.locked)){
-      himeApplyEdit(tr,{clipSeed:((tr.clipSeed||0)+1)%himeVariants(tr)});
+      himeVaryEdit(tr);
       return
     }
     return himeInspectClips(himeAutoOptions())
@@ -20166,7 +20289,7 @@ function bindSettingFinder(){
     ["autoLook","Effets sur la playlist","montage garder format 9:16 vertical coupes seules"],
     ["openShorts","Créer des clips courts","shorts reels extrait"],
     ["onlyGrade","Filtre de couleur seul","style garder format"],
-    ["lookFilter","Styles de montage","cadence vertical"],
+    ["lookFilter","Effets de la playlist","styles de montage cadence vertical filtres transitions"],
     ["styleDetails","Mes styles enregistrés","sauvegarder"],
     ["cutFx","Transition entre les plans","effet montage lens flare film argentique objectif déchirure papier brûlure pellicule loupe optique "+$("cutFx").textContent],
     ["transition","Transition entre les morceaux","fondu playlist"],
@@ -20233,6 +20356,10 @@ function bindSettingFinder(){
       return
     }
     if(pane)panel(pane);
+    if(["stagePick","stagePlace"].includes(node.id)&&node.disabled){
+      node=$("lyricsText");
+      notify("Ajoute des paroles pour suivre un point ou placer une phrase.")
+    }
     if(["musicFx","musicView"].includes(node.id)&&himeAutoChoice!=="musical"){
       $("autoStyles").querySelector('[data-edit="musical"]').click()
     }
@@ -20384,7 +20511,8 @@ var scheduleEnergy=(()=>{
     layers.forEach((canvas,i)=>{
       canvas.width=width*2;canvas.height=80;
       const ctx=canvas.getContext("2d");
-      ctx.fillStyle=i?"#ff9977":"#727986";
+      const dark=document.documentElement.dataset.theme==="night";
+      ctx.fillStyle=i?(dark?"#90abff":"#385be2"):(dark?"#757e9a":"#adb9d6");
       bars.forEach((value,j)=>{
         if(!value)return;
         const h=Math.min(76,4+Math.round(value*94));
@@ -20398,8 +20526,8 @@ var scheduleEnergy=(()=>{
           if(!cut.t||x-last<7)continue;
           last=x;
           const fx=tr.clipMode==="musical"&&himeMusicalFx(tr,cut,project.settings);
-          ctx.fillStyle="#101216";ctx.fillRect(x-3,0,7,80);
-          ctx.fillStyle=fx&&fx!=="none"?"#83dacb":"#e2dddb";
+          ctx.fillStyle=dark?"#191d30":"#ffffff";ctx.fillRect(x-3,0,7,80);
+          ctx.fillStyle=fx&&fx!=="none"?(dark?"#82f5e6":"#008779"):(dark?"#eeeeff":"#2c365d");
           ctx.fillRect(x-1,4,2,72);ctx.fillRect(x-4,2,8,7)
         }
       }

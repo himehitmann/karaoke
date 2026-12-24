@@ -16,6 +16,7 @@ const out=suffix=>path.join(dir,"Musical"+(tall?"-vertical":"")+suffix);
   try{
     await p.goto(url||"http://127.0.0.1:8455/");
     await p.evaluate(()=>studioReady);
+    if(await p.isVisible("#enterStudio"))await p.click("#enterStudio");
     if(!embedded){
       await p.setInputFiles("#audioFiles",song);
       await p.waitForFunction(()=>!!selected()&&!importing)

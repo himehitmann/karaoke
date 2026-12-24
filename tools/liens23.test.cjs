@@ -175,3 +175,15 @@ test('refFind, refBrowseLink · erreur du catalogue, indisponibilité, annulatio
   $('refQuery').value='hors ligne';$('refQuery').oninput();await $('refFind').click();
   assert.equal(calls.length,2);assert.equal($('refBrowseLink').hidden,true);assert.match($('refStatus').textContent,/services web/)
 });
+
+test('Les liens des modèles ont chacun leur sauvegarde et une URL inconnue garde le studio habituel',async()=>{
+  for(const [name,key] of Object.entries({etoiles:"sky",pasteque:"mint",minuit:"train",beaute:"bloom"})){
+    const state=await boot(new URL("?essai="+name,base),{saved:true});
+    assert.equal(state.suffix,"-modele-"+key);
+    assert.equal(state.req.length+state.imports.length,0);
+    assert.equal(state.project.savedAt,1)
+  }
+  for(const value of ["","inconnu","__proto__","toString"]){
+    assert.equal((await boot(new URL("?essai="+value,base))).suffix,"")
+  }
+});

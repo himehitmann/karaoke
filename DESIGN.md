@@ -2,11 +2,19 @@
 
 Le montage reste au centre. Les couleurs de l’interface ne modifient jamais celles du fichier exporté.
 
+## Onde et l’accueil
+
+La silhouette à trois crêtes évoque un fragment de forme d’onde. Ses deux yeux reprennent le symbole de pause et l’étoile rose rappelle le reflet qui suit les paroles. Le verre irisé mêle bleu glacier, lilas et rose, avec des inclusions pailletées. La pastèque utilise un grain plus diffus. Les zones de commande gardent un fond uni.
+
+[Les bots de Libraries](https://libraries.dev/bots) et [le regard interactif de Bencho](https://bencho.dev/blocks/eye-tracker) ont servi de références. L’illustration d’Onde et les quatre décors ont été générés pour Hime. Les yeux sont dessinés en CSS. Leur position utilise le pointeur local, sans caméra ni enregistrement. Le suivi s’arrête pendant la lecture et l’export. Le bouton de pause sur l’accueil et la réduction des animations du système coupent aussi le clignement.
+
+Les ressources locales `exemples/onde.webp` et `exemples/collections.webp` sont intégrées au HTML autonome. `hub.js` crée des projets Hime normaux en utilisant les instrumentaux de la démo. Les vignettes de l’accueil sont des illustrations de leurs ambiances. Le studio calcule les paroles, le vinyle et les particules à partir des réglages modifiables.
+
 ## Repères visuels
 
-- Le fond graphite (#0d0e10) distingue le cadre du studio des panneaux (#191a1e). Le corail (#ffa586) identifie la lecture, la sélection et l’export. La position de lecture reste identifiable par un trait blanc.
+- Le thème clair associe un fond bleu pâle (#edf1fa) à des panneaux blancs et un texte bleu nuit (#172343). Le bleu (#3158e6) identifie les actions principales. La lune donne accès au thème sombre. Le choix reste sur l’appareil.
 - DM Sans sert aux commandes, Instrument Serif au nom Hime et IBM Plex Mono aux durées. Les polices sont locales.
-- À partir de 1 200 × 640 px, la barre d’outils verticale reste visible pendant le défilement. Les fenêtres plus petites reprennent deux rangées d’onglets.
+- À partir de 1 200 × 640 px, la barre d’outils verticale reste visible pendant le défilement. Sur téléphone, les six outils tiennent sur une ligne à partir de 365 px en mode portrait. Sur les écrans plus étroits, ils passent sur deux rangées.
 - Les trois vignettes montrent un groupe stable de compositions. Les flèches, les vignettes et la galerie utilisent le même sélecteur. Les exemples utilisent les réglages par défaut.
 - Le graphique de lecture représente l’énergie du spectre déjà calculé. La barre simple reste disponible tant qu’un morceau manque dans le cache et sur les petits écrans.
 - Les transitions de panneau durent 160 ms. Le réglage système de réduction des animations les désactive.
@@ -27,6 +35,6 @@ La détection locale utilise les cascades LBP de [nagadomi](https://github.com/n
 
 ## Montage musical
 
-Le panneau sépare les plans visibles du prochain choix de rythme. La vignette entourée de corail suit le plan en cours. Les repères turquoise sur la forme d’onde indiquent les transitions de Musical, les blancs les coupes franches. Sur un petit écran, les légendes du rythme laissent la place au nom et au descriptif de la sélection.
+Le panneau sépare les plans visibles du prochain choix de rythme. La vignette entourée de bleu suit le plan en cours. Les repères turquoise sur la forme d’onde indiquent les transitions de Musical, les blancs les coupes franches. Sur un petit écran, les légendes du rythme laissent la place au nom et au descriptif de la sélection.
 
 Les onglets Vidéos et Montage partagent la sélection du morceau, les fichiers et leurs limites de découpe. Cliquer sur une vidéo dans la médiathèque ouvre le réglage de sa source. Cliquer sur un plan dans le panneau de montage déplace le curseur. L’action de création reste accessible pendant le défilement quand un autre rythme est sélectionné.
