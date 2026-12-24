@@ -142,7 +142,7 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
     const b=element('button');b.dataset.family=family;filters.append(b)
   }
   const sets=[];
-  const expected={clean:['whisper'],beat:['match','stack'],light:['poster']};
+  const expected={clean:['whisper','duet'],beat:['match','stack','halftone'],light:['poster']};
   for(const filter of filters.children.slice(1)){
     filters.onclick({target:{closest:()=>filter}});
     assert.equal(filter.getAttribute('aria-pressed'),'true');

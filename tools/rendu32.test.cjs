@@ -61,7 +61,7 @@ function checkPair(out,label){
   assert.ok(a.alpha>b.alpha&&b.alpha>.5,label);
   return [a,b]
 }
-test('Deux traductions dans les dix-neuf modèles, en fixe, en fondu et en défilement',()=>{
+test('Deux traductions dans les vingt-deux modèles, en fixe, en fondu et en défilement',()=>{
   const tr=sample();
   for(const [w,h] of formats)for(const [layout] of api.studioLayouts)for(const mode of ['still','fade','scroll']){
     const label=[w,layout,mode].join(' ');
@@ -70,7 +70,7 @@ test('Deux traductions dans les dix-neuf modèles, en fixe, en fondu et en défi
     assert.ok(get('Le matin')?.y<a.y&&b.y<h&&a.x>0&&a.x<w,label+' '+JSON.stringify(out))
   }
 });
-test('Les deux traductions restent distinctes dans les 22 effets, même à 170 % et avec des marges élargies',()=>{
+test('Les deux traductions restent distinctes dans les 25 effets, même à 170 % et avec des marges élargies',()=>{
   const tr=sample('La lumière du phare éclaire les bateaux sur la mer au loin');
   for(const [w,h] of formats)for(const mode of api.lyricFxModes)for(const fxPlace of ['high','center','low']){
     const label=[w,mode,fxPlace].join(' ');
@@ -151,8 +151,8 @@ function checkStack(rows,h,label){
     if(above)assert.ok(row.y-above.y>(row.size+above.size)*.35,label+' '+JSON.stringify([above,row]))
   }
 }
-test('Défilement · chaque phrase visible garde ses traductions juste en dessous dans les dix-neuf modèles',()=>{
-  assert.equal(api.studioLayouts.length,19);
+test('Défilement · chaque phrase visible garde ses traductions juste en dessous dans les vingt-deux modèles',()=>{
+  assert.equal(api.studioLayouts.length,22);
   const texts=new Set(verses.flat());
   for(const languages of [2,3]){
     const tr=song(languages);

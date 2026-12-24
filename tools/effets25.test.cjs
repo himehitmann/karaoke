@@ -52,7 +52,7 @@ const sample=(text,translation='Night follows day')=>({
 test(modes.length+' animations · la traduction reste unique, visible et liée au vers courant',()=>{
   const lyric='Une pluie de lumière',tr=sample(lyric);
   const sheet=createCanvas(1200,240*Math.ceil(modes.length/3)),c=sheet.getContext('2d');
-  assert.equal(modes.length,23);
+  assert.equal(modes.length,25);
   for(const [j,mode] of modes.entries()){
     const {cv,words}=draw(tr,1.9,mode);
     const lines=words.filter(r=>r.text==='Night follows day');
@@ -170,7 +170,7 @@ test('Bloc · accumulation, taille décroissante et alternance du côté sans d�
 });
 test('Animations de montage · police imposée, mise en pause et retour précis après un saut',()=>{
   const tr=couplet('Les flammes de demain'),snapshot=JSON.stringify(tr);
-  for(const mode of ['whisper','poster','match','stack']){
+  for(const mode of ['whisper','poster','match','stack','duet','halftone']){
     const own=draw(tr,.49,mode,{lyricFace:'mono'});
     assert.ok(own.words.length>0 && own.words.every(w=>w.font.includes('IBM Plex Mono')),mode);
     const before=Buffer.from(own.cv.data());
@@ -195,4 +195,33 @@ test('Repères partiels · conserver chaque mot et les départs connus du refrai
    assert.equal(api.fxWords(track,0,0,.6)[2].t,.3)
  }
  assert.equal(JSON.stringify(track),snap)
+});
+test('Duo · une réplique de chaque côté, le texte suit la phrase et le retour est stable',()=>{
+  const tr=couplet('Très loin',1);
+  const a=draw(tr,.55,'duet').words,b=draw(tr,3.55,'duet').words;
+  for(const row of [a,b])assert.deepEqual(row.map(w=>w.text),['Très','loin']);
+  assert.ok(a[0].x<b[0].x && a[0].y<b[0].y);
+  assert.ok(a[0].y>a[1].y && b[0].y<b[1].y);
+  assert.deepEqual(draw(tr,.55,'duet').words,a);
+});
+test('Trame · la frappe suit le mot marqué et se stabilise en mode doux',()=>{
+  const tr=couplet('Les mots',1);
+  const at=(t,calmCuts=false)=>draw(tr,t,'halftone',{calmCuts},640,360).words;
+  const start=at(.42),end=at(.77),soft=at(.42,true);
+  assert.deepEqual(start.map(w=>w.text),['LES','MOTS']);
+  assert.ok(start[1].scale>end[1].scale);
+  assert.ok(start[1].scale>soft[1].scale);
+  assert.deepEqual(soft,at(.77,true));
+  assert.deepEqual(start,at(.42))
+});
+test('Duo et Trame · les pages changent au départ du mot, même sur des phrases rapides',()=>{
+  const text='Un Deux Trois Quatre Cinq Six Sept Huit Neuf Dix Onze Douze';
+  const wordCues=[text.split(' ').map((text,i)=>({text,t:i*.12,e:(i+1)*.12}))];
+  const tr={duration:1.45,cues:[{text,t:0,e:1.45}],wordCues};
+  for(const mode of ['duet','halftone']){
+    for(const word of wordCues[0]){
+      const {words}=draw(tr,word.t+.028,mode,{fxSize:170},288,512);
+      assert.ok(words.some(it=>it.text.toLowerCase()===word.text.toLowerCase()),mode+' '+word.text)
+    }
+  }
 });

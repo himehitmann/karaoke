@@ -457,7 +457,7 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','starlit','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack'];
+const modes = ['scroll','fade','still','starlit','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack','duet','halftone'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -638,7 +638,7 @@ for(const file of scripts){
     assert.equal(JSON.stringify(api.project),before);
     save('motion-list')(page.toBuffer('image/png'))
   });
-  test(scenario+' · Vinyle classique garde la pochette et les crédits intacts pour les 26 animations',()=>{
+  test(scenario+' · Vinyle classique garde la pochette et les crédits intacts pour les 28 animations',()=>{
     const base={format:"wide",layout:"vinyl",lyricsOn:true,fxSize:160};
     const protectedPixels=mode=>{
       const cv=frame({...base,lyricMotion:mode});
@@ -653,7 +653,7 @@ for(const file of scripts){
     }
   });
   test(scenario+' · Inventaire et rendu sans média',()=>{
-    assert.equal(new Set(layouts).size,19);
+    assert.equal(new Set(layouts).size,22);
     assert.deepEqual([...api.lyricFxModes],modes.slice(3));
     for(const format of formats){
       const cv=frame({format},0,[]);

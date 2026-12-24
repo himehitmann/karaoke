@@ -85,7 +85,7 @@ test('Quatre styles · plans continus, phrases et impacts, variations réversibl
   assert.ok(counts.amv>counts.velocity && counts.velocity>counts.cinema);
   assert.ok(counts.lyrics<counts.amv)
 });
-test('Menu automatique · six choix identiques, application verticale des deux nouveaux styles et annulation',async()=>{
+test('Menu automatique · sept choix identiques, format conservé et option verticale réversible',async()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
   const options=html.match(/<select id="clipMode">.*?<optgroup label="Automatique">(.*?)<\/optgroup>/s)[1];
   const names=Array.from(options.matchAll(/<option value="(\w+)">([^<]+)<\/option>/g),m=>m.slice(1));
@@ -94,11 +94,27 @@ test('Menu automatique · six choix identiques, application verticale des deux n
   const e=app(),{tr,$,project}=e;
   assert.deepEqual(names,Object.entries(e.himeAutoProfiles).map(([k,p])=>[k,p.title]));
   assert.deepEqual(buttons.map(b=>[b.dataset.edit,b.title]),names);
-  assert.equal(names.length,6);
+  assert.equal(names.length,7);
   $('autoStyles').querySelectorAll=()=>buttons;$('autoBuild').querySelector=()=>({});
   e.himeAutoUI(tr,tr.clips,true);
-  assert.equal($('autoLook').checked,false);
-  $('autoLook').checked=true;
+  assert.equal($('autoLook').value,'cuts');
+  const story=buttons.find(b=>b.dataset.edit==='story');
+  $('autoStyles').onclick({target:{closest:()=>story}});
+  await $('autoBuild').onclick();
+  assert.equal(tr.clipMode,'story');
+  assert.equal(project.settings.format,'wide');
+  assert.equal(project.settings.grade,'mint');
+  assert.equal((await e.readProject(e.projectBlob())).p.tracks[0].clipMode,'story');
+  $('autoLook').value='keep';
+  $('autoLook').onchange();
+  project.settings.layout='diptych';project.settings.resolution=720;
+  await $('autoBuild').onclick();
+  assert.equal(project.settings.lyricMotion,'halftone');
+  assert.equal(project.settings.cutFx,'adaptive');
+  assert.equal(project.settings.format,'wide');
+  assert.equal(project.settings.layout,'diptych');
+  assert.equal(project.settings.resolution,720);
+  $('autoLook').value='vertical';
   $('autoLook').onchange();
   for(const [mode,lyricMotion,subjectBehind] of [['portrait','poster',true],['burst','match',false]]){
     const b=buttons.find(b=>b.dataset.edit===mode);
@@ -273,11 +289,52 @@ test('Transitions · aller-retour déterministe, deux côtés du raccord, opacit
     for(let i=3;i<data.length;i+=4)assert.equal(data[i],255);
     return data
   };
-  for(const mode of ['whip','shutter','crash','adaptive']){
+  for(const mode of ['whip','shutter','panes','crash','adaptive']){
     const frame=paint(mode,8.01);
     assert.ok(!frame.equals(paint('none',8.01)));
     assert.ok(frame.equals(paint(mode,8.01)));
     assert.ok(paint(mode,8.01,{cutPower:0}).equals(paint('none',8.01)));
     assert.ok(!frame.equals(paint(mode,8.01,{calmCuts:true})))
   }
+});
+
+test('Récit · retour de décor sur la reprise du texte, sans recopier la prise, puis respiration',()=>{
+  const e=app(),{tr}=e;tr.clipMode='story';
+  tr.clips=['A','B','C'].map(id=>({id,duration:40}));
+  tr.cues=[
+    {t:0,e:4,text:'Lune de mai !'},
+    {t:4,e:8,text:'Tu pars à la dérive'},
+    {t:8.04,e:10,text:'LUNE DE MAI'},
+    {t:14,e:17,text:'La nuit arrive'}
+  ];
+  const plan=e.himePlan(tr),reprise=plan.find(c=>c.t===8.04);
+  assert.equal(reprise.reason,'refrain');
+  assert.equal(reprise.clip,plan[0].clip);
+  assert.ok(reprise.indexInClip>=plan[0].duration);
+  assert.equal(e.himeAdaptiveFx(tr,8.03),'panes');
+  assert.equal(e.himeAdaptiveFx(tr,8.05),'panes');
+  assert.ok(plan.some(c=>c.t>=10 && c.t<=10.5 && c.reason==='respiration'));
+  assert.ok(!plan.some(c=>c.t>0 && c.t<4));
+  tr.clipSeed=1;
+  assert.deepEqual(e.himePlan(tr).map(c=>c.t),plan.map(c=>c.t));
+  tr.clipSeed=0;
+  assert.deepEqual(e.himePlan(tr),plan);
+  tr.cues=tr.cues.map((l,i)=>i===2?{...l,e:13,text:'Lune de juin'}:l);
+  assert.ok(!e.himePlan(tr).some(c=>c.reason==='refrain'||c.t>=10&&c.t<=10.5&&c.reason==='respiration'))
+});
+test('Récit · rythme instrumental, refrain coréen, repères manuels et plans verrouillés prioritaires',()=>{
+  const e=app(),{tr}=e;
+  const beats=Array.from({length:80},(_,i)=>({t:i*.5,energy:i<40?.1:.95,strong:i%4===0}));
+  const map={beats,bpm:120},clips=[{id:'A',duration:60},{id:'B',duration:60}];
+  const instrumental=e.himeStoryCuts(map,40,clips,'story',0);
+  assert.ok(instrumental.filter(c=>c.t>=20).length>instrumental.filter(c=>c.t<20).length);
+  const lines=[{t:0,text:'달빛'},{t:4,text:'봄'},{t:8,text:'달빛'},{t:10,text:'다시'}];
+  const silent=e.himeStoryCuts(null,24,clips,'story',0,[],[],lines);
+  assert.ok(silent.some(c=>c.t===8&&c.reason==='refrain'));
+  const protectedPlan=e.himeStoryCuts(map,24,clips,'story',0,[4.12],[{id:'A',t:7,length:3,source:2}],lines);
+  assert.ok(protectedPlan.some(c=>c.t===4.12&&c.reason==='manuel'));
+  assert.ok(protectedPlan.some(c=>c.t===7&&c.duration===3&&c.locked&&c.indexInClip===2));
+  assert.ok(!protectedPlan.some(c=>c.t>7&&c.t<10));
+  tr.cueKind='draft';tr.cues=lines;tr.clipMode='story';
+  assert.ok(!e.himePlan(tr).some(c=>c.reason==='refrain'||c.reason==='paroles'))
 });

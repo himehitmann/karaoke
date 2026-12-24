@@ -1360,3 +1360,4 @@ body .topbar{background:#141519;border-bottom:1px solid #303136}
 #panel-lyrics #lyricsLook{flex:1.55}
 #panel-lyrics #sceneLyrics>summary{color:var(--lav)}
 #fxFreeRow{margin:8px 0 12px}
+#autoStyles [data-edit="story"]{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:8px}

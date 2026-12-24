@@ -17,7 +17,7 @@ const seed=12003897,iterations=2000,tolerance=1e-6;
 let state=seed,shots=0,peaks=0;
 const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 for(let i=0;i<iterations;i++){
-  const mode=['amv','velocity','cinema','lyrics'][i%4];
+  const mode=process.argv.includes('--story')?'story':['amv','velocity','cinema','lyrics'][i%4];
   const duration=.5+random()*55,period=.25+random()*.85;
   const clips=Array.from({length:1+Math.floor(random()*5)},(_,j)=>{
     const start=random()*.2,end=start+.12+random()*12;
@@ -28,7 +28,7 @@ for(let i=0;i<iterations;i++){
   for(let t=0;t<duration;t+=period){
     if(random()>.1)beats.push({t,energy:random(),strong:random()>.7,drop:random()>.94})
   }
-  for(let t=.34;t<duration;t+=.1+random()*3)cues.push({t,text:'x'});
+  for(let t=.34;t<duration;t+=.1+random()*3)cues.push(mode==='story'?{t,text:'motif'+(cues.length%5),e:t+.35}:{t,text:'x'});
   const plan=himeStoryCuts({bpm:60/period,beats},duration,clips,mode,i%9,[],[],cues);
   const label=mode+' #'+i;
   let time=0;

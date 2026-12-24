@@ -5,6 +5,8 @@ Pour un premier essai, ouvre [Les heures bleues](https://himehitmann.github.io/k
 
 Écris directement dans **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
 
+Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour aller directement à sa vignette. Tu peux examiner le résultat avant de l’appliquer.
+
 **Modèles** organise le lecteur et ses éléments. **Styles** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
 
 ## Créer ta vidéo
@@ -36,6 +38,7 @@ Le morceau sélectionné donne la durée et le rythme. Si tu commences par une v
 | Paroles | Priorité aux débuts des phrases. Les pics de mouvement peuvent coïncider avec les mots calés. |
 | Portrait | Le plan tient sur le chant, avec un rapprochement centré et un ralenti en fin de geste. Le mode Affiche place les mots derrière le sujet. |
 | Rafale | Deux à quatre plans courts précèdent un impact ou un mot fort. Le plan suivant dure plus longtemps. Les mouvements changent d’une rafale à l’autre. |
+| Récit | Un changement de plan au début des phrases calées. Quand une phrase revient, le studio essaie de retrouver le même clip à un autre moment. Les silences laissent respirer le plan. |
 
 Le studio estime les mouvements par comparaison d’images réduites. La sélection des extraits tient compte du rythme, des retours après silence et des passages déjà utilisés. Les débuts de phrase à moins de 120 ms d’une attaque rejoignent celle-ci. Le studio ignore les lignes estimées pour ce choix. Si tu recales un mot à la main dans une telle ligne, ce mot peut guider un geste sans valider le minutage des autres mots.
 
@@ -43,14 +46,25 @@ Pour une vidéo de plus de 80 secondes, le studio observe 16 courts passages ré
 
 Si le navigateur peut lire la vidéo mais manque de mémoire pour analyser toute la bande-son, le montage reste disponible. Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
 
-**Passer la playlist en 9:16 et appliquer le montage vertical** applique aussi les couleurs, les transitions et une animation du texte à tous les titres. Cette option est désactivée par défaut. Les coupes restent propres au morceau. Dans **Styles**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou impose un effet. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
+Dans **Montage**, choisis le rythme, puis règle **Effets sur la playlist** avant de cliquer sur **Créer le montage**. Les coupes s’appliquent toujours au morceau sélectionné.
+
+- **Coupes seules · garder les réglages** conserve la présentation actuelle. C’est le choix par défaut.
+- **Avec effets · garder le format** adapte les couleurs, les transitions et l’animation des paroles sur toute la playlist. Le format, la résolution et le modèle restent en place.
+- **Avec effets · passer en 9:16** prépare aussi la playlist pour un clip vertical en plein écran.
+
+Pour essayer **Récit**, ajoute plusieurs clips et des paroles calées. Choisis **Avec effets · garder le format** pour associer **Trame** aux paroles et **Volets obliques** aux retours de refrain. Le studio repère les répétitions à partir du texte. Il peut donc manquer un refrain dont les mots changent. Sur un passage instrumental, il s’appuie sur les temps et les variations d’énergie.
+
+Dans **Styles → Transitions et couleurs → Transition entre les plans**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou choisis un effet pour tous les plans. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
 
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
 ## Composer une playlist de plusieurs morceaux
 
-Dans **Modèles → Mise en page**, choisis l’un des 19 modèles. Le menu donne accès aux mêmes compositions que la galerie.
+Dans **Modèles → Mise en page**, choisis l’un des 22 modèles. Le menu donne accès aux mêmes compositions que la galerie.
 
+- **Pochette miroir** associe la pochette à son reflet et garde une zone de lecture à droite en paysage ou en dessous en portrait.
+- **Fenêtre** place l’image ou la vidéo dans un cadre entouré de pétales. Les crédits et les paroles restent à l’extérieur du cadre.
+- **Diptyque** rapproche le plan en cours et la pochette le long d’une diagonale. Sans pochette, le second volet montre un détail du même plan. Les paroles occupent la bande du bas.
 - **Veillée de Noël** place un lecteur et un disque sous verre en bas de ta vidéo. Ses lumières s’allument au fil du morceau. Désactive **Mouvement du fond** pour figer la neige.
 - **Lecteur brume** garde la pochette à gauche en paysage. Choisis **Défilement** pour faire remonter les paroles en douceur. Les phrases les plus éloignées s’estompent.
 - **Vinyle pastel** glisse le disque derrière la pochette. Passe au format 4:5 pour disposer le titre et les commandes juste en dessous.
@@ -175,13 +189,15 @@ Le détourage estime le premier plan à partir des contours et des couleurs sur 
 Le panneau **Paroles** regroupe le texte, les langues, la synchronisation et les animations. Les raccourcis en haut font défiler le panneau. Le lecteur réserve sa zone de paroles à l’animation. Pour choisir une autre position, ouvre **Taille et position** et coche **Sortir de la zone du modèle**. Le modèle Film et les placements manuels ou suivis utilisent directement la scène.
 
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
-Dans **Paroles → Animation → Animation des paroles**, la galerie de 26 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+Dans **Paroles → Animation → Animation des paroles**, la galerie de 28 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+
+**Duo** alterne les phrases à gauche et à droite avec une lune et une étoile. C’est la ligne suivante qui déclenche le changement de côté. Le studio ne distingue pas les chanteurs. **Trame** met en valeur le mot en cours avec une ombre découpée et des points d’imprimerie.
 
 Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes passées rétrécissent au-dessus de la phrase chantée. Le mouvement suit aussi les mots quand une phrase occupe plusieurs lignes. **Capsule** déplace un fond coloré sous le mot chanté, **Prisme** dessine un contour irisé et **Volet** révèle le texte verticalement.
 
 ### Choisir séparément la couleur des lettres, du mot chanté et du trait
 
-Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 26 animations. Le titre du morceau garde sa couleur.
+Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 28 animations. Le titre du morceau garde sa couleur.
 
 Pour obtenir un texte blanc avec un mot rose et un trait noir dans **Négatif**, choisis du blanc dans **Couleur du texte**, active **Mot chanté** et choisis du rose, puis active **Soulignement** et choisis du noir. Si tu veux toutes les lettres blanches, désactive **Mot chanté**. Tu peux garder le trait ou le masquer séparément.
 
@@ -204,7 +220,7 @@ L’historique des repères dure le temps de la session et conserve jusqu’à 3
 Dans **Paroles → Synchro → Caler un mot**, choisis une ligne et clique sur le mot à déplacer. Le lecteur se positionne à son départ. **Écouter en boucle** rejoue uniquement la phrase. Le trait doré indique ce que tu entends, le fond violet désigne le mot à corriger. Décale-le avec **−50 ms** et **+50 ms**, saisis le temps du morceau en secondes ou utilise **Ici** pendant la lecture. La correction est limitée par les repères voisins. Pour déplacer toute la phrase, utilise **Ajuster les repères**.
 **Exporter le LRC** enregistre les paroles du morceau sélectionné avec les départs de mots et les syllabes disponibles. Les lignes sans calage détaillé utilisent des estimations. Les temps restent ceux de la piste originale quelle que soit la vitesse choisie. Pour les sous-titres de la playlist montée, utilise le SRT de **Description**.
 
-## Comparer les 22 styles verticaux
+## Comparer les 22 styles de montage
 Un style conserve le format et le modèle. Il règle la cadence du montage, les transitions, le traitement de l’image et l’animation des paroles. Pour changer uniquement les couleurs, coche **Appliquer seulement le filtre couleur** avant de choisir une vignette. Dans **Modèles → Couleurs**, le **Filtre de couleur** permet aussi d’activer ou de suspendre ta propre teinte sans perdre son intensité.
 
 Dans **Styles**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre** pour le contour irisé, **Éclair** ou **Alizé** pour suivre chaque mot et **Oblique** pour le volet.
