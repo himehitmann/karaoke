@@ -289,7 +289,7 @@ test('Transitions · aller-retour déterministe, deux côtés du raccord, opacit
     for(let i=3;i<data.length;i+=4)assert.equal(data[i],255);
     return data
   };
-  for(const mode of ['whip','shutter','panes','crash','adaptive']){
+  for(const mode of ['whip','shutter','panes','rip','burn','loupe','crash','adaptive']){
     const frame=paint(mode,8.01);
     assert.ok(!frame.equals(paint('none',8.01)));
     assert.ok(frame.equals(paint(mode,8.01)));

@@ -73,3 +73,20 @@ test("Filé vertical · même rendu après retour arrière, planche chronologiqu
   fs.mkdirSync(process.env.HIME_OUTPUT,{recursive:true});
   fs.writeFileSync(path.join(process.env.HIME_OUTPUT,"vertical24.png"),cv.toBuffer('image/png'))
 });
+test("Papier, pellicule et lentille · raccords visibles à puissance moyenne et neutres hors coupe",()=>{
+  const html=fs.readFileSync(path.join(path.dirname(file),'index.html'),'utf8');
+  for(const cutFx of ["rip","loupe","burn"]){
+    const settings={...s,cutFx,cutPower:75};api.himeStyleDefaults(settings);
+    assert.equal(settings.cutFx,cutFx);
+    assert.ok(html.includes('<option value="'+cutFx+'">'));
+    for(const [w,h] of [[320,180],[180,320]]){
+      const still=t=>frame(t,{cutFx:"none"},w,h).p;
+      const shot=t=>frame(t,settings,w,h).p;
+      const before=shot(.91),after=shot(1.11);
+      assert.ok(!before.equals(still(.91))&&!after.equals(still(1.11)));
+      assert.ok(shot(.91).equals(before));
+      assert.ok(shot(.51).equals(still(.51))&&shot(1.49).equals(still(1.49)));
+      if(cutFx==="rip")assert.ok(shot(.999).equals(shot(1.001)),"À la jonction, les deux plans sont entièrement masqués")
+    }
+  }
+});

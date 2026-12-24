@@ -52,7 +52,7 @@ const sample=(text,translation='Night follows day')=>({
 test(modes.length+' animations · la traduction reste unique, visible et liée au vers courant',()=>{
   const lyric='Une pluie de lumière',tr=sample(lyric);
   const sheet=createCanvas(1200,240*Math.ceil(modes.length/3)),c=sheet.getContext('2d');
-  assert.equal(modes.length,25);
+  assert.equal(modes.length,29);
   for(const [j,mode] of modes.entries()){
     const {cv,words}=draw(tr,1.9,mode);
     const lines=words.filter(r=>r.text==='Night follows day');
@@ -170,7 +170,7 @@ test('Bloc · accumulation, taille décroissante et alternance du côté sans d�
 });
 test('Animations de montage · police imposée, mise en pause et retour précis après un saut',()=>{
   const tr=couplet('Les flammes de demain'),snapshot=JSON.stringify(tr);
-  for(const mode of ['whisper','poster','match','stack','duet','halftone']){
+  for(const mode of ['whisper','poster','match','stack','duet','halftone','medallion','caustic','quill','salvo']){
     const own=draw(tr,.49,mode,{lyricFace:'mono'});
     assert.ok(own.words.length>0 && own.words.every(w=>w.font.includes('IBM Plex Mono')),mode);
     const before=Buffer.from(own.cv.data());
@@ -224,4 +224,51 @@ test('Duo et Trame · les pages changent au départ du mot, même sur des phrase
       assert.ok(words.some(it=>it.text.toLowerCase()===word.text.toLowerCase()),mode+' '+word.text)
     }
   }
+});
+test('Pastille, Cristalline, Plume et Salve RVB · les mots rapides restent présents sur chaque page après changement de vitesse',()=>{
+  const text='Toute la ville se réveille et nos voix dessinent une comète';
+  const wordCues=[text.split(' ').map((text,j)=>({text,t:j*.124,e:(j+1)*.124}))];
+  const tr={duration:1.6,cues:[{text,t:0,e:1.56}],wordCues};
+  for(const mode of ['medallion','caustic','quill','salvo']){
+    for(const speed of [.7,1,1.25,1.5]){
+      for(const word of wordCues[0]){
+        const sourceTime=Math.ceil((word.t+.01)/speed*24)/24*speed;
+        assert.ok(sourceTime<word.e);
+        const row=draw(tr,sourceTime,mode,{fxSize:160},270,480).words;
+        // The circular initial and the rest of the word are painted separately.
+        assert.ok(row.map(it=>it.text).join('').includes(word.text),mode+' '+speed+' × '+word.text)
+      }
+    }
+  }
+});
+test('Nouveaux lettrages · un mot arabe reste entier et le chant se lit de droite à gauche',()=>{
+  const text='نور القمر',tr={duration:3,cues:[{text,t:0,e:3}]};
+  for(const mode of ['medallion','caustic','quill','salvo']){
+    const row=draw(tr,2.4,mode,{},640,360).words;
+    const a=row.find(it=>it.text==='نور'),b=row.find(it=>it.text==='القمر');
+    assert.ok(a && b && a.x>b.x,mode)
+  }
+});
+test('Nouveaux lettrages · un mot tenu reste animé, sans dérive au retour arrière',()=>{
+  const tr={duration:2,cues:[{text:'Aurora',t:0,e:2}]};
+  for(const mode of ['medallion','caustic','quill','salvo']){
+    const pic=t=>Buffer.from(draw(tr,t,mode).cv.data());
+    const early=pic(.07);
+    assert.ok(!early.equals(pic(.83)),mode);
+    assert.ok(early.equals(pic(.07)),mode)
+  }
+});
+test('Salve RVB · quatre arrivées, zoom autour du bloc puis retrait du bas vers le haut',()=>{
+  const tr=couplet('La ville se réveille');
+  const at=t=>draw(tr,t,'salvo',{},640,360).words;
+  const first=at(.23),full=at(1.48);
+  assert.deepEqual(first.map(w=>w.text),['La']);
+  assert.deepEqual(at(.65).map(w=>w.text),['La','ville']);
+  assert.deepEqual(full.map(w=>w.text),['La','ville','se','réveille']);
+  for(let i=1;i<4;i++)assert.ok(full[i].y>full[i-1].y);
+  assert.ok(full[0].scale>first[0].scale);
+  assert.ok(full[0].x<full[1].x && full[1].x>full[2].x);
+  assert.deepEqual(at(2.60).map(w=>w.text),['La','ville','se']);
+  assert.deepEqual(at(2.71).map(w=>w.text),['La']);
+  assert.deepEqual(at(1.48),full)
 });

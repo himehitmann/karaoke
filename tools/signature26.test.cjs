@@ -147,7 +147,7 @@ test('Signatures animées · cadence, maintien final et modèles texte ou logo, 
     ${part("function signatureFont(","// The preview is drawn")}
     return drawSignature
   `)({createElement:()=>canvas.createCanvas(2,2)},logo);
-  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword"]){
+  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","rimlight","holo","hearts"]){
     const params={...a.project.settings,signMotion,signPeriod:4,signOnce:true,signText:"Hime",signPos:"center"};
     const style=a.signatureSettings(params);
     assert.equal(style.signMotion,signMotion);

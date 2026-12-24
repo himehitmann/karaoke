@@ -370,3 +370,19 @@ test('Styles · les huit cadences respectent les plans verrouillés et une retou
   api.himeStyleDefaults(old);
   assert.deepEqual(old,{cutPower:100,cutFx:'none',grade:'raw',calmCuts:false,filmTitles:true});
 });
+test('Sauvegarde .hime · la superposition reste réassociable, même à opacité nulle',async()=>{
+  const api=use([config,express,part('const studioLayouts=','function drawFilmForeground('),part('function normalize(p)','function downloadBlob('),
+    part('function mediaNames(','async function recoverStoredNames('),part('function neededIds(','function releaseUnusedMedia('),
+    part('async function readProject(','// Positions use playlist time'),
+    `const particleVideo={id:"P",name:"Nuit.mp4",kind:"video",start:7,end:14,mode:"stretch",opacity:0,sourceTime:3};
+    project.tracks=[{id:"1",title:"Chant",duration:20,fileId:"F",particleVideo}];
+    files.set("P",new File(["pixels"],particleVideo.name,{type:"video/mp4"}))`],
+    {particleKinds:['none'],particleColors:{},cleanMotion:()=>null,validMotionPoints:()=>[]});
+  const {p,blobs}=await api.readProject(api.projectBlob()),tr=p.tracks[0],m=tr.particleVideo;
+  assert.equal(await blobs.get('P').text(),'pixels');
+  assert.equal(api.mediaNames(p).get('P'),'Nuit.mp4');
+  assert.deepEqual([m.start,m.end,m.mode,m.opacity,m.sourceTime],[0,null,'loop',0,undefined]);
+  m.opacity=190;assert.equal(api.normalize(p).tracks[0].particleVideo.opacity,100);
+  m.kind='gif';assert.equal(api.normalize(p).tracks[0].particleVideo,null);
+  tr.particleVideo=null;assert.ok(!api.neededIds(p).includes('P'))
+});

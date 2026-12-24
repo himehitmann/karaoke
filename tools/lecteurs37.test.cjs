@@ -26,7 +26,7 @@ const api=vm.runInContext([
   part('// EXPRESS-BEGIN','// EXPRESS-END').replace(/^himeBindDetection\(\);?$/gm,''),
   '({defaults,project,drawScene,drawMusicTemplate,trackRecord,studioLayouts,lyricFxModes,drawLyricFx,himeCaptionLines})'
 ].join('\n;\n'),context);
-const models=['winter-player','mist-player','petal-player','sky-player','sky-deck','cd-mint','cd-night','cd-astral','rose-desktop','reflet-player','window-player','diptych'];
+const models=['winter-player','mist-player','petal-player','sky-player','sky-deck','cd-mint','cd-night','cd-astral','rose-desktop','reflet-player','window-player','diptych','pocket-player','signal-player'];
 const tracks=Array.from({length:31},(_,i)=>Object.assign(api.trackRecord({name:'Voyage.wav'},200),{
   id:String(i),title:'Piste '+String(i+1).padStart(2,'0'),artist:'Artiste '+(i+1),duration:200,cues:[{t:0,e:100,text:'Un peu de lumière'}]}));
 function render(layout,i,change={},w=960,h=540,items=tracks,at=40){
@@ -69,7 +69,7 @@ test('Tous les modèles peuvent masquer titre, artiste, disque et progression in
     }
   }
 });
-test('Les quatre variantes de progression se dessinent dans les vingt-deux compositions et disparaissent au même endroit',()=>{
+test('Les quatre variantes de progression se dessinent dans les vingt-quatre compositions et disparaissent au même endroit',()=>{
   const keys=['lights','stars','wave','segments'];
   for(const [layout] of api.studioLayouts){
     const sample=(progressStyle,on=true)=>render(layout,1,{progressStyle,showTemplateProgress:on},480,270).cv.data();

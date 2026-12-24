@@ -223,7 +223,7 @@
 #voiceDialog .voice-focus select{flex:1 1 190px}
 #refBox .toolrow{gap:5px 10px}
 .voice-actions{gap:7px}
-#voiceStatus,#importStatus,#syncStatus,.notice,#thumbFileName{overflow-wrap:anywhere}
+#voiceStatus,#importStatus,#syncStatus,.notice,#thumbFileName,#particleVideoName{overflow-wrap:anywhere}
 .menu{max-width:min(330px,90vw);min-width:min(260px,86vw)}
 #projectMenu{width:min(288px,92vw);max-height:calc(100dvh - 82px);overflow-y:auto;overscroll-behavior:contain}
 .preview-choice{display:grid;gap:7px;margin:4px 5px;padding:12px 5px;border-block:1px solid var(--line);font-size:.87rem}
@@ -1361,3 +1361,17 @@ body .topbar{background:#141519;border-bottom:1px solid #303136}
 #panel-lyrics #sceneLyrics>summary{color:var(--lav)}
 #fxFreeRow{margin:8px 0 12px}
 #autoStyles [data-edit="story"]{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:8px}
+#activeEdit{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:9px 0;padding:10px 9px;border:1px solid #78dbca40;background:#18333166;border-radius:9px}
+#activeEdit div{display:grid;gap:3px}
+#activeEdit small{color:#86e2d3;text-transform:uppercase;letter-spacing:.07em;font-size:.66rem;font-weight:650}
+#activeEdit strong{font-size:.88rem}
+#activeEdit span{font-size:.76rem;color:#c5ccce;line-height:1.35}
+#continuousClip{flex-shrink:0;white-space:nowrap}
+#autoEditor #autoBuild{margin-top:8px}
+#editFine{margin-top:8px}
+#portraitGuide{width:100%;height:auto;display:block;margin:10px 0;background:#111114;border-radius:8px;touch-action:none;cursor:crosshair}
+.portrait-actions,.portrait-parts{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.portrait-parts{font-size:.8rem;margin:11px 0 7px}
+.portrait-parts label{display:flex;gap:4px;align-items:center;cursor:pointer}
+.portrait-parts input{accent-color:var(--lav);margin:0}
+#portraitClear{margin-top:5px}

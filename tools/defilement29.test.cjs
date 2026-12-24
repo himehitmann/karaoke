@@ -43,9 +43,9 @@ function render(track,t,opts={},w=360,h=640){
   assert.equal(c.globalAlpha,1);
   return {cv,out,get:key=>out.find(r=>r.text===key)}
 }
-test('Défilement · ligne active, historique réduit et ligne à venir dans les vingt-deux modèles',()=>{
+test('Défilement · ligne active, historique réduit et ligne à venir dans les vingt-quatre modèles',()=>{
   const all=api.studioLayouts.map(([name])=>name);
-  assert.equal(all.length,22);
+  assert.equal(all.length,24);
   for(const [w,h] of [[640,360],[360,640]])for(const layout of all){
     const {get,out}=render(tr,5,{layout},w,h);
     const [past,live,next]=title.slice(1,4).map(get);

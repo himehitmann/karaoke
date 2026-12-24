@@ -13,7 +13,7 @@ Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour a
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
 2. **Choisis le format.** **Playlist** et **Karaoké** donnent une vidéo horizontale en 16:9. **Clip vertical** passe en 9:16. Dans **Styles**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
-3. **Monte les clips.** Sélectionne un morceau et dépose une ou plusieurs vidéos sur l’aperçu. Dans **Montage**, choisis un style puis **Créer le montage**. Dans un projet vide, tu peux aussi commencer avec une vidéo dont le son est lisible. Pour des vidéos muettes, dépose le morceau et les clips ensemble.
+3. **Monte les clips.** Sélectionne un morceau et dépose une ou plusieurs vidéos sur l’aperçu. Dans **Montage**, choisis le rythme puis **Appliquer le montage**. Dans un projet vide, tu peux aussi commencer avec une vidéo dont le son est lisible. Pour des vidéos muettes, dépose le morceau et les clips ensemble.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Sauvegarder le projet**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
 
@@ -28,6 +28,13 @@ Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour a
 Pour un morceau de plus de 20 minutes ou une vidéo source d’au moins 256 Mio, l’analyse des extraits évite de décoder tout le son. Elle s’appuie sur les repères disponibles. En cas de suggestions imprécises, règle la plage à la main. Si le navigateur prend en charge l’enregistrement en temps réel dans le format choisi, garde l’onglet visible pendant le rendu.
 
 ## Créer un montage automatique
+
+Dans **Montage**, le bloc **À l’écran** indique ce que tu regardes. Une première vidéo ajoutée seule se lit dans l’ordre. Si elle est plus courte que le son, elle reprend au début. Le bouton **Sans coupes** revient à cette lecture et suspend les transitions et le zoom rythmique. **Annuler la dernière modification** restaure le montage précédent.
+
+Le choix d’un rythme prépare la prochaine version. Par exemple, si **À l’écran** indique *Anime* et que tu sélectionnes *Récit*, clique sur **Appliquer le montage Récit** pour remplacer les coupes d’Anime. Le nombre de plans et leur durée moyenne s’actualisent. **Régler les plans et le tempo** ouvre le détail des raccords. Si tes plans s’enchaînent trop vite, essaie **Cinéma** ou **Sans coupes**.
+
+Pendant un saut dans une vidéo, le lecteur garde la dernière image décodée jusqu’à l’arrivée de la suivante. L’export image par image attend le décodage du plan demandé.
+
 Le morceau sélectionné donne la durée et le rythme. Si tu commences par une vidéo, le son de la première vidéo lisible reste continu. Les autres clips sont muets. Un LRC du même nom peut accompagner la vidéo. Le montage utilise les repères disponibles et se recalcule si tu modifies les paroles. Vérifie le résultat après le calage.
 
 | Style | Rythme et image |
@@ -46,7 +53,7 @@ Pour une vidéo de plus de 80 secondes, le studio observe 16 courts passages ré
 
 Si le navigateur peut lire la vidéo mais manque de mémoire pour analyser toute la bande-son, le montage reste disponible. Le studio ne déduit pas le sens des paroles ou des scènes. Sans rythme fiable, il utilise les repères disponibles ou un espacement régulier. Pour corriger le résultat, utilise **Ajuster le tempo et le décalage**.
 
-Dans **Montage**, choisis le rythme, puis règle **Effets sur la playlist** avant de cliquer sur **Créer le montage**. Les coupes s’appliquent toujours au morceau sélectionné.
+Dans **Montage**, choisis le rythme, puis règle **Effets sur la playlist** avant de cliquer sur **Appliquer le montage**. Le nom du rythme apparaît sur ce bouton. Les coupes s’appliquent au morceau sélectionné.
 
 - **Coupes seules · garder les réglages** conserve la présentation actuelle. C’est le choix par défaut.
 - **Avec effets · garder le format** adapte les couleurs, les transitions et l’animation des paroles sur toute la playlist. Le format, la résolution et le modèle restent en place.
@@ -54,14 +61,16 @@ Dans **Montage**, choisis le rythme, puis règle **Effets sur la playlist** avan
 
 Pour essayer **Récit**, ajoute plusieurs clips et des paroles calées. Choisis **Avec effets · garder le format** pour associer **Trame** aux paroles et **Volets obliques** aux retours de refrain. Le studio repère les répétitions à partir du texte. Il peut donc manquer un refrain dont les mots changent. Sur un passage instrumental, il s’appuie sur les temps et les variations d’énergie.
 
-Dans **Styles → Transitions et couleurs → Transition entre les plans**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou choisis un effet pour tous les plans. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
+Dans **Styles → Transitions et couleurs → Transition entre les plans**, choisis **Selon le montage** pour adapter les transitions à chaque raccord, ou choisis un effet pour tous les plans. Pour un raccord marqué, essaie **Papier déchiré**, **Brûlure de pellicule** ou **Lentille prismatique**. **Coupes douces** atténue les transitions et désactive les variations de vitesse automatiques.
 
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
 ## Composer une playlist de plusieurs morceaux
 
-Dans **Modèles → Mise en page**, choisis l’un des 22 modèles. Le menu donne accès aux mêmes compositions que la galerie.
+Dans **Modèles → Mise en page**, choisis l’un des 24 modèles. Le menu donne accès aux mêmes compositions que la galerie.
 
+- **Écouteurs** place la pochette dans un téléphone incliné. Sans pochette, l’écran affiche le clip en cours. L’onde se colore au fil du morceau et la liste suit la piste active.
+- **Viseur** entoure le fond vidéo d’un cadre fin avec compteur, spectre et petite pochette. Le titre et la ligne de chant occupent des zones distinctes.
 - **Pochette miroir** associe la pochette à son reflet et garde une zone de lecture à droite en paysage ou en dessous en portrait.
 - **Fenêtre** place l’image ou la vidéo dans un cadre entouré de pétales. Les crédits et les paroles restent à l’extérieur du cadre.
 - **Diptyque** rapproche le plan en cours et la pochette le long d’une diagonale. Sans pochette, le second volet montre un détail du même plan. Les paroles occupent la bande du bas.
@@ -81,6 +90,21 @@ Avec chaque composition, tu peux masquer le titre du morceau, l’artiste et la 
 
 Active **Barre de lecture** et choisis **Progression** pour garder celle du modèle ou essayer **Ligne simple**, **Guirlande de Noël**, **Étoiles**, **Onde sonore** ou **Segments**. La barre suit la position dans le morceau. L’onde est décorative. Pour suivre le signal du son, active aussi **Spectre audio** sur les modèles qui le proposent.
 
+## Animer un portrait
+
+1. Associe une image fixe à un morceau. Pour essayer, utilise [le portrait de démonstration](exemples/portrait-hime.png).
+2. Ouvre **Modèles → Animer un portrait → Détecter le visage**. Si plusieurs visages sont repérés, **Autre visage** change de sujet. Un seul portrait est animé à la fois sur un morceau. Une vidéo active reste prioritaire sur le fond fixe.
+3. Déplace les deux repères verts au centre des yeux et le repère corail sur la bouche. Si la détection échoue, choisis **Placer 3 points**. Commence par l’œil à gauche de l’image, puis l’œil à droite et la bouche.
+4. Essaie **Voir le mouvement**, puis choisis les zones à animer et l’intensité. **Grands yeux de dessin** augmente la hauteur de la paupière. La prévisualisation locale fait bouger les lèvres pour montrer l’effet. Dans le montage, les mots donnent le rythme quand les paroles sont calées.
+
+Les deux détecteurs intégrés travaillent sur l’appareil. Ils sont prévus pour les visages de face. Les profils, les cheveux devant les yeux et les très gros plans peuvent nécessiter une correction. Le mouvement des cheveux est estimé par couleur autour des tempes. La bouche s’ouvre sur le rythme des mots sans reproduire les phonèmes. Les trois repères et les réglages sont enregistrés dans le projet.
+
+## Ajouter des particules ou une superposition vidéo
+
+Dans **Modèles → Particules et paillettes**, essaie **Poussière spectrale**, **Rayures argentiques**, **Éclats de papier** ou **Anneaux optiques**. Tu peux aussi ajouter ta propre vidéo en boucle sur le morceau. Dans **Superposition vidéo**, choisis **Importer une vidéo de particules**, puis règle son opacité. La fusion Écran rend le noir invisible. Le son du fichier est ignoré.
+
+Pour utiliser [les particules de Yurikago](https://drive.google.com/drive/folders/1vWcNfbePvlvB32ocY_IiDF6d_nUl9w72), sélectionne la version **黒背景** sur fond noir. La version **青背景** sert de démonstration. La licence autorise la modification et l’utilisation dans des vidéos, y compris commerciales. Elle interdit de redistribuer le fichier brut. Un projet **.hime** avec médias contient ses fichiers sources, garde-le pour ton usage et partage la vidéo exportée.
+
 ## Améliorer l’image et animer les bandes
 Dans **Image → Netteté et agrandissement**, les nouveaux projets démarrent en **Auto**. Le studio adapte le traitement des images, GIF et vidéos à leur définition, à leur grain et à l’agrandissement demandé. Une source déjà nette peut rester intacte.
 
@@ -89,6 +113,9 @@ Pour régler toi-même le rendu, essaie **Douceur** pour atténuer le bruit, **R
 Dans **Modèles → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
 
 ## Réutiliser une signature et un style
+
+Dans **Signature → Animation**, **Liseré nacré** balaie le contour des lettres de reflets colorés. **Encart SF** ajoute un cadre géométrique et **Cœurs en relief** fait monter de petits cœurs autour du nom. Les mouvements, les apparitions et les disparitions restent réglables séparément.
+
 Dans l’onglet **Signature**, active la signature puis choisis du texte, un logo ou les deux. Règle la police, la couleur, le rendu, l’emplacement, la taille et l’opacité. Choisis **Aucune** pour une signature fixe, ou essaie **Flottement**, **Respiration** ou **Sur les basses**. **Enregistrer comme modèle** conserve aussi le logo. Dans un autre projet, choisis le modèle et clique sur **Appliquer**.
 
 Dans **Position**, choisis **Sur la pochette · en haut à droite**. Le texte ou le logo suit le coin de la pochette, même inclinée. Sans pochette, il se place dans le coin supérieur droit de la vidéo.
@@ -189,7 +216,9 @@ Le détourage estime le premier plan à partir des contours et des couleurs sur 
 Le panneau **Paroles** regroupe le texte, les langues, la synchronisation et les animations. Les raccourcis en haut font défiler le panneau. Le lecteur réserve sa zone de paroles à l’animation. Pour choisir une autre position, ouvre **Taille et position** et coche **Sortir de la zone du modèle**. Le modèle Film et les placements manuels ou suivis utilisent directement la scène.
 
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
-Dans **Paroles → Animation → Animation des paroles**, la galerie de 28 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+Dans **Paroles → Animation → Animation des paroles**, la galerie de 32 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+
+**Pastille** entoure l’initiale et décale les mots sur la diagonale. **Cristalline** ajoute des reflets aux lettres. **Plume** trace la ligne avec une pointe de pinceau. **Salve RVB** dispose les mots sur quatre rangées au maximum, puis écarte les franges colorées à la sortie.
 
 **Duo** alterne les phrases à gauche et à droite avec une lune et une étoile. C’est la ligne suivante qui déclenche le changement de côté. Le studio ne distingue pas les chanteurs. **Trame** met en valeur le mot en cours avec une ombre découpée et des points d’imprimerie.
 
@@ -197,7 +226,7 @@ Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes p
 
 ### Choisir séparément la couleur des lettres, du mot chanté et du trait
 
-Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 28 animations. Le titre du morceau garde sa couleur.
+Dans **Paroles → Animation → Couleurs des paroles**, **Couleur du texte** s’applique aux lettres des 32 animations. Le titre du morceau garde sa couleur.
 
 Pour obtenir un texte blanc avec un mot rose et un trait noir dans **Négatif**, choisis du blanc dans **Couleur du texte**, active **Mot chanté** et choisis du rose, puis active **Soulignement** et choisis du noir. Si tu veux toutes les lettres blanches, désactive **Mot chanté**. Tu peux garder le trait ou le masquer séparément.
 

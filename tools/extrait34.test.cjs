@@ -208,3 +208,16 @@ for(const disk of [false,true])test("Export isolé, partage après relecture et 
   files.delete("film");a.openExport(range);await tick();
   assert.match($("exportInfo").textContent,/Réassocie les vidéos/)
 });
+test("Un extrait réutilise la superposition du titre et la vérifie seulement si elle est visible",()=>{
+  const {api,range,target}=fixture(),a=api("","himeExportSequence,himeExportVisuals");
+  target.particleVideo={id:"poussiere",opacity:55};
+  for(const original of [true,false]){
+    const seq=a.himeExportSequence({...range,original},undefined,true);
+    assert.deepEqual(a.himeExportVisuals(seq.parts[0],seq).map(m=>m.id),["film","poussiere"]);
+    seq.parts[0].track.particleVideo.opacity=0;
+    assert.deepEqual(a.himeExportVisuals(seq.parts[0],seq).map(m=>m.id),["film"]);
+    assert.equal(target.particleVideo.opacity,55)
+  }
+  const whole=a.himeExportSequence(null);
+  assert.deepEqual(a.himeExportVisuals(whole.parts[1],whole).map(m=>m.id),["film","missing","poussiere"])
+});

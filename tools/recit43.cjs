@@ -74,7 +74,7 @@ async function preview(p,dir){
     await p.click("#quickLyrics");
     await p.click("#lyricsLook");
     await p.click("#openMotions");
-    for(const id of ["halftone","duet"]){
+    for(const id of ["halftone","duet","medallion","caustic","quill","salvo"]){
       await p.click('[data-motion="'+id+'"]');
       assert.equal(await p.inputValue("#lyricMotion"),id)
     }
@@ -102,7 +102,8 @@ async function preview(p,dir){
     for (const [q,selector] of [
       ["Pochette miroir",'[data-layout="reflet-player"]'],["fenetre",'[data-layout="window-player"]'],
       ["diptyque",'[data-layout="diptych"]'],["duo",'[data-motion="duet"]'],
-      ["trame",'[data-motion="halftone"]'],["recit",'[data-edit="story"]'],["Volets obliques","#cutFx"]
+      ["pastille",'[data-motion="medallion"]'],["caustique",'[data-motion="caustic"]'],
+      ["tanmraa",'[data-motion="salvo"]'],["pinceau",'[data-motion="quill"]'],["trame",'[data-motion="halftone"]'],["recit",'[data-edit="story"]'],["Volets obliques","#cutFx"]
     ]){
       await p.fill("#settingQuery",q);
       await p.press("#settingQuery","Enter");

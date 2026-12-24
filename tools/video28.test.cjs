@@ -112,3 +112,56 @@ test('Export exact · une erreur du lecteur interrompt immédiatement la recherc
     await Promise.race([failed,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Erreur vidéo ignorée')),400)})])
   }finally{clearTimeout(timer)}
 });
+test('Superpositions · horloges distinctes du montage et du fond pendant le fondu, reprise et pause',async()=>{
+  const f=fixture(),[a,b]=f.tracks;
+  a.particleVideo={kind:'video',id:'mer',name:'Mer.mp4',mode:'loop',opacity:55};
+  b.particleVideo={...a.particleVideo};
+  b.clips=[b.motionBg];b.cuts=[{t:0,duration:10,clip:0,indexInClip:11}];
+  f.render(8.7);
+  const old=f.motionMedia.get(a.particleVideo),incoming=f.motionMedia.get(b.particleVideo);
+  for(const entry of [old,incoming]){
+    assert.ok(entry.video.muted && entry.video.loop && !entry.video.paused);
+    entry.duration=2
+  }
+  assert.notEqual(old.video,incoming.video);
+  assert.equal(f.media.length,4);
+  for(const t of [9.6,8.35,9.6]){
+    const [first,second]=await f.exact(t);
+    near(first.time,t);near(second.time,11+t-8);
+    near(old.video.currentTime,t%2);near(incoming.video.currentTime,t-8);
+    assert.ok(f.media.every(v=>v.paused))
+  }
+  f.dropMotion('mer');assert.equal(f.motionMedia.size,0)
+});
+test('Superposition seule · muette et en pause hors du morceau, fichier invisible facultatif et erreur si absent à l’export',async()=>{
+  const f=fixture(),[tr]=f.tracks;
+  delete tr.motionBg;
+  tr.particleVideo={kind:'video',id:'lac',name:'Poussière.mp4',mode:'loop',opacity:80};
+  f.render(2);
+  const v=f.motionMedia.get(tr.particleVideo).video;
+  near(v.time,2);assert.ok(v.muted && !v.paused);
+  f.render(11);assert.ok(v.paused);
+  tr.particleVideo={...tr.particleVideo,id:'absent',opacity:0};
+  await f.exact(3);
+  assert.ok(!f.motionMedia.has(tr.particleVideo));
+  tr.particleVideo.opacity=30;
+  await assert.rejects(f.exact(4),/réassocier.*Poussière/)
+});
+test('Fusion Écran · noir neutre, blanc dosé par le fondu, format portrait sans étirement ni fuite de contexte',()=>{
+  const {createCanvas}=require('@napi-rs/canvas');
+  const film=createCanvas(160,90),fg=film.getContext('2d');
+  film.videoWidth=160;film.videoHeight=90;
+  fg.fillStyle='black';fg.fillRect(0,0,160,90);fg.fillStyle='white';fg.fillRect(70,35,20,20);
+  const particleVideo={id:'p',opacity:50},track={particleVideo},layer={start:5,track};
+  const paint=Function('files','motionFrame',part('function drawParticleVideo(','function signatureFont(')+'\nreturn drawParticleVideo')(
+    new Set(['p']),(tr,t,m)=>{assert.equal(tr,track);assert.equal(m,particleVideo);near(t,.7);return film});
+  const canvas=createCanvas(90,180),c=canvas.getContext('2d');
+  c.fillStyle='#192837';c.fillRect(0,0,90,180);
+  paint(c,canvas,layer,5.7,.5);
+  const rgb=(x,y)=>[...c.getImageData(x,y,1,1).data].slice(0,3);
+  assert.deepEqual(rgb(0,0),[25,40,55]);
+  const glow=rgb(45,90);
+  assert.deepEqual(glow,rgb(27,90));assert.deepEqual(glow,rgb(45,108));
+  for(const [i,v] of [25,40,55].entries())assert.ok(Math.abs(glow[i]-(v+(255-v)*.25))<2);
+  assert.equal(c.globalCompositeOperation,'source-over');assert.equal(c.globalAlpha,1)
+});

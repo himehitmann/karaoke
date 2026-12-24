@@ -60,7 +60,7 @@ test('Composition réelle · le sujet masque le texte, une reprise au même temp
     const out=c.toBuffer('image/png');assert.ok(!out.equals(original),mode);
     return out
   }
-  for(const mode of ['duet','halftone','whisper','match','stack','poster','scroll','still','fade']){
+  for(const mode of ['duet','halftone','medallion','caustic','quill','salvo','whisper','match','stack','poster','scroll','still','fade']){
     const first=frame(mode,.8,false);
     assert.ok(!first.equals(frame(mode,.8,false,'glass')),mode);
     frame(mode,1.3,false,'trail');
