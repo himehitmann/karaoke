@@ -5,8 +5,11 @@
 Les parcours de `tools/parcours46.cjs` utilisent Playwright et Chromium. Le script sert les fichiers du dépôt en local et bloque les requêtes vers les autres origines. Choisis au besoin le navigateur avec `CHROMIUM=/chemin/vers/chromium`. Lance `python3 tools/build.py` avant la passe autonome.
 
 ```sh
-HIME_HUB=1 HIME_SWEEP=1 HIME_OPTIONS=1 HIME_RENDER=1 HIME_MONTAGE=1 node tools/parcours46.cjs
-HIME_OFFLINE=1 HIME_HUB=1 node tools/parcours46.cjs
+HIME_HUB=1 HIME_SWEEP=1 HIME_SETTINGS=1 HIME_OPTIONS=1 HIME_RENDER=1 HIME_MONTAGE=1 node tools/parcours46.cjs
+HIME_OFFLINE=1 HIME_HUB=1 HIME_SETTINGS=1 node tools/parcours46.cjs
+node tools/voix48.cjs
+HIME_OFFLINE=1 node tools/voix48.cjs
+node --test tools/{lecteurs37,vibrations48,bandes29}.test.cjs
 node tools/remplacement46.cjs
 node tools/emplacements47.cjs
 ```
@@ -22,6 +25,13 @@ node tools/emplacements47.cjs
 | Déposer quatre images dans Fenêtres roses et ouvrir la copie .hime | Chaque cadre retrouve son image. Les boutons ne sont pas inclus dans le rendu. |
 | Changer le son d’un modèle puis rouvrir le fichier .hime | Les mots et les temps des coupes manuelles suivent le rapport des durées. Les images et les traductions restent présentes. |
 | Lire une vidéo en mode Musical puis varier les plans | Les extraits changent si le moteur trouve une variante. Les raccords et les plans verrouillés sont conservés. Une annulation retrouve le montage précédent. |
+| Ouvrir Voix Deep sous l’aperçu, appliquer une voix, puis activer Nightcore | La piste de huit secondes garde sa durée avec Deep. Nightcore la ramène à 6,4 s. Rétablir l’original laisse la vitesse choisie. |
+| Chercher « opacité du fond », « fondu des bordures » et « Nightcore » | Le bon réglage reçoit le focus, sans changement du projet. Si les bandes sont désactivées, la recherche mène au choix de la forme. |
+| Essayer les raccourcis Couleurs, Bandes et Vibrations sur un téléphone de 320 px | Le début de chaque section reste visible. Aucun curseur ne déborde. |
+| Comparer les 24 mises en page avec des titres personnalisés en paysage puis en portrait | Aucun libellé fixe de lecteur ni nom de projet dans le rendu. Le texte du morceau dépend des options d’affichage. |
+| Comparer les deux axes de vibration dans Vinyle en verre, mouvement lent désactivé | Le fond change seul. Le déplacement continue si l’analyse des basses est indisponible. |
+| Essayer des opacités de fond de 0, 50 et 100 %, avec puis sans média | Le média apparaît progressivement en réduisant la valeur. Sans média, le fond devient plus clair. |
+| Modifier l’opacité, la largeur et la fin du fondu, puis passer de Ondulées à Droites | Les valeurs sont conservées dans le projet et dans Mes styles. À 0 % de fondu, le bord redevient net. |
 | Passer au thème sombre, puis recharger le studio | La préférence reste sur cet appareil sans modifier les couleurs du projet. |
 
 

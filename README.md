@@ -21,9 +21,9 @@ Les anciens liens de démonstration restent disponibles et ouvrent leurs propres
 
 Écris directement dans **Trouver un réglage** ou utilise **Ctrl K** (**⌘ K** sur Mac). Tape « disque », « vitesse » ou « couleur des paroles ». Les flèches parcourent les résultats et Entrée ouvre le réglage. Sur mobile, passe de **Médias** à **Réglages** pour accéder à la recherche.
 
-Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour aller directement à sa vignette. Tu peux examiner le résultat avant de l’appliquer.
+Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour aller directement à sa vignette. Tu peux examiner le résultat avant de l’appliquer. Les raccourcis sous la recherche permettent aussi de rejoindre une section en un clic. Par exemple, ouvre **Mise en page → Vibrations** ou **Signature → Position**.
 
-**Mise en page** organise le lecteur et ses éléments. **Effets** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La vitesse se règle en cliquant sur le multiplicateur près du volume.
+**Mise en page** organise le lecteur et ses éléments. **Effets** applique un montage ou uniquement la couleur en conservant le format. Depuis **Paroles → Animation**, le lien au-dessus de l’aperçu des animations mène aux interrupteurs du titre et de l’artiste. Pour récupérer de la place, clique sur **Replier** dans la médiathèque. Le bouton **Médias** la réaffiche. La rangée sous le lecteur donne accès à **Voix Deep**, **Ralenti**, **Normal** et **Nightcore**. Le bouton **1×** ouvre le réglage précis de la vitesse.
 
 ## Créer ta vidéo
 
@@ -91,7 +91,7 @@ Dans **Effets → Transitions et couleurs → Transition entre les plans**, choi
 
 Ouvre **Mise en page**. Les flèches permettent d’essayer les 24 compositions sans quitter l’aperçu. **Voir toutes les mises en page** les présente côte à côte. Changer de composition conserve le format et les particules que tu as choisis.
 
-Dans **Éléments visibles**, tu peux masquer séparément **Titre du morceau**, **Artiste** et **Barre de progression**. Le nom du projet reste dans l’éditeur. Pour voir la durée sur la vidéo, active **Barre de progression** et choisis **Style de la barre**. Essaie **Ligne simple**, **Guirlande de Noël**, **Étoiles**, **Onde sonore** ou **Segments**. La barre suit la position dans le morceau. L’onde est décorative. Pour suivre le signal du son, active aussi **Spectre audio** sur les mises en page qui le proposent.
+Dans **Éléments visibles**, tu peux masquer séparément **Titre du morceau**, **Artiste** et **Barre de progression**. Le nom du projet et les intitulés comme « Liste de lecture » restent hors de la vidéo. Pour voir la durée sur la vidéo, active **Barre de progression** et choisis **Style de la barre**. Essaie **Ligne simple**, **Guirlande de Noël**, **Étoiles**, **Onde sonore** ou **Segments**. La barre suit la position dans le morceau. L’onde est décorative. Pour suivre le signal du son, active aussi **Spectre audio** sur les mises en page qui le proposent.
 
 | Pour obtenir… | Essaie… |
 | --- | --- |
@@ -129,7 +129,13 @@ Dans **Cadrage → Netteté et agrandissement**, les nouveaux projets démarrent
 
 Pour régler toi-même le rendu, essaie **Douceur** pour atténuer le bruit, **Relief** pour préciser les détails ou **Anime** pour renforcer les contours. Ajuste **Intensité** et compare avec **Avant**. La comparaison change seulement l’aperçu. L’export conserve le traitement choisi. Tout se fait sur ton appareil, sans IA générative. Les détails absents de la source ne peuvent pas être récupérés et une intensité excessive peut accentuer les traces de compression.
 
-Dans **Mise en page → Bandes cinéma**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
+Dans **Mise en page → Couleurs**, règle **Opacité du fond**. À 100 %, tu conserves le rendu du modèle. En baissant le curseur, tu laisses davantage apparaître ta photo ou ta vidéo. Sans média, le fond s’éclaircit jusqu’au blanc. Après avoir choisi une couleur pour l’accent ou le texte, règle son intensité pour retrouver progressivement la teinte du modèle.
+
+Dans **Mise en page → Vibrations**, choisis **Doux** ou **Énergique** et lance la lecture. Modifie l’amplitude, la vitesse et la direction. La photo ou la vidéo bouge derrière les paroles. Sur un aplat opaque, un reflet rend le mouvement visible. Réduis l’opacité du fond pour retrouver le mouvement de ton image. **Suivre les basses** module les vibrations dès que l’analyse est prête. **Mouvement lent** contrôle le panoramique séparément.
+
+Dans **Mise en page → Bandes**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
+
+Pour adoucir les bords, règle **Opacité des bandes** puis **Fondu vers l’image**. À 0 %, le bord reste net. À 100 %, le dégradé couvre toute l’épaisseur. **Opacité en fin de fondu** fixe la part d’opacité qui reste côté image. Essaie 80 % d’opacité, 90 % de fondu et 0 % en fin de fondu pour obtenir un bord transparent.
 
 ## Réutiliser une signature et un style
 
@@ -279,9 +285,12 @@ Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secon
 - [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
-Sous l’aperçu, **Ralenti** (0,85×), **Normale** (1×), **Nightcore** (1,25×) et le curseur de 0,70× à 1,50× modifient localement la vitesse et la hauteur du son. Les repères restent en temps d’origine. La vidéo, les paroles, les chapitres et le SRT suivent la vitesse choisie.
+
+Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×) et le curseur de 0,70× à 1,50× modifient localement la vitesse et la hauteur du son. Les repères restent en temps d’origine. La vidéo, les paroles, les chapitres et le SRT suivent la vitesse choisie.
 
 ## Essayer une autre voix
+
+Pour rendre la voix plus grave à tempo constant, clique sur **Voix Deep** sous l’aperçu. Choisis **Deep**, **Velours** ou **Grave intense**. Compare **Écouter l’original** et **Écouter l’effet** sur le même passage, puis applique la transformation. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. Rouvre le bouton de voix puis choisis **Rétablir l’original** pour annuler l’effet.
 
 Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 

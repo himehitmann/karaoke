@@ -16,7 +16,7 @@ const core=[
   part('const himeGrids=','function himeOverlay('),
   part('function himeLower(','function himePhrase(')
 ].join('\n');
-const api=Function(core+`
+const api=Function('document',core+`
   let reads=0,playing=false,exporting=false,discSpot;
   const motionExact=true,lyricFxOn=()=>false,routeMotionLayers=()=>{},drawParticles=()=>{};
   const drawScene=(c,cv)=>{c.fillStyle="#fff";c.fillRect(0,0,cv.width,cv.height)};
@@ -25,7 +25,7 @@ const api=Function(core+`
   const himeHasEdit=tr=>!!tr.cuts,himePlan=tr=>tr.cuts;
   return {cinemaPulse,cinemaEnergy,drawBeatBars,himeBeatMap,renderFrame,
     exportMode(v){playing=!v;exporting=v},reads:()=>reads}
-`)();
+`)({createElement:()=>createCanvas(1,1)});
 const settings={barsOn:true,barsSize:8,barsBeat:100,barsSides:'tb',barsSync:'auto',barsColor:'#131126'};
 const strong=t=>({t,strong:true,strength:1,energy:.5});
 const cut=(t,reason='accent',duration=1)=>({t,duration,reason});
@@ -98,6 +98,51 @@ test('Bandes cinéma · un fondu conserve la réaction du titre sortant et les a
   const bass=pixels({barsBeat:50,barsSync:'bass'},2,{bass:1},600,400);
   assert.equal(bass.alpha(125,24),255);assert.equal(bass.alpha(125,25),0)
 });
+test('Bandes cinéma · opacité et fondu suivent les quatre côtés, sans assombrir les coins deux fois',{skip:!createCanvas},()=>{
+  const width=640,height=400;
+  for(const barsWave of [false,true])for(const barsSides of ['lr','tb','all']){
+    const config={barsWave,barsSides,barsOpacity:60,barsBeat:0,barsSize:40};
+    const draw=patch=>pixels({...config,...patch},0,track,width,height);
+    const crisp=draw({}),soft=draw({barsFade:100}),tip=draw({barsFade:100,barsFadeOpacity:50});
+    assert.ok(draw({barsFade:100,barsFadeOpacity:100}).bytes.equals(crisp.bytes));
+    assert.ok(!draw({barsFade:75,barsOpacity:0}).bytes.some(Boolean));
+    if(barsSides==='all')assert.ok(Math.abs(soft.alpha(1,1)-153)<=1);
+    for(const vertical of [true,false]){
+      if(vertical?barsSides==='tb':barsSides==='lr')continue;
+      const length=vertical?height:width,across=vertical?width:height;
+      const depths=[];
+      for(let x=Math.round(length*.3);x<length*.7;x+=14){
+        const val=(img,y)=>vertical?img.alpha(y,x):img.alpha(x,y);
+        const mirror=y=>vertical?soft.alpha(across-1-y,length-1-x):soft.alpha(length-1-x,across-1-y);
+        let depth=0;while(depth<across/2 && val(crisp,depth)>75)depth++;
+        depths.push(depth);
+        assert.ok(Math.abs(val(soft,0)-153)<=2);
+        assert.ok(val(soft,depth-3)<=5);
+        assert.ok(Math.abs(val(tip,depth-3)-77)<=4);
+        const halfway=Math.floor(depth/2);
+        assert.ok(Math.abs(val(soft,halfway)-77)<=5);
+        assert.ok(Math.abs(val(soft,halfway)-mirror(halfway))<=3);
+        for(let y=1;y<depth;y++)assert.ok(val(soft,y)<=val(soft,y-1)+1);
+      }
+      assert.equal(new Set(depths).size>1,barsWave);
+    }
+  }
+});
+test('Bandes cinéma · le fondu suit le mouvement et respecte la couleur, le cache et le rendu exporté',{skip:!createCanvas},()=>{
+  const cv=createCanvas(540,960),seq={parts:[{track,start:0}]};
+  const render=(t,offline,config)=>{
+    api.exportMode(offline);
+    api.renderFrame(cv,t,seq,{...settings,barsWave:true,barsOpacity:60,barsFade:85,barsSize:20,...config});
+    return Buffer.from(cv.getContext('2d').getImageData(0,0,540,960).data)
+  };
+  const pulse=render(3,false);
+  assert.ok(!pulse.equals(render(3.1,false)));
+  assert.ok(!pulse.equals(render(3,false,{barsColor:'#6677ff'})));
+  assert.ok(!pulse.equals(render(3,false,{barsFadeOpacity:65})));
+  assert.ok(!pulse.equals(render(3,false,{barsFade:20})));
+  assert.ok(pulse.equals(render(3,true)));
+  assert.ok(render(.2,false).equals(render(.3,true)));
+});
 test('Bandes cinéma · rendu à l’identique après déplacement du curseur et pendant l’export',{skip:!createCanvas},()=>{
   const cv=createCanvas(540,960),seq={parts:[{track,start:0}]};
   const draw=(t,wave,offline)=>{
@@ -118,8 +163,11 @@ test('Bandes cinéma · rendu à l’identique après déplacement du curseur et
 });
 test('Bandes cinéma · sélection directe, rappel dans Mes styles et migration des anciens projets',()=>{
   const nodes={},$=id=>nodes[id]??={};
-  for(const id of ['barsOff','barsOn','barsWave','barsSync']){
+  for(const id of ['barsOff','barsOn','barsWave','barsSync','barsOpacity','barsFade','barsFadeOpacity']){
     assert.equal(html.split('id="'+id+'"').length,2)
+  }
+  for(const id of ['barsOpacity','barsFade','barsFadeOpacity']){
+    Object.assign($(id),{type:'range',min:0,max:100})
   }
   $('barsSync').type='select-one';
   $('barsSync').options=['auto','strong','bass'].map(value=>({value}));
@@ -145,6 +193,12 @@ test('Bandes cinéma · sélection directe, rappel dans Mes styles et migration 
   assert.equal(ui.restore({settings:{barsOn:true}}).barsSync,'bass');
   assert.equal(ui.restore({settings:{barsOn:false}}).barsSync,'auto');
   assert.equal(ui.restore({settings:{barsOn:true,barsSync:'invalid'}}).barsSync,'auto');
+  const old=ui.restore({settings:{barsOn:true}});
+  assert.deepEqual([old.barsOpacity,old.barsFade,old.barsFadeOpacity],[100,0,0]);
+  const saved={barsOpacity:41,barsFade:60,barsFadeOpacity:13};
+  assert.deepEqual(ui.style(saved).patch,saved);
+  const bad=ui.restore({settings:{barsOpacity:-20,barsFade:200,barsFadeOpacity:'NaN'}});
+  assert.deepEqual([bad.barsOpacity,bad.barsFade,bad.barsFadeOpacity],[0,100,0]);
   assert.ok(!part('const himeQuickChanges=','const himeLookData=').includes('barsOn:false'));
   assert.ok(part('const montageInputs =','for(const id of ["barsOff"').includes('"barsSync"'))
 });

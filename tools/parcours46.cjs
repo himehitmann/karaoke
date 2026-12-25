@@ -6,6 +6,7 @@
 // every layout, motion, look and multiple selector lists. HIME_RENDER=1 also
 // encodes a short video from the bundled demo. HIME_ROOT compares a git archive.
 // HIME_HUB=1 checks project history, isolated example URLs and local recovery.
+// HIME_SETTINGS=1 exercises inspector jumps and saves the custom player settings.
 // HIME_MONTAGE=1 checks automatic cuts, optionally with HIME_PROJECT=/path/to/fixture.hime.
 // Requests are answered from the selected local checkout, never a live site.
 const {chromium}=require("playwright");
@@ -292,6 +293,72 @@ class Studio{
   }
   // Drive the real finder for every distinct label. The main journey above
   // separately checks physical key, pointer and touch input.
+  async settings(){
+    const p=this.page;
+    const jump=async(pane,label)=>{
+      const link=p.locator("#panel-"+pane+" .section-links").getByRole("button",{name:label,exact:true});
+      await this.click(link);
+      await this.frame();
+      const bounds=await link.evaluate(b=>{
+        const target=$(b.getAttribute("aria-controls"));
+        const box=target.getBoundingClientRect(),scroll=$("inspectorScroll").getBoundingClientRect();
+        return [target.tagName!=="DETAILS"||target.open,box.top>=b.getBoundingClientRect().bottom-2,
+          box.top<scroll.bottom-4,b.getAttribute("aria-pressed")]
+      });
+      assert.deepEqual(bounds,[true,true,true,"true"],pane+" / "+label+" "+bounds)
+    };
+    const seek=async(term,id)=>{
+      await p.keyboard.press("Control+k");
+      await p.fill("#settingQuery",term);
+      await p.press("#settingQuery","Enter");
+      await this.frame();
+      assert.equal(await p.evaluate(()=>document.activeElement.id),id,term)
+    };
+    await seek("nightcore","speedNight");
+    await seek("vitesse","playbackSpeed");
+    await p.keyboard.press("Escape");
+    await this.panel("style");
+    await p.selectOption("#layout","vinyl-crystal");
+    await jump("style","Vibrations");
+    await this.click('[data-shake="hard"]');
+    assert.ok(await p.isChecked("#shakeOn"));
+    assert.equal(await p.inputValue("#shakeAmount"),"76");
+    await this.click('[data-shake="gentle"]');
+    await p.fill("#shakeAmount","51");
+    assert.equal(await p.getAttribute('[data-shake="gentle"]',"aria-pressed"),"false");
+    await this.screen("vibration");
+    await jump("style","Bandes");
+    await this.click("label:has(#barsWave) span");
+    await p.fill("#barsOpacity","78");
+    await p.fill("#barsFade","86");
+    await p.fill("#barsFadeOpacity","7");
+    await this.click("label:has(#barsOn) span");
+    assert.equal(await p.inputValue("#barsFadeOpacity"),"7");
+    await this.screen("fondu");
+    await jump("style","Couleurs");
+    await p.fill("#templateBack","#eaf3ff");
+    await p.fill("#templateBackOpacity","52");
+    await p.fill("#templateAccent","#ec968a");
+    await p.fill("#templateAccentStrength","63");
+    await p.fill("#templateInk","#3f1858");
+    await p.fill("#templateInkStrength","84");
+    await this.screen("opacite");
+    const expected={layout:"vinyl-crystal",shakeOn:true,shakeAmount:51,barsOpacity:78,barsFade:86,
+      barsFadeOpacity:7,barsWave:false,barsOn:true,templateBackOpacity:52,templateAccentStrength:63,templateInkStrength:84};
+    const states=await p.evaluate(async keys=>{
+      const {p}=await readProject(projectBlob());
+      return [p.settings,himePersonalStyle(project.settings).patch].map(s=>Object.fromEntries(keys.map(k=>[k,s[k]])))
+    },Object.keys(expected));
+    assert.deepEqual(states,[expected,expected]);
+    await jump("style","Modèle");
+    await seek("opacite du fond","templateBackOpacity");
+    await seek("fondu des bordures","barsFade");
+    for(const [pane,label] of [["signature","Position"],["framing","Portrait"],["looks","Transitions"],["clips","Rythme"]]){
+      await this.panel(pane);
+      await jump(pane,label)
+    }
+    console.log("Raccourcis, réglages, projet et style",this.width,"OK")
+  }
   async sweep(){
     const report=await this.page.evaluate(async()=>{
       const q=$("settingQuery"),label=node=>node.firstChild.textContent;
@@ -665,6 +732,7 @@ async function exampleJourneys(browser,width,height){
         if(process.env.HIME_OPTIONS)await s.choices();
         if(process.env.HIME_MONTAGE)await s.montage();
         if(process.env.HIME_SWEEP)await s.sweep();
+        if(process.env.HIME_SETTINGS)await s.settings();
         assert.deepEqual(s.issues,[]);
         assert.deepEqual(s.errors,[])
       }finally{

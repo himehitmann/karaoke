@@ -43,7 +43,7 @@ test('Comparer ne change ni le cadrage ni le rendu exporté, le flou volontaire 
     const canDraw=()=>true,imagePlacement=(iw,ih)=>({width:iw,height:ih,travelX:0,travelY:0});
     const ctx={save(){},restore(){},clip(){},beginPath(){},rect(){},drawImage(img,...args){draws.push([img.width,...args])}};
     ${part('function coverDraw(','function sleeveRect(')}
-    ${part('function drawScene(','function drawSceneBody(')}
+    ${part('function softenTemplateColors(','function drawSceneBody(')}
     function drawSceneBody(ctx,canvas,track,t,s){coverDraw(ctx,original,0,0,400,200,defaultFrame,.5,.5,1,original)}
     return (compare,out,exact,blur)=>{
       calls.length=draws.length=0;compareSource=compare;exporting=out;motionExact=exact;

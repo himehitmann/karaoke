@@ -523,20 +523,80 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
 @media(max-width:690px){.look-browser{display:grid;grid-template-columns:1fr auto;gap:4px;padding:2px 12px 8px}#lookFilter{grid-row:2;grid-column:1/-1;width:100%}#lookGrid{max-height:min(385px,49vh);margin:0 4px 10px;grid-auto-rows:max-content}#lookGrid button span{font-size:.92rem}}
 
 /* Vitesse de la playlist */
-#speedStrip{display:grid;grid-template-columns:auto auto minmax(75px,1fr) auto;align-items:center;gap:4px 12px;border-top:1px solid var(--line);padding:11px 16px 7px;font-size:.81rem}
-#speedStrip .speedKeys{display:grid;grid-template-columns:repeat(3,auto);gap:3px;border-radius:10px;background:var(--soft);padding:3px}
-#speedStrip button{min-height:32px;padding:4px 10px;border:1px solid transparent;border-radius:7px;line-height:1.2;font-size:inherit;color:var(--muted);background:transparent}
-#speedStrip button:hover{background:var(--accent-bg)}
-#speedStrip button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg)}
-#speedStrip label{color:var(--ink);font-weight:600}
-#speedStrip input{width:100%;margin:0;min-width:0;accent-color:var(--lav)}
-#speedStrip output{min-width:4.8em;font-weight:600;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
-#speedStrip #speedHelp{grid-column:1/-1;color:var(--muted);font-size:.75rem;line-height:1.4}
-@media(max-width:980px){
-  #speedStrip{grid-template-columns:auto minmax(40px,1fr) auto;row-gap:6px;padding-inline:10px}
-  #speedStrip .speedKeys{grid-column:1/-1}
-  #speedStrip button{padding-inline:3px;min-height:36px}
+/* Timbre affects the selected track. Rate affects the whole sequence. */
+#audioBar,.speedKeys,#quickDeep{display:flex;align-items:center}
+#audioBar{position:relative;gap:12px;padding:8px 13px;border-top:1px solid var(--line);font-size:13px;font-weight:550}
+#audioBar button{white-space:nowrap;line-height:1.15;min-height:34px;border-radius:8px}
+#audioBar .ico{width:16px;height:16px}
+#quickDeep{gap:5px;border:1px solid var(--line);background:var(--panel);padding:4px 9px;color:var(--ink)}
+#quickDeep .ico:first-child{color:var(--lav);width:18px;height:18px}
+#quickDeep :is(.ico:last-child,span),.speedKeys>span{color:var(--muted)}
+#quickDeep strong{font-weight:650}
+#quickDeep:hover,#quickDeep.applied{border-color:var(--lav);color:var(--lav);background:var(--accent-bg)}
+#quickDeep.applied strong::after{content:" ✓"}
+.speedKeys{margin-left:auto;gap:3px}
+.speedKeys>span{padding-right:7px}
+.speedKeys button{background:transparent;border:0;padding:5px 10px;color:var(--ink);font-weight:550}
+.speedKeys button:hover{background:var(--soft)}
+.speedKeys button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg);font-weight:650}
+#audioBar #speedToggle{padding:5px 8px;gap:6px;min-width:72px;font-size:13px}
+#speedStrip{position:absolute;z-index:9;right:6px;bottom:calc(100% + 3px);width:min(360px,100% - 12px);display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:7px 10px;padding:13px;font-size:13px;font-weight:500;border-radius:11px;border:1px solid var(--line);box-shadow:0 6px 26px #10275c26}
+#audioBar #speedStrip{background:var(--panel)}
+#speedStrip label{font-weight:600}
+#speedStrip input{width:100%;margin:0;min-width:0;min-height:26px}
+#speedStrip output{min-width:4.7em;font-weight:650;color:var(--lav);text-align:right;font-variant-numeric:tabular-nums}
+#speedHelp{grid-column:1/-1;color:var(--muted);font-size:12px;line-height:1.45}
+@container(max-width:580px){
+  #audioBar{gap:6px;padding:5px 7px}
+  .speedKeys{flex:1;justify-content:center;gap:1px}
+  .speedKeys button{padding-inline:6px}
+  .speedKeys>span{display:none}
+  #quickDeep{gap:3px;padding-inline:5px}
+  #audioBar #speedToggle{min-width:0;padding-inline:5px;gap:4px}
 }
+@container(max-width:420px){
+  #audioBar{gap:4px;font-size:12px}
+  #quickDeep .ico:last-child{display:none}
+  .speedKeys button{padding-inline:5px}
+  #audioBar #speedToggle{font-size:12px}
+}
+@container(max-width:364px){
+  #audioBar{gap:2px;padding:4px}
+  #quickDeep span,#speedToggle .ico{display:none}
+  .speedKeys button{padding-inline:4px;letter-spacing:-.02em}
+}
+@media(min-height:521px) and (max-width:760px){
+  .workspace:has(#audioBar){grid-template-rows:minmax(0,46fr) minmax(0,54fr)}
+  #audioBar button{min-height:36px}
+}
+@media(max-height:520px){
+  #audioBar{padding-block:3px}
+  #audioBar button{min-height:29px}
+}
+/* Retain the track's name, effect and WAV link when there is just one. */
+#voiceTrackList:has(.voice-track:only-child) :is(.voice-section-head,.voice-all),
+#voiceListenTrack:has(option:only-child){display:none}
+#voiceDialog .voice-actions{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding-top:12px;padding-bottom:10px;z-index:2}
+#voiceDialog{scroll-padding-bottom:85px}
+#voiceDialog #voiceReset:disabled{display:none}
+#voiceDialog .voice-presets button:hover{border-color:var(--lav)}
+#voiceDialog .voice-presets button[aria-pressed=true] strong{color:var(--lav)}
+#voiceDialog .voice-head{margin-bottom:12px}
+#voiceDialog .voice-head h2{line-height:1.25}
+@media(max-width:520px){
+  #voiceDialog .voice-head h2{font-size:17px}
+  #voiceDialog .voice-presets strong{font-size:14px}
+  #voiceDialog .voice-presets small{font-size:12px}
+  #voiceDialog .voice-sliders{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #voiceDialog .voice-slider>span{flex-direction:column;align-items:start;gap:3px}
+  #voiceDialog .voice-slider output{font-size:12px}
+  #voiceDialog .voice-actions{margin-top:7px;padding-block:9px}
+  #voiceDialog .voice-actions button{font-size:13px;padding:8px}
+  #voiceDialog .voice-track{padding-block:6px}
+  #voiceDialog #voiceComparisons{gap:5px}
+  #voiceDialog #voiceComparisons .btn{font-size:12px;padding:7px;flex:auto}
+}
+
 
 /* Espace de montage. Seules les listes latérales défilent. */
 body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
@@ -583,9 +643,6 @@ main{flex:1 1 0;min-height:0;display:flex}
 .preview .sequence{margin:0 12px 10px}
 #previewStatus{margin:0;padding:5px 12px 7px;min-width:0;font-size:.78rem}
 #previewStatus span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#speedStrip{padding:6px 12px;gap:4px 10px;background:var(--soft)}
-#speedStrip button{min-height:30px}
-#speedHelp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .workspace .inspector{grid-area:inspector;display:flex;flex-direction:column;overflow:hidden}
 .edit-tabs{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px;background:var(--soft)}
 .edit-tabs button{gap:5px;padding:6px 2px;min-width:0;min-height:35px;font-size:.84rem;border-radius:8px}
@@ -627,12 +684,9 @@ main{flex:1 1 0;min-height:0;display:flex}
   #inspectorScroll .two-fields:has(.inline-range),#inspectorScroll .signature-assets,#inspectorScroll .pin-layout,#inspectorScroll .scene-settings{grid-template-columns:minmax(0,1fr)}
 }
 @container(max-width:620px){
-  #revertStyle span,.format-wrap .ico,#speedStrip label{display:none}
+  #revertStyle span,.format-wrap .ico{display:none}
   #quickInfo{max-width:145px}
   .preview-head #format{font-size:.76rem}
-  #speedStrip{grid-template-columns:auto minmax(40px,1fr) auto;gap:6px}
-  #speedStrip button{font-size:.78rem;padding-inline:6px}
-  #speedStrip .speedKeys{grid-column:auto}
 }
 @container(max-width:480px){
   .preview-head{padding:6px 8px;gap:6px}
@@ -642,9 +696,6 @@ main{flex:1 1 0;min-height:0;display:flex}
   .preview-head .format-wrap{padding-left:5px}
   .preview-head #format{min-height:31px;padding-block:4px}
   .preview .transport{gap:4px;padding:2px 6px}
-  #speedStrip{padding:4px 7px;gap:3px;font-size:.76rem}
-  #speedStrip button{font-size:.71rem;padding:4px}
-  #speedStrip output{min-width:3.5em}
 }
 @container(max-width:425px){
   .preview-head #quickInfo{display:none}
@@ -670,9 +721,8 @@ main{flex:1 1 0;min-height:0;display:flex}
  .workspace .preview-head{padding:5px 8px;gap:6px}
  .preview-head #switchPane{min-height:34px;padding:4px 9px;font-size:.81rem}
  .preview-head .format-wrap:focus-within{outline:2px solid var(--lav)}
- .workspace .sequence,#previewStatus,#speedStrip #speedHelp{display:none}
+ .workspace .sequence,#previewStatus{display:none}
  .preview .transport .playbtn{width:34px;height:34px}
- #speedStrip button{min-height:26px}
  .edit-tabs{padding:4px;gap:2px}
  .edit-tabs button{min-height:30px;font-size:.78rem}
  main{padding:5px}
@@ -687,7 +737,7 @@ main{flex:1 1 0;min-height:0;display:flex}
  .title-row .iconbtn{width:24px}
 }
 @media(max-height:680px){
- #speedHelp,.preview .sequence{display:none}
+ .preview .sequence{display:none}
  .preview-head{padding-block:5px}
  .preview .transport{padding-block:2px}
 }
@@ -818,7 +868,6 @@ main{flex:1 1 0;min-height:0;display:flex}
 .sync-light .hint{margin:2px 0 0}
 #panel-lyrics #fxControls{margin:6px 0}
 #inspectorScroll #fxControls>details>summary{min-height:28px}
-#speedStrip:has(#speedNormal[aria-pressed=true]) #speedHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .preview:has(#screen.expanded){container-type:normal;z-index:25}
 @media(min-width:761px) and (max-width:900px){
  .preview .transport #endtime{display:none}
@@ -1156,7 +1205,6 @@ main{flex:1 1 0;min-height:0;display:flex}
 @container(max-width:410px){
   .preview .preview-volume{flex:0 1 98px}
   .preview #previewVolume{width:100%;min-width:24px}
-  .preview .transport #speedToggle{padding:6px 3px;min-width:32px}
 }
 @media(max-width:690px),(max-height:610px){
   #findSetting{padding:7px 10px;margin:6px 8px 0;font-size:13px}
@@ -1220,7 +1268,7 @@ body .topbar{background:var(--panel);border-bottom:1px solid var(--line)}
 .library .listhead{margin-block:18px 6px}
 .workspace .switch-label input:checked+.switch{background:var(--lav)}
 .workspace .switch-label input:checked+.switch:after{background:var(--on-primary)}
-.workspace .edit-tabs button[aria-pressed=true],#speedToggle[aria-expanded=true],#lyricNav button[aria-pressed=true],#speedStrip button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg);border-color:var(--lav)}
+.workspace .edit-tabs button[aria-pressed=true],#speedToggle[aria-expanded=true],#lyricNav button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg);border-color:var(--lav)}
 .workspace .edit-tabs button{color:var(--muted)}
 #settingsFinder{background:var(--panel);border-color:var(--line)}
 #settingResults button:is(:hover,:focus-visible){background:var(--accent-bg)}
@@ -1564,7 +1612,7 @@ body .topbar{background:var(--panel)}
 .library .listhead h3{color:var(--ink);font-weight:650}
 .library .panel-title .ico,.library .folderlink{color:var(--lav)}
 #speedToggle,#spatialMenu{background:var(--soft)}
-#lyricNav button[aria-pressed=true],#speedStrip button[aria-pressed=true],.workspace .edit-tabs button[aria-pressed=true],#speedToggle[aria-expanded=true]{color:var(--lav);border-color:transparent;background:var(--accent-bg);font-weight:650}
+#lyricNav button[aria-pressed=true],.workspace .edit-tabs button[aria-pressed=true],#speedToggle[aria-expanded=true]{color:var(--lav);border-color:transparent;background:var(--accent-bg);font-weight:650}
 #openMotions,#fxPalette,.workspace #lyricNav,.workspace .model-display,.look-scope{background:var(--soft)}
 #lookGrid button,.motion-option{border-radius:10px}
 
@@ -1716,4 +1764,56 @@ body .topbar{background:var(--panel)}
 @media(max-width:1039px){
  #homeButton>.ico{display:none}
  #menuStatus{display:block;color:var(--muted);font-size:12px;padding:7px 10px 11px;border-bottom:1px solid var(--line)}
+}
+
+/* Section links move within the current inspector, including on touch. */
+#inspectorScroll{scroll-padding-top:52px}
+#inspectorScroll .edit-body:has(>.section-links){padding-top:0}
+#inspectorScroll .section-links{
+  display:flex;align-items:stretch;gap:4px;position:sticky;top:0;z-index:4;
+  background:var(--panel);border-bottom:1px solid var(--line);margin:0 0 14px;padding-top:4px
+}
+.section-links button{
+  flex:1 0 auto;min-width:0;padding:7px 3px;min-height:39px;background:transparent;
+  border:0;border-bottom:2px solid transparent;color:var(--muted);
+  font-size:13px;font-weight:550;letter-spacing:-.02em;margin-bottom:-1px
+}
+.section-links button:hover{color:var(--ink);background:var(--soft)}
+.section-links button[aria-pressed=true]{color:var(--lav);font-weight:650;border-bottom-color:currentColor}
+.section-links button:focus-visible{outline-offset:-3px}
+#panel-clips:has(#editSources[hidden]) .section-links :is([aria-controls=editSources],[aria-controls=editFine]),
+#panel-clips:has(#editSources:not([hidden])) .section-links [aria-controls=openShorts]{display:none}
+#inspectorScroll .section-pulse{color:var(--lav);background:var(--accent-bg);border-radius:6px}
+#inspectorScroll #shakeBox .shake-row,#shakeBox [role=group]{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#shakeBox [aria-pressed=true]{color:var(--lav);background:var(--accent-bg);border-color:var(--lav)}
+#modelColors .model-filter{border-top:1px solid var(--line);margin-top:13px;padding:12px 0 2px}
+#modelColors .tint-row{margin-top:8px}
+#barsFadeHint{margin:0 0 13px}
+#shakeControls:not([hidden]){margin-top:12px}
+#shakeControls .hint{margin:0 0 3px}
+#shakeBox .two-fields .field:last-child{grid-column:1/-1}
+#lookName:empty,#lookInfo:empty{display:none}
+#looks .look-tune{border-bottom:1px solid var(--line);padding-bottom:0}
+#looks .look-tune>summary{padding:11px 3px;min-height:46px;color:var(--ink);font-weight:550;font-size:14px}
+#looks .look-tune[open]>summary{color:var(--lav)}
+#looks .look-tune[open]>summary::after{transform:rotate(225deg);margin-top:5px}
+#looks .look-controls{grid-template-columns:1fr;margin:0 4px 14px;gap:12px}
+#looks .look-controls .switch-label{margin:0;justify-self:start}
+#looks .styleTitle{padding-block:14px 8px;margin-bottom:0}
+#looks .look-scope{margin-bottom:10px}
+#looks .look-scope p{margin:6px 0 0}
+#looks #lookGrid{margin-top:10px}
+#inspectorScroll .fold-body{padding-inline:5px}
+#voiceComparisons{margin-bottom:10px}
+#voiceDialog .voice-trial{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#voiceDialog .voice-trial :is(select,input){width:100%}
+#voiceDialog .voice-trial label{font-size:13px}
+#voiceDialog #voiceComparisons{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container(max-width:325px){
+  #inspectorScroll .section-links{gap:1px}
+  .section-links button{font-size:12px;padding-inline:1px}
+}
+@media(max-height:520px){
+  #inspectorScroll .section-links{position:static}
+  #inspectorScroll{scroll-padding-top:4px}
 }

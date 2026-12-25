@@ -116,7 +116,7 @@ const defaults = {
   customH: 1080,
   layout: "sleeve-player",
   backBlur:0,backGrain:0,backVeil:30,shakeOn:false,shakeAmount:22,shakeSpeed:1.1,shakeAngle:0,shakeBass:false,
-  templateAccent:"",templateInk:"",templateBack:"",tintColor:"",tintAmount:0,discStyle:"auto",discSpeed:25,discColor:"",discLabel:"cover",templateArtist:"",templateTagline:"",winterOrnament:true,showTemplateMeter:true,showTemplateProgress:true,progressStyle:"native",
+  templateAccent:"",templateInk:"",templateBack:"",templateBackOpacity:100,templateAccentStrength:100,templateInkStrength:100,tintColor:"",tintAmount:0,discStyle:"auto",discSpeed:25,discColor:"",discLabel:"cover",templateArtist:"",templateTagline:"",winterOrnament:true,showTemplateMeter:true,showTemplateProgress:true,progressStyle:"native",
   thumbSource:"background",thumbTitle:"",thumbSub:"",thumbStyle:"editorial",thumbAlign:"left",thumbInk:"#ffffff",thumbX:6,thumbY:65,thumbSize:100,thumbResolution:"3840",thumbTime:0,thumbImageId:null,
   theme: "lavender",
   font: "serif",
@@ -126,6 +126,7 @@ const defaults = {
   subjectBehind:false,subjectAmount:100,sceneInk:"solid",lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
   lyricMotion: "scroll", lyricCase:"auto", karaokeGuide:"auto", fxAccent: "", fxInk: "", fxHighlight:true, fxLine:"", fxLineOn:false, fxLineChosen:false, fxNegativeAuto:null, fxSize: 100, fxPlace: "center", fxFree:false,
   barsOn: false, barsWave: false, barsSync: "auto", barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
+  barsOpacity: 100, barsFade: 0, barsFadeOpacity: 0,
   karaokeOn: false,
   motion: true,
   particleKind: "none",
@@ -787,6 +788,9 @@ function normalize(p) {
   s.fxSize = clamp(finite(s.fxSize,100),50,170); s.barsSize = clamp(finite(s.barsSize,8),0,60); s.barsBeat = clamp(finite(s.barsBeat,50),0,100);
   s.barsOn = !!s.barsOn;
   s.barsWave = s.barsWave===true;
+  s.barsOpacity=clamp(finite(s.barsOpacity,100),0,100);
+  s.barsFade=clamp(finite(s.barsFade),0,100);
+  s.barsFadeOpacity=clamp(finite(s.barsFadeOpacity),0,100);
   // Projects with existing cinema bars retain their original bass response.
   if(s.barsOn && p.settings?.barsSync==null)s.barsSync="bass";
   if(!["auto","strong","bass"].includes(s.barsSync))s.barsSync="auto";
@@ -1977,18 +1981,30 @@ function portraitImage(img,tr,id,t,s){
   return HimePortrait.render(img,rig,t,talk,s.calmCuts)
 }
 
+// Sample in song time for identical poses after a seek or an offline export.
+// The crop stays constant: only the displacement should react to the music.
+function backgroundShake(track,t,s,w,h) {
+  if(!s.shakeOn || !(s.shakeAmount>0))return null;
+  const strength=Math.min(s.shakeAmount,100)*.01;
+  const speed=clamp(Number(s.shakeSpeed)||1.1,.3,12);
+  const angle=(Number(s.shakeAngle)||0)*Math.PI/180;
+  const phase=2*Math.PI*Math.max(0,t)*speed;
+  const wave=.78*Math.sin(phase+.38)+.22*Math.sin(phase*1.73-.52);
+  // Keep the underlying movement on quiet passages and unanalysed sources.
+  let gain=1;
+  if(s.shakeBass && rhythmFor(track)?.curve?.bass){
+    const level=.56*bassAt(track,t)+.28*bassAt(track,t-.042)+.16*bassAt(track,t-.084);
+    gain=.46+.54*clamp(level,0,1)
+  }
+  const range=Math.min(w,h)*.039*strength;
+  const shift=wave*gain*range;
+  return {x:Math.cos(angle)*shift,y:Math.sin(angle)*shift,margin:range*1.035}
+}
+
 function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   const drift=s.motion && frame.fit!=="contain";
   const clock=Math.max(0,t),zoom=drift ? 1.045+.032*Math.sin(clock/15) : 1;
-  let sx=0,sy=0,margin=0;
-  if(s.shakeOn && s.shakeAmount>0) {
-    const angle=Number(s.shakeAngle)*Math.PI/180,unit=Math.min(w,h);
-    const amount=s.shakeAmount*.00028*unit*(s.shakeBass ? bassAt(track,t) : 1);
-    const phase=2*Math.PI*clock*s.shakeSpeed;
-    const wave=.76*Math.sin(phase)+.24*Math.sin(phase*1.93);
-    sx=amount*Math.cos(angle)*wave;sy=amount*Math.sin(angle)*wave;
-    margin=amount*2;
-  }
+  const shake=backgroundShake(track,t,s,w,h),margin=shake?.margin||0;
   const join=motionJoin(track,t,s);
   const held=join && (exporting&&motionExact?motionJoinEntry(track,join):primeMotionJoin(track,join));
   let other=held?.ready && !held.video.seeking && held.video.readyState>=2 ? held.video : null;
@@ -2005,7 +2021,7 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   const still=!live ? portraitImage(bg,track,track.backId||track.coverId,t,s) : null;
   const img=live ? liveBlur(live,s.backBlur) : deformImage(still===bg?blurredPhoto(bg,s.backBlur):liveBlur(still,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
   ctx.save();
-  ctx.translate(sx,sy);
+  if(shake)ctx.translate(shake.x,shake.y);
   const pan=drift?.5+.10*Math.sin(clock/19):.5,tilt=drift?.5+.065*Math.sin(clock/23):.5;
   const scale=zoom*himeZoom(track,t,s);
   const paint=(image,source)=>coverDraw(ctx,image,-margin,-margin,w+2*margin,h+2*margin,frame,pan,tilt,scale,source);
@@ -2286,6 +2302,7 @@ var drawMusicTemplate = (() => {
     return {
       w, h, u: Math.min(w, h), wide: w >= h * 1.25, tall: h >= w * 1.38,
       track, s, t, title, type, family: fonts[type], duration, placeholder, tracks, index: Math.max(0, index),
+      backgroundAlpha: clampTo(number(s.templateBackOpacity,100) / 100,0,1),
       artist: s.showTemplateArtist===false?"":clean(track?.artist) || clean(s.templateArtist),
       tagline: clean(s.templateTagline), palette: palette(s), seed: trackSeed(track),
       cover: track?.portrait?.enabled?portraitImage(userCover(track),track,track.coverId,t,s):userCover(track), frame: typeof frameFor === "function" ? frameFor(track, "cover") : track?.coverFrame || {},
@@ -2966,12 +2983,29 @@ var drawMusicTemplate = (() => {
     }
   }
 
+  // Solid players normally skip the expensive video pass. When the colour is
+  // translucent, paint the same source, framing and movement as in full screen.
+  function paintMatte(c,d,color){
+    const {w,h,s,backgroundAlpha}=d;
+    if(backgroundAlpha<1){
+      c.fillStyle="#ffffff";c.fillRect(0,0,w,h);
+      if(typeof drawMovingBackground==="function"){
+        const source=s.gallerySample?defaultArt:userImage(d.track?.backId||d.track?.coverId);
+        drawMovingBackground(c,source,d.track,w,h,d.t,{...s,grade:"raw"},d.backFrame,c.canvas)
+      }
+    }
+    c.save();c.globalAlpha*=backgroundAlpha;
+    c.fillStyle=color;c.fillRect(0,0,w,h);
+    if(backgroundAlpha>0)paintMatteLight(c,d);
+    c.restore()
+  }
+
   function petalPlayer(c,d) {
     const {w,h,u,s}=d, landscape=w>=h*1.22;
     const ground=hex(s.templateBack)||"#d990a3";
     const ink=hex(s.templateInk)||(luminance(ground)>.66?"#492635":"#ffffff");
     const accent=hex(s.templateAccent)||"#9a3657";
-    c.fillStyle=ground;c.fillRect(0,0,w,h);
+    paintMatte(c,d,ground);
 
     // Keep the jacket and the half-exposed disc centred as one object.
     // These dimensions depend on the layout, never on a changing lyric.
@@ -3391,6 +3425,33 @@ var drawMusicTemplate = (() => {
     return typeof blurredPhoto === "function" ? blurredPhoto(img, blur) : img;
   }
 
+  function paintSoftBackdrop(c,d,image,frame,zoom,source) {
+    const shake=backgroundShake(d.track,d.t,d.s,d.w,d.h),pad=shake?.margin||0;
+    coverDraw(c,image,(shake?.x||0)-pad,(shake?.y||0)-pad,d.w+2*pad,d.h+2*pad,frame,.5,.5,zoom,source)
+  }
+
+  // Solid mattes have no pixels of their own that can translate. Move the
+  // reflected light behind the player, keeping the controls and type still.
+  function paintMatteLight(c,d) {
+    const shake=backgroundShake(d.track,d.t,d.s,d.w,d.h);
+    if(!shake)return;
+    const {w,h,u,s}=d;
+    const x=w*.31+shake.x*3,y=h*.32+shake.y*3;
+    // Orient the reflection along the selected axis so a diagonal shake
+    // never runs parallel to the streak and disappears on a solid matte.
+    const angle=(Number(s.shakeAngle)||0)*Math.PI/180;
+    const dx=u*.46*Math.cos(angle+.42),dy=u*.46*Math.sin(angle+.42);
+    const light=c.createLinearGradient(x-dx,y-dy,x+dx,y+dy);
+    light.addColorStop(0,"#ffffff00");
+    light.addColorStop(.38,"#ffffff00");
+    light.addColorStop(.5,"#ffffff");
+    light.addColorStop(.65,"#ffffff00");
+    light.addColorStop(.76,"#32255088");
+    light.addColorStop(.88,"#32255000");
+    c.save();c.globalAlpha*=.25*Math.min(1,s.shakeAmount/38);
+    c.fillStyle=light;c.fillRect(0,0,w,h);c.restore()
+  }
+
   // A soft crop of the moving background (or cover) under a quiet glass tint.
   // Static covers use the same cached blur as the other players.
   function mistBackdrop(c,d) {
@@ -3402,14 +3463,16 @@ var drawMusicTemplate = (() => {
     sky.addColorStop(0,mix(ground,light?"#ffffff":"#9fa9cd",chosen ? .10 : .27));
     sky.addColorStop(.63,ground);
     sky.addColorStop(1,mix(ground,light?"#dedbe9":"#0d0e18",chosen ? .14 : .43));
-    const blur=18+.8*number(s.backBlur,0);
+    const blur=18*d.backgroundAlpha+(1-.2*d.backgroundAlpha)*number(s.backBlur,0);
     const back=source && softBack({back:source,s:{backBlur:blur}});
     c.save();
+    c.fillStyle=d.backgroundAlpha===1?ground:mix("#ffffff",ground,d.backgroundAlpha);
+    c.fillRect(0,0,w,h);
     if(back && typeof coverDraw==="function"){
-      c.fillStyle=ground;c.fillRect(0,0,w,h);
-      coverDraw(c,back,0,0,w,h,d.back?d.backFrame:d.frame,.5,.5,1.08,source);
+      paintSoftBackdrop(c,d,back,d.back?d.backFrame:d.frame,1+.08*d.backgroundAlpha,source);
       c.globalAlpha*=clampTo((chosen ? .72 : .58)+number(s.backVeil,30)*.004,.55,.98);
     }
+    c.globalAlpha*=d.backgroundAlpha;
     c.fillStyle=sky;c.fillRect(0,0,w,h);c.restore();
     for(let i=0;i<3;i++)circle(c,u*(.034+i*.026),u*.033,u*.008,alpha(ink,.3));
     if(d.tagline)label(c,d.tagline,w/2,u*.034,{size:u*.021,max:w*.56,color:alpha(ink,.65)});
@@ -3502,14 +3565,20 @@ var drawMusicTemplate = (() => {
     const family = d.type === "mono" ? fonts.mono : fonts.sans;
     const sky = c.createLinearGradient(0, 0, wide ? w * .35 : 0, h);
     sky.addColorStop(0, top); sky.addColorStop(.55, mix(top, bottom, .7)); sky.addColorStop(1, bottom);
-    const backdrop = softBack(d);
+    const backdrop = softBack(d) || (d.backgroundAlpha<1 && d.cover);
     if (backdrop && typeof coverDraw === "function") {
       // A chosen background shows through the player's colour, as much as the veil allows.
-      c.fillStyle = bottom; c.fillRect(0, 0, w, h);
-      coverDraw(c, backdrop, 0, 0, w, h, d.backFrame, .5, .5, 1, d.back);
-      c.save(); c.globalAlpha = clampTo(.35 + number(d.s.backVeil, 30) / 100 * .6, .3, .96);
+      c.fillStyle = d.backgroundAlpha===1 ? bottom : mix("#ffffff",bottom,d.backgroundAlpha);
+      c.fillRect(0, 0, w, h);
+      paintSoftBackdrop(c,d,backdrop,d.backFrame,1,d.back || d.cover);
+      c.save(); c.globalAlpha = d.backgroundAlpha * (d.back ? clampTo(.35 + number(d.s.backVeil, 30) / 100 * .6, .3, .96) : 1);
       c.fillStyle = sky; c.fillRect(0, 0, w, h); c.restore();
-    } else { c.fillStyle = sky; c.fillRect(0, 0, w, h) }
+    } else {
+      c.save(); c.fillStyle="#ffffff"; c.fillRect(0,0,w,h);
+      c.globalAlpha=d.backgroundAlpha; c.fillStyle=sky; c.fillRect(0,0,w,h);
+      if(d.backgroundAlpha>0)paintMatteLight(c,d);
+      c.restore();
+    }
     const lyrics = hasCueArea(d);
     if (wide) {
       const s = h * .055, mx = Math.max(w * .05, h * .08);
@@ -3556,13 +3625,19 @@ var drawMusicTemplate = (() => {
   // Airy layouts: white haze over the owner's artwork, vinyl on the left edge.
   function airyBackdrop(c, d, w, h, crystal) {
     const p = d.palette, chosen = hex(d.s.templateBack), base = chosen || mix("#fbfafc", p.accent, .045 + (typeof tintFrom === "function" ? tintFrom(d.s)?.k || 0 : 0) * .14);
-    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    // The glass has several overlapping washes. Ease their shared opacity
+    // so the midpoint still reveals the photo under the brightest areas.
+    const k = d.backgroundAlpha / (2 - d.backgroundAlpha);
+    c.fillStyle = k===1 ? base : mix("#ffffff",base,k); c.fillRect(0, 0, w, h);
     const image = softBack(d) || d.cover;
     c.save();
-    c.globalAlpha = chosen ? .42 : crystal ? .6 : .78;
-    if (image && typeof coverDraw === "function") coverDraw(c, image, 0, 0, w, h, d.backFrame, .5, .5, 1, d.back);
-    else { c.globalAlpha = .34; artwork(c, d, box(w * .2, 0, w * .8, h),false,null); }
+    const imageAlpha = chosen ? .42 : crystal ? .6 : .78;
+    c.globalAlpha = imageAlpha + (1-imageAlpha)*(1-k);
+    if (image && typeof coverDraw === "function") paintSoftBackdrop(c,d,image,d.backFrame,1,d.back);
+    else { c.globalAlpha = .34*k; artwork(c, d, box(w * .2, 0, w * .8, h),false,null); }
     c.restore();
+    if (!k) return;
+    c.save(); c.globalAlpha *= k;
     const [r, g, b] = rgbOf(base), wash = a => `rgba(${r},${g},${b},${chosen ? Math.max(a, .38) : a})`;
     const across = c.createLinearGradient(0, 0, w, 0);
     if (crystal) { across.addColorStop(0, wash(.9)); across.addColorStop(.42, wash(.62)); across.addColorStop(1, wash(.42)); }
@@ -3578,7 +3653,7 @@ var drawMusicTemplate = (() => {
     }
     const bloom = c.createRadialGradient(w * .28, h * .45, 0, w * .28, h * .45, Math.max(w, h) * .55);
     bloom.addColorStop(0, "#ffffff59"); bloom.addColorStop(1, "#ffffff00");
-    c.fillStyle = bloom; c.fillRect(0, 0, w, h);
+    c.fillStyle = bloom; c.fillRect(0, 0, w, h); c.restore();
   }
 
   function blackDisc(c, d, cx, cy, r) {
@@ -3659,7 +3734,8 @@ var drawMusicTemplate = (() => {
     c.fillStyle=alpha(accent,.24);c.fillRect(-w,-h,3*w,3*h);c.restore();
     c.strokeStyle=base;c.lineWidth=border*2.7;cut(0);
     c.strokeStyle=accent;c.lineWidth=border*.72;cut(border*.5);
-    c.fillStyle=base;c.fillRect(0,0,w,top);c.fillRect(0,bottom,w,h-bottom);
+    c.save();c.globalAlpha*=d.backgroundAlpha;
+    c.fillStyle=base;c.fillRect(0,0,w,top);c.fillRect(0,bottom,w,h-bottom);c.restore();
     line(c,0,top,w,top,accent,border*.5);
     line(c,0,bottom,w,bottom,accent,border*.5);
     const pad=w*.054,both=d.title&&d.artist;
@@ -3701,10 +3777,11 @@ var drawMusicTemplate = (() => {
     const side=u*.214,coverX=w-x-side,coverY=wide?h-side-u*.107-signatureSpace:cardTop+u*.006;
     const wash=wide?c.createLinearGradient(0,0,w,0):c.createLinearGradient(0,cardTop-u*.34,0,lyricBottom);
     for(const [at,a] of (wide?[[0,.73],[.29,.43],[.6,0],[1,.08]]:[[0,0],[.57,.58],[1,.76]]))wash.addColorStop(at,alpha(bg,a));
+    c.save();c.globalAlpha*=d.backgroundAlpha;
     c.fillStyle=wash;c.fillRect(0,0,w,h);
     const light=c.createLinearGradient(0,h-u*.23,0,h);
     light.addColorStop(0,alpha(accent,0));light.addColorStop(1,alpha(accent,.24));
-    c.fillStyle=light;c.fillRect(0,h-u*.23,w,u*.23);
+    c.fillStyle=light;c.fillRect(0,h-u*.23,w,u*.23);c.restore();
     function brackets(left,top,width,height,arm){
       c.save();c.lineWidth=thin*1.75;c.strokeStyle=accent;c.shadowColor=accent;c.shadowBlur=u*.009;
       c.beginPath();
@@ -3720,7 +3797,7 @@ var drawMusicTemplate = (() => {
     const top=pad+u*.028;
     const small={family:fonts.mono,size:u*.016,style:"500",color:ink,align:"left"};
     circle(c,pad+u*.027,top,u*.0055,accent);
-    label(c,"EN LECTURE",pad+u*.043,top,{...small,spacing:u*.0014});
+    if(d.tracks.length>1)label(c,String(d.index+1).padStart(2,"0")+" / "+d.tracks.length,pad+u*.043,top,small);
     for(let i=-18;i<=18;i++){
       const X=w*.5+i*w*.007;
       line(c,X,pad,X,pad+u*(i%6?.009:.019),alpha(ink,i%6?.23:.53),thin)
@@ -3740,8 +3817,6 @@ var drawMusicTemplate = (() => {
       }
     }
     if(d.title||d.artist){
-      const track=String(d.index+1).padStart(2,"0");
-      if(d.title)label(c,"PISTE "+track,x,cardTop+u*.014,{...small,color:accent,spacing:u*.002});
       line(c,x,cardTop+u*.052,x+u*.069,cardTop+u*.052,accent,u*.004);
       const titleArea=box(x,cardTop+u*.068,infoWidth,u*(d.artist?.143:.184));
       write(c,d.title,titleArea,{size:u*.067,min:u*.031,style:"800",leading:1.04,lines:2,color:ink,centerY:true,glow:alpha(bg,.58)});
@@ -3836,7 +3911,7 @@ var drawMusicTemplate = (() => {
         c.restore()
       }
       pill(side?6:-11,-6,2.4,8,1.2,"#686876");
-      label(c,side?"L":"R",0,-26,{size:5,color:"#84838c",style:"600"});
+      for(let j=0;j<(side?2:1);j++)circle(c,0,-26-2*j,.7,"#84838c");
       c.restore()
     }
     bud(52,192,-.1,true);bud(111,166,-.34,false);
@@ -3898,7 +3973,7 @@ var drawMusicTemplate = (() => {
     const muted=mix(ink,base,.27),dim=mix(ink,base,.75),paper=mix(base,accent,.035);
     const shade=c.createLinearGradient(0,0,w,h);
     shade.addColorStop(0,paper);shade.addColorStop(.46,base);shade.addColorStop(1,mix(base,accent,.08));
-    c.fillStyle=shade;c.fillRect(0,0,w,h);
+    paintMatte(c,d,shade);
     const songs=d.tracks.length?d.tracks:[d.track],n=songs.length,now=d.index;
     const num=i=>String(i).padStart(2,"0"),id=num(now+1)+" / "+num(n);
     const ratio=d.duration>0?clampTo(d.t/d.duration,0,1):0;
@@ -3927,7 +4002,7 @@ var drawMusicTemplate = (() => {
     const y=top*h,H=(bottom-top)*h;
     const M=Math.min(W*.046,H*.037,u*.023);
     const control=Math.min(H*.063,u*.052);
-    const queue=s.showTemplateTitle!==false||s.showTemplateArtist!==false;
+    const queue=n>1&&(s.showTemplateTitle!==false||s.showTemplateArtist!==false);
     const count=Math.min(s.playlistDense?7:4,n);
     const start=clampTo(now-Math.floor((count-1)/2),0,n-count);
     const row=Math.min(u*.056,H*.292/count);
@@ -3936,8 +4011,7 @@ var drawMusicTemplate = (() => {
     const listTop=y+.708*H+spare*.72;
     const waveY=y+H*(queue?.404:.52)+spare*.28,waveHeight=H*(queue?.216:.362)+spare*.48;
     const controls=y+H*(queue?.635:.858)+spare*.65;
-    words("EN LECTURE",x,y+M*.5,M*.81,accent);
-    words(id,x+W,y+M*.5,M*.81,muted,"right",W*.36);
+    if(n>1)words(id,x,y+M*.5,M*.81,accent);
     write(c,d.title,box(x,y+.045*H,W,.153*H),{size:Math.min(u*.067,H*.119),min:M*1.14,lines:2,
       color:ink,family:d.family,style:d.type==="serif"?"400":"700",centerY:true,leading:1.04});
     words(d.artist,x,y+.237*H,1.31*M,muted,"left",W,fonts.sans);
@@ -4039,9 +4113,11 @@ var drawMusicTemplate = (() => {
     const wash=c.createLinearGradient(0,0,w,h);
     wash.addColorStop(0,mix(base,accent,.12));
     wash.addColorStop(.52,base);wash.addColorStop(1,metal);
-    c.save();
-    if(!windowed)c.globalAlpha=.72;
-    c.fillStyle=wash;c.fillRect(0,0,w,h);c.restore();
+    if(windowed)paintMatte(c,d,wash);
+    else{
+      c.save();c.globalAlpha=.72*d.backgroundAlpha;
+      c.fillStyle=wash;c.fillRect(0,0,w,h);c.restore()
+    }
     const meta=(title,artist)=>{
       write(c,d.title,title,{size:u*(wide?.08:.059),min:u*.025,lines:2,leading:1.04,
         style:d.type==="sans"?"700":"400",family:d.family,align:"center",centerY:true,color:ink});
@@ -4289,31 +4365,37 @@ var drawMusicTemplate = (() => {
       activeText(c,{...d,palette,u:size/.042,type:"sans",family:fonts.sans},box(x+W*.033,y+H*.045,W*.934,H*.91),"sleeve")
     }
     function list(x,y,W,H){
-      const size=Math.min(u*.032,W*.063,H*.082);
       const {start,count}=listPage(n,now,s,w,h);
-      const pad=W*.05,header=H*.17,step=Math.min(H*.23,(H-header-H*.04)/count);
+      // One song has no queue. Its own cover can fill the spare panel.
+      if(n===1 && (d.cover||s.gallerySample)){
+        const inset=Math.min(W,H)*.033;
+        card(x,y,W,H,u*.032,alpha(paper,.96),"#ffffffd6",u*.026);
+        photo(d,x+inset,y+inset,W-2*inset,H-2*inset,u*.02,"cover");
+        return
+      }
+      const pad=W*.05,inset=Math.min(pad*.6,H*.04);
+      const step=Math.min((H-2*inset)/count,W*.28,u*.184);
+      const top=y+(H-step*count)/2;
+      const sc=Math.min(u*.035,W*.063,step*.38),meta=s.showTemplateArtist!==false&&step>sc*2.85;
+      y=top-inset;H=count*step+inset*2;
       card(x,y,W,H,u*.032,alpha(paper,.96),"#ffffffd6",u*.026);
-      words("Liste de lecture",x+pad,y+header*.5,size,ink,"800","left",W*.68);
-      micro(String(n).padStart(2,"0")+(n>1?" TITRES":" TITRE"),x+W-pad,y+header*.51,size*.48,W*.23,"right");
-      line(c,x+pad,y+header,x+W-pad,y+header,mix(ink,paper,.82),u*.0015);
-      const sc=Math.min(size*.86,step*.41),meta=s.showTemplateArtist!==false&&step>sc*2.85;
       for(let i=start;i<Math.min(n,start+count);i++){
-        const tr=songs[i],live=i===now,Y=y+header+(i-start+.52)*step;
+        const tr=songs[i],live=i===now,Y=top+(i-start+.5)*step;
         if(live)card(x+pad*.38,Y-step*.45,W-pad*.76,step*.9,u*.013,soft);
-        const area=step*.65,cover=Math.min(area,W*.117),ix=x+pad*2.36;
-        words(num(i),x+pad,Y,sc*.7,live?ink:muted,"500","left",pad*1.15,fonts.mono);
+        const area=step*.65,cover=Math.min(area,W*.18),ix=x+(n>1?pad*2.36:pad);
+        if(n>1)words(num(i),x+pad,Y,sc*.7,live?ink:muted,"500","left",pad*1.15,fonts.mono);
         if(cover>1)photo(other(tr),ix,Y-cover/2,cover,cover,cover*.14,"cover");
-        const left=ix+cover+W*.028,limit=x+W-W*.133-left;
+        const left=ix+cover+W*.028,limit=x+W-(live?W*.133:d.showProgress?W*.20:pad)-left;
         const main=s.showTemplateTitle===false?"":tr?.title,sub=s.showTemplateArtist===false?"":tr?.artist;
         const split=meta&&main&&sub;
-        words(main||sub||formatTime(tr?.duration,s),left,Y-(split?.25*step:0)*.62,sc,live?ink:muted,live?"800":"600","left",limit);
+        words(main||sub,left,Y-(split?.25*step:0)*.62,sc,live?ink:muted,live?"800":"600","left",limit);
         if(split)words(sub,left,Y+step*.18,sc*.72,muted,"500","left",limit);
-        if(live)badge(x+W-W*.075,Y,sc*.76);
-        else if(d.showProgress)words(formatTime(tr?.duration,s),x+W-pad,Y,sc*.62,muted,"500","right",W*.092,fonts.mono)
+        if(live){if(d.showMeter)badge(x+W-W*.075,Y,sc*.76)}
+        else if(d.showProgress)words(formatTime(tr?.duration,s),x+W-pad,Y,sc*.62,muted,"500","right",W*.14,fonts.mono)
       }
       if(n>count){
-        const extent=H-header-H*.06;
-        card(x+W-u*.008,y+header+extent*start/n,u*.003,extent*Math.min(count,n-start)/n,u*.001,accent)
+        const extent=step*count;
+        card(x+W-u*.008,top+extent*start/n,u*.003,extent*count/n,u*.001,accent)
       }
     }
     function wheel(x,y,r){
@@ -4340,26 +4422,32 @@ var drawMusicTemplate = (() => {
       const X=x+W*(horizontal?.06:.064),Y=y+H*(horizontal?.105:.104);
       const SW=W*(horizontal?.587:.872),SH=H*(horizontal?.79:.498),rim=Math.min(SW,SH)*.053;
       const shell="#2b485b",ss=Math.min(SW,SH);
-      if(!horizontal)words("S T E R E O   /   0 1",x+W*.5,y+H*.057,ss*.039,"#587587","700","center",W*.8,fonts.mono);
+      if(!horizontal)card(x+W*.415,y+H*.047,W*.17,H*.011,H*.0055,"#afc1cf");
       card(X-rim,Y-rim,SW+rim*2,SH+rim*2,rim*1.45,grad(X,Y,X+SW,Y+SH,shell,"#122535","#506b7e","#071829"),"#b2cbdb");
       card(X,Y,SW,SH,rim*.68,grad(X,Y,X+SW*.45,Y+SH,soft,mix(paper,accent,.42),paper),"#324e60");
       const mx=X+SW*.046,barW=SW*.908;
-      micro("PLAY   "+id,mx,Y+SH*.096,ss*.044,barW*.66);
-      words("HQ",X+SW*.827,Y+SH*.096,ss*.038,muted,"700","right",SW*.18,fonts.mono);
+      icons.pause(c,mx+ss*.018,Y+SH*.096,ss*.049,muted);
+      if(n>1)micro(id,mx+ss*.07,Y+SH*.096,ss*.044,barW*.66);
       card(X+SW*.855,Y+SH*.074,SW*.092,SH*.04,ss*.006,alpha(ink,.16),muted);
       card(X+SW*.864,Y+SH*.083,SW*.066,SH*.022,ss*.003,muted);
       line(c,mx,Y+SH*.163,mx+barW,Y+SH*.163,alpha(ink,.32),ss*.002);
-      const cover=Math.min(SW*.34,SH*.387),cy=Y+SH*.387;
+      const compact=s.lyricsOn||d.tagline;
+      const cover=Math.min(SW*.34,SH*(compact?.387:.51)),cy=Y+SH*(compact?.387:.48);
       photo(d,mx,cy-cover*.5,cover,cover,cover*.065);
       sleeveMark(c,d,mx,cy-cover*.5,cover,cover);
       const tx=mx+cover+SW*.042,right=mx+barW-tx;
       words(d.title,tx,cy-SH*.113,ss*.078,ink,"800","left",right);
       words(d.artist,tx,cy,ss*.052,muted,"500","left",right);
       if(d.showMeter)badge(tx+ss*.04,cy+SH*.109,ss*.052);
-      micro(s.templateTagline||"STEREO",tx+ss*.12,cy+SH*.11,ss*.033,right-ss*.12);
-      progress(mx,Y+SH*.644,barW,ss*.043);
+      // Anchor an optional user credit to one place, even between verses.
+      const inlineCredit=d.tagline&&s.lyricsOn&&!multi&&hasCueArea(d);
+      if(inlineCredit){
+        const offset=d.showMeter?ss*.12:0;
+        micro(d.tagline,tx+offset,cy+SH*.11,ss*.033,right-offset)
+      }
+      progress(mx,Y+SH*(compact?.644:.844),barW,ss*.043);
       if(d.s.lyricsOn&&d.lyric&&!multi)lyrics(mx,Y+SH*.701,barW,SH*.274);
-      else if(d.tagline)words(d.tagline,mx,Y+SH*.828,ss*.059,ink,"600","left",barW);
+      else if(d.tagline&&!inlineCredit)words(d.tagline,mx,Y+SH*.828,ss*.059,ink,"600","left",barW);
       // For simultaneous languages use the whole control area, not the
       // single-line display. The case, album and track list stay in place.
       if(multi){
@@ -4367,14 +4455,14 @@ var drawMusicTemplate = (() => {
         else lyrics(mx,y+H*.645,barW,H*.322);
         return
       }
-      const wx=x+W*(horizontal?.823:.5),wy=y+H*(horizontal?.466:.8);
+      const wx=x+W*(horizontal?.823:.5),wy=y+H*(horizontal?.5:.8);
       const wr=horizontal?Math.min(W*.121,H*.299):Math.min(W*.22,H*.153);
       wheel(wx,wy,wr);
-      if(horizontal)words("M P 3    /    S T E R E O",wx,y+H*.857,ss*.029,"#788fa2","700","center",W*.264,fonts.mono);
-      else for(const sign of [-1,1]){
+      if(!horizontal)for(const sign of [-1,1]){
         const mid=x+W*(.5+.349*sign);
         card(mid-W*.081,wy-H*.024,W*.162,H*.048,H*.024,"#f2f6fa","#cfdeeb");
-        words(sign===1?"A / B":"MENU",mid,wy,ss*.032,"#7891a9","600","center",W*.14,fonts.mono)
+        if(sign===1)icons.repeat(c,mid,wy,ss*.026,"#7891a9");
+        else icons.dots(c,mid,wy,ss*.052,"#7891a9")
       }
     }
     function cd(x,y,r,b=false){
@@ -4405,14 +4493,10 @@ var drawMusicTemplate = (() => {
           if(typeof discSignature==="function")discSignature(c,s,d.t,d.track)
         }
       }
-      if(!desk&&!mint&&!night){
-        card(x-r*.32,y+r*1.04,r*.64,r*.185,r*.09,alpha(paper,.95));
-        words(b?"Face B":"Face A",x,y+r*1.134,r*.106,ink,"500","center",r*.59)
-      }
     }
     if(mint||night){
       const base=s.templateBack||(astral?"#180f22":night?"#101024":"#d4f1e7");
-      c.fillStyle=grad(0,0,w,h,base,mix(base,accent,.22),base);c.fillRect(0,0,w,h);
+      paintMatte(c,d,grad(0,0,w,h,base,mix(base,accent,.22),base));
       const X=wide?(night?.735:.265):.5,Y=wide?.5:.235;
       const W=wide?w*.41:w*.89,H=wide?h*.84:h*.39;
       const x=w*X,y=h*Y,r=Math.min(W*.38,H*.28);
@@ -4430,8 +4514,8 @@ var drawMusicTemplate = (() => {
         c.restore()
       }
       card(x-W/2,y-H/2,W,H,u*.03,astral?alpha(base,.72):paper,alpha(accent,.55),u*.022);
-      micro(night?"STEREO   /   02":"COMPACT DISC   /   01",x-W*.43,y-H*.43,u*.018,W*.6);
-      micro(id,x+W*.43,y-H*.43,u*.018,W*.23,"right");
+      if(d.tagline)micro(d.tagline,x-W*.43,y-H*.43,u*.018,W*.6);
+      if(n>1)micro(id,x+W*.43,y-H*.43,u*.018,W*.23,"right");
       const cy=y-H*.106;
       if(disc){
         for(let i=1;i<=3;i++){
@@ -4454,12 +4538,14 @@ var drawMusicTemplate = (() => {
       return
     }
     const frost=mix(bg,"#ffffff",.66);
-    c.fillStyle=grad(0,0,w,h,frost,bg,mix(bg,"#ffffff",.37),bg);c.fillRect(0,0,w,h);
+    paintMatte(c,d,grad(0,0,w,h,frost,bg,mix(bg,"#ffffff",.37),bg));
+    c.save();c.globalAlpha*=d.backgroundAlpha;
     for(let i=0;i<4;i++){
       c.save();c.translate(w*.47,h*.51);c.rotate(-.25+i*.12);c.scale(1.43,.93);
       c.beginPath();c.arc(0,0,u*(.32+i*.18),0,tau);
       c.lineWidth=desk?u*.001:u*(i%2?.006:.041);c.strokeStyle=desk?alpha(accent,.24):"#ffffff48";c.stroke();c.restore()
     }
+    c.restore();
     if(!desk){
       if(wide&&deck){
         player(w*.042,h*.091,w*.58,h*(disc?.421:.81),true);
@@ -4482,51 +4568,60 @@ var drawMusicTemplate = (() => {
     }
     // Offset photo windows. Reuse the artwork of neighbouring songs if the
     // author has supplied multiple covers, otherwise use another crop.
-    function win(x,y,W,H,cap,angle,paint){
+    function win(x,y,W,H,angle,paint){
       c.save();c.translate(x+W*.5,y+H*.5);c.rotate(angle);c.translate(-W*.5,-H*.5);
       const R=u*.014,tagH=u*.033;
-      card(W*.031,-tagH*.92,Math.min(W*.75,u*.196),tagH*1.45,R*.7,paper,"#ffffffda");
-      circle(c,W*.031+tagH*.5,-tagH*.4,tagH*.135,accent);
-      micro(cap,W*.031+tagH*.86,-tagH*.39,u*.0122,W*.55);
+      card(W*.031,-tagH*.92,tagH*2.4,tagH*1.45,R*.7,paper,"#ffffffda");
+      for(let j=0;j<3;j++)circle(c,W*.031+tagH*(.6+j*.6),-tagH*.4,tagH*.15,mix(accent,paper,j*.27));
       card(0,0,W,H,R,alpha(paper,.98),"#fff",u*.023);paint(W,H);c.restore()
     }
     const pos=wide?[.11,.243,.304,.535]:[.06,.233,.49,.371];
     const px=pos[0]*w,py=pos[1]*h,pw=pos[2]*w,ph=pos[3]*h;
     if(disc)cd(w*(wide?.503:.63),h*(wide?.47:.406),u*(wide?.305:.301));
-    win(px,py,pw,ph,"COVER.JPG",-.047,(W,H)=>{
-      const pad=W*.042;
-      photo(d,pad,pad,W-2*pad,H*.78-pad,u*.009);
-      sleeveMark(c,d,pad,pad,W-2*pad,H*.78-pad);
-      words(d.artist||d.title,W/2,H*.855,u*.032,ink,"800","center",W*.87);
-      micro(id,W/2,H*.943,u*.015,W*.83,"center")
+    win(px,py,pw,ph,-.047,(W,H)=>{
+      const pad=W*.042,photoH=H-2*pad-(n>1?H*.105:0);
+      photo(d,pad,pad,W-2*pad,photoH,u*.009);
+      sleeveMark(c,d,pad,pad,W-2*pad,photoH);
+      if(n>1)micro(id,W/2,H*.925,u*.019,W*.83,"center")
     });
-    win(w*(wide?.107:.055),h*(wide?.083:.064),w*(wide?.238:.513),h*(wide?.111:.107),"PLAYER.EXE",-.019,(W,H)=>{
-      play(W*.106,H*.398,Math.min(H*.20,W*.059));
-      micro("EN LECTURE",W*.2,H*.24,u*.013,W*.7);
-      words(d.title||d.artist,W*.20,H*.514,u*.019,ink,"700","left",W*.75);
+    win(w*(wide?.107:.055),h*(wide?.083:.064),w*(wide?.238:.513),h*(wide?.111:.107),-.019,(W,H)=>{
+      const cy=H*(d.showProgress?.398:.5);
+      play(W*.106,cy,Math.min(H*.20,W*.059));
+      if(d.showProgress){
+        micro(formatTime(d.t,s),W*.21,cy,u*.019,W*.33);
+        micro(formatTime(d.duration,s),W*.935,cy,u*.019,W*.33,"right")
+      }else if(d.showMeter)badge(W*.828,cy,u*.031);
+      else icons.skip(c,W*.837,cy,u*.019,accent,true);
       if(d.showProgress&&!customRail(c,d,W*.065,H*.81,W*.87,H*.04,ink,accent)){
         line(c,W*.065,H*.81,W*.935,H*.81,soft,H*.04);
         circle(c,W*(.065+.87*clampTo(d.t/(d.duration||1),0,1)),H*.81,H*.043,accent)
       }
     });
-    win(w*(wide?.618:.542),h*(wide?.114:.126),w*(wide?.265:.41),h*(wide?.34:.24),"TITLE.TXT",.04,(W,H)=>{
-      if(d.title)words(d.title,W*.052,H*.19,u*.049,ink,"900","left",W*.89);
+    win(w*(wide?.618:.542),h*(wide?.114:.126),w*(wide?.265:.41),h*(wide?.34:.24),.04,(W,H)=>{
+      if(d.title)words(d.title,W*.052,H*(d.artist?.19:.15),u*.049,ink,"900","left",W*.89);
       if(d.artist){
-        card(W*.048,H*.29,W*.9,H*.124,u*.003,soft);
-        words(d.artist,W*.065,H*.358,u*.031,ink,"700","left",W*.85)
+        const byline=H*(d.title?.29:.076);
+        card(W*.048,byline,W*.9,H*.124,u*.003,soft);
+        words(d.artist,W*.065,byline+H*.064,u*.031,ink,"700","left",W*.85)
       }
-      photo(d.back?{...d,cover:d.back,frame:d.backFrame}:other(songs[(now+1)%n]),W*.05,H*.47,W*.9,H*.47,u*.01,"detail",true)
+      const top=H*(d.title&&d.artist?.47:d.title||d.artist?.26:.06);
+      photo(d.back?{...d,cover:d.back,frame:d.backFrame}:other(songs[(now+1)%n]),W*.05,top,W*.9,H*.94-top,u*.01,"detail",true)
     });
     const ly=d.s.lyricsOn&&d.lyric;
     if(ly)lyrics(w*.072,h*(wide?.823:.82),w*(wide?.475:.858),h*(wide?.139:.145));
-    else micro((s.templateTagline||"STEREO   /   "+id).toUpperCase(),w*.086,h*.888,u*.019,w*.6);
-    win(w*(wide?.63:.398),h*(wide?.68:.633),w*(wide?.263:.53),h*(wide?.187:.136),"NEXT.MP3",-.039,(W,H)=>{
+    else if(d.tagline)micro(d.tagline,w*.086,h*.888,u*.019,w*(wide?.49:.84));
+    win(w*(wide?.63:.398),h*(wide?.68:.633),w*(wide?.263:.53),h*(wide?.187:.136),-.039,(W,H)=>{
       const tr=songs[(now+1)%n],pad=H*.098,sz=Math.min(W*.33,H-2*pad);
+      const title=s.showTemplateTitle===false?"":tr?.title,artist=s.showTemplateArtist===false?"":tr?.artist;
+      if(n===1||(!title&&!artist)){
+        photo(other(tr),pad,pad,W-2*pad,H-2*pad,u*.009,"next");
+        return
+      }
       photo(other(tr),pad,(H-sz)*.5,sz,sz,u*.009,"next");
       const tx=2*pad+sz,right=W-tx-pad;
-      micro(n>1?"À SUIVRE":"EN BOUCLE",tx,H*.25,u*.0145,right);
-      words(s.showTemplateTitle===false?"":tr?.title,tx,H*.512,u*.027,ink,"800","left",right);
-      words(s.showTemplateArtist===false?"":tr?.artist,tx,H*.745,u*.019,muted,"500","left",right)
+      icons.skip(c,tx+u*.012,H*.25,u*.014,accent,true);
+      words(title,tx,H*(artist?.512:.624),u*.027,ink,"800","left",right);
+      words(artist,tx,H*(title?.745:.624),u*.019,muted,"500","left",right)
     })
   }
 
@@ -5222,6 +5317,57 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
 }
 
 const templateLayouts=["winter-player","mist-player","petal-player","sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop","pocket-player","reflet-player","window-player","diptych","signal-player","sleeve-player","cinema-disc","lyric-notebook","stream-player","vinyl-airy","vinyl-crystal"];
+function templateColors(s){
+  const theme=themes[s.theme]||themes.lavender;
+  let accent,ink,back;
+  accent=theme.swatch;
+  ink=(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#2d2932":"#fff9f1");
+  back=(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#fbfafc":theme.tint);
+  if(s.layout==="winter-player"){
+    accent="#ffbcca";
+    ink="#fffafa"
+  }else if(s.layout==="pocket-player"){
+    const bg=s.templateBack||"#faf9fc",dark=drawMusicTemplate.darkMatte(bg);
+    back=bg;
+    accent=(dark?"#d0b4ff":"#8456ba");
+    ink=(dark?"#faf7ff":"#383347")
+  }else if(s.layout==="signal-player"){
+    back=s.templateBack||"#0e0b1d";
+    const dark=drawMusicTemplate.darkMatte(back);
+    ink=(dark?"#faf9ff":"#171125");
+    accent=(dark?"#bd80ff":"#7235b3")
+  }else if(s.layout==="diptych"){
+    back="#141221";
+    ink="#fff9ee";
+    accent="#ff674f"
+  }else if(["reflet-player","window-player"].includes(s.layout)){
+    const bg=s.templateBack||(s.layout==="window-player"?"#fbe6e7":"#17132e");
+    const dark=drawMusicTemplate.darkMatte(bg);
+    back=bg;
+    accent=(dark?"#dbb9ff":"#a83f64");
+    ink=(dark?"#fffaf5":"#402535")
+  }else if(["petal-player","mist-player"].includes(s.layout)){
+    const pink=s.layout==="petal-player";
+    accent=(pink?"#9a3657":"#ffffff");
+    ink="#ffffff";
+    back=(pink?"#d990a3":"#302d45")
+  }else if(["sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop"].includes(s.layout)){
+    const astral=s.layout==="cd-astral",night=astral||s.layout==="cd-night",mint=s.layout==="cd-mint",pink=s.layout==="rose-desktop";
+    accent=(astral?"#ffbd68":night?"#bba2ff":mint?"#21987f":pink?"#de628b":"#42a8d1");
+    ink=(astral?"#fff4dd":night?"#f4efff":mint?"#143f38":pink?"#502037":"#17445c");
+    back=(astral?"#180f22":night?"#101024":mint?"#d4f1e7":pink?"#f8dce5":"#b3dcef")
+  }
+  return {accent,ink,back}
+}
+// Only the selected colours are mixed. Fading a whole player would also
+// make its photos, controls and lyrics disappear.
+function softenTemplateColors(s){
+  if(!(s.templateAccent&&s.templateAccentStrength<100 || s.templateInk&&s.templateInkStrength<100))return s;
+  const palette=templateColors(s);
+  const soften=(color,base,k)=>!color||!(k<100)?color:k<=0?"":mixHex(base,color,k/100);
+  return {...s,templateAccent:soften(s.templateAccent,palette.accent,s.templateAccentStrength),
+    templateInk:soften(s.templateInk,palette.ink,s.templateInkStrength)}
+}
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   // Full-frame is local to this track. A playlist may still use the same
   // album player on every other song and on the other side of a crossfade.
@@ -5229,6 +5375,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   const fittedLyrics=film && s.paintLyrics;
   if(film)s={...s,layout:"caption-film",extraDisc:false,filmTitles:false,templateBack:"",
     backVeil:Math.min(10,s.backVeil),lyricsOn:fittedLyrics?false:s.lyricsOn};
+  s=softenTemplateColors(s);
   const before=paintTint,previousPass=mediaPass;paintTint=tintFrom(s);
   mediaPass=null;
   try {
@@ -5290,16 +5437,17 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   const bg = s.gallerySample ? defaultArt : getImage(track.backId || track.coverId);
   const theme = themes[s.theme] || themes.lavender;
   const ground = /^#[0-9a-f]{6}$/i.test(s.templateBack) ? s.templateBack : paintTint ? mixHex(theme.tint, paintTint.color, paintTint.k*.8) : theme.tint;
-  ctx.fillStyle = ground;
+  const backgroundAlpha = clamp(finite(s.templateBackOpacity,100) / 100,0,1);
+  ctx.fillStyle = backgroundAlpha===1 ? ground : mixHex("#ffffff",ground,backgroundAlpha);
   ctx.fillRect(0, 0, w, h);
   const movement = s.motion ? Math.max(0, t) : 0;
   const coverFrame = frameFor(track,"cover"), backFrame = frameFor(track,"back");
   drawMovingBackground(ctx,bg,track,w,h,t,s,backFrame,canvas);
   const full = s.layout === "full" || s.layout === "caption-film";
-  ctx.globalAlpha = clamp(Math.max(s.backVeil/100, ground === s.templateBack ? .74 : 0),0,1);
+  ctx.globalAlpha = backgroundAlpha * clamp(Math.max(s.backVeil/100, ground === s.templateBack ? .74 : 0),0,1);
   ctx.fillStyle = ground;
   ctx.fillRect(0, 0, w, h);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = backgroundAlpha;
   const shade = ctx.createLinearGradient(0, 0, wide ? w : 0, wide ? h * .3 : h);
   shade.addColorStop(0, full ? "#18121b24" : "#23172d23");
   shade.addColorStop(.47, full ? "#241c2a15" : "#281e3338");
@@ -5311,6 +5459,7 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   floor.addColorStop(1, "#17132182");
   ctx.fillStyle = floor;
   ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
   if (s.layout === "caption-film" || templateLayouts.includes(s.layout)) {
     if (s.layout === "caption-film") drawFilmForeground(ctx,w,h,track,t,s,placeholder);
     else {
@@ -6891,7 +7040,44 @@ function cinemaEnergy(track,t,sync){
   return !map?.beats?.length && entry?.curve && sync!=="strong" ?
     Math.max(level,.62*smoothStep(beatEnvelope(track,t))) : level
 }
-function cinemaWave(c,length,depth,motion,phase){
+// One small, normalized strip follows the same cubic curve as the hard edge.
+// The opposite and vertical sides reuse it, even in a 4K export. Never read
+// pixels back from the video. A static wave only needs to be painted once.
+let cinemaRamp,cinemaFrame;
+function cinemaWaveRamp(color,fade,tip,motion,phase){
+  const width=384,height=288,unit=height/1.5;
+  if(!cinemaRamp){
+    const surface=document.createElement("canvas");
+    surface.width=width;surface.height=height;
+    const g=surface.getContext("2d");
+    cinemaRamp={surface,g,image:g.createImageData(width,height)}
+  }
+  const ramp=cinemaRamp,key=[color,fade,tip,motion,motion?phase:0].join("|");
+  if(ramp.key!==key){
+    ramp.key=key;
+    const data=ramp.image.data,ink=parseInt(color.slice(1),16);
+    for(let i=0;i<data.length;i+=4){
+      data[i]=ink>>16;data[i+1]=(ink>>8)&255;data[i+2]=ink&255
+    }
+    // Sample the cubic Bézier at column centres. The edge itself remains
+    // vector-clipped at the final canvas resolution, even at nonzero tip.
+    ramp.span=(i,y0,y1,y2,y3)=>{
+      const step=width/12;
+      for(let j=0;j<step;j++){
+        const u=(j+.5)/step,v=1-u;
+        const depth=unit*(v*v*v*y0+3*u*v*v*y1+3*u*u*v*y2+u*u*u*y3);
+        const scale=1/(depth*fade);
+        let k=4*((i-1)*step+j)+3;
+        for(let y=.5;y<height;y++,k+=4*width){
+          const a=smoothStep((depth-y)*scale);
+          data[k]=255*(tip+(1-tip)*a)
+        }
+      }
+    }
+  }
+  return ramp
+}
+function cinemaWave(c,length,depth,motion,phase,ramp){
   // Two travelling waves on a shallow stationary curve. Cubic tangents
   // keep both UHD and preview edges smooth with a fixed amount of work.
   const n=12,step=length/n,turn=Math.PI*2;
@@ -6902,13 +7088,23 @@ function cinemaWave(c,length,depth,motion,phase){
     const y=depth*(1+.14*Math.sin(a)+motion*(.24*Math.sin(b)+.10*Math.sin(d)));
     const dy=depth*turn/(3*n)*(.21*Math.cos(a)+motion*(.36*Math.cos(b)+.25*Math.cos(d)));
     if(i===0)c.lineTo(0,y);
-    else c.bezierCurveTo((i-2/3)*step,last+slope,(i-1/3)*step,y-dy,i*step,y);
+    else {
+      c.bezierCurveTo((i-2/3)*step,last+slope,(i-1/3)*step,y-dy,i*step,y);
+      ramp?.span?.(i,last/depth,(last+slope)/depth,(y-dy)/depth,y/depth)
+    }
     last=y;slope=dy
   }
-  c.lineTo(length,0);c.closePath();c.fill()
+  c.lineTo(length,0);c.closePath();
+  if(!ramp){c.fill();return}
+  if(ramp.span){ramp.g.putImageData(ramp.image,0,0);ramp.span=null}
+  c.save();c.clip();c.imageSmoothingEnabled=true;
+  c.drawImage(ramp.surface,0,0,length,depth*1.5);
+  c.restore()
 }
 function drawBeatBars(c,canvas,track,t,s,transition) {
   if(!s.barsOn)return;
+  const opacity=clamp(finite(s.barsOpacity,100),0,100)/100;
+  if(!opacity)return;
   const w=canvas.width,h=canvas.height,base=clamp(finite(s.barsSize,8),0,60)/100;
   const amp=clamp(finite(s.barsBeat,50),0,100)/100;
   const sync=s.barsSync||"bass";
@@ -6920,27 +7116,52 @@ function drawBeatBars(c,canvas,track,t,s,transition) {
   }
   const motion=amp*energy*(s.calmCuts?.28:1),k=(base+motion*.09)*.5;
   if(!(k>0))return;
-  c.save();c.setTransform(1,0,0,1,0,0);
-  c.fillStyle=/^#[0-9a-f]{6}$/i.test(s.barsColor||"")?s.barsColor:"#000000";
   const sides=s.barsSides||"tb",all=sides==="all";
   const short=sync==="bass" && !s.barsWave?h:Math.min(w,h);
   const phase=s.calmCuts?0:(t+(transition?.now?.start||0))*7;
+  const color=/^#[0-9a-f]{6}$/i.test(s.barsColor||"")?s.barsColor:"#000000";
+  const tip=clamp(finite(s.barsFadeOpacity),0,100)/100;
+  const fade=tip===1?0:clamp(finite(s.barsFade),0,100)/100;
+  const ramp=fade && s.barsWave ? cinemaWaveRamp(color,fade,tip,motion,phase) : null;
+  const target=c;
+  target.save();target.setTransform(1,0,0,1,0,0);
+  target.globalAlpha*=opacity;
+  // Apply opacity once to the complete frame so corners don't darken twice.
+  if(all && opacity<1){
+    cinemaFrame ||= document.createElement("canvas");
+    if(cinemaFrame.width!==w||cinemaFrame.height!==h){cinemaFrame.width=w;cinemaFrame.height=h}
+    c=cinemaFrame.getContext("2d");
+    c.clearRect(0,0,w,h);c.save()
+  }
+  c.fillStyle=color;
   function pair(vertical){
     const length=vertical?h:w,across=vertical?w:h;
     const depth=(all?short:across)*k;
     if(vertical)c.setTransform(0,1,1,0,0,0);
     if(!s.barsWave){
       const b=Math.round(depth);
-      c.fillRect(0,0,length,b);c.fillRect(0,across-b,length,b);
+      if(!b)return;
+      if(fade){
+        const gradient=c.createLinearGradient(0,b*(1-fade),0,b);
+        for(let i=0;i<=12;i++){
+          const a=1-(1-tip)*smoothStep(i/12);
+          gradient.addColorStop(i/12,color+Math.round(255*a).toString(16).padStart(2,"0"))
+        }
+        c.fillStyle=gradient
+      }
+      c.fillRect(0,0,length,b);
+      c.translate(length,across);c.scale(-1,-1);
+      c.fillRect(0,0,length,b);
       return
     }
-    cinemaWave(c,length,depth,motion,phase);
+    cinemaWave(c,length,depth,motion,phase,ramp);
     c.translate(length,across);c.scale(-1,-1);
-    cinemaWave(c,length,depth,motion,phase)
+    cinemaWave(c,length,depth,motion,phase,ramp)
   }
   if(sides==="tb" || all)pair(false);
   if(sides==="lr" || all)pair(true);
   c.restore()
+  if(c!==target){target.drawImage(cinemaFrame,0,0);target.restore()}
 }
 
 const blendCanvas = document.createElement("canvas");
@@ -7910,6 +8131,7 @@ const studioLayouts=[
   ["caption-film","Sous-titres"],["vinyl","Vinyle et photo"],["full","Plein écran"],["type","Texte centré"]
 ];
 const visualRanges={
+  templateBackOpacity:[0,100," %"],templateAccentStrength:[0,100," %"],templateInkStrength:[0,100," %"],
   backBlur:[0,28," px"],backGrain:[0,100," %"],backVeil:[0,100," %"],tintAmount:[0,100," %"],discSpeed:[0,100," %"],
   shakeAmount:[0,100," %"],shakeSpeed:[.3,12," Hz"],shakeAngle:[-180,180,"°"],
   thumbX:[0,100," %"],thumbY:[0,100," %"],thumbSize:[45,155," %"]
@@ -8012,7 +8234,7 @@ function refreshGallery(s) {
       gallery.append(b);
     }
   }
-  const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font,s.progressStyle,s.showTemplateProgress].join("|");
+  const key=[s.theme,s.templateAccent,s.templateInk,s.templateBack,s.templateBackOpacity,s.templateAccentStrength,s.templateInkStrength,s.tintColor,s.tintAmount,s.discStyle,s.discColor,s.discLabel,s.font,s.progressStyle,s.showTemplateProgress].join("|");
   if(gallery.dataset.currentLayout!==s.layout){
     gallery.dataset.currentLayout=s.layout;
     for(const b of gallery.children)b.setAttribute("aria-pressed",b.dataset.layout===s.layout)
@@ -8036,7 +8258,7 @@ function paintGallery(s,key) {
       const b=tiles[index++];
       const c=b.firstChild;
       const sample={...emptyTrack,title:"Luna",artist:"Hime Studio",duration:180,cues:[{t:0,text:"Un soir de lune"},{t:80,text:"Une lumière au loin"}]};
-      drawScene(c.getContext("2d"),c,sample,62,{...defaults,gallerySample:true,theme:s.theme,templateInk:s.templateInk,templateAccent:s.templateAccent,templateBack:s.templateBack,tintColor:s.tintColor,tintAmount:s.tintAmount,discStyle:s.discStyle,discColor:s.discColor,discLabel:s.discLabel,font:s.font,progressStyle:s.progressStyle,showTemplateProgress:s.showTemplateProgress,layout:b.dataset.layout},false);
+      drawScene(c.getContext("2d"),c,sample,62,{...defaults,gallerySample:true,theme:s.theme,templateInk:s.templateInk,templateAccent:s.templateAccent,templateBack:s.templateBack,templateBackOpacity:s.templateBackOpacity,templateAccentStrength:s.templateAccentStrength,templateInkStrength:s.templateInkStrength,tintColor:s.tintColor,tintAmount:s.tintAmount,discStyle:s.discStyle,discColor:s.discColor,discLabel:s.discLabel,font:s.font,progressStyle:s.progressStyle,showTemplateProgress:s.showTemplateProgress,layout:b.dataset.layout},false);
     }while(index<tiles.length && performance.now()-start<6);
     if(index<tiles.length)galleryFrame=requestAnimationFrame(paintNext);
     else galleryKey=key
@@ -8051,9 +8273,12 @@ function refreshVisualEditor() {
     else if(node.value!==String(s[id]))node.value=s[id];
     if(visualRanges[id]) $(id+"Value").value=Number(s[id]).toLocaleString("fr-FR")+visualRanges[id][2];
   }
-  $("templateAccent").value=s.templateAccent||themes[s.theme].swatch;
-  $("templateInk").value=s.templateInk||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#2d2932":"#fff9f1");
-  $("templateBack").value=s.templateBack||(["vinyl-airy","vinyl-crystal"].includes(s.layout)?"#fbfafc":themes[s.theme].tint);
+  const palette=templateColors(s);
+  $("templateAccent").value=s.templateAccent||palette.accent;
+  $("templateInk").value=s.templateInk||palette.ink;
+  $("templateBack").value=s.templateBack||palette.back;
+  $("templateAccentStrength").closest("label").hidden=!s.templateAccent;
+  $("templateInkStrength").closest("label").hidden=!s.templateInk;
   $("discColor").value=s.discColor||themes[s.theme].swatch;
   $("tintColor").value=s.tintColor||themes[s.theme].swatch;
   const winter=s.layout==="winter-player";
@@ -8067,40 +8292,7 @@ function refreshVisualEditor() {
   }
   $("discColorField").hidden=s.discStyle==="picture";
   $("shakeControls").hidden=!s.shakeOn;
-  if(s.layout==="winter-player"){
-    $("templateAccent").value=s.templateAccent||"#ffbcca";
-    $("templateInk").value=s.templateInk||"#fffafa"
-  }else if(s.layout==="pocket-player"){
-    const bg=s.templateBack||"#faf9fc",dark=drawMusicTemplate.darkMatte(bg);
-    $("templateBack").value=bg;
-    $("templateAccent").value=s.templateAccent||(dark?"#d0b4ff":"#8456ba");
-    $("templateInk").value=s.templateInk||(dark?"#faf7ff":"#383347")
-  }else if(s.layout==="signal-player"){
-    const back=s.templateBack||"#0e0b1d",dark=drawMusicTemplate.darkMatte(back);
-    $("templateBack").value=back;
-    $("templateInk").value=s.templateInk||(dark?"#faf9ff":"#171125");
-    $("templateAccent").value=s.templateAccent||(dark?"#bd80ff":"#7235b3")
-  }else if(s.layout==="diptych"){
-    $("templateBack").value=s.templateBack||"#141221";
-    $("templateInk").value=s.templateInk||"#fff9ee";
-    $("templateAccent").value=s.templateAccent||"#ff674f"
-  }else if(["reflet-player","window-player"].includes(s.layout)){
-    const bg=s.templateBack||(s.layout==="window-player"?"#fbe6e7":"#17132e");
-    const dark=drawMusicTemplate.darkMatte(bg);
-    $("templateBack").value=bg;
-    $("templateAccent").value=s.templateAccent||(dark?"#dbb9ff":"#a83f64");
-    $("templateInk").value=s.templateInk||(dark?"#fffaf5":"#402535")
-  }else if(["petal-player","mist-player"].includes(s.layout)){
-    const pink=s.layout==="petal-player";
-    $("templateAccent").value=s.templateAccent||(pink?"#9a3657":"#ffffff");
-    $("templateInk").value=s.templateInk||"#ffffff";
-    $("templateBack").value=s.templateBack||(pink?"#d990a3":"#302d45")
-  }else if(["sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop"].includes(s.layout)){
-    const astral=s.layout==="cd-astral",night=astral||s.layout==="cd-night",mint=s.layout==="cd-mint",pink=s.layout==="rose-desktop";
-    $("templateAccent").value=s.templateAccent||(astral?"#ffbd68":night?"#bba2ff":mint?"#21987f":pink?"#de628b":"#42a8d1");
-    $("templateInk").value=s.templateInk||(astral?"#fff4dd":night?"#f4efff":mint?"#143f38":pink?"#502037":"#17445c");
-    $("templateBack").value=s.templateBack||(astral?"#180f22":night?"#101024":mint?"#d4f1e7":pink?"#f8dce5":"#b3dcef")
-  }
+  markShakePreset(s);
   if(typeof refreshLyricPalette==="function")refreshLyricPalette(s);
   $("templateDetails").hidden=false;
   $("meterField").hidden=!["sky-player","sky-deck","sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout);
@@ -8126,7 +8318,15 @@ function scheduleInspector(update){
 function updateThumbnail(){
   if(!$("panel-thumbnail").hidden)drawThumbnailPreview()
 }
+function markShakePreset(s){
+  for(const button of document.querySelectorAll("[data-shake]")){
+    const gentle=button.dataset.shake==="gentle";
+    const match=s.shakeOn&&s.shakeAmount===(gentle?22:76)&&s.shakeSpeed===(gentle?1.1:5.8);
+    button.setAttribute("aria-pressed",String(!!match))
+  }
+}
 function liveVisualInput(id,s){
+  if(id==="shakeSpeed"||id==="shakeAmount")markShakePreset(s);
   if(visualRanges[id])$(id+"Value").value=s[id].toLocaleString("fr-FR")+visualRanges[id][2];
   if(id.startsWith("thumb")){
     scheduleInspector(updateThumbnail);
@@ -8138,6 +8338,7 @@ function liveVisualInput(id,s){
     scheduleInspector(refreshLyricPalette);
     scheduleInspector(refreshGallery)
   }
+  if(["templateBackOpacity","templateAccentStrength","templateInkStrength"].includes(id))scheduleInspector(refreshGallery);
   if(id==="discSpeed"||id==="backBlur"||id==="backVeil"||id==="tintAmount")scheduleInspector(himeStyleState);
   previewFrame()
 }
@@ -8191,7 +8392,7 @@ function bindVisualEditor() {
     $("tintAmount").value=s.tintAmount;
     liveVisualInput("tintAmount",s);dirty()
   };
-  $("templateColorsReset").onclick=()=>{Object.assign(project.settings,{templateAccent:"",templateInk:"",templateBack:"",tintColor:"",tintAmount:0});dirty();refreshVisualEditor();previewFrame()};
+  $("templateColorsReset").onclick=()=>{Object.assign(project.settings,{templateAccent:"",templateInk:"",templateBack:"",templateBackOpacity:100,templateAccentStrength:100,templateInkStrength:100,tintColor:"",tintAmount:0});dirty();refreshVisualEditor();previewFrame()};
   $("discReset").onclick=()=>{Object.assign(project.settings,{discOn:true,spinOn:true,discStyle:"auto",discColor:"",discLabel:"cover",discSpeed:25});dirty();refreshVisualEditor();previewFrame()};
   for(const b of document.querySelectorAll("[data-shake]")) b.onclick=()=>{
     const gentle=b.dataset.shake==="gentle";
@@ -12983,7 +13184,7 @@ $('refTrackOpen').onclick=()=>{
 $('refPlayer').onplay=()=>{stopVoiceAudition();stopTrimPlayback()};
 
 const voicePresets = {
-  deep: {name:"Grave doux", depth:4, warmth:40},
+  deep: {name:"Deep", depth:4, warmth:40},
   velvet: {name:"Velours", depth:3, warmth:82},
   midnight: {name:"Grave intense", depth:7, warmth:58}
 };
@@ -13104,8 +13305,10 @@ function renderVoiceWav(buffer, settings, startFrame, length, signal, progress) 
         } else if (data.type === "error") reject(Error(data.message))
       } catch (error) { reject(error) }
     };
-    worker.postMessage({type:"init", rate, channels, settings, length});
-    worker.removeAbort = () => signal.removeEventListener("abort", abort)
+    // Keep callbacks and the reference-mix state on the main thread.
+    const {depth,warmth,focus}=settings;
+    worker.removeAbort = () => signal.removeEventListener("abort", abort);
+    worker.postMessage({type:"init", rate, channels, settings:{depth,warmth,focus}, length})
   }).finally(() => {
     worker.removeAbort?.();
     worker.terminate()
@@ -13222,6 +13425,7 @@ function showVoiceSettings() {
     const label=(value>0?"+":"")+value.toLocaleString("fr-FR")+" "+unit;
     $(id+"Value").value=label;$(id).setAttribute("aria-valuetext",label)
   }
+  $("voiceTitle").textContent=s.mode?"Remplacer la voix du morceau":"Changer la voix sans changer le tempo";
   $("studioVoiceSettings").hidden=!!s.mode;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
   $("voiceDetail").hidden=s.mode==="quick";
@@ -13243,7 +13447,7 @@ function showVoiceSettings() {
   $("voiceDepth").setAttribute("aria-valuetext", depth);
   $("voiceWarmthValue").value = s.warmth + " %";
   $("voiceWarmth").setAttribute("aria-valuetext", s.warmth + " %");
-  $("voiceFocusHint").textContent = s.focus==="vocal" ? "Le studio repère le chant dans le mix stéréo, le traite puis remixe l’accompagnement. Une prise mono est traitée directement." : s.focus === "center"
+  $("voiceFocusHint").textContent = s.focus==="vocal" ? "En stéréo, le studio isole le chant. En mono, toute la piste devient plus grave." : s.focus === "center"
     ? "Sur un mix, la voix et les instruments placés au centre sont modifiés. Les côtés restent en place. En mono, toute la piste est traitée."
     : "L’effet s’applique à toute la piste, accompagnement compris.";
   for (const button of document.querySelectorAll("[data-voice-preset]")) {
@@ -13482,8 +13686,8 @@ async function applyVoice(restore = false) {
         $("voiceProgressLabel").textContent = "Traitement de « " + track.title + " » · " + (i + 1) + " sur " + changed.length;
         const buffer = await decodeVoiceSource(original);
         voiceAborted(job.signal);
-        const processSettings={...settings,onFit:text=>{entry.fitSummary=text},
-          onPolish:recipe=>{entry.polish=polishSummary(recipe)}};
+        const processSettings=settings.mode ? {...settings,onFit:text=>{entry.fitSummary=text},
+          onPolish:recipe=>{entry.polish=polishSummary(recipe)}} : settings;
         const wav = await (settings.mode ? renderReference : renderDeep)(buffer, processSettings, 0, buffer.length, job.signal, progress => {
           $("voiceProgressBar").value = (i + progress) / changed.length
         }, (mode,reason)=>{entry.settings={...settings,mode};entry.notice=reason});
@@ -13556,7 +13760,9 @@ function queueVoiceUpgrade() {
 // that already declare the option, without adding it twice.
 const voiceModeMenu=$("voiceMode");
 if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Rapprocher le timbre · rapide","quick"));
-$("openVoice").onclick = async () => {
+$("openVoice").onclick=()=>openVoiceEditor();
+$("quickDeep").onclick=()=>openVoiceEditor("studio");
+async function openVoiceEditor(mode){
   await studioReady;
   await importChain;
   if ($("voiceDialog").open || exporting) return;
@@ -13565,7 +13771,7 @@ $("openVoice").onclick = async () => {
   voiceSelection.clear(); voiceHadAudio = false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
-  $("voiceMode").value=previous?.mode || "clone";
+  $("voiceMode").value=mode || (previous ? previous.mode || "studio" : "clone");
   $("voiceStart").value="";$("voiceLength").value=$("voiceMode").value==="clone"?"4":"8";
   $("voiceFidelity").checked=previous?.fidelity??true;
   $("voicePolish").checked=previous?.polish??true;
@@ -13583,8 +13789,9 @@ $("openVoice").onclick = async () => {
   $("voiceStatus").textContent = "";
   showVoiceSettings();
   drawVoiceTracks();
-  $("voiceDialog").showModal()
-};
+  $("voiceDialog").showModal();
+  $("voiceDialog").scrollTop=0
+}
 $("voiceAll").onchange = e => {
   voiceSelection.clear();
   for (const box of $("voiceTracks").querySelectorAll("input:enabled")) {
@@ -15477,10 +15684,10 @@ function showPlaybackSpeed(){
   $("playbackSpeed").value=String(speed);
   $("playbackSpeed").setAttribute("aria-valuetext",readout);
   $("speedValue").textContent=readout;
-  $("speedToggle").textContent=speed.toLocaleString("fr-FR")+"×";
+  $("speedReadout").textContent=speed.toLocaleString("fr-FR")+"×";
   $("speedToggle").setAttribute("aria-label","Vitesse de lecture et d’export · "+readout);
-  $("speedHelp").textContent=speed===1 ? "La hauteur suit la vitesse, y compris à l’export." :
-    "Hauteur "+pitch+" demi-tons · Les repères se règlent en temps d’origine. La vidéo et les sous-titres suivent la vitesse.";
+  $("speedHelp").textContent=speed===1 ? "La hauteur suit la vitesse de toute la vidéo, export compris." :
+    "Hauteur "+pitch+" demi-tons · La vidéo et les paroles suivent la vitesse, export compris.";
   for(const [id,value] of [["speedSlow",.85],["speedNormal",1],["speedNight",1.25]])
     $(id).setAttribute("aria-pressed",String(speed===value))
 }
@@ -15704,7 +15911,7 @@ if(typeof IntersectionObserver!=="undefined" && $("signDemo")){
 }
 
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
+const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
 for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
   if(!$(id).checked)return;
   const s=project.settings;
@@ -15740,6 +15947,10 @@ function liveMontageInput(id,s){
     case "signX": case "signY": case "signColor":
     case "particleCustom": case "barsColor":break;
     case "barsSize":$("barsSizeValue").value=(value/2).toLocaleString("fr-FR")+" % par côté";break;
+    case "barsOpacity": case "barsFade": case "barsFadeOpacity":
+      $(id+"Value").value=value+" %";
+      if(id==="barsFade")$("barsFadeTip").hidden=!value;
+      break;
     case "barsBeat":
       $("barsBeatValue").value=value+" %";
       if($("barsSync").disabled!==!value)updateSettings();
@@ -16478,6 +16689,8 @@ function updateSettings() {
     (s.barsWave?"Ondulées":"Droites")+" · "+(!s.barsBeat?"Fixes":s.barsSync==="bass"?"Basses":s.barsSync==="strong"?"Temps forts":"Coupes et musique");
   $("barsSync").disabled=!s.barsBeat;
   $("barsSizeValue").value = (s.barsSize/2).toLocaleString("fr-FR") + " % par côté"; $("barsBeatValue").value = s.barsBeat + " %";
+  $("barsFadeTip").hidden=!s.barsFade;
+  for(const id of ["barsOpacity","barsFade","barsFadeOpacity"])$(id+"Value").value=s[id]+" %";
   for (const id of particleRanges) $(id+"Value").value = s[id]+" %";
   $("glowValue").value = s.glowPower + " %";
   $("discControls").hidden = s.layout !== "vinyl";
@@ -16530,6 +16743,12 @@ function updateUI() {
   $("totalTracks").textContent = n + (n > 1 ? " morceaux" : " morceau");
   $("totalDuration").textContent = timeLabel(lineup.outputDuration??lineup.duration);
   showPlaybackSpeed();
+  const voice=selected()?.voice;
+  const tone=voice && !voice.mode && files.has(voice.fileId) ? voiceName(voice) : "";
+  $("quickDeep").classList.toggle("applied",!!tone);
+  $("quickDeep").querySelector("strong").textContent=({"Voix personnalisée":"Perso","Grave intense":"Intense"})[tone]||tone||"Deep";
+  $("quickDeep").title=tone ? "Voix appliquée · "+tone+" · Modifier ou rétablir l’original" : "Voix plus grave sans ralentir la musique";
+  $("quickDeep").setAttribute("aria-label","Voix Deep, Velours et Grave intense"+(tone?" · "+tone+" appliqué":""));
   showSpatialAudio();
   $("audioCount").textContent = String(n);
   $("imageCount").textContent = String(project.images.length);
@@ -20399,7 +20618,7 @@ function himeLookUI(s){
     const busy=exporting || himePending || importing;
     if(button.disabled!==busy)button.disabled=busy
   }
-  $("lookName").textContent=active?active.title:s.cutFx!=="none"||s.grade!=="raw"?"Sur mesure":himeLookData.length+" styles";
+  $("lookName").textContent=active?active.title:s.cutFx!=="none"||s.grade!=="raw"?"Sur mesure":"";
   $("cutPower").value=s.cutPower;
   $("cutPowerOut").textContent=s.cutPower+" %";
   $("cutFx").value=s.cutFx;$("grade").value=s.grade;$("calmCuts").checked=s.calmCuts;$("filmTitles").checked=s.filmTitles!==false;
@@ -20413,8 +20632,8 @@ function himePersonalStyle(settings,pace){
   const keys=[
     "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","karaokeGuide","lyricCase","lyricMotion","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxLineChosen","fxHighlight","fxNegativeAuto","fxSize","fxPlace","fxFree","capPlace",
     "cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
-    "templateAccent","templateInk","templateBack","winterOrnament","showTemplateMeter","showTemplateProgress","progressStyle","showTemplateTitle","showTemplateArtist","playlistDense","tintEnabled","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
-    "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat",
+    "templateAccent","templateInk","templateBack","templateBackOpacity","templateAccentStrength","templateInkStrength","winterOrnament","showTemplateMeter","showTemplateProgress","progressStyle","showTemplateTitle","showTemplateArtist","playlistDense","tintEnabled","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
+    "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity",
     "particleKind","particleColor","particleCustom","particleBeat","particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"
   ];
   for(const key of keys){
@@ -20497,7 +20716,7 @@ function himeLookBindings(){
     }
     $("lookScope").textContent=$("onlyGrade").checked?
       "Seule la couleur de l’image change. Ta composition, tes paroles et tes coupes restent en place.":
-      "Couleur, transitions, rythme des coupes et animation des paroles. Le modèle et le format restent en place."
+      "Un style règle les coupes, les transitions, la couleur et les paroles. Le format reste le même."
   };
   const filter=$("lookFilter");
   filter.onchange=()=>{
@@ -20870,7 +21089,13 @@ function bindSettingFinder(){
     speed.setAttribute("aria-expanded",String(open))
   }
   speed.onclick=()=>expandSpeed($("speedStrip").hidden);
-  $("speedStrip").addEventListener("keydown",e=>{
+  document.addEventListener("pointerdown",e=>{
+    if(!$("speedStrip").hidden&&!$("audioBar").contains(e.target))expandSpeed(false)
+  });
+  $("audioBar").addEventListener("focusout",e=>{
+    if(e.relatedTarget&&!$("audioBar").contains(e.relatedTarget))expandSpeed(false)
+  });
+  $("audioBar").addEventListener("keydown",e=>{
     if(e.key==="Escape"){expandSpeed(false);speed.focus()}
   });
   const entries=[
@@ -20889,10 +21114,23 @@ function bindSettingFinder(){
     ["lyricsTiming","Synchroniser les paroles","calage temps mots repères"],
     ["signOn","Signature et logo","filigrane watermark"],
     ["showTemplateProgress","Barre de progression","lecture temps durée afficher masquer"],
-    ["speedToggle","Vitesse et hauteur","nightcore ralenti son audio"],
+    ["quickDeep","Voix Deep et Velours","grave doux intense voix basse profondeur chaleur timbre voix changer son pitch audio sans ralentir"],
+    ["speedNight","Nightcore","voix aiguë accélérer rapide son audio vitesse 1.25 1,25"],
+    ["speedSlow","Ralenti","slow slowed voix grave lent ralentir son audio vitesse 0.85 0,85"],
+    ["speedToggle","Vitesse et hauteur","son audio pitch tempo vitesse personnalisée régler curseur"],
+    ["speedNormal","Vitesse normale","original retourner rétablir tempo 1x"],
     ["spatialSummary","Son 3D et 8D","spatial casque audio"],
     ["openVoice","Remplacer la voix","copier clonage timbre chant"],
-    ["cinemaBars","Bandes cinéma","épaisseur noires cadre"],
+    ["cinemaBars","Bandes cinéma","bordures bords barres noires cadre droites ondulées animer"],
+    ["shakeOn","Vibrations du fond","vibration tremblement secouer bouger animer arrière plan mouvement shake doux énergique basses amplitude direction vitesse"],
+    ["motion","Mouvement lent du fond","animer arrière plan zoom automatique"],
+    ["templateBack","Couleur du fond","arrière plan thème teinte couleur modèle"],
+    ["templateBackOpacity","Opacité du fond","transparence couleur arrière plan éclaircir image intensité"],
+    ["templateAccent","Couleur d’accent","thème modèle lecteur opacité transparence intensité"],
+    ["shakeBass","Suivre les basses","rythme de la musique vibration fond"],
+    ["motionPick","Vidéo ou GIF en fond","arrière plan animé fond image animée"],
+    ["backVeil","Voile de couleur","fond assombrir contraste éclaircir arrière plan"],
+    ["backGrain","Grain argentique","bruit image texture fond"],
     ["lyricsText","Modifier les paroles","texte coller"],
     ["pickLyrics","Importer les paroles","lrc srt fichier"],
     ["findLyrics","Trouver les paroles","recherche ligne"],
@@ -20931,9 +21169,16 @@ function bindSettingFinder(){
     ["fxSize","Taille des paroles","animation"],
     ["fxPlace","Position des paroles","animation"],
     ["lyricsOn","Afficher les paroles","masquer cacher"],
-    ["barsSize","Épaisseur des bandes cinéma","taille"],
+    ["barsSize","Épaisseur des bandes cinéma","taille bordure cadre hauteur"],
+    ["barsOpacity","Opacité des bandes","bordure bordures barres cinéma transparence haut bas"],
+    ["barsFade","Fondu des bandes","bordure bordures bords barres cinéma dégradé flou transparence fondu vers l image"],
+    ["barsFadeOpacity","Opacité en fin de fondu","bordure bordures bandes transparence dégradé cinéma"],
     ["discBox","Disque vinyle","matière vitesse étiquette"],
-    ["templateInk","Couleur du texte du modèle","titre artiste"],
+    ["grade","Filtre de couleur","image étalonnage vidéo filtre fond"],
+    ["cutPower","Intensité des effets","transition puissance"],
+    ["calmCuts","Coupes douces","adoucir transitions calme fondu"],
+    ["signFont","Police de la signature","typographie texte"],
+    ["templateInk","Couleur du texte du modèle","titre artiste opacité transparence intensité"],
     ["format","Format de la vidéo","taille clip vertical carré portrait paysage tiktok youtube shorts reels 16:9 9:16 4:5 1:1"]
   ];
   const clean=str=>str.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -20967,7 +21212,7 @@ function bindSettingFinder(){
   optionsFor("autoStyles","edit",Object.entries(himeAutoProfiles).map(([id,profile])=>[id,profile.title]));
   function go({node,pane,selector}){
     clearSearch();
-    if(!selected()&&["openVoice","lyricsText","pickLyrics","findLyrics","trackTitle","frameTarget","stagePick","stagePlace","particleVideoPick"].includes(node.id)){
+    if(!selected()&&["openVoice","motionPick","lyricsText","pickLyrics","findLyrics","trackTitle","frameTarget","stagePick","stagePlace","particleVideoPick"].includes(node.id)){
       $("workspace").classList.remove("library-folded");
       showMedia(true);
       $("pickAudio").focus();
@@ -20994,9 +21239,9 @@ function bindSettingFinder(){
       const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
       $(tab).click()
     }
-    if(node.id==="openVoice"){query.focus();node.click();return}
+    if(node.id==="openVoice"||node.id==="quickDeep"){query.focus();node.click();return}
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
-    if(node===speed)expandSpeed(true);
+    if(node===speed){expandSpeed(true);node=$("playbackSpeed")}
     if(node.id==="openMotions"){
       if($("motionPicker").hidden)node.click();
       else if(selector)$("motionFilters").querySelector('[data-family="all"]').click()
@@ -21016,9 +21261,14 @@ function bindSettingFinder(){
         target=$("karaokeOn");
         notify("Active le karaoké pour choisir la couleur du surlignage.")
       }
+      if(node.id==="shakeBass"&&$("shakeControls").hidden)target=$("shakeOn");
+      if(node.id==="signFont"&&$("signTypeFields").hidden)target=$("signKind");
       if(!target.getClientRects().length){
         if(["fxSize","fxPlace","fxLine"].includes(node.id))target=$("openMotions");
-        if(node.id==="barsSize")target=$("cinemaBars").querySelector("summary");
+        if(node.closest("#barsControls")){
+          target=$("barsControls").hidden?$("cinemaBars").querySelector("summary"):$("barsFade");
+          notify($("barsControls").hidden?"Choisis des bandes droites ou ondulées pour accéder aux réglages.":"Augmente le fondu pour régler son opacité finale.")
+        }
       }
       if(!target.getClientRects().length){
         const hidden=target.closest("[hidden]");
@@ -21082,6 +21332,84 @@ function bindSettingFinder(){
   })
 }
 bindSettingFinder();
+// These are anchors in the existing panels. Scrolling never destroys a form
+// or applies an effect. The active anchor stays visible above its controls.
+function bindInspectorSections(){
+  const scroll=$("inspectorScroll");
+  const groups={
+    style:[["Modèle"],["Couleurs",$("templateBack").closest("details")],["Bandes",$("cinemaBars")],["Vibrations",$("shakeBox")]],
+    looks:[["Particules"],["Transitions",$("transitionTune")],["Styles",$("styleTitle")]],
+    clips:[["Vidéo"],["Rythme",$("autoEditor")],["Sources",$("editSources")],["Plans",$("editFine")],["Extrait",$("openShorts")]],
+    framing:[["Cadrer"],["Netteté",$("qualityBox")],["Portrait",$("portraitBox")],["Zone",$("pointDetails")]],
+    signature:[["Contenu"],["Animation",$("signAppearance")],["Position",$("signPlacement")]]
+  };
+  function jump(button,target,first){
+    if(target.tagName==="DETAILS"){
+      // Opening an accordion above or below the old one changes its coordinates.
+      for(const open of target.parentElement.querySelectorAll(":scope > details.fold[open]")){
+        if(open!==target)open.open=false
+      }
+      target.open=true
+    }
+    const nav=button.parentElement;
+    if(first)scroll.scrollTop=0;
+    else{
+      scroll.scrollTop+=target.getBoundingClientRect().top-scroll.getBoundingClientRect().top-nav.offsetHeight-8;
+      const title=target.querySelector("summary,h2,h3")||target;
+      title.classList.add("section-pulse");
+      setTimeout(()=>title.classList.remove("section-pulse"),900)
+    }
+    for(const b of nav.children)b.setAttribute("aria-pressed",String(b===button))
+  }
+  for(const [name,links] of Object.entries(groups)){
+    const pane=$("panel-"+name),nav=el("div","section-links");
+    nav.setAttribute("role","group");
+    nav.setAttribute("aria-label","Aller à une section");
+    for(const [label,destination] of links){
+      const target=destination||pane.firstElementChild;
+      target.id ||= name+"Section"+nav.children.length;
+      const button=el("button","",label);
+      button.type="button";
+      button.setAttribute("aria-controls",target.id);
+      button.setAttribute("aria-pressed",String(!destination));
+      button.onclick=()=>jump(button,target,!destination);
+      nav.append(button)
+    }
+    pane.prepend(nav)
+  }
+  // Update the landmark on manual scrolling, also after moving via search.
+  // At the end several short sections can fit together. Keep the requested
+  // link active while its target is in view.
+  let frame=0;
+  function refresh(){
+    frame=0;
+    const nav=scroll.querySelector(".edit-body:not([hidden]) > :is(.section-links,#lyricNav)");
+    if(!nav||!nav.offsetHeight)return;
+    const top=scroll.getBoundingClientRect().top+nav.offsetHeight+12;
+    const bottom=scroll.getBoundingClientRect().bottom;
+    const atEnd=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<2;
+    let active=nav.firstElementChild;
+    if(scroll.scrollTop>1){
+      for(const button of nav.children){
+        if(!button.offsetWidth)continue;
+        const target=$(button.getAttribute("aria-controls")),rect=target.getBoundingClientRect();
+        if(rect.top<=top)active=button;
+        if(atEnd&&rect.bottom>top&&rect.top<bottom-5&&button.getAttribute("aria-pressed")==="true"){
+          active=button;break
+        }
+      }
+    }
+    for(const button of nav.children){
+      const state=String(button===active);
+      if(button.getAttribute("aria-pressed")!==state)button.setAttribute("aria-pressed",state)
+    }
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
+  scroll.addEventListener("scroll",schedule,{passive:true});
+  for(const button of document.querySelectorAll("[data-panel]"))button.addEventListener("click",schedule)
+}
+bindInspectorSections();
+
 bindPortrait();
 
 // Both arrows use the same path as the native select and the full gallery.

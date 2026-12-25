@@ -63,6 +63,27 @@ test('Un renommage de projet ne modifie aucun des 24 rendus',()=>{
     }
   }
 });
+test('Les 24 modèles ne gravent aucun mot fixe, y compris sur les appareils et les listes paginées',()=>{
+  assert.equal(api.studioLayouts.length,24);
+  const numeric=tracks.map((tr,i)=>({...tr,title:String(i+1),artist:"2026",cues:[]}));
+  for(const [layout,name] of api.studioLayouts){
+    for(const [w,h] of [[640,360],[360,640]]){
+      for(const [i,items] of [[0,numeric.slice(0,1)],[26,numeric]]){
+        const {text}=render(layout,i,{filmTitles:true,discLabel:"title"},w,h,items);
+        assert.doesNotMatch(text,/\p{L}/u,name+" "+w+"×"+h+" · "+text)
+      }
+    }
+  }
+});
+test('Les titres et accroches saisis restent visibles même si leur texte correspond à un ancien libellé',()=>{
+  const owner=[{...tracks[0],title:"En lecture",artist:"Aurore",cues:[]}];
+  for(const layout of ['sky-player','sky-deck','cd-mint','cd-astral','cd-night','rose-desktop','pocket-player','signal-player']){
+    const {text}=render(layout,0,{templateTagline:"Face B",lyricsOn:false},960,540,owner);
+    assert.match(text,/En lecture/,layout);
+    assert.match(text,/Aurore/,layout);
+    assert.equal(text.match(/Face B/g)?.length,1,layout+" · "+text)
+  }
+});
 test('La boule de Noël se masque indépendamment et ne tourne pas comme un vinyle',()=>{
   const paint=over=>render("winter-player",1,{showTemplateProgress:false,...over},640,360).cv.data();
   const on=paint({winterOrnament:true});
