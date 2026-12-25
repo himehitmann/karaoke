@@ -105,10 +105,14 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
       setAttribute(k,v){attrs[k]=v},getAttribute(k){return attrs[k]},
       addEventListener(k,f){listeners[k]=f},
       showModal(){this.open=true},close(){this.open=false;listeners.close()},
-      focus(){},scrollIntoView(){}
+      focus(){},scrollIntoView(){},getBoundingClientRect(){return {top:this.top||0,bottom:this.bottom||0}}
     })
   };
   const get=id=>els[id]??=element('div');
+  Object.assign(get('inspectorScroll'),{top:124,clientHeight:765,scrollTop:703});
+  get('lyricNav').offsetHeight=44;
+  get('lyricsLookPanel').top=367;
+  Object.assign(get('motionPicker'),{top:518,bottom:889});
   get('lyricMotion').options=modes.map(value=>({value,textContent:value}));
   let tr=example,count=0,frame;
   Object.assign(context,{
@@ -120,6 +124,7 @@ test('Mon texte · pause, bascule, fermeture, changement de titre et retour à L
   const image=()=>canvases.filter(c=>c.dataset.mode).map(c=>c.toBuffer('image/png'));
   api.bindMotionPicker();
   get('openMotions').onclick();
+  assert.equal(get('inspectorScroll').scrollTop,894,'Le titre Animation reste au-dessus de la galerie');
   const own=get('motionOwn'),pause=get('motionPause'),close=get('motionClose');
   const demo=image();
   assert.equal(demo.length,modes.length);assert.equal(count,1);

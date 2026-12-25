@@ -14,7 +14,7 @@ test('Six onglets, miniature sous Projet et animations intégrées au panneau Pa
   assert.match(html,/<div hidden id="motionPicker" role="region"/);
   assert.doesNotMatch(part('function bindMotionPicker()','function updateSettings()'),/showModal|\.close\(/);
   const tabs=[...html.matchAll(/data-family="(\w+)"/g)].map(m=>m[1]);
-  assert.deepEqual(tabs,['all','clean','beat','light'])
+  assert.deepEqual(tabs,['all','new','clean','beat','light'])
 });
 test('Les polices locales sont réellement distinctes et disponibles hors connexion',()=>{
   const portable=read('Hime-Lyrics-Studio.html'),css=read('studio.css');

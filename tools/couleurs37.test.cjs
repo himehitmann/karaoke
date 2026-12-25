@@ -83,7 +83,7 @@ test("Karaoké · le premier et le dernier mot suivent le chant même si le mot 
     }
   }
 });
-test("Guidage et casse · les 36 animations respectent les quatre guidages et la casse sans toucher au morceau",()=>{
+test("Guidage et casse · les 60 animations respectent les quatre guidages et la casse sans toucher au morceau",()=>{
   const before=JSON.stringify(tr);
   for(const mode of modes){
     const choices=[];
@@ -101,8 +101,8 @@ test("Guidage et casse · les 36 animations respectent les quatre guidages et la
     assert.equal(JSON.stringify(tr),before)
   }
 });
-test("Les 36 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
-  assert.equal(modes.length,36);
+test("Les 60 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
+  assert.equal(modes.length,60);
   for(const mode of modes){
     const patch={fxHighlight:false,karaokeOn:false,fxLineOn:false};
     const pic=image(mode,patch);

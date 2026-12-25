@@ -775,8 +775,8 @@ main{flex:1 1 0;min-height:0;display:flex}
 #motionOwn[aria-pressed=true],#compareImage[aria-pressed=true]{background:var(--accent-bg);color:var(--lav);border-color:var(--lav)}
 .motion-sheet header .btn{min-width:0;min-height:31px;padding:4px 8px;white-space:nowrap;font-size:.77rem}
 #motionClose{width:30px;height:30px}
-#motionFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--soft);padding:3px;border-radius:8px;margin-bottom:7px}
-#motionFilters button{font-weight:550;font-size:.77rem;padding:6px 1px;border:none;border-radius:6px;background:none;color:var(--muted)}
+#motionFilters{display:grid;grid-template-columns:.75fr 1.4fr .84fr 1.04fr .86fr;gap:2px;background:var(--soft);padding:3px;border-radius:8px;margin-bottom:7px}
+#motionFilters button{min-width:0;min-height:32px;font-weight:550;font-size:clamp(11px,3.8cqi,13px);padding:6px 1px;border:none;border-radius:6px;background:none;color:var(--muted)}
 #motionFilters button[aria-pressed=true]{background:var(--accent-bg);color:var(--lav)}
 #motionFilters button:hover{color:var(--lav)}
 #motionList{position:relative;padding:2px 3px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:clamp(153px,30dvh,315px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -1369,7 +1369,6 @@ body .topbar{background:var(--panel);border-bottom:1px solid var(--line)}
  #settingsFinder:not([hidden])~.edit-tabs{display:none}
  #findSetting #settingQuery{font-size:16px}
 }
-#panel-lyrics :is(#lyricsLookPanel,#lyricsTimingPanel,#sceneLyrics){scroll-margin-top:54px}
 #panel-lyrics :is(#lyricsTextPanel,#lyricsTimingPanel,#lyricsLookPanel)>h2{font-size:.95rem;margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
 #panel-lyrics #lyricNav button{flex:1;padding-inline:3px}
 #panel-lyrics #lyricsLook{flex:1.55}
@@ -3260,6 +3259,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <header><h2 id="motionHeading">Animations</h2><button class="btn small" id="motionOwn" type="button" aria-pressed="false" aria-controls="motionList" hidden>Mon texte</button><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
 <nav id="motionFilters" aria-label="Familles d’animations">
 <button type="button" data-family="all" aria-pressed="true">Tout</button>
+<button type="button" data-family="new" aria-pressed="false">Nouveaux</button>
 <button type="button" data-family="clean" aria-pressed="false">Doux</button>
 <button type="button" data-family="beat" aria-pressed="false">Rythme</button>
 <button type="button" data-family="light" aria-pressed="false">Éclat</button>
@@ -3267,8 +3267,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div id="motionList" role="group" aria-labelledby="motionHeading"></div>
 </section>
 </div>
+<label class="field" id="lyricIntensityRow" hidden>Intensité de l’animation
+  <span class="inline-range"><input id="lyricIntensity" type="range" min="0" max="140" step="5"><output id="lyricIntensityValue" for="lyricIntensity"></output></span>
+</label>
 <label class="face-row">Police des paroles<select id="lyricFace"><option value="auto">Selon le style</option><option value="manrope">Manrope · moderne</option><option value="bebas">Bebas Neue · affiche</option><option value="bodoni">Bodoni Moda · italique</option><option value="caveat">Caveat · manuscrite</option><option value="barlow">Barlow Condensed · sport</option><option value="sans">DM Sans</option><option value="serif">Instrument Serif</option><option value="mono">IBM Plex Mono</option></select></label>
-<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="starlit">Fil étoilé</option><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique fluide</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option><option value="duet">Duo · une phrase de chaque côté</option><option value="halftone">Trame · impact manga</option><option value="medallion">Pastille · initiales en diagonale</option><option value="caustic">Cristalline · reflets de verre</option><option value="quill">Plume · écriture au pinceau</option><option value="salvo">Salve RVB · quatre lignes en cascade</option><option value="opal">Opaline · nacre et chrome</option><option value="filmstrip">Photogramme · pellicule argentique</option><option value="fold">Papier plié · collage animé</option><option value="constellation">Constellation · arche étoilée</option></optgroup></select></label>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="starlit">Fil étoilé</option><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique fluide</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option><option value="duet">Duo · une phrase de chaque côté</option><option value="halftone">Trame · impact manga</option><option value="medallion">Pastille · initiales en diagonale</option><option value="caustic">Cristalline · reflets de verre</option><option value="quill">Plume · écriture au pinceau</option><option value="salvo">Salve RVB · quatre lignes en cascade</option><option value="opal">Opaline · nacre et chrome</option><option value="filmstrip">Photogramme · pellicule argentique</option><option value="fold">Papier plié · collage animé</option><option value="constellation">Constellation · arche étoilée</option></optgroup>
+<optgroup label="Nouvelles animations">
+  <option value="stagger-text-rise">Cascade · Stagger Text Rise</option>
+  <option value="letter-swing">Balancier · Letter Swing</option>
+  <option value="rolling-letters">Rouleaux · Rolling Letters</option>
+  <option value="popcorn-text">Popcorn · Popcorn Text</option>
+  <option value="text-dither">Trame fine · Text Dither</option>
+  <option value="pixel-bulge">Loupe pixel · Pixel Bulge</option>
+  <option value="skew-in-text-effect">Oblique · Skew In Text Effect</option>
+  <option value="type-sequence">Séquence · Type Sequence</option>
+  <option value="letter-drop">Pluie de lettres · Letter Drop</option>
+  <option value="text-emerge">Émergence · Text Emerge</option>
+  <option value="focus-reveal">Mise au point · Focus Reveal</option>
+  <option value="falling-text">Gravité · Falling Text</option>
+  <option value="infinite-text-passage">Traversée · Infinite Text Passage</option>
+  <option value="cube-roll-letter-role">Cube 3D · Cube Roll Letter Role</option>
+  <option value="blob-text-reveal">Encre liquide · Blob Text Reveal</option>
+  <option value="scroll-text-reveal">Masque · Scroll Text Reveal</option>
+  <option value="smokytext">Fumée · Smokytext</option>
+  <option value="shiny-pill">Reflet · Shiny Pill</option>
+  <option value="typewriter">Machine à écrire · Typewriter</option>
+  <option value="random-letter-swap">Permutation · Random Letter Swap</option>
+  <option value="scrambletext">Décodage · Scrambletext</option>
+  <option value="flickertext">Néon pulsé · Flickertext</option>
+  <option value="textmorph">Morphose · Textmorph</option>
+  <option value="meshtexthover">Onde souple · Meshtexthover</option>
+</optgroup></select></label>
 <div id="fxPalette" role="group" aria-label="Couleurs des paroles">
   <div class="fx-color-heading"><strong>Couleurs des paroles</strong><button class="textbtn" type="button" id="fxColorsReset">Réinitialiser</button></div>
   <button class="textbtn" type="button" id="fxUniform">Une seule couleur pour tous les mots</button>
@@ -11541,6 +11570,34 @@ const themes = {
   ocean: {label: "Océan", swatch: "#9fbfdf", tint: "#30465d"},
   mono: {label: "Graphite", swatch: "#d5d3d5", tint: "#37363b"}
 };
+// A single catalogue drives display names, grouping, font loading and playback.
+// Heights are relative to the short edge (per thousand) before fitting in a slot.
+const lyricKinetics = {
+  "stagger-text-rise":{name:"Cascade",family:"clean",effect:"rise",keywords:"ressort lettres montantes vague montée",face:"sans",size:112},
+  "letter-swing":{name:"Balancier",family:"beat",effect:"swing",keywords:"rotation pendule lettres suspendues",face:"heavy",size:114},
+  "rolling-letters":{name:"Rouleaux",family:"beat",effect:"roll",keywords:"roulette défilement vertical rouleau",face:"barlow",size:131},
+  "popcorn-text":{name:"Popcorn",family:"beat",effect:"pop",keywords:"ressort bondir explosion",face:"heavy",size:119},
+  "text-dither":{name:"Trame fine",family:"light",effect:"dither",keywords:"points demi teinte bayer dissolution",face:"heavy",size:121},
+  "pixel-bulge":{name:"Loupe pixel",family:"light",effect:"pixel",keywords:"lentille pixels zoom déformation grille",face:"bebas",size:154},
+  "skew-in-text-effect":{name:"Oblique",family:"beat",effect:"skew",keywords:"glissement incliné diagonale",face:"barlow",size:130},
+  "type-sequence":{name:"Séquence",family:"clean",effect:"sequence",keywords:"saisie clavier effacer curseur",face:"mono",size:107},
+  "letter-drop":{name:"Pluie de lettres",family:"clean",effect:"drop",keywords:"descente glissée gouttes",face:"serif",size:136},
+  "text-emerge":{name:"Émergence",family:"clean",effect:"emerge",keywords:"apparition profondeur flou mots",face:"manrope",size:113},
+  "focus-reveal":{name:"Mise au point",family:"clean",effect:"focus",keywords:"netteté flou progressif lettres",face:"bodoni",size:112},
+  "falling-text":{name:"Gravité",family:"beat",effect:"gravity",keywords:"chute rebonds poids",face:"heavy",size:118},
+  "infinite-text-passage":{name:"Traversée",family:"beat",effect:"passage",keywords:"tunnel infini zoom avant profondeur",face:"heavy",size:160},
+  "cube-roll-letter-role":{name:"Cube 3D",family:"beat",effect:"cube",keywords:"rotation perspective faces pli",face:"heavy",size:122},
+  "blob-text-reveal":{name:"Encre liquide",family:"light",effect:"blob",keywords:"goutte fluide fusion",face:"manrope",size:117},
+  "scroll-text-reveal":{name:"Masque",family:"clean",effect:"mask",keywords:"défilement fenêtre dévoilement",face:"sans",size:110},
+  "smokytext":{name:"Fumée",family:"light",effect:"smoke",keywords:"smoky text brume volute diffusion",face:"serif",size:142},
+  "shiny-pill":{name:"Reflet",family:"light",effect:"shine",keywords:"brillance éclat balayage chrome lumière",face:"bodoni",size:116},
+  "typewriter":{name:"Machine à écrire",family:"clean",effect:"writer",keywords:"type writer saisie curseur frappe",face:"mono",size:102},
+  "random-letter-swap":{name:"Permutation",family:"beat",effect:"swap",keywords:"échange aléatoire vertical",face:"sans",size:115},
+  "scrambletext":{name:"Décodage",family:"beat",effect:"scramble",keywords:"scramble text décoder chiffres déchiffrage",face:"mono",size:111},
+  "flickertext":{name:"Néon pulsé",family:"light",effect:"flicker",keywords:"flicker text scintillement néon contour",face:"bebas",size:148},
+  "textmorph":{name:"Morphose",family:"clean",effect:"morph",keywords:"text morph morphing transition liquide fondu",face:"manrope",size:144},
+  "meshtexthover":{name:"Onde souple",family:"light",effect:"mesh",keywords:"mesh text hover déformation tissu élastique",face:"barlow",size:138}
+};
 const defaults = {
   format: "wide", showTemplateTitle:true,showTemplateArtist:true,playlistDense:false,extraDisc:false,discOn:true, spinOn:true, independentSpin:true, pulseMode:"off", pulseAmount:4, capPlace:"auto",
   customW: 1920,
@@ -11555,7 +11612,7 @@ const defaults = {
   lyricsOn: true,
   cutFx:"none",grade:"raw",cutPower:75,calmCuts:false,filmTitles:true,
   subjectBehind:false,subjectAmount:100,sceneInk:"solid",lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
-  lyricMotion: "scroll", lyricCase:"auto", karaokeGuide:"auto", fxAccent: "", fxInk: "", fxHighlight:true, fxLine:"", fxLineOn:false, fxLineChosen:false, fxNegativeAuto:null, fxSize: 100, fxPlace: "center", fxFree:false,
+  lyricMotion: "scroll", lyricIntensity:100, lyricCase:"auto", karaokeGuide:"auto", fxAccent: "", fxInk: "", fxHighlight:true, fxLine:"", fxLineOn:false, fxLineChosen:false, fxNegativeAuto:null, fxSize: 100, fxPlace: "center", fxFree:false,
   barsOn: false, barsWave: false, barsSync: "auto", barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
   barsOpacity: 100, barsFade: 0, barsFadeOpacity: 0,
   karaokeOn: false,
@@ -12201,7 +12258,7 @@ function normalize(p) {
   s.glowPower = clamp(finite(s.glowPower,defaults.glowPower),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
   himeStyleDefaults(s);
-  if (!["scroll","fade","still","starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"].includes(s.lyricMotion)) s.lyricMotion = "scroll";
+  if (!["scroll","fade","still","starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"].includes(s.lyricMotion) && !Object.hasOwn(lyricKinetics,s.lyricMotion)) s.lyricMotion = "scroll";
   // Legacy files saved fxLineOn=true even when the owner had never
   // requested an underline. Only restore deliberate, opt-in line settings.
   s.fxLineChosen=s.fxLineChosen===true;
@@ -12216,6 +12273,7 @@ function normalize(p) {
   s.fxFree=s.fxFree===true;
   if (!["center","low","high"].includes(s.fxPlace)) s.fxPlace = "center";
   if (!["tb","lr","all"].includes(s.barsSides)) s.barsSides = "tb";
+  s.lyricIntensity=clamp(finite(s.lyricIntensity,100),0,140);
   s.fxSize = clamp(finite(s.fxSize,100),50,170); s.barsSize = clamp(finite(s.barsSize,8),0,60); s.barsBeat = clamp(finite(s.barsBeat,50),0,100);
   s.barsOn = !!s.barsOn;
   s.barsWave = s.barsWave===true;
@@ -16967,7 +17025,7 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
 }
 // ---- Edit-style lyric animations: full-frame kinetic type over any layout ----
 // Each mode reads the line's word timings, so words land exactly when they are sung.
-const lyricFxModes = ["starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"];
+const lyricFxModes = ["starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation",...Object.keys(lyricKinetics)];
 const fxStopWords = new Set(("a an the and or but of to in on at for with is are was be been am i im you he she it its we they me my your our their his her this that " +
   "so oh ah ooh yeah na la le les l un une des de du d et ou mais a à au aux en dans sur pour par avec est es suis je j tu il elle on nous vous ils elles " +
   "me m te t se s ma ta sa mon ton son mes tes ses ce c cet cette qui que qu quoi ne n pas plus y el los las lo una no").split(" "));
@@ -18072,8 +18130,418 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0, inverseBrush=null, slot=n
     else if (mode === "glitch") fxGlitch(c, w, h, u, fx, s, col, beat);
     else if (mode === "ink") fxInkCaps(c,w,h,u,fx,s,col,beat,track);
     else if (mode==="whisper" || mode==="poster" || mode==="match" || mode==="stack" || mode==="duet" || mode==="halftone" || mode==="medallion" || mode==="caustic" || mode==="quill" || ["salvo","opal","filmstrip","fold","constellation"].includes(mode)) fxCutLyrics(c,w,h,u,fx,s,col,beat);
+    else if (Object.hasOwn(lyricKinetics,mode)) fxTypography(c,w,h,u,fx,s,col,beat,lyricKinetics[mode]);
     else fxPhrase(c,w,h,u,fx,s,col,track);
   } finally { fxFace=prevFace;fxKeepCase=prevCase;c.restore() }
+}
+
+// Kinetic type. All phases use song time, never an animation clock. Keep
+// spaces, line breaks and the translation baseline independent of motion.
+const kineticSegmenter=typeof Intl.Segmenter==="function"?new Intl.Segmenter(undefined,{granularity:"grapheme"}):null;
+const kineticShapes=new Map();
+function kineticLetters(c,text,width){
+  // Splitting joined scripts (or a ZWJ emoji) into code points breaks the
+  // shaping run. Prefer one intact word if grapheme segmentation is absent.
+  const key=c.font+"|"+width+"|"+text;
+  if(kineticShapes.has(key))return kineticShapes.get(key);
+  const together=!kineticSegmenter || text.length>96 || /[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Syriac}\p{Script=Bengali}\p{Script=Thai}]/u.test(text);
+  const units=together?[text]:Array.from(kineticSegmenter.segment(text),part=>part.segment);
+  const letters=[];
+  let at=0;
+  for(let i=0;i<units.length;i++){
+    const name=units[i],next=units[i+1];
+    // Pair advances retain proportional spacing during a rotation.
+    const size=c.measureText(name).width;
+    const advance=next?c.measureText(name+next).width-c.measureText(next).width:size;
+    letters.push({name,x:at+size*.5,w:size});at+=advance
+  }
+  for(const g of letters)g.x=g.x*width/(at||1)-width*.5;
+  if(kineticShapes.size>=384)kineticShapes.delete(kineticShapes.keys().next().value);
+  kineticShapes.set(key,letters);
+  return letters
+}
+
+function fxTypography(c,w,h,u,fx,s,col,beat,style){
+  const {t,words,captions}=fx,{effect}=style;
+  const {right,bottom}=himeBounds(s,h>w*1.1);
+  const left=w*.06,top=h*.1,W=w*(.94-right/100),H=h*(.90-bottom/100);
+  const active=Math.max(0,words.findLastIndex(word=>word.t<=t));
+  // Keep the entire phrase available for reading through very short notes.
+  const solo=(effect==="passage"||effect==="morph") && col.guide!=="line"
+    && words.every(word=>word.e-word.t>=.16);
+  const face=fxFace||studioFace(style.face);
+  const cap=solo?1:2,extra=captions.length*.84;
+  const px=Math.min(u*style.size/1000,W*(solo?.25:.181),H/(cap*1.42+.42+extra));
+  const font=face?faceAt(face,px):fxHeavy(px);
+  const upper=["roll","pop","dither","pixel","skew","gravity","passage","cube","scramble","mesh"].includes(effect);
+  const limit=W*(solo?.81:.91);
+  const rows=fxRows(c,solo?[words[active]]:words,font,limit,px*(effect==="sequence"?.46:.275),upper);
+  const current=rows.findIndex(row=>row.items.some(it=>it.word===words[active]));
+  if(current<0)return;
+  const page=current-current%cap,lines=rows.slice(page,page+cap);
+  const lead=px*1.42,block=lead*lines.length+px*(extra+.42);
+  const mid=s.fxPlace==="high"?top+H*.05+block/2:s.fxPlace==="low"?top+H*.95-block/2:fxCentre(h,s);
+  const y=clamp(mid,top+block/2,top+H-block/2)-block/2,cx=left+W/2;
+  const intensity=clamp(finite(s.lyricIntensity,100)/100,0,1.4)*(s.calmCuts?.24:1);
+  c.beginPath();c.rect(left,top,W,H);c.clip();
+  c.textAlign="center";c.font=font;c.globalAlpha*=fx.alpha;
+  c.lineWidth=px*.047;c.strokeStyle="#100f20a8";
+  const first=lines[0].items[0].word;
+  for(const [j,row] of lines.entries()){
+    const scale=Math.min(1,limit/Math.max(1,row.width));
+    c.save();c.translate(cx,y+px*.21+lead*(j+.5));c.scale(scale,scale);
+    for(const it of row.items){
+      const {word,text,w:width}=it;
+      if(width<=0)continue;
+      const span=Math.max(.001,word.e-word.t),dt=t-word.t;
+      const phase=clamp(dt/span,0,1),live=dt>=0 && dt<span;
+      const crest=smoothStep(phase/.17)*smoothStep((1-phase)/.23);
+      // Leave at least the last third of even a fast word fully legible.
+      const speed=clamp((span-.055)/.155,0,1);
+      const power=intensity*speed;
+      const attack=Math.min(.48,span*.67);
+      const anticipate=Math.min(.095,attack*.28,Math.max(0,word.t-first.t));
+      const entry=clamp((dt+anticipate)/(attack+anticipate),0,1);
+      const energy=power*crest*(.83+.17*clamp(beat,0,1));
+      const ink=col.ink;
+      let color=ink;
+      if(col.guide==="line"||(col.guide==="word"&&live))color=col.accent;
+      else if(!col.guide&&col.singing&&live)color=mixHex(ink,col.key,smoothStep(phase/.095)*smoothStep((1-phase)/.12));
+      const rtl=/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text);
+      let reach=0;
+      if(col.guide==="letters"){
+        reach=word.syllables?.length?karaokeReach(c,text,[word],{n:0},t):width*phase;
+        if(reach>=width)color=col.accent
+      }
+      c.save();
+      c.direction=rtl?"rtl":"ltr";
+      c.translate(it.x+width/2,0);
+      const typing=effect==="writer"||effect==="sequence";
+      if(dt<0 && !typing && col.guide!=="line")c.globalAlpha*=1-.56*Math.min(1,intensity)*smoothStep(-dt/.16);
+      const state={effect,word,width,text,px,t,dt,phase,entry,energy,live,power,ink,color,rtl,reach,accent:col.accent,
+        seed:fx.i*59+Math.round(word.t*997),previous:solo&&active>0?words[active-1]:null};
+      if(dt<0 && typing){
+        c.globalAlpha*=1-(effect==="writer"?.92:.82)*Math.min(1,power);
+        kineticPaint(c,state,text)
+      }else if(!power || (dt<0 && !entry) || dt>=span){
+        kineticPaint(c,state,text)
+      }else if(["mesh","dither","pixel"].includes(effect)){
+        kineticSurface(c,state)
+      }else if(["emerge","skew","gravity","passage","morph","shine","blob","smoke"].includes(effect)){
+        kineticWord(c,state)
+      }else kineticGlyphs(c,state);
+      if(col.guide==="underline"&&live)fxGuideMark(c,col,word,t,text,0,0,px);
+      c.restore()
+    }
+    c.restore()
+  }
+  if(extra)himeTranslationDraw(c,fx.track,fx.i,s,cx,y+block-px*(extra/2+.065),W*.93,px*.52,fx)
+}
+
+// Map the syllable edge to the original advance, even when individual
+// letters rotate, drop, or pass through a moving mask.
+function kineticPaint(c,state,text,offset=0,paint=state.color,outline=true){
+  const {reach,width,accent,rtl}=state;
+  if(reach>0&&reach<width){
+    const edge=(reach-width/2)*(rtl?-1:1)-offset;
+    const ramp=c.createLinearGradient(edge-1,0,edge+1,0);
+    ramp.addColorStop(0,rtl?paint:accent);ramp.addColorStop(1,rtl?accent:paint);
+    paint=ramp
+  }
+  if(outline)c.strokeText(text,0,0);
+  c.fillStyle=paint;c.fillText(text,0,0)
+}
+
+function kineticGlyphs(c,d){
+  const {effect,text,px,width,entry,phase,power,energy,seed,color}=d;
+  const letters=kineticLetters(c,text,width);
+  const n=letters.length,fade=Math.min(1,power);
+  const typing=effect==="writer"||effect==="sequence";
+  const edge=effect==="writer"?smoothStep(phase/.63):smoothStep(phase/.47);
+  // Show the initial immediately on the cue and keep sung letters in view
+  // until the phrase fades, even when the last word is cut short.
+  const typed=1+edge*(n-1);
+  for(const [i,g] of letters.entries()){
+    const q=n===1?.5:i/(n-1),noise=fxNoise(seed+i*11);
+    const order=effect==="swap"?noise:effect==="roll"?Math.abs(q-.5)*2:effect==="drop"?1-q:q;
+    const p=clamp((entry-order*.49)/.51,0,1);
+    const rest=1-fxEase(p),wave=Math.sin(Math.PI*p);
+    const follow=energy*Math.exp(-(((i+.5)/n-phase)**2)*13);
+    const lag=power*rest;
+    c.save();c.translate(g.x,0);
+    const paint=()=>kineticPaint(c,d,g.name,g.x);
+    switch(effect){
+      case "rise":{
+        const lift=.48*power*(1-fxBack(p))-.095*follow;
+        c.translate(0,px*lift);c.scale(1,1+wave*.12*power);
+        c.globalAlpha*=1-.48*lag;
+        break
+      }
+      case "swing":{
+        const tilt=power*(1-fxBack(p))*.96-follow*.085;
+        c.translate(0,-px*.39);c.rotate(-tilt);c.translate(0,px*.39);
+        c.globalAlpha*=1-.57*lag;
+        break
+      }
+      case "pop":{
+        const k=1+power*(-.58*(1-fxBack(p))+.19*wave)+.11*follow;
+        c.translate(0,-px*wave*power*(.14+.16*noise));
+        c.rotate((noise-.5)*.98*(wave*power+lag+.32*follow));
+        c.scale(k,k);break
+      }
+      case "drop":
+        c.translate(0,-px*power*(.46*(1-smoothStep(p))+.045*follow));
+        c.rotate((q-.5)*lag*.37);
+        c.globalAlpha*=1-.55*lag;break;
+      case "focus":{
+        const blur=clamp(rest*power,0,1);
+        const zoom=1+.22*blur+.04*follow;
+        c.scale(zoom,zoom);
+        if(blur>.01){
+          // Blend small, cached glyph masks instead of applying two full
+          // canvas filters for every stroke and fill at export resolution.
+          const soft=fxBlurWord(g.name,c.font,px,color,2);
+          c.save();c.globalAlpha*=blur*.85;
+          c.drawImage(soft,-soft.width/2,-soft.height/2);
+          c.restore();c.globalAlpha*=1-.94*blur
+        }
+        break
+      }
+      case "cube":
+      case "roll":
+      case "swap":{
+        const cube=effect==="cube",swap=effect==="swap";
+        const sign=swap&&noise<.5?-1:1;
+        const turn=swap?smoothStep(p):fxEase(p);
+        const amount=fade*(1-turn);
+        c.beginPath();c.rect(-g.w/2-px*.08,-px*.64,g.w+px*.16,px*1.28);c.clip();
+        // Two faces of a rotating prism share one hinge. The reels
+        // travel in a straight slot, with a different delay per letter.
+        for(const shift of [amount,amount-1]){
+          const a=Math.abs(shift);
+          if(a>=.9999)continue;
+          c.save();
+          if(cube){
+            const theta=shift*Math.PI/2,depth=Math.cos(theta);
+            c.translate(0,px*.47*(Math.sin(theta)+Math.sign(theta)*(1-depth)));
+            c.transform(1,.035*follow,.12*Math.sin(theta),depth,0,0);
+            c.globalAlpha*=.46+.54*depth
+          }else{
+            c.translate(0,sign*px*(shift*1.2-(swap?.04:.09)*follow));
+            c.scale(1,swap?1:1-.34*a);
+            c.globalAlpha*=1-.35*a
+          }
+          paint();c.restore()
+        }
+        c.restore();continue
+      }
+      case "writer":
+      case "sequence":{
+        const visible=clamp(typed-i,0,1);
+        c.globalAlpha*=1-(effect==="writer"?.92:.82)*fade*(1-visible);
+        if(effect==="sequence")c.translate(0,px*.11*(1-visible)*power);
+        break
+      }
+      case "mask":{
+        const open=smoothStep(p);
+        c.beginPath();c.rect(-g.w*.5-px*.22,px*(-.72+.93*fade*(1-open)),g.w+px*.44,px*1.39);c.clip();
+        c.translate(0,px*(.29*lag-.042*follow));
+        break
+      }
+      case "scramble":{
+        const code="0123456789!?#%+*";
+        if(p<.74&&fade>.12&&/^[a-z0-9]$/i.test(g.name)){
+          const t=Math.floor(noise*37+entry*6);
+          c.save();c.globalAlpha*=fade*.64;
+          c.fillStyle=color;c.fillText(code[t%code.length],0,0,Math.max(1,g.w));c.restore();
+          c.globalAlpha*=1-.83*fade
+        }
+        c.translate(px*.036*follow,0);
+        break
+      }
+      case "flicker":{
+        // A single, low-contrast local pulse. Never flash the whole frame.
+        const lamp=follow*(.4+.6*noise);
+        c.strokeStyle=color;c.lineWidth=px*(.014+lamp*.011);
+        c.strokeText(g.name,0,0);
+        c.shadowColor=color;c.shadowBlur=px*(.06+.21*lamp);
+        c.globalAlpha*=1-.46*wave*fade;
+        break
+      }
+    }
+    paint();c.restore()
+  }
+  if(typing&&d.live){
+    const next=letters[Math.floor(typed)];
+    const x=next?next.x-next.w/2:width/2+px*.055;
+    c.save();c.fillStyle=color;
+    c.globalAlpha*=fade*(.73+.27*Math.cos(phase*7))*smoothStep((1-phase)/.13);
+    if(effect==="writer")c.fillRect(x,-px*.45,px*.052,px*.92);
+    else c.fillRect(x,px*.365,px*.32,px*.078);
+    c.restore()
+  }
+}
+
+// Word-scale treatments keep the word shaped by the font. Transitions
+// borrow the last sung word only within the same continuous phrase.
+function kineticWord(c,d){
+  const {effect,text,color,px,entry,energy,width,power,phase,seed}=d;
+  const rest=1-fxEase(entry),lag=power*rest,fade=Math.min(1,power);
+  const old=d.previous,elapsed=d.dt;
+  const paint=()=>kineticPaint(c,d,text);
+  if(effect==="passage" || effect==="morph"){
+    const travel=effect==="passage";
+    const dissolve=fade*(1-smoothStep(entry*1.6));
+    if(old && elapsed>=0 && old.e>=d.word.t-.12 && dissolve>.005){
+      c.save();c.globalAlpha*=dissolve*.65;
+      const prev=travel?fxUpper(old.text):old.text;
+      const k=Math.min(1,width*1.3/(c.measureText(prev).width||1));
+      const scale=travel?k*(1+.37*(1-dissolve)):k*(1-.18*(1-dissolve));
+      c.scale(scale,scale);
+      c.fillStyle=d.ink;
+      if("filter" in c)c.filter="blur("+(px*(1-dissolve)*.13).toFixed(2)+"px)";
+      c.fillText(prev,0,0);c.restore()
+    }
+    const size=travel?1+power*(-.37*rest+.13*phase):1+.11*lag+.042*energy;
+    c.scale(size,size);
+    if(travel){
+      // A restrained trail gives the camera depth without hiding the next onset.
+      for(let j=1;j<=3&&energy>.01;j++){
+        c.save();c.globalAlpha*=energy*.11/j;
+        const k=1+.09*j;c.scale(k,k);c.fillStyle=color;c.fillText(text,0,0);c.restore()
+      }
+    }else{
+      const blur=dissolve*.14+.026*energy;
+      c.shadowColor=color;c.shadowBlur=blur*px;
+      if(dissolve>.02&&"filter" in c)c.filter="blur("+(px*dissolve*.105).toFixed(2)+"px)";
+      c.lineWidth=px*(.026+.088*dissolve);
+      c.strokeStyle=color
+    }
+    c.globalAlpha*=1-.46*dissolve;
+    paint();return
+  }
+  if(effect==="skew"){
+    c.transform(1,0,-.52*lag,1,px*(.31*lag-.044*energy),px*.095*lag);
+    c.globalAlpha*=1-.6*lag
+  }else if(effect==="gravity"){
+    // Accelerated drop, followed by two successively shorter bounces.
+    const impact=.49,t=entry-impact;
+    const drop=t<0?1-(entry/impact)**2:t<.32?.26*Math.sin(Math.PI*t/.32):.065*Math.sin(Math.PI*(t-.32)/.19);
+    const squash=power*Math.exp(-t*t*400);
+    c.translate(0,px*(.06*squash-.54*drop*power-.03*energy));
+    c.scale(1+Math.min(.075,px*.18/width)*squash,1-.225*squash)
+  }else if(effect==="emerge"){
+    const k=1-.41*lag+.023*energy;
+    c.scale(k,k);
+    if(lag>.015&&"filter" in c)c.filter="blur("+(lag*px*.112).toFixed(2)+"px)";
+    c.globalAlpha*=1-.52*lag
+  }else if(effect==="shine"){
+    // The highlight only touches ink, with a second, dimmer shoulder.
+    c.globalAlpha*=1-.23*fade;paint();
+    const x=(phase-.5)*(width+px*1.7);
+    c.globalAlpha*=energy;
+    const g=c.createLinearGradient(x-px*.72,-px*.3,x+px*.72,px*.3);
+    for(const [at,v] of [[0,"00"],[.22,"57"],[.33,"16"],[.52,"ff"],[.74,"5a"],[1,"00"]])g.addColorStop(at,color+v);
+    c.fillStyle=g;c.shadowColor=color;c.shadowBlur=px*.15;c.fillText(text,0,0);return
+  }else if(effect==="blob" || effect==="smoke"){
+    const liquid=effect==="blob",turn=d.rtl?-1:1;
+    const progress=smoothStep(phase/(liquid?.8:.71));
+    const x=(progress-.5)*width*turn;
+    const weight=energy*(1-smoothStep((progress-.8)/.2));
+    // Keep an underprint for rapid line changes and a soft, travelling edge.
+    c.save();c.globalAlpha*=1-(liquid?.68:.75)*fade;paint();c.restore();
+    c.save();c.beginPath();
+    c.rect(turn>0?-width/2-px:x,-px,width*progress+px,px*2);
+    c.clip();paint();c.restore();
+    if(weight<=.001)return;
+    if(liquid){
+      c.fillStyle=color;
+      c.shadowColor=color;c.shadowBlur=px*.115;
+      c.globalAlpha*=Math.min(1,weight);
+      for(let i=0;i<5;i++){
+        const q=i*.5+phase*6,y=Math.sin(q)*px*.195;
+        const r=px*weight*(i===0?.285:.205-i*.03);
+        c.beginPath();c.arc(x+turn*px*(i*.105-.085),y,r,0,Math.PI*2);c.fill()
+      }
+    }else{
+      // Reuse a blurred word mask for all wisps. Sample a local strip,
+      // not the background, so the haze can never smear the video.
+      const cloud=fxBlurWord(text,c.font,px,color,3);
+      const slice=Math.min(cloud.width,Math.ceil(px*1.64));
+      for(let j=0;j<9;j++){
+        const drift=(phase*1.38+fxNoise(seed+j))%1;
+        const dx=Math.cos(phase*6+j*4+drift)*.24*px*drift;
+        const sx=clamp(cloud.width/2+x-turn*drift*px*.68-slice/2,0,cloud.width-slice);
+        const k=1+drift*.36;
+        c.save();c.globalAlpha*=weight*.42*Math.sin(drift*Math.PI);
+        c.drawImage(cloud,sx,0,slice,cloud.height,x+dx-turn*drift*px*.5-slice*k/2,-cloud.height*k/2-px*drift*.45,slice*k,cloud.height*k);
+        c.restore()
+      }
+    }
+    return
+  }
+  paint()
+}
+
+// Deform only a tightly bounded transparent word. No readback from the
+// user's video, GPU requirement or full-resolution texture per letter.
+let kineticTile;
+const kineticBayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function kineticSurface(c,d){
+  const {text,px,width,effect,energy,phase}=d;
+  const pixel=effect==="pixel",dots=effect==="dither";
+  const realW=width+px*.44,realH=px*1.52;
+  const k=Math.min(pixel?24/px:1.32,1920/realW,440/realH);
+  const W=Math.ceil(realW*k),H=Math.ceil(realH*k);
+  if(!kineticTile)kineticTile=document.createElement("canvas");
+  const tile=kineticTile;
+  if(tile.width<W)tile.width=Math.ceil(W/64)*64;
+  if(tile.height<H)tile.height=Math.ceil(H/32)*32;
+  const g=tile.getContext("2d");
+  g.clearRect(0,0,W,H);g.save();
+  g.translate(W/2,H/2);g.scale(k,k);
+  g.textAlign="center";g.textBaseline="middle";g.direction=c.direction;
+  g.font=c.font;g.strokeStyle=c.strokeStyle;g.lineWidth=c.lineWidth;g.lineJoin="round";
+  kineticPaint(g,d,text);g.restore();
+  const amount=Math.min(1.25,energy);
+  const focus=.13+.74*phase;
+  if(dots){
+    // Ordered 4×4 halftone. Keep the centre solid and move only the
+    // dissolution boundary, rather than choosing new noise every frame.
+    const cell=Math.max(1,Math.round(px*k/29));
+    g.save();g.globalCompositeOperation="destination-out";g.fillStyle="#000";
+    g.beginPath();
+    for(let i=0;i*cell<W;i++){
+      const border=(.14+.09*amount*(1+Math.sin(phase*6+i*cell/H*3)))*H;
+      for(let j=0;j*cell<border;j++){
+        const distance=(border-j*cell)/H;
+        if(kineticBayer[i%4+4*(j%4)]<distance*52){
+          g.rect(i*cell,j*cell,cell,cell);
+          g.rect(i*cell,H-(j+1)*cell,cell,cell)
+        }
+      }
+    }
+    g.fill();g.restore()
+  }
+  c.imageSmoothingEnabled=!pixel;
+  // Share each column's right edge with the next column, including on
+  // HiDPI screens. A continuous lens moves along the sung word.
+  const stride=pixel?1:Math.max(1,Math.ceil(W/96));
+  const lens=x=>Math.exp(-((x-focus)**2)*15);
+  const project=x=>W/k*(x-.5+amount*(pixel?.29:.13)*(x-focus)*lens(x));
+  for(let i=0;i<W;i+=stride){
+    const j=Math.min(i+stride,W),x=(i+j)*.5/W;
+    const swell=lens(x),pull=amount*swell;
+    let dy=0,stretch=1;
+    if(dots)dy=.105*amount*Math.sin(phase*7+x*5);
+    else if(pixel)stretch=.95+.36*pull;
+    else{
+      dy=amount*(.17*Math.sin((x-focus)*8-phase*5)*swell-.075*swell);
+      stretch=1+pull*.2*Math.cos((x-focus)*7)
+    }
+    const left=project(i/W),right=project(j/W),height=H/k*stretch;
+    c.drawImage(tile,i,0,j-i,H,left,dy*px-height/2,right-left+Math.min(.42,(right-left)*.13),height)
+  }
 }
 
 // A single typeset phrase, fixed for the duration of a page. An accent
@@ -27342,7 +27810,7 @@ if(typeof IntersectionObserver!=="undefined" && $("signDemo")){
 }
 
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
+const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricIntensity","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
 for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
   if(!$(id).checked)return;
   const s=project.settings;
@@ -27363,6 +27831,9 @@ $("fxColorsReset").onclick=()=>{
 function liveMontageInput(id,s){
   const value=s[id];
   switch(id){
+    case "lyricIntensity":
+      $("lyricIntensityValue").value=value+" %";
+      scheduleInspector(refreshLyricPalette);break;
     case "fxSize": case "textSize":
       $(id+"Value").value=value+" %";
       scheduleInspector(himeStyleState);break;
@@ -27799,7 +28270,8 @@ function bindWordEditor(){
 }
 
 // The picker uses the same Canvas renderers as playback. It never seeks or mutates a project.
-const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",starlit:"Fil étoilé",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre",capsule:"Capsule",prism:"Prisme",shutter:"Volet",whisper:"Murmure",poster:"Affiche",match:"Raccord",stack:"Bloc",duet:"Duo",halftone:"Trame",medallion:"Pastille",caustic:"Cristalline",quill:"Plume",salvo:"Salve RVB",opal:"Opaline",filmstrip:"Photogramme",fold:"Papier plié",constellation:"Constellation"};
+const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",starlit:"Fil étoilé",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre",capsule:"Capsule",prism:"Prisme",shutter:"Volet",whisper:"Murmure",poster:"Affiche",match:"Raccord",stack:"Bloc",duet:"Duo",halftone:"Trame",medallion:"Pastille",caustic:"Cristalline",quill:"Plume",salvo:"Salve RVB",opal:"Opaline",filmstrip:"Photogramme",fold:"Papier plié",constellation:"Constellation",
+  ...Object.fromEntries(Object.entries(lyricKinetics).map(([id,item])=>[id,item.name]))};
 const motionSample={
   title:"Lyrics",duration:4.2,
   cues:[{t:0,e:1.28,text:"Lyrics"},{t:1.28,e:2.86,text:"Tes Lyrics"},{t:2.86,e:4.2,text:"Lyrics"}],
@@ -27880,7 +28352,7 @@ function drawMotionVerse(c,s,sample,t,w,h){
 function drawMotionSample(canvas,mode,time,sample=motionSample){
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   const p=project.settings;
-  const s={...defaults,lyricFace:p.lyricFace,lyricMotion:mode,fxSize:160,fxPlace:"center",lyricsOn:true,karaokeOn:p.karaokeOn,
+  const s={...defaults,lyricFace:p.lyricFace,lyricMotion:mode,lyricIntensity:p.lyricIntensity,fxSize:160,fxPlace:"center",lyricsOn:true,karaokeOn:p.karaokeOn,
     subRight:8,subBottom:8,textSize:118,theme:p.theme,templateAccent:p.templateAccent,templateInk:p.templateInk||"#ffffff",
     lyricCase:p.lyricCase,karaokeGuide:p.karaokeGuide,fxAccent:p.fxAccent,fxInk:p.fxInk,fxHighlight:p.fxHighlight,fxLine:p.fxLine,fxLineOn:p.fxLineOn,fxNegativeAuto:p.fxNegativeAuto,
     tintColor:p.tintColor,tintAmount:p.tintAmount,tintEnabled:p.tintEnabled,calmCuts:p.calmCuts};
@@ -27901,10 +28373,10 @@ function drawMotionSample(canvas,mode,time,sample=motionSample){
     c.fillStyle=light;c.fillRect(0,0,w,h);
     if(lyricFxOn(s)){
       // Start on the two-word example to show both typefaces in the still thumbnail.
-      const paired=!own && ["whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"].includes(mode);
+      const paired=!own && (Object.hasOwn(lyricKinetics,mode) || ["whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"].includes(mode));
       const time=paired?(t+1.28)%loop:t;
       drawLyricFx(c,canvas,!own&&mode==="salvo"?salvoSample:sample,time,s,.8*Math.pow(1-(time%.64)/.64,4));
-      if(own)return; // Only the short demo can safely use a fixed crop.
+      if(own||Object.hasOwn(lyricKinetics,mode))return; // Only the short demo can safely use a fixed crop.
       if(mode==="poster"||mode==="match"||mode==="stack"||mode==="duet"||mode==="halftone"||mode==="medallion"||mode==="caustic"||mode==="quill"||["salvo","opal","filmstrip","fold","constellation"].includes(mode))return;
       const scale=mode==="neon3d"||mode==="ink"||mode==="focus"?1.23:mode==="pop"||mode==="negative"?1.35:1.75;
       c.drawImage(canvas,(w-w/scale)/2,(h-h/scale)/2,w/scale,h/scale,0,0,w,h);
@@ -27920,6 +28392,7 @@ function refreshLyricPalette(s){
   const mode=s.lyricMotion,fx=lyricFxModes.includes(mode),col=fxColors(s);
   // Keep the active appearance of older projects until the first toggle.
   $("karaokeOn").checked=s.lyricsOn!==false && (fx?col.highlight:!!s.karaokeOn);
+  $("lyricIntensityRow").hidden=!Object.hasOwn(lyricKinetics,mode);
   $("fxControls").hidden=!fx;
   $("classicPosition").hidden=fx;
   $("fxInverseRow").hidden=mode!=="negative";
@@ -27945,7 +28418,7 @@ function motionPickerState(mode){
   if(!$("motionPicker").hidden)for(const button of $("motionList").children)
     button.setAttribute("aria-pressed",String(button.dataset.motion===mode));
   const s=project.settings,face=s.lyricFace||"auto",c=$("motionCurrent");
-  const palette=[s.lyricCase,s.karaokeGuide,s.fxInk,s.fxAccent,s.fxLine,s.fxLineOn,s.fxHighlight,s.fxNegativeAuto,s.templateInk,s.templateAccent,
+  const palette=[s.lyricIntensity,s.lyricCase,s.karaokeGuide,s.fxInk,s.fxAccent,s.fxLine,s.fxLineOn,s.fxHighlight,s.fxNegativeAuto,s.templateInk,s.templateAccent,
     s.theme,s.tintColor,s.tintAmount,s.tintEnabled,s.karaokeOn,s.calmCuts].join("|");
   const repaint=c.dataset.face!==face || c.dataset.palette!==palette;
   if($("motionTitle").textContent===title && c.dataset.mode===mode && !repaint)return;
@@ -27959,11 +28432,11 @@ function bindMotionPicker(){
   const picker=$("motionPicker"),select=$("lyricMotion"),list=$("motionList");
   const tiles=[],visible=new Set(),trigger=$("openMotions");
   picker.hidden=true;
-  const family=mode=>["scroll","fade","still","verse","blur","shutter","type","whisper","duet","quill","fold"].includes(mode)?"clean":
-    ["starlit","neon3d","prism","glitch","echo","negative","ink","poster","caustic","opal","constellation"].includes(mode)?"light":"beat";
+  const family=mode=>lyricKinetics[mode]?.family || (["scroll","fade","still","verse","blur","shutter","type","whisper","duet","quill","fold"].includes(mode)?"clean":
+    ["starlit","neon3d","prism","glitch","echo","negative","ink","poster","caustic","opal","constellation"].includes(mode)?"light":"beat");
   function filter(group){
     for(const b of $("motionFilters").children)b.setAttribute("aria-pressed",String(b.dataset.family===group));
-    for(const b of tiles)b.hidden=group!=="all" && family(b.dataset.motion)!==group;
+    for(const b of tiles)b.hidden=group==="new"?!Object.hasOwn(lyricKinetics,b.dataset.motion):group!=="all" && family(b.dataset.motion)!==group;
     list.scrollTop=0
   }
   $("motionFilters").onclick=e=>{
@@ -28025,7 +28498,16 @@ function bindMotionPicker(){
     picker.hidden=true;trigger.setAttribute("aria-expanded","false");
     cancelAnimationFrame(frame);observer?.disconnect();visible.clear();personal=null;source=null;sample=motionSample
   }
-  $("motionClose").onclick=()=>{dismiss();trigger.focus({preventScroll:true})};
+  function alignGallery(){
+    // At the end of a short project the available scroll range changes
+    // when the gallery expands or collapses. Keep the editor itself still.
+    const scroll=$("inspectorScroll"),nav=$("lyricNav"),section=$("lyricsLookPanel");
+    const room=scroll.clientHeight-nav.offsetHeight-12;
+    const fits=picker.hidden||picker.getBoundingClientRect().bottom-section.getBoundingClientRect().top<=room;
+    const target=fits?section:picker;
+    scroll.scrollTop+=target.getBoundingClientRect().top-scroll.getBoundingClientRect().top-nav.offsetHeight-8;
+  }
+  $("motionClose").onclick=()=>{dismiss();alignGallery();trigger.focus({preventScroll:true})};
   picker.addEventListener("dismiss",dismiss);
   picker.addEventListener("repaint",refreshTiles);
   let paletteFrame=0;
@@ -28043,7 +28525,7 @@ function bindMotionPicker(){
     if(event.key==="Escape"){event.preventDefault();event.stopPropagation();$("motionClose").onclick()}
   });
   trigger.onclick=()=>{
-    if(!picker.hidden)return dismiss();
+    if(!picker.hidden)return $("motionClose").onclick();
     refreshSource();
     if(!tiles.length){
       for(const o of select.options){
@@ -28081,7 +28563,7 @@ function bindMotionPicker(){
     }
     const active=tiles.find(b=>b.dataset.motion===select.value);
     if(active)list.scrollTop=Math.max(0,active.offsetTop-4);
-    picker.scrollIntoView({block:"nearest"});
+    alignGallery();
     pause(window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   }
 }
@@ -28113,6 +28595,7 @@ function updateSettings() {
   }
   $("fxFreeRow").hidden=s.layout==="caption-film";
   $("fxPlace").disabled=s.layout!=="caption-film"&&!s.fxFree;
+  $("lyricIntensityValue").value=s.lyricIntensity+" %";
   $("fxSizeValue").value = s.fxSize + " %";
   $(!s.barsOn?"barsOff":s.barsWave?"barsWave":"barsOn").checked=true;
   $("barsControls").hidden = !s.barsOn;
@@ -28210,6 +28693,8 @@ async function loadSelectedFaces(s){
   if(!document.fonts)return;
   const keys=[s.lyricFace,s.signFont].filter(key=>["manrope","bebas","bodoni","caveat","barlow"].includes(key));
   if(!s.lyricFace || s.lyricFace==="auto"){
+    const kinetic=lyricKinetics[s.lyricMotion];
+    if(kinetic && studioFace(kinetic.face))keys.push(kinetic.face);
     if(s.lyricMotion==="whisper"||s.lyricMotion==="quill")keys.push("caveat");
     if(s.lyricMotion==="opal")keys.push("bodoni");
     if(s.lyricMotion==="medallion")keys.push("manrope");
@@ -28223,7 +28708,7 @@ async function loadSelectedFaces(s){
       const ready=document.fonts.load(faceAt(face,32)).then(()=>{
         lineCache.clear();karaokeRows=new WeakMap();signMaskKey="";glassCache=null;galleryKey="";
         if(project.settings.signFont===key){signPlateKey="";$("signDemo")?.restartSignature?.()}
-        fxNeonLines.clear();fxNeonPixels=0;fxBlurWords.clear();fxBlurPixels=0;
+        fxNeonLines.clear();fxNeonPixels=0;fxBlurWords.clear();fxBlurPixels=0;kineticShapes.clear();
         $("motionCurrent").dataset.mode="";motionPickerState(project.settings.lyricMotion);
         if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("repaint"));
         previewFrame()
@@ -28236,7 +28721,7 @@ async function loadSelectedFaces(s){
 async function studioFonts() {
   if(!document.fonts) return;
   await Promise.all(['400 16px "DM Sans"','400 16px "Instrument Serif"','italic 400 16px "Instrument Serif"','400 16px "IBM Plex Mono"'].map(f=>document.fonts.load(f).catch(()=>{})));
-  lineCache.clear(); karaokeRows=new WeakMap(); discLabels.clear(); galleryKey=""; signMaskKey=""; glassCache=null;
+  lineCache.clear(); kineticShapes.clear(); karaokeRows=new WeakMap(); discLabels.clear(); galleryKey=""; signMaskKey=""; glassCache=null;
 }
 // The workshop is a separate project. Its file tiles share the ordinary import paths.
 const practiceItems=new Map();
@@ -32061,7 +32546,7 @@ function himeLookUI(s){
 function himePersonalStyle(settings,pace){
   const patch={};
   const keys=[
-    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","karaokeGuide","lyricCase","lyricMotion","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxLineChosen","fxHighlight","fxNegativeAuto","fxSize","fxPlace","fxFree","capPlace",
+    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","karaokeGuide","lyricCase","lyricMotion","lyricIntensity","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxLineChosen","fxHighlight","fxNegativeAuto","fxSize","fxPlace","fxFree","capPlace",
     "cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
     "templateAccent","templateInk","templateBack","templateBackOpacity","templateAccentStrength","templateInkStrength","winterOrnament","showTemplateMeter","showTemplateProgress","progressStyle","showTemplateTitle","showTemplateArtist","playlistDense","tintEnabled","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
     "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity",
@@ -32597,6 +33082,7 @@ function bindSettingFinder(){
     ["signColor","Couleur de la signature","logo"],
     ["fxLine","Trait des paroles","couleur soulignement curseur"],
     ["fxAccent","Couleur du surlignage","mot chanté karaoké"],
+    ["lyricIntensity","Intensité de l’animation","mouvement amplitude lettres originkit paroles"],
     ["fxSize","Taille des paroles","animation"],
     ["fxPlace","Position des paroles","animation"],
     ["lyricsOn","Afficher les paroles","masquer cacher"],
@@ -32637,7 +33123,8 @@ function bindSettingFinder(){
     opal:"verre chrome opale cristal reflets nacre",
     filmstrip:"pellicule film cinéma argentique",
     fold:"papier pliage collage découpé",
-    constellation:"ciel étoilé arc étincelle étoiles"
+    constellation:"ciel étoilé arc étincelle étoiles",
+    ...Object.fromEntries(Object.entries(lyricKinetics).map(([id,item])=>[id,id+" "+item.keywords+" originkit nouveaux"]))
   };
   optionsFor("openMotions","motion",Object.entries(motionNames).map(([id,label])=>[id,label,lyricKeywords[id]]));
   optionsFor("autoStyles","edit",Object.entries(himeAutoProfiles).map(([id,profile])=>[id,profile.title]));
@@ -32673,6 +33160,13 @@ function bindSettingFinder(){
     if(node.id==="openVoice"||node.id==="quickDeep"){query.focus();node.click();return}
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
     if(node===speed){expandSpeed(true);node=$("playbackSpeed")}
+    if(node.id==="lyricIntensity"&&$("lyricIntensityRow").hidden){
+      // Narrow the choices without applying a different animation.
+      if($("motionPicker").hidden)$("openMotions").click();
+      node=$("motionFilters").querySelector('[data-family="new"]');
+      node.click();
+      notify("Choisis une de ces animations pour régler son intensité.")
+    }
     if(node.id==="openMotions"){
       if($("motionPicker").hidden)node.click();
       else if(selector)$("motionFilters").querySelector('[data-family="all"]').click()
@@ -32708,6 +33202,14 @@ function bindSettingFinder(){
       if(target.tagName==="DETAILS")target=target.querySelector("summary");
       const box=target.closest("label,.fx-color-row")||target;
       box.scrollIntoView({block:"center",inline:"nearest"});
+      // On tall screens centring a filter or thumbnail can bring the
+      // preceding Synchro section back under the sticky navigation.
+      const look=box.closest("#lyricsLookPanel");
+      if(look){
+        const scroll=$("inspectorScroll");
+        const gap=look.getBoundingClientRect().top-scroll.getBoundingClientRect().top-$("lyricNav").offsetHeight-8;
+        if(gap>0)scroll.scrollTop+=gap
+      }
       if(target.tabIndex<0)target.tabIndex=-1;
       target.focus({preventScroll:true});
       box.classList.add("found-setting");

@@ -70,7 +70,7 @@ test('Deux traductions dans les vingt-quatre modèles, en fixe, en fondu et en d
     assert.ok(get('Le matin')?.y<a.y&&b.y<h&&a.x>0&&a.x<w,label+' '+JSON.stringify(out))
   }
 });
-test('Les deux traductions restent distinctes dans les 33 effets, même à 170 % et avec des marges élargies',()=>{
+test('Les deux traductions restent distinctes dans les 57 effets, même à 170 % et avec des marges élargies',()=>{
   const tr=sample('La lumière du phare éclaire les bateaux sur la mer au loin');
   for(const [w,h] of formats)for(const mode of api.lyricFxModes)for(const fxPlace of ['high','center','low']){
     const label=[w,mode,fxPlace].join(' ');

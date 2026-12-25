@@ -9,6 +9,7 @@ function part(a,b){
 }
 const source=[part('const clamp =','const uid ='),
   part('function neededIds(','function releaseUnusedMedia('),
+  part('const lyricKinetics =','const defaults ='),
   part('function normalize(p)','function downloadBlob('),
   part('const himeTransitions=', 'function himeCutEnvelope('),
   part('async function readProject(','// Positions use playlist time'),

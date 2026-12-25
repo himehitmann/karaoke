@@ -1,5 +1,17 @@
 # Recette du studio
 
+## Les 24 animations de paroles
+
+Après `python tools/build.py`, lancer les contrôles avec Node, `@napi-rs/canvas`, Playwright et Chromium.
+
+```sh
+node --test tools/origine49.test.cjs
+CHROMIUM=/usr/bin/chromium HIME_RENDER=1 node tools/animations49.cjs
+CHROMIUM=/usr/bin/chromium HIME_OFFLINE=1 HIME_WIDTH=320 node tools/animations49.cjs
+```
+
+Le premier test compare les pixels des animations, vérifie les limites du cadre, les mots brefs répétés, les graphèmes, le curseur d’intensité, la réouverture des fichiers et les changements de vitesse. Le parcours dans Chromium sélectionne les 60 vignettes et retrouve les 24 nouveautés par leurs deux noms. Le mode `HIME_RENDER=1` exporte chaque nouvel effet sur ordinateur et compare les images décodées au rendu de référence. Ajouter `HIME_OUTPUT=/tmp/hime-animations` pour conserver les vidéos. Le dernier parcours bloque les ressources externes au fichier autonome.
+
 ## Accueil, reprise et édition directe
 
 Les parcours de `tools/parcours46.cjs` utilisent Playwright et Chromium. Le script sert les fichiers du dépôt en local et bloque les requêtes vers les autres origines. Choisis au besoin le navigateur avec `CHROMIUM=/chemin/vers/chromium`. Lance `python3 tools/build.py` avant la passe autonome.

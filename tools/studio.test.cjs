@@ -457,7 +457,8 @@ const project = [path.join(__dirname,'..','studio.js'),path.join(__dirname,'..',
 const scripts = process.env.HIME_STUDIO ? [process.env.HIME_STUDIO] : originals.length ? originals : [project];
 const out = process.env.HIME_OUTPUT || 'render-scratch';
 const formats = ['wide','tall'];
-const modes = ['scroll','fade','still','starlit','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack','duet','halftone','medallion','caustic','quill','salvo','opal','filmstrip','fold','constellation'];
+const modes = ['scroll','fade','still','starlit','kinetic','negative','neon3d','pop','blur','glitch','marker','verse','echo','comic','sweep','label','type','focus','ink','capsule','prism','shutter','whisper','poster','match','stack','duet','halftone','medallion','caustic','quill','salvo','opal','filmstrip','fold','constellation',
+  'stagger-text-rise','letter-swing','rolling-letters','popcorn-text','text-dither','pixel-bulge','skew-in-text-effect','type-sequence','letter-drop','text-emerge','focus-reveal','falling-text','infinite-text-passage','cube-roll-letter-role','blob-text-reveal','scroll-text-reveal','smokytext','shiny-pill','typewriter','random-letter-swap','scrambletext','flickertext','textmorph','meshtexthover'];
 const discs = ['sleeve-player','cinema-disc','vinyl','vinyl-airy','vinyl-crystal'];
 const rate = 12000;
 function audio(duration, base) {
@@ -503,9 +504,9 @@ function studio(file) {
   });
   const express=source.includes('// EXPRESS-BEGIN') ? part('// EXPRESS-BEGIN','// EXPRESS-END') : '';
   const selected=[
-    part('const motionNames=', 'function motionPickerState('),
     part('const $ =','function el('),
     part('const themes =','const artURL'),
+    part('const motionNames=', 'function motionPickerState('),
     part('function getImage(id)','function makeWavDemo('),
     part('const particleSprites','if (window.ResizeObserver)'),
     part('const studioLayouts','let galleryKey'),
@@ -638,7 +639,7 @@ for(const file of scripts){
     assert.equal(JSON.stringify(api.project),before);
     save('motion-list')(page.toBuffer('image/png'))
   });
-  test(scenario+' · Vinyle classique garde la pochette et les crédits intacts pour les 36 animations',()=>{
+  test(scenario+' · Vinyle classique garde la pochette et les crédits intacts pour les 60 animations',()=>{
     const base={format:"wide",layout:"vinyl",lyricsOn:true,fxSize:160};
     const protectedPixels=mode=>{
       const cv=frame({...base,lyricMotion:mode});

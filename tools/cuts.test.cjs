@@ -15,6 +15,7 @@ function setup(){
  const declarations=[
    section('const clamp =','const uid ='),
    section('function neededIds(','function releaseUnusedMedia('),
+   section('const lyricKinetics =','const defaults ='),
    section('function normalize(p)','function downloadBlob('),
    section('const himeTransitions=', 'function himeCutEnvelope('),
    section('async function readProject(','// Positions use playlist time'),

@@ -25,6 +25,7 @@ const core=[
   part('async function himeAddClips(','async function himeScan('),
   part('function trackRecord(','function makeWavDemo('),
   part('function neededIds(','function releaseUnusedMedia('),
+  part('const lyricKinetics =','const defaults ='),
   part('function normalize(p)','function downloadBlob('),
   part('async function readProject(','// Positions use playlist time')
 ].join('\n');

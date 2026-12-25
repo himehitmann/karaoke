@@ -767,8 +767,8 @@ main{flex:1 1 0;min-height:0;display:flex}
 #motionOwn[aria-pressed=true],#compareImage[aria-pressed=true]{background:var(--accent-bg);color:var(--lav);border-color:var(--lav)}
 .motion-sheet header .btn{min-width:0;min-height:31px;padding:4px 8px;white-space:nowrap;font-size:.77rem}
 #motionClose{width:30px;height:30px}
-#motionFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--soft);padding:3px;border-radius:8px;margin-bottom:7px}
-#motionFilters button{font-weight:550;font-size:.77rem;padding:6px 1px;border:none;border-radius:6px;background:none;color:var(--muted)}
+#motionFilters{display:grid;grid-template-columns:.75fr 1.4fr .84fr 1.04fr .86fr;gap:2px;background:var(--soft);padding:3px;border-radius:8px;margin-bottom:7px}
+#motionFilters button{min-width:0;min-height:32px;font-weight:550;font-size:clamp(11px,3.8cqi,13px);padding:6px 1px;border:none;border-radius:6px;background:none;color:var(--muted)}
 #motionFilters button[aria-pressed=true]{background:var(--accent-bg);color:var(--lav)}
 #motionFilters button:hover{color:var(--lav)}
 #motionList{position:relative;padding:2px 3px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:clamp(153px,30dvh,315px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -1361,7 +1361,6 @@ body .topbar{background:var(--panel);border-bottom:1px solid var(--line)}
  #settingsFinder:not([hidden])~.edit-tabs{display:none}
  #findSetting #settingQuery{font-size:16px}
 }
-#panel-lyrics :is(#lyricsLookPanel,#lyricsTimingPanel,#sceneLyrics){scroll-margin-top:54px}
 #panel-lyrics :is(#lyricsTextPanel,#lyricsTimingPanel,#lyricsLookPanel)>h2{font-size:.95rem;margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
 #panel-lyrics #lyricNav button{flex:1;padding-inline:3px}
 #panel-lyrics #lyricsLook{flex:1.55}

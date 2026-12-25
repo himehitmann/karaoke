@@ -105,7 +105,8 @@ test('Animations · seules les vignettes visibles sont dessinées, y compris en 
   const el=()=>({
     dataset:{},children:[],append(...items){this.children.push(...items);this.firstChild=this.children[0]},
     setAttribute(id,v){this[id]=v},getAttribute(id){return this[id]},
-    addEventListener(id,fn){this[id]=fn},scrollIntoView(){},focus(){}
+    addEventListener(id,fn){this[id]=fn},scrollIntoView(){},focus(){},
+    getBoundingClientRect(){return {top:this.top,bottom:this.bottom}}
   });
   const $=id=>nodes[id]??=el();
   let callback;
@@ -115,6 +116,10 @@ test('Animations · seules les vignettes visibles sont dessinées, y compris en 
     disconnect(){watched.length=0}
   }
   $('lyricMotion').options=modes.map(value=>({value}));
+  Object.assign($('inspectorScroll'),{top:511,clientHeight:327,scrollTop:839});
+  $('lyricNav').offsetHeight=44;
+  $('lyricsLookPanel').top=620;
+  Object.assign($('motionPicker'),{top:772,bottom:1126});
   const env={
     $,el,document:{createElement:el},window:{matchMedia:()=>({matches:true})},IntersectionObserver:Observer,
     selected:()=>null,motionSample:{},motionNames:{},cancelAnimationFrame(){},playing:false,
@@ -122,6 +127,7 @@ test('Animations · seules les vignettes visibles sont dessinées, y compris en 
   };
   Function(...Object.keys(env),part('function bindMotionPicker()','function updateSettings()')+'\nbindMotionPicker()')(...Object.values(env));
   $('openMotions').onclick();
+  assert.equal($('inspectorScroll').scrollTop,1048,'Sur écran court, les filtres prennent la première place');
   assert.equal(watched.length,modes.length);
   assert.deepEqual(draws,[]);
   callback([{target:watched[1],isIntersecting:true}]);

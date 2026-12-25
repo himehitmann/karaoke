@@ -19,8 +19,8 @@
 <link rel="preload" href="./publish.js?v=8dee09fd4404" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./studio.js?v=bc8617eaff57" as="script">
-<link rel="stylesheet" href="./studio.css?v=8c524745cb82">
+<link rel="preload" href="./studio.js?v=1e6592f32e82" as="script">
+<link rel="stylesheet" href="./studio.css?v=69e6dc8ec449">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -679,6 +679,7 @@
 <header><h2 id="motionHeading">Animations</h2><button class="btn small" id="motionOwn" type="button" aria-pressed="false" aria-controls="motionList" hidden>Mon texte</button><button class="btn small" id="motionPause" type="button" aria-pressed="false">Pause</button><button type="button" class="iconbtn" aria-label="Fermer les animations" id="motionClose"><i data-i="close"></i></button></header>
 <nav id="motionFilters" aria-label="Familles d’animations">
 <button type="button" data-family="all" aria-pressed="true">Tout</button>
+<button type="button" data-family="new" aria-pressed="false">Nouveaux</button>
 <button type="button" data-family="clean" aria-pressed="false">Doux</button>
 <button type="button" data-family="beat" aria-pressed="false">Rythme</button>
 <button type="button" data-family="light" aria-pressed="false">Éclat</button>
@@ -686,8 +687,37 @@
 <div id="motionList" role="group" aria-labelledby="motionHeading"></div>
 </section>
 </div>
+<label class="field" id="lyricIntensityRow" hidden>Intensité de l’animation
+  <span class="inline-range"><input id="lyricIntensity" type="range" min="0" max="140" step="5"><output id="lyricIntensityValue" for="lyricIntensity"></output></span>
+</label>
 <label class="face-row">Police des paroles<select id="lyricFace"><option value="auto">Selon le style</option><option value="manrope">Manrope · moderne</option><option value="bebas">Bebas Neue · affiche</option><option value="bodoni">Bodoni Moda · italique</option><option value="caveat">Caveat · manuscrite</option><option value="barlow">Barlow Condensed · sport</option><option value="sans">DM Sans</option><option value="serif">Instrument Serif</option><option value="mono">IBM Plex Mono</option></select></label>
-<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="starlit">Fil étoilé</option><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique fluide</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option><option value="duet">Duo · une phrase de chaque côté</option><option value="halftone">Trame · impact manga</option><option value="medallion">Pastille · initiales en diagonale</option><option value="caustic">Cristalline · reflets de verre</option><option value="quill">Plume · écriture au pinceau</option><option value="salvo">Salve RVB · quatre lignes en cascade</option><option value="opal">Opaline · nacre et chrome</option><option value="filmstrip">Photogramme · pellicule argentique</option><option value="fold">Papier plié · collage animé</option><option value="constellation">Constellation · arche étoilée</option></optgroup></select></label>
+<label hidden>Animation des paroles<select id="lyricMotion"><optgroup label="Dans le modèle"><option value="scroll">Défilement doux</option><option value="fade">Fondu par ligne</option><option value="still">Affichage direct</option></optgroup><optgroup label="Plein écran, façon edit"><option value="starlit">Fil étoilé</option><option value="kinetic">Cinétique · mots en relief</option><option value="negative">Négatif · mot chanté</option><option value="neon3d">Néon incliné en 3D</option><option value="pop">Mot par mot qui rebondit</option><option value="blur">Apparition floutée</option><option value="glitch">Glitch RGB au rythme</option><option value="marker">Surligneur mobile</option><option value="verse">Italique fluide</option><option value="echo">Capitales en écho</option><option value="comic">Cases encrées</option><option value="sweep">Balayage du chant</option><option value="label">Rubans bicolores</option><option value="type">Saisie au fil du chant</option><option value="focus">Mot central et contexte</option><option value="ink">Encre · mots en capitales</option><option value="capsule">Capsule · cartouche mobile</option><option value="prism">Prisme · reflet irisé</option><option value="shutter">Volet · révélation verticale</option><option value="whisper">Murmure · accent manuscrit</option><option value="poster">Affiche · mot en capitales</option><option value="match">Raccord · glissé sur le chant</option><option value="stack">Bloc · mots empilés</option><option value="duet">Duo · une phrase de chaque côté</option><option value="halftone">Trame · impact manga</option><option value="medallion">Pastille · initiales en diagonale</option><option value="caustic">Cristalline · reflets de verre</option><option value="quill">Plume · écriture au pinceau</option><option value="salvo">Salve RVB · quatre lignes en cascade</option><option value="opal">Opaline · nacre et chrome</option><option value="filmstrip">Photogramme · pellicule argentique</option><option value="fold">Papier plié · collage animé</option><option value="constellation">Constellation · arche étoilée</option></optgroup>
+<optgroup label="Nouvelles animations">
+  <option value="stagger-text-rise">Cascade · Stagger Text Rise</option>
+  <option value="letter-swing">Balancier · Letter Swing</option>
+  <option value="rolling-letters">Rouleaux · Rolling Letters</option>
+  <option value="popcorn-text">Popcorn · Popcorn Text</option>
+  <option value="text-dither">Trame fine · Text Dither</option>
+  <option value="pixel-bulge">Loupe pixel · Pixel Bulge</option>
+  <option value="skew-in-text-effect">Oblique · Skew In Text Effect</option>
+  <option value="type-sequence">Séquence · Type Sequence</option>
+  <option value="letter-drop">Pluie de lettres · Letter Drop</option>
+  <option value="text-emerge">Émergence · Text Emerge</option>
+  <option value="focus-reveal">Mise au point · Focus Reveal</option>
+  <option value="falling-text">Gravité · Falling Text</option>
+  <option value="infinite-text-passage">Traversée · Infinite Text Passage</option>
+  <option value="cube-roll-letter-role">Cube 3D · Cube Roll Letter Role</option>
+  <option value="blob-text-reveal">Encre liquide · Blob Text Reveal</option>
+  <option value="scroll-text-reveal">Masque · Scroll Text Reveal</option>
+  <option value="smokytext">Fumée · Smokytext</option>
+  <option value="shiny-pill">Reflet · Shiny Pill</option>
+  <option value="typewriter">Machine à écrire · Typewriter</option>
+  <option value="random-letter-swap">Permutation · Random Letter Swap</option>
+  <option value="scrambletext">Décodage · Scrambletext</option>
+  <option value="flickertext">Néon pulsé · Flickertext</option>
+  <option value="textmorph">Morphose · Textmorph</option>
+  <option value="meshtexthover">Onde souple · Meshtexthover</option>
+</optgroup></select></label>
 <div id="fxPalette" role="group" aria-label="Couleurs des paroles">
   <div class="fx-color-heading"><strong>Couleurs des paroles</strong><button class="textbtn" type="button" id="fxColorsReset">Réinitialiser</button></div>
   <button class="textbtn" type="button" id="fxUniform">Une seule couleur pour tous les mots</button>
@@ -1192,6 +1222,6 @@
 <script src="./portrait.js?v=059cf70b8842"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>
-<script src="./studio.js?v=bc8617eaff57"></script>
+<script src="./studio.js?v=1e6592f32e82"></script>
 <script src="./hub.js?v=5a7b5900cc3b"></script>
 </body></html>

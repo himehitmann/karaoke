@@ -241,7 +241,12 @@ Le détourage estime le premier plan à partir des contours et des couleurs sur 
 Le panneau **Paroles** regroupe le texte, les langues, la synchronisation et les animations. Les raccourcis en haut font défiler le panneau. Le lecteur réserve sa zone de paroles à l’animation. Pour choisir une autre position, ouvre **Taille et position** et coche **Sortir de la zone du modèle**. Le modèle Film et les placements manuels ou suivis utilisent directement la scène.
 
 **Bloc** construit la phrase en capitales serrées sur plusieurs lignes. **Affiche** associe un mot dominant et un fragment en italique. **Murmure** révèle doucement une phrase fine et **Raccord** fait glisser de petits groupes de mots d’un côté à l’autre.
-Dans **Paroles → Animation → Animation des paroles**, la galerie de 36 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+
+Dans **Paroles → Animation → Animation des paroles**, la galerie de 60 animations s’ouvre dans le panneau de réglages et laisse l’aperçu visible. Active **Mon texte** pour comparer les effets sur la phrase en cours. **Pause** fige les vignettes. Un clic applique l’effet à la playlist.
+
+Le filtre **Nouveaux** regroupe [24 animations inspirées des démos OriginKit](ANIMATIONS.md). Tu peux aussi taper leur nom français ou anglais dans **Trouver un réglage**. Par exemple, **Mise au point** et **Focus Reveal** ouvrent la même vignette.
+
+Le curseur **Intensité de l’animation** va de 0 à 140 % pour ces effets. À 0 %, les lettres restent fixes et le guidage du karaoké reste disponible. Essaie 60 % pour un couplet dense ou 110 % pour un refrain plus marqué. Le réglage suit le projet et les styles enregistrés.
 
 **Pastille** entoure l’initiale et décale les mots sur la diagonale. **Cristalline** ajoute des reflets aux lettres. **Plume** trace la ligne avec une pointe de pinceau. **Salve RVB** dispose les mots sur quatre rangées au maximum, puis écarte les franges colorées à la sortie.
 
@@ -251,7 +256,7 @@ Avec **Défilement**, les paroles à venir montent depuis le bas et les lignes p
 
 ### Régler le texte et le karaoké
 
-Dans **Paroles**, le menu **Casse** règle le rendu sur les 36 animations. **Original** respecte les majuscules du texte saisi ou reconnu. **MAJUSCULES** et **minuscules** imposent ton choix. **Selon l’animation** reprend la typographie du style. Les mots et leurs horaires restent intacts.
+Dans **Paroles**, le menu **Casse** règle le rendu sur les 60 animations. **Original** respecte les majuscules du texte saisi ou reconnu. **MAJUSCULES** et **minuscules** imposent ton choix. **Selon l’animation** reprend la typographie du style. Les mots et leurs horaires restent intacts.
 
 Active **Karaoké** et choisis le guidage. **Mot chanté** colore le mot en cours. **Lettres progressives** avance à l’intérieur des mots. **Trait sous le mot** suit la voix avec une ligne. **Phrase entière** met en valeur la ligne active. Le choix automatique suit l’animation. La couleur se règle à côté de l’interrupteur.
 
