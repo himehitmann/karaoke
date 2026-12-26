@@ -3,7 +3,7 @@
 
 ## Studio vocal
 
-Dans **Médiathèque → Sons → Studio vocal**, transforme un texte, un document ou un dialogue en voix off. Ajoute une référence autorisée depuis le micro ou un fichier, compare les voix et récupère les pistes séparées. La synthèse Web télécharge environ 99 Mo au premier usage. Le [guide du studio vocal](STUDIO-VOCAL.md) décrit le mode local sans connexion, les formats d’export, les esquisses musicales, le consentement et les limites.
+Dans **Médiathèque → Sons → Studio vocal**, transforme un texte, un document ou un dialogue en voix off. Ajoute une référence autorisée depuis le micro ou un fichier, compare les voix et récupère les pistes séparées. Tu peux écouter une sélection, reprendre une génération interrompue et doubler des sous-titres SRT ou VTT. Le serveur local permet aussi de suivre une partition MIDI et de remplacer le son d’une vidéo sans réencoder ses images. La synthèse Web télécharge environ 99 Mo au premier usage. Le [guide du studio vocal](STUDIO-VOCAL.md) décrit le mode local sans connexion, les formats d’export, les esquisses musicales, le consentement et les limites.
 
 ## Commencer et reprendre un projet
 

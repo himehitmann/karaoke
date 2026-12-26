@@ -17,6 +17,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT / "tools"))
 import vocal_score
+import dub_video
 sys.path.insert(0, str(ROOT / "kit"))
 from lancer import Handler, Server, HOST, port_number
 
@@ -26,6 +27,7 @@ CODECS = {"mp3": ("libmp3lame", "mp3", "audio/mpeg"), "flac": ("flac", "flac", "
           "m4a": ("aac", "ipod", "audio/mp4"), "mp4": ("aac", "mp4", "audio/mp4"),
           "wav": ("pcm_s16le", "wav", "audio/wav")}
 MAX_AUDIO = 512 * 1024**2
+MAX_SCORE = 18 * 1024**2
 MAX_DOC = 32 * 1024**2
 SLOT = threading.BoundedSemaphore(2)
 
@@ -125,7 +127,9 @@ def capabilities():
     import importlib.util
     ffmpeg = shutil.which("ffmpeg")
     codecs = subprocess.check_output([ffmpeg, "-hide_banner", "-encoders"], timeout=8).decode() if ffmpeg else ""
-    return {"service":"hime-voice-1", "score":vocal_score.EFFECTS if ffmpeg and vocal_score.available() else {}, "formats":[k for k, v in CODECS.items() if v[0] in codecs.split()],
+    world = bool(ffmpeg and vocal_score.available())
+    return {"service":"hime-voice-1", "score":vocal_score.EFFECTS if world else {},
+            "videoDub":dub_video.available(), "midi":vocal_score.SCORE_EFFECTS if world else {}, "formats":[k for k, v in CODECS.items() if v[0] in codecs.split()],
             "pdf": importlib.util.find_spec("pypdf") is not None, "docx":True}
 
 
@@ -184,17 +188,37 @@ class VoiceHandler(Handler):
                 or self.headers.get("X-Hime") != "local" or self.headers.get("Transfer-Encoding")):
             return self.reply(403)
         target = urlsplit(self.path)
-        if target.path not in ("/voice-api/document", "/voice-api/encode", "/voice-api/speak"):
+        if target.path not in ("/voice-api/document", "/voice-api/encode", "/voice-api/speak",
+                               "/voice-api/midi", "/voice-api/score", "/voice-api/dub"):
             return self.reply(404)
         doc = target.path.endswith("document")
         speak = target.path.endswith("speak")
+        midi = target.path.endswith("midi")
+        score = target.path.endswith("score")
+        dub = target.path.endswith("dub")
+        limit = {"/voice-api/speak":8192, "/voice-api/document":MAX_DOC,
+                 "/voice-api/midi":vocal_score.MAX_MIDI_BYTES,
+                 "/voice-api/score":MAX_SCORE+vocal_score.MAX_MIDI_BYTES+4,
+                 "/voice-api/dub":dub_video.MAX_VIDEO+dub_video.MAX_WAV+4}.get(target.path,MAX_AUDIO)
         size = self.headers.get("Content-Length", "")
-        if not size.isdecimal() or len(size)>10 or not 1<=int(size)<=(8192 if speak else MAX_DOC if doc else MAX_AUDIO):
+        if not size.isdecimal() or len(size)>10 or not 1<=int(size)<=limit:
             return self.reply(413)
         if not SLOT.acquire(False):
             return self.reply(503)
         try:
             q = {k:v[0] for k,v in parse_qs(target.query, max_num_fields=4).items()}
+            if dub:
+                if not self.server.info["videoDub"] or int(size)<4:
+                    return self.reply(422)
+                length = int.from_bytes(self.rfile.read(4),"big")
+                remaining = int(size)-length-4
+                if not 1<=length<=dub_video.MAX_VIDEO or not 44<=remaining<=dub_video.MAX_WAV:
+                    return self.reply(422)
+                video = self.rfile.read(length)
+                wav = self.rfile.read(remaining)
+                if len(video)!=length or len(wav)!=remaining:
+                    return self.reply(400)
+                return self.answer(dub_video.run(video,wav), "video/mp4")
             body = self.rfile.read(int(size))
             if len(body) != int(size):
                 return self.reply(400)
@@ -213,11 +237,25 @@ class VoiceHandler(Handler):
                 if p.returncode:
                     return self.answer(p.stderr[:300] or b"Document illisible", "text/plain", 422)
                 return self.answer(p.stdout, "text/plain; charset=utf-8")
-            if q.get("effect") in vocal_score.EFFECTS and len(body)>18*1024**2:
+            if midi:
+                return self.answer(json.dumps(vocal_score.inspect_midi(body)).encode(), "application/json")
+            if score:
+                # A four-byte network-order length, raw SMF, then one WAV.
+                length = int.from_bytes(body[:4], "big")
+                if not 1 <= length <= vocal_score.MAX_MIDI_BYTES or not 44 <= len(body)-4-length <= MAX_SCORE:
+                    return self.reply(422)
+                if (q["effect"] not in self.server.info["midi"]
+                        or q["format"] not in self.server.info["formats"]):
+                    return self.reply(422)
+                body = vocal_score.run(body[4+length:], q["effect"], body[4:4+length])
+                q["effect"] = "none"
+            if q.get("effect") in vocal_score.EFFECTS and len(body)>MAX_SCORE:
                 return self.reply(413)
             self.answer(*convert(body, q["format"], q["rate"], q["bitrate"], q["effect"]))
         except ValueError as err:
             self.answer(str(err).encode()[:300],"text/plain",422)
+        except (ConnectionResetError, BrokenPipeError):
+            return  # The editor cancelled the request or closed the project.
         except (KeyError, OSError, subprocess.SubprocessError):
             return self.reply(422)
         finally:

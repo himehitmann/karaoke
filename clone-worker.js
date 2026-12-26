@@ -89,11 +89,65 @@ function vocalPitchTrack(samples,rate,hop) {
   }
   return values
 }
+// A quieter second part can make the difference function lock to two or
+// three periods of a high note. Analyse each recording independently so
+// the reference never supplies a pitch to the diagnostic.
+function restoreHighPeriods(samples,rate,hop,periods,review=false){
+  const reach=Math.ceil((review ? .32 : .135)*rate/hop),radius=Math.round(.016*rate);
+  const old=periods.slice();
+  const window=Float32Array.from({length:2*radius},(_,i)=>.5-.5*Math.cos(Math.PI*i/radius));
+  function anchored(f,p,step){
+    for(let i=1;i<=reach;i++){
+      const v=old[f+i*step];
+      if(!v)return false;
+      if(Math.abs(v-p)<.067*p)return true
+    }
+    return false
+  }
+  // Goertzel power on a 32 ms Hann window, at the exact candidate frequency.
+  function level(start,period){
+    const c=2*Math.cos(2*Math.PI/period);
+    let b=0,a=0;
+    for(let i=0;i<window.length;i++){
+      const next=samples[start+i]*window[i]+c*a-b;b=a;a=next
+    }
+    return Math.max(0,a*a+b*b-c*a*b)
+  }
+  for(let f=1;f<old.length-1;f++){
+    const p=old[f],start=f*hop-radius;
+    if(!p||p<rate/560||p>rate/104||start<0||start+window.length>samples.length)continue;
+    for(let n=2;n<=3;n++){
+      const target=p/n;
+      if(target>rate/315||target<rate/1120)continue;
+      // The diagnostic can use a nearby stable note on either side.
+      // Rendering requires confirmation on both sides within the same vowel.
+      const left=anchored(f,target,-1),right=anchored(f,target,1);
+      if(review ? !(left||right) : !(left&&right))continue;
+      const tone=level(start,target);
+      if(!tone||tone<level(start,p)*20||tone<level(start,p/(n===2?3:2))*4)continue;
+      let energy=0;
+      for(let i=0;i<window.length;i++)energy+=samples[start+i]**2*window[i];
+      if(tone<.06*radius*energy)continue;
+      periods[f]=target;
+      break
+    }
+  }
+  // Avoid moving a pulse for a single bad estimate at a consonant or transition.
+  if(!review){
+    for(let i=0;i<periods.length;){
+      if(periods[i]===old[i]){i++;continue}
+      const start=i;
+      while(i<periods.length&&periods[i]!==old[i])i++;
+      if((i-start)*hop<rate*.035)periods.set(old.subarray(start,i),start)
+    }
+  }
+}
 // Compare the two isolated takes only. Ignore unvoiced frames, and report
 // common pitch coverage so a few clean frames cannot mask a missing phrase.
 function singingPitchReview(dry,wet,rate,shift=0,lag=0){
   const hop=Math.max(1,Math.round(rate*.012));
   const source=vocalPitchTrack(dry,rate,hop),voice=vocalPitchTrack(wet,rate,hop);
+  restoreHighPeriods(dry,rate,hop,source,true);restoreHighPeriods(wet,rate,hop,voice,true);
   const offsets=[];
   let voiced=0;
   for(let i=1;i<source.length-1;i++){
@@ -112,6 +166,10 @@ function singingPitchReview(dry,wet,rate,shift=0,lag=0){
 }
 function keepVocalMelody(dry,wet,rate,shift=0) {
   const hop=Math.round(rate*.009),voice=vocalPitchTrack(wet,rate,hop),source=vocalPitchTrack(dry,rate,hop);
+  // Resolve each track independently. Repairing only the reference would
+  // manufacture a pitch difference even when the converter kept the note.
+  restoreHighPeriods(dry,rate,hop,source);
+  restoreHighPeriods(wet,rate,hop,voice);
   // A transposition (whole octaves by default) rescales the melody the grains follow.
   const scale=2**(-shift/12);
   if(scale!==1)for(let i=0;i<source.length;i++)source[i]*=scale;

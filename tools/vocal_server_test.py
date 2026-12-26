@@ -87,6 +87,30 @@ class VoiceService(unittest.TestCase):
         writer.write(doc)
         self.assertEqual(self.call("/voice-api/document?format=pdf",doc.getvalue()),(200,b"Un court texte"))
 
+    def test_melody(self):
+        # One note lasting 2 s at 120 BPM. No user files or network required.
+        track = bytes.fromhex("00 90 39 5a 83 00 80 39 00 00 ff 2f 00")
+        midi = b"MThd" + struct.pack(">IHHH", 6, 0, 1, 96) + b"MTrk" + struct.pack(">I", len(track)) + track
+        path = "/voice-api/score?format=wav&rate=24000&bitrate=96&effect="
+        packet = struct.pack(">I", len(midi)) + midi + self.wav
+        status, data = self.call("/voice-api/midi", midi)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["duration"], 2)
+        self.assertEqual(self.call("/voice-api/midi", midi[:-3])[0], 422)
+        self.assertEqual(self.call("/voice-api/midi", midi, Origin="null")[0], 403)
+        self.assertEqual(self.call(path+"score", packet, Origin="null")[0], 403)
+        self.assertEqual(self.call(path+"score", packet[:16])[0], 422)
+        self.assertEqual(self.call(path+"none", packet)[0], 422)
+        for effect in api.vocal_score.SCORE_EFFECTS:
+            status, data = self.call(path+effect, packet)
+            if not self.server.info["midi"]:
+                self.assertEqual(status, 422)
+                continue
+            self.assertEqual(status, 200, data[:150])
+            with wave.open(io.BytesIO(data)) as w:
+                self.assertAlmostEqual(w.getnframes()/w.getframerate(), 2, delta=.01)
+                self.assertTrue(any(w.readframes(48000)))
+
     def test_formats(self):
         self.assertEqual(set(self.server.info["formats"]),set(api.CODECS))
         for fmt,codec in zip(["mp3","ogg","wav","flac","m4a","aac","mp4"],

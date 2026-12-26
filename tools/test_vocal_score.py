@@ -10,6 +10,67 @@ else:
     import vocal_score as vs
 
 
+def _smf(*tracks, kind=0, division=100):
+    def field(n, size=2):
+        return n.to_bytes(size, "big")
+    header = b"MThd" + field(6, 4) + field(kind) + field(len(tracks)) + field(division)
+    return header + b"".join(b"MTrk" + field(len(t), 4) + t for t in tracks)
+
+
+EOT = bytes([0, 0xFF, 0x2F, 0])
+# Two half-second notes, 125 ms of lead-in and a quarter-second rest.
+MELODY = bytes([25, 0x90, 57, 84, 100, 0x80, 57, 0, 50, 0x90, 60, 84, 100, 0x80, 60, 0])
+MIDI = _smf(MELODY + EOT)
+
+
+class MidiParsing(unittest.TestCase):
+    def test_running_status_and_note_on_zero(self):
+        track = bytes([0, 0x90, 60, 70, 0x81, 0x48, 60, 0, 0, 61, 90, 100, 61, 0]) + EOT
+        notes, summary = vs._parse_midi(_smf(track))
+        self.assertEqual(notes, [(0, 1, 60, 70), (1, 1.5, 61, 90)])
+        self.assertEqual(summary, {"notes": 2, "duration": 1.5, "bpm": 120, "changes": 0})
+
+    def test_conductor_changes_tempo_during_note_and_keeps_final_rest(self):
+        # 50 ticks at 120 BPM + 50 ticks at 60 BPM + 20 silent ticks.
+        conductor = bytes([50, 0xff, 0x51, 3, 0x0F, 0x42, 0x40]) + EOT
+        voice = bytes([0, 0x90, 57, 64, 100, 0x80, 57, 0, 20]) + EOT[1:]
+        notes, summary = vs._parse_midi(_smf(voice, conductor, kind=1))
+        self.assertEqual(notes, [(0, 0.75, 57, 64)])
+        self.assertEqual(summary, {"notes": 1, "duration": 0.95, "bpm": 120, "changes": 1})
+
+    def test_metadata_does_not_change_pitch(self):
+        extra = bytes([0, 0xC0, 12, 0, 0xB0, 1, 50, 0, 0xF0, 2, 1, 0xF7,
+                       0, 0xFF, 3, 2, 72, 105, 0, 0xD0, 60])
+        self.assertEqual(vs.inspect_midi(_smf(extra + MELODY + EOT)), vs.inspect_midi(MIDI))
+
+    def test_invalid_or_unfinished_midi(self):
+        for midi in (b"", b"not midi", MIDI[:-2], MIDI+b"?", _smf(EOT),
+                     _smf(MELODY), _smf(MELODY+EOT, kind=2),
+                     _smf(MELODY+EOT, division=0), _smf(MELODY+EOT, division=0xE701),
+                     _smf(bytes([0x80]*5)+MELODY+EOT), _smf(bytes([0, 57, 80])+EOT),
+                     _smf(bytes([0, 0x90, 60, 80])+EOT), _smf(MELODY[4:]+EOT),
+                     _smf(bytes([0, 0xFF, 0x51, 3, 0, 0, 0])+MELODY+EOT),
+                     _smf(bytes([0, 0x90, 42, 130])+EOT),
+                     _smf(bytes([0, 0xFF, 0x01, 127])+EOT)):
+            with self.subTest(prefix=midi[:32]), self.assertRaises(ValueError):
+                vs.inspect_midi(midi)
+
+    def test_polyphony_drums_and_range_are_rejected(self):
+        for midi in (_smf(MELODY[:4]+MELODY+EOT), _smf(MELODY+EOT, MELODY+EOT, kind=1),
+                     _smf(bytes([0, 0x99, 50, 100])+EOT),
+                     _smf(bytes([0, 0x90, 35, 100])+EOT),
+                     _smf(bytes([0, 0x90, 84, 100])+EOT)):
+            with self.subTest(midi=midi), self.assertRaises(ValueError):
+                vs.inspect_midi(midi)
+
+    def test_parser_limits_precede_model_loading(self):
+        for midi in (bytes(vs.MAX_MIDI_BYTES+1), _smf(MELODY*513 + EOT),
+                     _smf(MELODY*70 + EOT), _smf(MELODY+EOT, division=1000), None):
+            with patch.object(vs, "_libraries", side_effect=AssertionError):
+                with self.assertRaises(ValueError):
+                    vs.run(b"", "score", midi)
+
+
 class WithoutDependencies(unittest.TestCase):
     def test_bad_effect_never_loads_world(self):
         with patch.object(vs, "_libraries", side_effect=AssertionError):
@@ -112,6 +173,78 @@ class VoiceProcessing(unittest.TestCase):
     def test_44100_and_48000(self):
         for rate in (44100, 48000):
             self.process(self.signal(rate, 0.381, 190), rate, "correct")
+
+    def test_midi_placement_pitch_and_exact_rests(self):
+        rate = 24000
+        x = self.signal(rate, 1, 190)
+        raw = vs.run(self.encode(x, rate), "score", MIDI)
+        with wave.open(io.BytesIO(raw)) as w:
+            self.assertEqual(w.getnframes(), round(1.375 * rate))
+            y = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32768
+        self.assertFalse(y[:rate//8].any())
+        self.assertFalse(y[5*rate//8:7*rate//8].any())
+        for begin, expected in ((0.125, 220), (0.875, 261.63)):
+            section = y[round((begin+.05)*rate):round((begin+.45)*rate)]
+            f, _ = world.dio(section, rate)
+            self.assertLess(abs(np.median(f[f > 0]) - expected), 3)
+
+    def test_midi_keep_timing_preserves_original_pause(self):
+        rate = 16000
+        x = self.signal(rate, 1.5, 185)
+        x[rate//3:rate//2] = 0
+        raw = vs.run(self.encode(x, rate, channels=2), "score_timing", MIDI)
+        with wave.open(io.BytesIO(raw)) as w:
+            self.assertEqual(w.getparams()[:4], (1, 2, rate, len(x)))
+            y = np.frombuffer(w.readframes(len(x)), "<i2")
+        self.assertFalse(y[int(.37*rate):int(.46*rate)].any())
+        self.assertTrue(y[int(.68*rate):int(.78*rate)].any())
+
+    def test_short_note_over_a_sentence_break(self):
+        # 800 ms of silence between two voiced regions inside a 250 ms note.
+        f0 = np.r_[np.full(15, 195.), np.zeros(163), np.full(15, 215.)]
+        energy = np.r_[np.ones(18), np.zeros(160), np.ones(15)]
+        pos = vs._mapping(np, f0, np.array([0, 193]), [6000], 24000, energy)
+        self.assertLessEqual(np.diff(pos).max(), 8)
+        self.assertGreaterEqual((pos < 15).sum(), 7)
+        self.assertGreaterEqual((pos >= 178).sum(), 7)
+        with self.assertRaisesRegex(ValueError, "pause"):
+            vs._mapping(np, f0, np.array([0, 193]), [1440], 24000, energy)
+
+    def test_slide_except_across_rests(self):
+        positions = np.arange(60)
+        f = np.full(60, 190.)
+        f[10:20] = 0
+        for start in (0.25, 0.3):
+            pitches = vs._midi_pitch(np, f, positions, np.array([0, 30, 60]),
+                                     [(0, .25, 57, 90), (start, .5, 69, 90)])
+            self.assertFalse(pitches[10:20].any())
+            if start == 0.25:
+                self.assertTrue(np.all(np.diff(pitches[24:36]) > 0))
+            else:
+                self.assertEqual(list(pitches[29:31]), [220., 440.])
+
+    def test_timing_bounds_and_no_voicing(self):
+        rate = 16000
+        raw = self.encode(self.signal(rate, 0.26, 160), rate)
+        with self.assertRaisesRegex(ValueError, "rythme"):
+            vs.run(raw, "score", MIDI)
+        with self.assertRaisesRegex(ValueError, "indétectable"):
+            vs.run(self.encode(np.zeros(rate), rate), "score", MIDI)
+        with self.assertRaisesRegex(ValueError, "Trop de notes"):
+            vs.run(raw, "score_timing", _smf(MELODY * 12 + EOT))
+
+    def test_midi_multiple_chunks(self):
+        rate = 16000
+        raw = self.encode(self.signal(rate, 7.99, 195), rate)
+        midi = _smf(MELODY*8 + EOT)
+        result = vs.run(raw, "score", midi)
+        with wave.open(io.BytesIO(result)) as w:
+            self.assertEqual(w.getnframes(), rate * 11)
+            y = np.frombuffer(w.readframes(rate*11), "<i2")
+        self.assertTrue(y[rate*10:].any())
+        # Eight repeats of 1.375 s, each with a 125 ms lead-in.
+        for start in range(0, len(y), round(rate * 1.375)):
+            self.assertFalse(y[start:start+rate//8].any())
 
 
 if __name__ == "__main__":

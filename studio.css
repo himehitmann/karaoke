@@ -1957,3 +1957,15 @@ body .topbar{background:var(--panel)}
  #narrationDialog .talk-profile input{grid-column:1/-1}
 }
 #narrationDialog select{appearance:auto;cursor:pointer}
+#narrationDialog .talk-actions{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px}
+#narrationDialog [data-n=resumeInfo]{color:var(--lav)}
+#narrationDialog [data-n=scoreField]{display:grid;gap:8px;padding:12px;background:var(--soft);border-radius:10px;overflow-wrap:anywhere}
+#narrationDialog [data-n=midiInfo]:not(:empty){font-weight:620;color:var(--lav)}
+#narrationDialog [data-n=dubLanguage]{width:auto;max-width:100%}
+#narrationDialog [data-n=busy]{position:sticky;bottom:0;padding:6px 0;background:var(--panel);z-index:1}
+#narrationDialog [data-n=busy] progress{min-width:0}
+#narrationDialog [data-n=videoDub]{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
+@media(max-width:530px){#narrationDialog [data-n=videoDub]{grid-template-columns:1fr;gap:6px}}
+#narrationDialog{scroll-padding-top:56px}
+#narrationDialog .dialog-head{position:sticky;top:0;z-index:2;background:var(--panel);padding:10px 0;margin-top:-10px}
+#narrationDialog [data-n=notice]{scroll-margin-top:54px}

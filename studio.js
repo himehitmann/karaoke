@@ -13062,6 +13062,9 @@ let layerURL, referenceBusy=false, refSearchController, refImportId=0;
 function referenceItems() {return project.settings.voiceRefs || (project.settings.voiceRefs=[])}
 function activeReference() {return referenceItems().find(item=>item.id===$("refChoice").value && files.has(item.id))}
 function releaseReferenceAnalysis(id){
+  if(id && typeof currentProjectStore!=="undefined" && currentProjectStore?.db){
+    globalThis.HimeSpeechCache?.clear(currentProjectStore.db,id).catch(()=>notify("Reprises vocales à effacer dans Studio vocal."));
+  }
   const blob=files.get(id);
   for(let i=singerProfiles.length-1;i>=0;i--)if(singerProfiles[i].ref===blob)singerProfiles.splice(i,1);
   voicePitches.delete(blob);
@@ -22295,7 +22298,7 @@ function bindSettingFinder(){
     ["speedToggle","Vitesse et hauteur","son audio pitch tempo vitesse personnalisée régler curseur"],
     ["speedNormal","Vitesse normale","original retourner rétablir tempo 1x"],
     ["spatialSummary","Son 3D et 8D","spatial casque audio"],
-    ["openNarration","Studio vocal","synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes"],
+    ["openNarration","Studio vocal","synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes doublage doubler vidéo srt vtt partition midi livre audio"],
     ["openVoice","Remplacer la voix","copier clonage timbre chant"],
     ["cinemaBars","Bandes cinéma","bordures bords barres noires cadre droites ondulées animer"],
     ["shakeOn","Vibrations du fond","vibration tremblement secouer bouger animer arrière plan mouvement shake doux énergique basses amplitude direction vitesse"],

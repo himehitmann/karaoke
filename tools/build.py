@@ -50,7 +50,7 @@ def inline_fonts(css):
 
 def single_file():
     index, css = text("index.html"), inline_fonts(text("studio.css"))
-    scripts_to_inline = ("enhancement.js", "tracking.js", "foreground.js", "follow.js", "staging.js", "translation.js", "playlist-lyrics.js", "highlights.js", "shorts.js", "youtube-upload.js", "publish.js", "lyricsfile.js", "portrait-models.js", "portrait.js", "photo-plan.js", "photo-studio.js", "spatial.js", "projects.js", "studio.js", "read-document.js", "narration.js", "hub.js")
+    scripts_to_inline = ("enhancement.js", "tracking.js", "foreground.js", "follow.js", "staging.js", "translation.js", "playlist-lyrics.js", "highlights.js", "shorts.js", "youtube-upload.js", "publish.js", "lyricsfile.js", "portrait-models.js", "portrait.js", "photo-plan.js", "photo-studio.js", "spatial.js", "projects.js", "studio.js", "read-document.js", "narration-cache.js", "dub-timeline.js", "narration.js", "hub.js")
     pictures = ("exemples/pochette.webp", "exemples/onde.webp", "exemples/collections.webp")
     for name in ("studio.css", *scripts_to_inline, *pictures):
         version = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:12]
@@ -59,7 +59,7 @@ def single_file():
     for cover in pictures:
         image = base64.b64encode((ROOT / cover).read_bytes()).decode("ascii")
         index = re.sub(r'\./' + re.escape(cover) + r'\?v=[0-9a-f]+(?=")', 'data:image/webp;base64,' + image, index)
-    index = re.sub(r'(\./(?:studio\.css|studio\.js|enhancement\.js|tracking\.js|foreground\.js|follow\.js|staging\.js|translation\.js|playlist-lyrics\.js|highlights\.js|shorts\.js|youtube-upload\.js|publish\.js|lyricsfile\.js|portrait-models\.js|portrait\.js|photo-plan\.js|photo-studio\.js|spatial\.js|projects\.js|read-document\.js|narration\.js|hub\.js))\?v=[0-9a-f]+(?=")', r'\1', index)
+    index = re.sub(r'(\./(?:studio\.css|studio\.js|enhancement\.js|tracking\.js|foreground\.js|follow\.js|staging\.js|translation\.js|playlist-lyrics\.js|highlights\.js|shorts\.js|youtube-upload\.js|publish\.js|lyricsfile\.js|portrait-models\.js|portrait\.js|photo-plan\.js|photo-studio\.js|spatial\.js|projects\.js|read-document\.js|narration-cache\.js|dub-timeline\.js|narration\.js|hub\.js))\?v=[0-9a-f]+(?=")', r'\1', index)
     for name in scripts_to_inline:
         index = index.replace(f'<link rel="preload" href="./{name}" as="script">\n', '')
     head, rest = index.split('<link rel="stylesheet" href="./studio.css">')
@@ -118,6 +118,8 @@ def manifest(reuse_models=False):
         "photo-studio.js": "text/javascript",
         "spatial.js": "text/javascript",
         "read-document.js": "text/javascript",
+        "narration-cache.js": "text/javascript",
+        "dub-timeline.js": "text/javascript",
         "narration.js": "text/javascript",
         "tts-assets.json": "application/json",
         "tts-worker.js": "text/javascript",
