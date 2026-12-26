@@ -43,6 +43,16 @@ Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour a
 
 Pour un morceau de plus de 20 minutes ou une vidéo source d’au moins 256 Mio, l’analyse des extraits évite de décoder tout le son. Elle s’appuie sur les repères disponibles. En cas de suggestions imprécises, règle la plage à la main. Si le navigateur prend en charge l’enregistrement en temps réel dans le format choisi, garde l’onglet visible pendant le rendu.
 
+## Monter des photos sur une chanson
+
+1. Ajoute le morceau, puis ouvre **Montage → Photos → Montage photo**. La durée suit le son. Le format reste celui choisi au-dessus de l’aperçu.
+2. Choisis **Ajouter des photos** pour importer plusieurs fichiers ou **Utiliser la médiathèque** pour remplir les cases dans l’ordre actuel. Tu peux aussi glisser des fichiers directement sur une case.
+3. Déplace une photo sur une autre pour les échanger. Au clavier, utilise Alt et une flèche horizontale sur une case remplie. Clique sur la croix pour vider une case sans supprimer son fichier. Le montage reprend les photos en boucle.
+4. Essaie les quatre modèles. **Carrousel** commence par des portraits en cercle et passe au plein écran. **Impact** joue sur les zooms et les volets. **Refrain** rappelle la première photo à chaque retour du refrain. **Fondu** privilégie les plans longs. Règle **Intensité du mouvement**, ou active **Coupes douces** dans **Effets**.
+5. Les repères sous les cases permettent de réécouter les retours trouvés. Le studio compare les phrases horodatées, puis cherche des passages musicaux similaires si les paroles ne suffisent pas. Cette estimation peut aussi repérer un motif instrumental. Faute de temps fiables, le studio le signale et utilise une cadence régulière.
+
+Désactive **Afficher le montage photo** pour retrouver ton montage vidéo ou ton modèle. Les cases restent enregistrées avec le morceau. Chaque montage peut contenir jusqu’à 32 photos.
+
 ## Créer un montage automatique
 
 Dans **Montage**, laisse **Monter dès l’import** activé pour lancer le montage à la première importation. Une seule vidéo suffit. Pour un morceau qui a déjà des clips, choisis **Musical → Monter sur la musique**. Le format reste celui du projet. Les autres morceaux conservent leurs réglages.
@@ -88,6 +98,10 @@ Dans **Effets → Transitions et couleurs → Transition entre les plans**, choi
 **Verrouiller ce plan** conserve le passage source et sa courbe de vitesse. **Varier les plans libres** change les extraits sans décaler les coupes. **Annuler la dernière modification** restaure le montage et les réglages associés tant que tu ne les as pas retouchés. Les analyses de scènes sont réutilisées entre les essais.
 
 ## Choisir une mise en page
+
+Active **Sans modèle · média et paroles** pour dégager l’image. **Titre du morceau** et **Artiste** restent disponibles séparément dans **Éléments visibles**. Dans **Titre et artiste**, chaque ligne a sa police, sa couleur et sa taille. Changer de modèle réactive la mise en page.
+
+Avec plusieurs titres, tu peux partager la mise en page, le style de paroles et la signature séparément. Chaque panneau a sa propre case de partage, cochée au départ. Décoche-la pour personnaliser un morceau. La recocher applique la version du morceau sélectionné à toute la playlist et remplace les variations précédentes de cette catégorie. Les fichiers, les textes et les repères restent individuels.
 
 Ouvre **Mise en page**. Les flèches permettent d’essayer les 24 compositions sans quitter l’aperçu. **Voir toutes les mises en page** les présente côte à côte. Changer de composition conserve le format et les particules que tu as choisis.
 
@@ -136,6 +150,14 @@ Dans **Mise en page → Vibrations**, choisis **Doux** ou **Énergique** et lanc
 Dans **Mise en page → Bandes**, choisis **Droites** ou **Ondulées**. **Auto · coupes et musique** suit les raccords du montage et les accents du son. Pour privilégier un seul signal, choisis **Temps forts** ou **Basses**. Le curseur **Épaisseur des bandes** indique l’épaisseur au repos de chaque bord, entre 0 et 30 %. Réduis **Mouvement au rythme du son** à zéro pour garder une épaisseur fixe.
 
 Pour adoucir les bords, règle **Opacité des bandes** puis **Fondu vers l’image**. À 0 %, le bord reste net. À 100 %, le dégradé couvre toute l’épaisseur. **Opacité en fin de fondu** fixe la part d’opacité qui reste côté image. Essaie 80 % d’opacité, 90 % de fondu et 0 % en fin de fondu pour obtenir un bord transparent.
+
+## Terminer la vidéo et les paroles
+
+**Effets → Fin de la vidéo** propose une coupe directe, un fondu noir ou blanc et un disque qui rentre dans sa pochette. Le final se joue sur les dernières secondes, même avec un seul morceau ou un extrait. Les nouveaux projets commencent avec un fondu au noir de deux secondes. Les anciens projets gardent la coupe directe.
+
+**Signature étoilée sur fond noir** prépare un final de 2,5 secondes avec netteté progressive et reflet. Dans **Signature → Quand l’afficher**, tu peux aussi choisir les changements de morceau, les temps forts ou un intervalle régulier. **Verre transparent** laisse lire la scène à travers les lettres.
+
+Dans **Paroles**, le réglage de fin applique un fondu, une montée, un resserrement ou aucune animation au dernier texte de chaque morceau. Si tu coupes au milieu d’une phrase, le studio respecte les repères disponibles. Un silence sans repère peut demander une correction manuelle. Avec **Négatif**, active l’inversion pour ajuster sa teinte et le mélange.
 
 ## Réutiliser une signature et un style
 
@@ -318,6 +340,10 @@ Le moteur local surveille les notes qui décrochent sur les passages tenus et s�
 La conversion adapte le timbre de l’interprétation. La ressemblance dépend de la voix, de la mélodie et de la qualité de la référence. Une prise parlée, des chœurs ou un accompagnement très présent peuvent laisser des traces. Si le résultat est peu convaincant, essaie d’abord une autre phrase chantée, sans saturation.
 
 ## Préparer une publication
+
+Dans **Description** ou **Exporter → Droits YouTube**, indique pour chaque morceau l’origine des droits et, si nécessaire, le crédit demandé. Le studio inclut le crédit dans la description et garde le statut dans ton projet. Conserve tes licences et tes justificatifs séparément. Cette liste sert de rappel et ne vérifie pas les droits à ta place.
+
+Changer la hauteur ou la vitesse d’un titre ne garantit ni sa [monétisation](https://support.google.com/youtube/answer/1311392?hl=fr) ni l’absence de [réclamation Content ID](https://support.google.com/youtube/answer/6013276?hl=fr). Utilise des compositions et des enregistrements que tu peux exploiter ou consulte la [bibliothèque audio de YouTube](https://support.google.com/youtube/answer/3376882?hl=fr). Respecte les mentions demandées pour chaque piste.
 
 Après le rendu d’un projet ou d’un extrait, clique sur **Publier ou partager**. Choisis **YouTube**, **TikTok** ou **Instagram**, puis relis le titre, la description et les hashtags. Chaque plateforme garde son brouillon pour cet export. Utilise **Enregistrer le texte** avant de passer à un autre export.
 

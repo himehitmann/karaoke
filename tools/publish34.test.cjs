@@ -307,3 +307,17 @@ test("Un envoi confirmé ne peut pas être redéclenché en changeant d’onglet
   p.click("publishYT");assert.ok(!p.$("ytResult").hidden&&p.$("ytSend").disabled);
   assert.equal(p.uploads.length,1)
 });
+test("Un morceau ou une playlist · crédits publics, statut de la licence privé",()=>{
+  for(const size of [1,3]){
+    const p=panel(),result=exported();
+    result.seq.parts.length=size;
+    const entry=result.seq.parts[size-1].track;
+    entry.musicRights="license";
+    entry.musicCredit="Auteur · musique\nhttps://exemple.fr/licence";
+    p.open(result);
+    const text=p.$("publishText").value;
+    assert.ok(text.includes(entry.musicCredit));
+    assert.ok(!text.includes("license"));
+    assert.equal(p.uploads.length,0)
+  }
+});

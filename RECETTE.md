@@ -1,5 +1,23 @@
 # Recette du studio
 
+## Montage photo, playlist et fin de vidéo
+
+Après `python tools/build.py`, lancer les tests avec Node, `@napi-rs/canvas`, Playwright et Chromium.
+
+```sh
+node --test tools/{photo-plan,vertical24,pochette37,chant31,translation23,origine49}.test.cjs
+HIME_OFFLINE=1 HIME_RENDER=1 node tools/photos50.cjs
+HIME_OFFLINE=1 node tools/playlist50.cjs
+HIME_OFFLINE=1 node tools/credits50.cjs
+HIME_OFFLINE=1 node tools/lyrics-rights.cjs
+HIME_RENDER=1 node tools/portrait50.cjs
+HIME_CPU=1 HIME_RENDER=1 node tools/portrait50.cjs
+```
+
+Le test photo fabrique une piste de treize secondes, avec des attaques à 120 BPM et deux passages au même texte. Il importe quatre images du dépôt, les échange depuis les cases et la médiathèque, rouvre le projet, puis décode chaque export pour comparer les plans et le final au rendu de l’éditeur. Pour conserver les MP4 et le projet, indique un dossier existant avec `HIME_DEMO`. Le test du planificateur contrôle aussi les répétitions sans texte, les changements de vitesse et les sources courtes.
+
+Le test de playlist vérifie le changement de morceau en lecture, la conservation de deux logos, les réglages indépendants et le retour à un style commun. Le test de crédits vérifie les pixels du titre et de l’artiste en portrait et paysage. Le test de droits reste local, sans publication.
+
 ## Les 24 animations de paroles
 
 Après `python tools/build.py`, lancer les contrôles avec Node, `@napi-rs/canvas`, Playwright et Chromium.

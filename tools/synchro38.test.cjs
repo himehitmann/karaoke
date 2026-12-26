@@ -103,7 +103,8 @@ test('Aperçu · les effets reprennent les corrections de fin et de départ du k
   const initial=fxState(tr,1).words;
   assert.equal(initial[0].e,1.6);
   row[0].e=.6;row[1].t=1.5;
-  const updated=fxState(tr,1).words;
+  assert.equal(fxState(tr,1),null,"le blanc mesuré ne doit pas montrer le mot suivant");
+  const updated=fxState(tr,1.5).words;
   near(updated[0].e,.6);near(updated[1].t,1.5);
   const c={measureText:text=>({width:text.length})};
   const edge=t=>karaokeReach(c,tr.cues[0].text,row,{n:0},t);

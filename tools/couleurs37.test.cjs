@@ -248,3 +248,10 @@ test("Panneau d’animation · du négatif automatique au texte fixe, puis retou
     assert.equal($("karaokeOn").checked,false)
   }
 });
+
+test("Négatif teinté · le mot chanté conserve le mélange entre fond inversé et couleur choisie",()=>{
+  for(const [amount,color] of [[0,"#d8cfba"],[50,"#ea7592"],[100,ink]]){
+    const frame=image("negative",{fxNegativeTint:ink,fxNegativeAmount:amount,fxNegativeAuto:true});
+    assert.ok(matches(frame,color,2)>50,amount+" %")
+  }
+});

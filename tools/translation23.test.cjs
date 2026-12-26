@@ -81,6 +81,8 @@ test('Film sous-titré · traduction dans la zone sûre, même fondu, pas de lig
     clip(){},beginPath(){},rect(){},fillText(value,x,y,width){text.push({value,x,y,width,alpha:this.globalAlpha,dir:this.direction})}};
   for(const [w,h,bottom,right] of [[720,1280,.23,.14],[1280,720,.08,.06],[720,720,.08,.06]]){
     text.length=0;draw(c,w,h,tr,.4,style,false);
+    assert.ok(!text.some(r=>r.value==="Onde"||r.value==="波"));
+    text.length=0;draw(c,w,h,tr,.6,style,false);
     const orig=text.find(r=>r.value==='Onde'),second=text.find(r=>r.value==='波');
     assert.ok(second.y>orig.y && second.y<h*(1-bottom));
     assert.ok(second.x===orig.x && second.x+second.width/2<w*(1-right));

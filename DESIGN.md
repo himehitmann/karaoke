@@ -40,3 +40,11 @@ La détection locale utilise les cascades LBP de [nagadomi](https://github.com/n
 Le panneau sépare les plans visibles du prochain choix de rythme. La vignette entourée de bleu suit le plan en cours. Les repères turquoise sur la forme d’onde indiquent les transitions de Musical, les blancs les coupes franches. Sur un petit écran, les légendes du rythme laissent la place au nom et au descriptif de la sélection.
 
 La liste Vidéos et le panneau Montage partagent la sélection du morceau, les fichiers et leurs limites de découpe. Cliquer sur une vidéo dans la médiathèque ouvre le réglage de sa source. Cliquer sur un plan dans le panneau de montage déplace le curseur. L’action de création reste accessible pendant le défilement quand un autre rythme est sélectionné.
+
+## Montage photo
+
+Dans la [référence de @zarqhall](https://www.tiktok.com/@zarqhall/video/7722933822421093654), les portraits circulaires se succèdent d’abord sur des halos colorés. Vers 4,5 s ils apparaissent ensemble. Les plans occupent tout l’écran vers 7,3 s et alternent zooms, trame, volets et flous directionnels. Les noirs tirent vers le bleu et certaines coupes de la seconde moitié s’accompagnent d’une forte hausse de luminosité. La signature blanche inclinée se précise sur fond noir après 12 s.
+
+Carrousel adapte la première partie au nombre d’images. Impact alterne un volet et un filé tramé, avec une traînée courte pour garder le sujet visible. L’option Coupes douces atténue les mouvements. Le réglage Bleu acier refroidit les ombres et désature partiellement la scène. Le final étoilé utilise le nom ou le logo du projet. Les photos, les sons et les noms de l’edit d’origine restent extérieurs au studio.
+
+Refrain et Fondu proposent deux autres rythmes. Le premier ramène l’image de départ lors d’une reprise. Le second laisse les plans respirer sur plusieurs mesures. Les quatre modèles partagent les mêmes cases. Le choix du format reste indépendant.

@@ -149,7 +149,7 @@ const HimePortrait=(()=>{
     }
     return close
   }
-  const cache=new WeakMap();
+  const cache=new WeakMap(),outputs=new WeakSet();
   function rig(img,p){
     const [W,H]=size(img),scale=Math.min(1,2560/Math.max(W,H));
     const w=Math.round(W*scale),h=Math.round(H*scale);
@@ -162,6 +162,7 @@ const HimePortrait=(()=>{
     const source=cl.getImageData(0,0,n,n),pixels=source.data;
     const work=cl.createImageData(n,n),buf=work.data;
     const output=canvas(w,h),out=output.getContext("2d");
+    outputs.add(output);
     const dx=p.m.x*w-cx,dy=p.m.y*h-cy;
     const mx=ox+u*(vx*dx+vy*dy)/(span*span),my=oy+u*(vx*dy-vy*dx)/(span*span);
     // Estimate a local colour model on the crown and each temple. Smooth
@@ -219,11 +220,12 @@ const HimePortrait=(()=>{
         if(full<.1)continue;
         // Move upper and lower lids toward a curved lash line. Compress
         // the exposed iris, stretching only the strips of skin above/below it.
-        for(let j=Math.ceil(oy-ry*1.62);j<=oy+ry*1.62;j++){
+        const outer=ry*(large?1.14:1.62);
+        for(let j=Math.ceil(oy-outer);j<=oy+outer;j++){
           const d=j-mid,sgn=d<0?-1:1,dist=Math.abs(d);
           // Map the remaining skin monotonically up to the fixed eyebrow
           // boundary. A pure translation would double the eyebrow at closure.
-          const outer=ry*1.62,extent=outer-(mid-oy)*sgn;
+          const extent=outer-(mid-oy)*sgn;
           const sourceY=dist<open?oy+d*full/open:
             oy+sgn*(full+(dist-open)*(outer-full)/Math.max(.01,extent-open));
           const mix=fade(fall*2);
@@ -233,7 +235,7 @@ const HimePortrait=(()=>{
       }
     }
     function lips(amount){
-      const rx=u*.37,ry=u*.235;
+      const rx=u*(p.kind==="drawing"?.235:.37),ry=u*.235;
       for(let x=Math.max(0,Math.ceil(mx-rx));x<Math.min(n,mx+rx);x++){
         const width=fade(1-((x-mx)/rx)**2),drop=width*amount*u*.072;
         for(let y=Math.max(0,Math.ceil(my-ry));y<Math.min(n,my+ry);y++){
@@ -297,5 +299,5 @@ const HimePortrait=(()=>{
     }
     return item.result
   }
-  return {detect,valid,render,blink}
+  return {detect,valid,render,blink,animated:img=>outputs.has(img)}
 })();

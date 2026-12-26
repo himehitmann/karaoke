@@ -36,15 +36,12 @@ function phrases(next=6){
   return {duration:8,cueMode:'auto',cueKind:'aligned',cues:[{t:0,text:'Oh'},{t:next,text:'Oui'}],
     wordCues:[[{t:0,e:.32,text:'oh'}],[{t:next,e:next+.4,text:'oui'}]]}
 }
-test('Effets · après un long silence, seule la nouvelle phrase peut réapparaître',()=>{
+test('Effets · au retour du chant, attendre la première syllabe',()=>{
   const tr=phrases();
   assert.equal(fxState(tr,.29).i,0);
   assert.equal(fxState(tr,1),null);
-  for(const t of [5.76,5.87,5.99]){
-    const fx=fxState(tr,t);
-    assert.equal(fx.i,1);
-    assert.ok(fx.alpha>0&&fx.alpha<1)
-  }
+  for(const t of [5.76,5.87,5.99])assert.equal(fxState(tr,t),null);
+  assert.equal(fxState(tr,6).i,1);
   assert.equal(fxState(tr,6).alpha,1)
 });
 test('Effets · une ligne sans mots mesurés reste lisible sur sa dernière syllabe',()=>{

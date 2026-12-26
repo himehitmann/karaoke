@@ -39,7 +39,8 @@ test('LRC sans horaires de mots · garder chaque ligne courte jusqu’au départ
     const w=lyricWindow(tr,t);
     assert.equal(w.i,i);assert.equal(w.progress,1);assert.equal(w.exit,1)
   }
-  assert.equal(lyricWindow(tr,1.96).i,1);
+  assert.equal(lyricWindow(tr,.99),null);
+  assert.equal(lyricWindow(tr,1.96).i,0);
   assert.equal(lyricWindow(tr,1.96,{karaokeOn:true}).i,0);
   assert.equal(lyricWindow(tr,1.96,{karaokeOn:true}).exit,1)
 });

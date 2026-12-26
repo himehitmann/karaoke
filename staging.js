@@ -47,7 +47,7 @@ const HimeStage=(()=>{
     if(!s.lyricsOn || !tr?.cues?.length)return null;
     const mark=locate(tr,t);
     if(!mark && !s.subjectBehind && (!s.sceneInk || s.sceneInk==="solid"))return null;
-    const win=lyricWindow(tr,t,lyricFxOn(s)?{karaokeOn:true}:s);
+    const win=lyricWindow(tr,t,s);
     if(!win?.current?.text || t>=win.until)return null;
     const active=mark && Math.abs(win.current.t-mark.cue)<.002?mark:null;
     return {mark:active,anchor:active?HimeTrack.sample(active.path,t):null}

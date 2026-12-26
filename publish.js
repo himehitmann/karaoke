@@ -22,7 +22,7 @@ const HimePublish=(()=>{
     return out.trimEnd()+"…"
   }
   function signature(seq){
-    return JSON.stringify([seq.speed,seq.duration,...seq.parts.map(p=>[p.track.id,p.track.title,p.track.artist,p.start,p.end])])
+    return JSON.stringify([seq.speed,seq.duration,...seq.parts.map(p=>[p.track.id,p.track.title,p.track.artist,p.track.musicCredit,p.start,p.end])])
   }
   function compose(data,platform){
     const {seq,range,settings}=data,parts=seq.parts,first=parts[0]?.track;
@@ -37,7 +37,7 @@ const HimePublish=(()=>{
       captions?(settings.karaokeOn?"#Karaoke":"#Lyrics"):""].filter(Boolean).join(" ");
     let text;
     if(custom&&custom.key===signature(seq)&&platform==="youtube")text=custom.text;
-    else if(one)text=song;
+    else if(one)text=first.musicCredit?himeDescription(seq,"short","").text:song;
     else text=himeDescription(seq,platform==="youtube"?"youtube":"short","").text;
     const append=tags.split(" ").filter(tag=>tag&&!text.toLowerCase().includes(tag.toLowerCase())).join(" ");
     const body=fit(text,platform==="youtube"?5000-bytes(append)-2:1800);

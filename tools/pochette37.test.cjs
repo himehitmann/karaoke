@@ -128,3 +128,74 @@ test("Présence en secondes de sortie et retour arrière sur un fondu",()=>{
     assert.equal(at(end-1).calls.length,0)
   }
 });
+test("Fin de vidéo · fondu réel sur un titre, une playlist et un extrait, à la vitesse de sortie",()=>{
+  for(const speed of [.7,1,1.5]){
+    const s={...api.defaults,signOn:false,backGrain:0,playbackSpeed:speed,endDuration:1};
+    const excerpt={parts:[{track:tracks[1],start:-3,end:1.75,fade:0,index:0}],speed,duration:1.75,outputDuration:1.75/speed,excerpt:true};
+    for(const seq of [api.makeTimeline([tracks[0]],s),api.makeTimeline(tracks,s),excerpt]){
+      const cv=createCanvas(320,180);
+      function at(left,endStyle,extra={}){
+        api.renderFrame(cv,seq.duration-left*speed,seq,{...s,endStyle,...extra});
+        return Buffer.from(cv.data())
+      }
+      const black=at(0,"black"),white=at(0,"white");
+      assert.ok(black.every((v,i)=>v===(i%4===3?255:0)));
+      assert.ok(white.every(v=>v===255));
+      assert.ok(at(1.1,"black").equals(at(1.1,"off")));
+      const mid=at(.5,"black");
+      assert.ok(!mid.equals(black)&&!mid.equals(at(.5,"off")));
+      assert.ok(mid.equals(at(.5,"black")));
+      const mark={signOn:true,signText:"Hime",signWindow:"finish",signPos:"center",signStyle:"negative",signAlpha:100};
+      assert.ok(!mid.equals(at(.5,"black",mark)));
+      assert.ok(at(1.1,"black").equals(at(1.1,"black",mark)));
+      assert.ok(black.equals(at(0,"black",mark)));
+      const focus={...mark,signStyle:"glow",signMotion:"focusStar",signOnce:true};
+      const glow=at(.28,"black",focus);
+      assert.ok(!glow.equals(black));
+      assert.ok(glow.subarray(0,320*4).equals(black.subarray(0,320*4)));
+      assert.ok(black.equals(at(0,"black",focus)))
+    }
+  }
+});
+test("Disque rangé dans la pochette avec et sans lecteur, avec et sans image",()=>{
+  for(const layout of ["sleeve-player","vinyl","petal-player","cd-night","caption-film"]){
+    for(const coverId of [null,"a"]){
+      const tr={...tracks[0],coverId},s={...api.defaults,layout,backGrain:0,endDuration:2};
+      const seq=api.makeTimeline([tr],s),cv=createCanvas(260,340);
+      function frame(t,endStyle){
+        api.renderFrame(cv,t,seq,{...s,endStyle});
+        return Buffer.from(cv.data())
+      }
+      assert.ok(frame(3.9,"off").equals(frame(3.9,"sleeve")));
+      const closing=frame(5.2,"sleeve");
+      assert.ok(!closing.equals(frame(5.2,"off")),layout);
+      assert.ok(!closing.equals(frame(5.2,"black")),layout);
+      assert.ok(closing.equals(frame(5.2,"sleeve")),layout);
+      assert.ok(frame(6,"sleeve").equals(frame(6,"black")))
+    }
+  }
+});
+test("Au changement, à intervalle régulier et sur les moments forts · déclenchements réversibles",()=>{
+  for(const speed of [.7,1,1.5]){
+    const opts={playbackSpeed:speed,signSpan:2,signEvery:5,signPos:"center",signMotion:"sword",signStyle:"clear"};
+    const at=(signWindow,time,extra={})=>render("sleeve-player",{...opts,signWindow,...extra},320,180,time*speed);
+    const bridge=5.5/speed;
+    assert.equal(at("joins",bridge).calls.length,1);
+    assert.equal(at("joins",bridge-1.1).calls.length,0);
+    assert.equal(at("joins",bridge+1.1).calls.length,0);
+    assert.equal(at("repeat",5.5).calls.length,1);
+    assert.equal(at("repeat",3).calls.length,0);
+    const frame=at("repeat",.4);
+    assert.ok(!Buffer.from(frame.rgba).equals(Buffer.from(at("repeat",.4,{signOn:false}).rgba)));
+    assert.deepEqual(frame.rgba,at("repeat",.4).rgba)
+  }
+  const opts={signWindow:"accents",signSpan:1,signPos:"center"};
+  const tr=tracks[0],before=tr.cues;
+  try{
+    tr.cues=[{t:2,e:3,text:"Bonjour"}];
+    const count=t=>render("sleeve-player",opts,320,180,t).calls.length;
+    assert.equal(count(.3),0);
+    assert.equal(count(2),1);
+    assert.equal(count(3.1),0)
+  }finally{tr.cues=before}
+});

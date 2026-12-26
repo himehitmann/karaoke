@@ -147,12 +147,12 @@ test('Signatures animées · cadence, maintien final et modèles texte ou logo, 
     ${part("function signatureFont(","// The preview is drawn")}
     return drawSignature
   `)({createElement:()=>canvas.createCanvas(2,2)},logo);
-  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","rimlight","holo","hearts"]){
+  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","focusStar","rimlight","holo","hearts"]){
     const params={...a.project.settings,signMotion,signPeriod:4,signOnce:true,signText:"Hime",signPos:"center"};
     const style=a.signatureSettings(params);
     assert.equal(style.signMotion,signMotion);
     assert.equal(style.signPeriod,4);assert.equal(style.signOnce,true);
-    for(const signStyle of ["plain","glow","glass","negative"]){
+    for(const signStyle of ["plain","glow","glass","clear","negative"]){
       const cv=canvas.createCanvas(540,230),ctx=cv.getContext("2d");
       function snap(t){
         ctx.fillStyle="#17355b";ctx.fillRect(0,0,540,230);

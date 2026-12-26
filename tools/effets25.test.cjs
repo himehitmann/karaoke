@@ -268,7 +268,11 @@ test('Salve RVB · quatre arrivées, zoom autour du bloc puis retrait du bas ver
   for(let i=1;i<4;i++)assert.ok(full[i].y>full[i-1].y);
   assert.ok(full[0].scale>first[0].scale);
   assert.ok(full[0].x<full[1].x && full[1].x>full[2].x);
-  assert.deepEqual(at(2.60).map(w=>w.text),['La','ville','se']);
-  assert.deepEqual(at(2.71).map(w=>w.text),['La']);
+  // The last measured syllable stops at 1.60 s, well before the cue
+  // ends. The staggered release should finish before the instrumental.
+  assert.deepEqual(at(1.69).map(w=>w.text),['La','ville','se']);
+  assert.deepEqual(at(1.78).map(w=>w.text),['La']);
+  assert.deepEqual(at(2.60),[]);
+  assert.deepEqual(at(2.71),[]);
   assert.deepEqual(at(1.48),full)
 });

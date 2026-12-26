@@ -6,7 +6,7 @@ const HimeEnhance=(()=>{
   const profiles={
     // denoise, sharpen, contrast, saturation, light, highlights, midtone, edge light
     clean: [.88,.36,.025,.02,.006,.00,.00,.00],
-    detail:[.34,.88,.070,.04,.000,.00,.00,.00],
+    detail:[.19,1.22,.082,.04,.000,.00,.00,.00],
     anime: [.48,.64,.020,.06,.035,.20,-.08,.24]
   };
   const make=()=>typeof document!=="undefined"?document.createElement("canvas"):new OffscreenCanvas(1,1);
@@ -133,7 +133,13 @@ const HimeEnhance=(()=>{
       vec4 ww=vec4(weight(col,l),weight(col,r),weight(col,u),weight(col,v));
       vec3 smoothRGB=(col+ww.x*l+ww.y*r+ww.z*u+ww.w*v)/(1.+dot(ww,vec4(1.)));
       float diff=dot(col-(l+r+u+v)*.25,Y);
-      float span=dot(hi-lo,Y),edge=smoothstep(.04,.25,span);
+      // The wider ring brings back soft edges after resampling. Limit the
+      // correction to the immediate neighbours to avoid light/dark halos.
+      if(adjust.y>1.){
+        vec3 wide=axial(uv-2.*dx,col)+axial(uv+2.*dx,col)+axial(uv-2.*dy,col)+axial(uv+2.*dy,col);
+        diff=mix(diff,dot(col-wide*.25,Y),.58);
+      }
+      float span=dot(hi-lo,Y),edge=smoothstep(.025,.20,span);
       float gain=mixLevel.x;
       vec3 rgb=mix(col,smoothRGB,adjust.x*gain*(1.-.85*edge));
       float lift=diff*adjust.y*gain*edge*(1.-.65*span);
@@ -222,7 +228,7 @@ const HimeEnhance=(()=>{
       const n=i*4;
       luma[i]=.2126*src[n]+.7152*src[n+1]+.0722*src[n+2]
     }
-    const offsets=[-1,1,-w,w];
+    const offsets=[-1,1,-w,w],wide=q[1]>1;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const i=y*w+x,n=i*4;
       if(!src[n+3])continue;
@@ -236,7 +242,15 @@ const HimeEnhance=(()=>{
         total+=weight;detail+=diff*.25;
         low=min(low,center-diff);high=max(high,center-diff)
       }
-      const span=(high-low)/255,edge=clip((span-.04)/.21,0,1);
+      if(wide&&x>=2&&x<w-2&&y>=2&&y<h-2){
+        let ring=0;
+        for(let j=0;j<4;j++){
+          const k=i+2*offsets[j];
+          ring+=(center-luma[k])*(src[k*4+3]/255)*.25
+        }
+        detail+=.58*(ring-detail)
+      }
+      const span=(high-low)/255,ramp=clip((span-.025)/.175,0,1),edge=ramp*ramp*(3-2*ramp);
       const mix=g*q[0]*(1-.85*edge),v=center/255;
       const sharp=clip(g*q[1]*detail*edge*(1-.65*span),low-center,high-center);
       const lift=g*((center-127.5)*q[2]+255*(q[4]+q[5]*v*v*(1-v)+q[6]*v*(1-v))+q[7]*max(0,detail)*edge*(1-v));
@@ -291,5 +305,19 @@ const HimeEnhance=(()=>{
       return p.label+" · "+effect+(p.ratio>1.05?" · Agrandissement ×"+p.ratio.toFixed(1).replace(".",",")+" à l’export":"")
     }catch{probe=null;return "Analyse indisponible. Original conservé."}
   }
-  return {enhance,describe,animation}
+  // Sample the identical source region before and after the media pass,
+  // before the shared GPU surface can be reused by the next picture.
+  function compare(canvas,source,after,x,y){
+    const a=size(source),b=size(after);
+    if(!a||!b)return false;
+    const w=canvas.width/2,h=canvas.height;
+    const dw=min(.8,100/a.w,.8*w*a.h/(h*a.w)),dh=dw*h*a.w/(w*a.h);
+    const left=clip(x-dw/2,0,1-dw),top=clip(y-dh/2,0,1-dh);
+    const ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,w*2,h);
+    ctx.drawImage(source,left*a.w,top*a.h,dw*a.w,dh*a.h,0,0,w,h);
+    ctx.drawImage(after,left*b.w,top*b.h,dw*b.w,dh*b.h,w,0,w,h);
+    return true
+  }
+  return {enhance,describe,animation,compare}
 })();

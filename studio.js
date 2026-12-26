@@ -139,6 +139,8 @@ const lyricKinetics = {
   "meshtexthover":{name:"Onde souple",family:"light",effect:"mesh",keywords:"mesh text hover déformation tissu élastique",face:"barlow",size:138}
 };
 const defaults = {
+  videoOnly:false,videoTitle:false,videoArtist:false,
+  titleFace:"auto",artistFace:"auto",titleColor:"",artistColor:"",titleScale:100,artistScale:100,
   format: "wide", showTemplateTitle:true,showTemplateArtist:true,playlistDense:false,extraDisc:false,discOn:true, spinOn:true, independentSpin:true, pulseMode:"off", pulseAmount:4, capPlace:"auto",
   customW: 1920,
   customH: 1080,
@@ -152,6 +154,7 @@ const defaults = {
   lyricsOn: true,
   cutFx:"none",grade:"raw",cutPower:75,calmCuts:false,filmTitles:true,
   subjectBehind:false,subjectAmount:100,sceneInk:"solid",lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
+  lyricOutro:"fade", fxNegativeTint:"#a8edff", fxNegativeAmount:0,
   lyricMotion: "scroll", lyricIntensity:100, lyricCase:"auto", karaokeGuide:"auto", fxAccent: "", fxInk: "", fxHighlight:true, fxLine:"", fxLineOn:false, fxLineChosen:false, fxNegativeAuto:null, fxSize: 100, fxPlace: "center", fxFree:false,
   barsOn: false, barsWave: false, barsSync: "auto", barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
   barsOpacity: 100, barsFade: 0, barsFadeOpacity: 0,
@@ -165,7 +168,7 @@ const defaults = {
   particleGlow: 70,
   particleColor: "auto", particleCustom: "#ffd36e",
   particleBeat: false,
-  transition: "sleeve",
+  transition: "sleeve", endStyle:"off", endDuration:2,
   glowOn: false,
   discTitleOn: true,
   glowColor: "#b798ff",
@@ -177,7 +180,7 @@ const defaults = {
   signImageId: null,
   signSize: 100,
   signPos: "br", signStyle: "plain",
-  signFont: "italic", signColor: "#ffffff", signMotion: "still", signDrift:"off", signWindow:"all", signSpan:5, signEdge:"fade", signPeriod:5, signOnce:false,
+  signFont: "italic", signColor: "#ffffff", signMotion: "still", signDrift:"off", signWindow:"all", signEvery:30, signSpan:5, signEdge:"fade", signPeriod:5, signOnce:false,
   signX: 85,
   signY: 90,
   signAlpha: 75,
@@ -189,6 +192,67 @@ const defaults = {
   container: "mp4"
 };
 
+// Only visual choices may be linked. Audio, timings, file assignments and
+// export settings never follow another song.
+const scopeGroups={
+  layout:Object.keys(defaults).filter(k=>/^(layout$|videoOnly|videoTitle|videoArtist|title(Face|Scale|Color)|artist(Face|Scale|Color)|font$|motion$|theme$|showTemplate|template|disc|extraDisc|spinOn|glow|filmTitles|winterOrnament|progressStyle|playlistDense|back|tint|shake)/.test(k)),
+  lyrics:Object.keys(defaults).filter(k=>/^(lyrics?([A-Z]|$)|fx|textSize|karaoke|subject|capPlace|sceneInk|subBottom|subRight)/.test(k)),
+  sign:[...Object.keys(defaults).filter(k=>k.startsWith("sign")),"signImageName"]
+};
+function scopePick(s,group){
+  return Object.fromEntries(scopeGroups[group].map(k=>[k,s[k]??defaults[k]??null]))
+}
+function scopeImages(s){
+  const group=s?.songLooks?.sign;
+  if(!group)return [];
+  return [group.base,...group.rows.map(r=>r.values)].filter(r=>r.signImageId)
+}
+function cleanScopes(s,tracks){
+  const looks=s.songLooks;
+  delete s.songLooks;
+  if(!looks||typeof looks!=="object")return;
+  const ids=new Set(tracks.map(tr=>tr.id));
+  for(const key of Object.keys(scopeGroups)){
+    const part=looks[key];
+    if(!Array.isArray(part?.rows)||!part.base)continue;
+    const clean=values=>{
+      const raw=scopePick({...defaults,...values},key);
+      if(key==="sign"){
+        raw.signImageName=String(raw.signImageName||"").slice(0,255);
+        if(typeof raw.signImageId!=="string")raw.signImageId=null
+      }
+      return scopePick(normalize({settings:raw,tracks:[]}).settings,key)
+    };
+    const rows=part.rows.filter(r=>ids.has(r?.id)).slice(0,tracks.length).map(r=>({id:r.id,values:clean(r.values)}));
+    (s.songLooks??={})[key]={id:part.id,base:clean(part.base),rows}
+  }
+}
+function selectScopes(){
+  const s=project.settings;
+  if(!s.songLooks)return false;
+  const ids=new Set(project.tracks.map(t=>t.id));
+  let changed=false;
+  for(const [key,group] of Object.entries(s.songLooks)){
+    if(group.id===project.selected)continue;
+    group.rows=group.rows.filter(row=>row.id!==group.id&&ids.has(row.id));
+    if(ids.has(group.id))group.rows.push({id:group.id,values:scopePick(s,key)});
+    const index=group.rows.findIndex(row=>row.id===project.selected);
+    Object.assign(s,index>=0?group.rows.splice(index,1)[0].values:group.base);
+    group.id=project.selected;
+    changed=true
+  }
+  return changed
+}
+function scopeToggle(key,shared){
+  const s=project.settings;
+  if(shared){
+    if(s.songLooks)delete s.songLooks[key];
+    if(!Object.keys(s.songLooks||{}).length)delete s.songLooks
+  }else{
+    (s.songLooks??={})[key]={id:project.selected,base:scopePick(s,key),rows:[]}
+  }
+  dirty();updateSettings();previewFrame()
+}
 const himeExample = new URLSearchParams(location.search || "").get("essai");
 const studioDemo = himeExample==="1",clipExample=himeExample==="clip";
 const practiceMode=["chant","atelier","reprise"].includes(himeExample);
@@ -198,7 +262,7 @@ const starterKey=Object.hasOwn(starterLinks,himeExample)?starterLinks[himeExampl
 const storageSuffix=starterKey?"-modele-"+starterKey:practiceMode?"-practice-"+himeExample:clipExample?"-clip-1":studioDemo?"-essai":"";
 
 function blankProject() {
-  return {v: 2, title: "Ma playlist", tracks: [], images: [], selected: null, settings: {...defaults,enhanceMode:"auto"}}
+  return {v: 2, title: "Ma playlist", tracks: [], images: [], selected: null, settings: {...defaults,enhanceMode:"auto",endStyle:"black"}}
 }
 let project = blankProject(), files = new Map(), urls = new Map(), imageCache = new Map(), lineup = {parts: [], duration: 0};
 let wordView=null,wordLoop=null;
@@ -534,6 +598,7 @@ function mediaNames(p=project) {
     names.set(ref.id,safeName(ref.name)+".wav");
     if(ref.sourceId && ref.sourceName && !names.has(ref.sourceId)) names.set(ref.sourceId,ref.sourceName)
   }
+  if(p.settings?.songLooks)for(const r of scopeImages(p.settings))names.set(r.signImageId,r.signImageName||"Signature");
   if (p.settings?.signImageId) names.set(p.settings.signImageId,p.settings.signImageName || "Signature");
   if(p.settings?.thumbImageId) names.set(p.settings.thumbImageId,p.settings.thumbImageName || "Miniature");
   return names
@@ -586,7 +651,7 @@ let saveTimer, saveQueue = Promise.resolve(), saveVersion = 0, queuedVersion = -
 let firstEditAt = 0;
 
 function neededIds(p=project) {
-  return [...new Set([...p.tracks.flatMap(t => [t.fileId, t.voice?.fileId, t.coverId, t.backId, t.motionBg?.id,t.particleVideo?.id,...himeClips(t).map(c=>c.id)]), ...p.images.map(i => i.id), ...(p.settings?.voiceRefs || []).flatMap(r=>[r.id,r.sourceId]), p.settings?.signImageId,p.settings?.thumbImageId].filter(Boolean))]
+  return [...new Set([...p.tracks.flatMap(t => [t.fileId, t.voice?.fileId, t.coverId, t.backId, t.motionBg?.id,t.particleVideo?.id,...himeClips(t).map(c=>c.id)]), ...p.images.map(i => i.id), ...(p.settings?.voiceRefs || []).flatMap(r=>[r.id,r.sourceId]), ...(p.settings?.songLooks?scopeImages(p.settings).map(r=>r.signImageId):[]),p.settings?.signImageId,p.settings?.thumbImageId].filter(Boolean))]
 }
 
 function releaseUnusedMedia() {
@@ -807,6 +872,9 @@ function normalize(p) {
   s.karaokeOn=s.karaokeOn===true;
   if(!["auto","original","upper","lower"].includes(s.lyricCase))s.lyricCase="auto";
   if(!["auto","word","letters","underline","line"].includes(s.karaokeGuide))s.karaokeGuide="auto";
+  if(!["none","fade","rise","close"].includes(s.lyricOutro))s.lyricOutro="fade";
+  if(!/^#[0-9a-f]{6}$/i.test(s.fxNegativeTint||""))s.fxNegativeTint="#a8edff";
+  s.fxNegativeAmount=clamp(finite(s.fxNegativeAmount),0,100);
   if(typeof s.fxNegativeAuto!=="boolean")s.fxNegativeAuto=null;
   for (const key of ["fxAccent","fxInk","fxLine"]) if (!/^#[0-9a-f]{6}$/i.test(s[key] || "")) s[key] = "";
   if (!/^#[0-9a-f]{6}$/i.test(s.barsColor || "")) s.barsColor = "#000000";
@@ -823,6 +891,8 @@ function normalize(p) {
   // Projects with existing cinema bars retain their original bass response.
   if(s.barsOn && p.settings?.barsSync==null)s.barsSync="bass";
   if(!["auto","strong","bass"].includes(s.barsSync))s.barsSync="auto";
+  if(!["off","black","white","sleeve"].includes(s.endStyle))s.endStyle="off";
+  s.endDuration=clamp(finite(s.endDuration,2),.5,10);
   if (!["sleeve","fade","cut"].includes(s.transition)) s.transition = defaults.transition;
   if (!themes[s.theme]) s.theme = "lavender";
   if (!["wide", "tall", "square", "portrait", "custom"].includes(s.format)) s.format = "wide";
@@ -831,6 +901,7 @@ function normalize(p) {
   const imageIds=new Set(images.map(i=>i.id));
   const tracks = p.tracks.map(t => ({
     ...t,
+    photoEdit:t.photoEdit&&typeof HimePhotos!=="undefined"?HimePhotos.clean(t.photoEdit,imageIds):undefined,
     templateImages:t.templateImages && typeof t.templateImages==="object" ?
       Object.fromEntries(Object.entries(t.templateImages).filter(([key,id])=>
         /^[a-z-]{1,36}:(photo|detail|next|disc|discB)$/.test(key) && imageIds.has(id))) : undefined,
@@ -851,11 +922,14 @@ function normalize(p) {
     id: String(t.id || uid()),
     title: String(t.title || "Sans titre"),
     artist: String(t.artist || ""),
+    musicRights:["own","license","library"].includes(t.musicRights)?t.musicRights:"check",
+    musicCredit:typeof t.musicCredit==="string"?t.musicCredit.slice(0,1600):"",
     duration: Math.max(0, finite(t.duration)),
     lyrics: String(t.lyrics || ""),
     lang: t.lang || "auto",
     cues: (Array.isArray(t.cues) ? t.cues : []).filter(c => c && Number.isFinite(Number(c.t))).map(c => ({...c, t: Math.max(0, Number(c.t)), text: String(c.text || "")})).sort((a, b) => a.t - b.t)
   }));
+  if(s.songLooks)cleanScopes(s,tracks);
   return {
     v: 2,
     savedAt: finite(p.savedAt),
@@ -874,11 +948,12 @@ function cleanSignature(s) {
   s.signText = String(s.signText || "").slice(0, 120);
   if (!["text","image","both"].includes(s.signKind)) s.signKind = "text";
   if (!["tl","tr","bl","br","free","center","disc","sleeve"].includes(s.signPos)) s.signPos = "br";
-  if (!["plain","glass","glow","negative"].includes(s.signStyle)) s.signStyle = "plain";
+  if (!["plain","glass","glow","negative","clear"].includes(s.signStyle)) s.signStyle = "plain";
   if (!["italic","serif","sans","bold","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.signFont)) s.signFont = "italic";
-  if (!["still","float","breathe","beat","gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","rimlight","holo","hearts"].includes(s.signMotion)) s.signMotion = "still";
+  if (!["still","float","breathe","beat","gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","focusStar","rimlight","holo","hearts"].includes(s.signMotion)) s.signMotion = "still";
   if(!["off","wave","sway","pulse","flag"].includes(s.signDrift))s.signDrift="off";
-  if(!["all","intro","outro","both"].includes(s.signWindow))s.signWindow="all";
+  s.signEvery=clamp(finite(s.signEvery,30),5,120);
+  if(!["all","intro","outro","both","finish","joins","repeat","accents"].includes(s.signWindow))s.signWindow="all";
   if(!["fade","rise","zoom"].includes(s.signEdge))s.signEdge="fade";
   s.signSpan=[1,2,3,4,5,6,8,10,15,20,30].includes(+s.signSpan)?+s.signSpan:5;
   s.signPeriod=clamp(finite(s.signPeriod,5),2,12);s.signOnce=s.signOnce===true;
@@ -1383,11 +1458,12 @@ function spectrumAt(track,t) {
   return bins;
 }
 function usesRhythm(s) {
-  if (s.signOn && s.signMotion === "beat") return true;
+  if(s.songLooks)return true;
+  if (s.signOn && (s.signMotion === "beat" || s.signWindow==="accents")) return true;
   return ["all","strong","major"].includes(s.pulseMode) || lyricFxOn(s) || (s.barsOn && s.barsBeat > 0) || (s.shakeOn && s.shakeBass) || (s.particleBeat && s.particleKind && s.particleKind !== "none" && s.particleOpacity > 0) || (s.showTemplateMeter && ["pocket-player","signal-player","sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout));
 }
 async function prepareRhythm(seq,s,signal) {
-  if(!usesRhythm(s) && !seq.parts.some(p=>himeHasEdit(p.track))) return;
+  if(!usesRhythm(s) && !seq.parts.some(p=>p.track.photoEdit?.enabled||himeHasEdit(p.track))) return;
   for(const part of seq.parts) {
     aborted(signal);
     const e=rhythmFor(part.track);
@@ -1588,6 +1664,7 @@ const motionFade = Symbol("outgoing layer");
 const motionJoinKeys = new WeakMap();
 let motionExact = false;
 function motionOf(track) {
+  if(track?.photoEdit?.enabled)return null;
   const m = track?.motionBg;
   return m && typeof m.id === "string" && files.has(m.id) ? m : null
 }
@@ -1996,7 +2073,7 @@ function backgroundVideo(track,t,join=null,other=null){
 }
 function portraitImage(img,tr,id,t,s){
   const rig=tr?.portrait;
-  if(!id||!rig?.enabled||rig.image!==id||typeof HimePortrait==="undefined"||!canDraw(img)||img===defaultArt)return img;
+  if(!id||!rig?.enabled||rig.image!==id||typeof HimePortrait==="undefined"||!canDraw(img)||img===defaultArt||HimePortrait.animated(img))return img;
   let talk=0;
   if(rig.mouth){
     if(tr.cues?.length){
@@ -2031,6 +2108,9 @@ function backgroundShake(track,t,s,w,h) {
 }
 
 function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
+  if(track.photoEdit?.enabled&&typeof HimePhotos!=="undefined"){
+    HimePhotos.paint(ctx,w,h,track,t,s);return
+  }
   const drift=s.motion && frame.fit!=="contain";
   const clock=Math.max(0,t),zoom=drift ? 1.045+.032*Math.sin(clock/15) : 1;
   const shake=backgroundShake(track,t,s,w,h),margin=shake?.margin||0;
@@ -2048,7 +2128,8 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
     ctx.save();ctx.fillStyle="#101015";ctx.fillRect(0,0,w,h);ctx.restore();return
   }
   const still=!live ? portraitImage(bg,track,track.backId||track.coverId,t,s) : null;
-  const img=live ? liveBlur(live,s.backBlur) : deformImage(still===bg?blurredPhoto(bg,s.backBlur):liveBlur(still,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
+  const moving=still!==bg||(typeof HimePortrait!=="undefined"&&HimePortrait.animated(still));
+  const img=live ? liveBlur(live,s.backBlur) : deformImage(moving?liveBlur(still,s.backBlur):blurredPhoto(bg,s.backBlur),imagePoints(track),t,Math.min(4096,Math.max(canvas.width,canvas.height)*1.12));
   ctx.save();
   if(shake)ctx.translate(shake.x,shake.y);
   const pan=drift?.5+.10*Math.sin(clock/19):.5,tilt=drift?.5+.065*Math.sin(clock/23):.5;
@@ -2181,6 +2262,14 @@ var drawMusicTemplate = (() => {
     return {rows, overflow};
   }
 
+  function creditStyle(d,role,opt){
+    const s=d.s,face=s[role+"Face"]!=="auto"&&typeof studioFace==="function"&&studioFace(s[role+"Face"]);
+    return {...opt,...face,size:opt.size*(s[role+"Scale"]||100)/100,color:s[role+"Color"]||opt.color}
+  }
+  function creditWrite(c,d,role,area,opt){return write(c,d[role],area,creditStyle(d,role,opt))}
+  function creditLabel(c,d,role,x,y,opt,upper=false){
+    label(c,upper?d[role].toLocaleUpperCase():d[role],x,y,creditStyle(d,role,opt))
+  }
   function typeset(c, text, area, opt) {
     const leading = opt.leading || 1.13, lines = opt.lines || 1;
     const family = opt.family || fonts.sans, style = opt.style || "400";
@@ -2277,9 +2366,8 @@ var drawMusicTemplate = (() => {
     if (typeof lyricWindow === "function") {
       const win = lyricWindow(track, t, s), text = clean(win?.current?.text);
       if (!text || t >= win.until || win.view < win.current.t) return null;
-      const still = s.lyricMotion === "still";
       return {text, index: win.i, start: win.current.t, end: win.end, win,
-        alpha: still ? 1 : win.progress * win.exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - win.progress : 0};
+        alpha: win.progress * win.exit, shift: (s.lyricMotion || "scroll") === "scroll" ? 1 - win.progress : 0};
     }
     const cue = cues[i], text = clean(cue?.text);
     if (!text) return null;
@@ -2328,14 +2416,20 @@ var drawMusicTemplate = (() => {
       s.layout === "sleeve-player" ? "sans" : "serif";
     const duration = placeholder ? NaN : number(track?.duration, NaN);
     const showMeter = s.showTemplateMeter !== false;
+    const video=!placeholder && typeof backgroundVideo==="function" && (track?.motionBg||himeHasEdit(track));
+    const still=id=>track?.portrait?.enabled?portraitImage(userImage(id),track,id,t,s):userImage(id);
+    const back=video?backgroundVideo(track,t):still(track?.backId);
+    // These players can hide the entire backdrop behind a solid colour.
+    // Use the sole still as the artwork when no sleeve was supplied.
+    const mirror=!video&&!track?.coverId&&back&&["sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop"].includes(s.layout);
     return {
       w, h, u: Math.min(w, h), wide: w >= h * 1.25, tall: h >= w * 1.38,
       track, s, t, title, type, family: fonts[type], duration, placeholder, tracks, index: Math.max(0, index),
       backgroundAlpha: clampTo(number(s.templateBackOpacity,100) / 100,0,1),
       artist: s.showTemplateArtist===false?"":clean(track?.artist) || clean(s.templateArtist),
       tagline: clean(s.templateTagline), palette: palette(s), seed: trackSeed(track),
-      cover: track?.portrait?.enabled?portraitImage(userCover(track),track,track.coverId,t,s):userCover(track), frame: typeof frameFor === "function" ? frameFor(track, "cover") : track?.coverFrame || {},
-      back: !placeholder && typeof backgroundVideo==="function" && (track?.motionBg||himeHasEdit(track)) ? backgroundVideo(track,t) : userImage(track?.backId), backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
+      cover: mirror?back:still(track?.coverId), frame: typeof frameFor === "function" ? frameFor(track, mirror?"back":"cover") : track?.coverFrame || {},
+      back, backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
       angle: s.spinOn===false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
@@ -2412,7 +2506,9 @@ var drawMusicTemplate = (() => {
     const slot=field?key:d.s.layout+":"+key;
     if(typeof HimeArtSlots!=="undefined")HimeArtSlots.mark(c,area,owner,slot);
     const id=!field && owner?.templateImages?.[slot];
-    return id?{...d,cover:userImage(id),frame:defaultFrame}:d
+    if(!id)return d;
+    const image=userImage(id);
+    return {...d,cover:owner?.portrait?.enabled?portraitImage(image,owner,id,d.t,d.s):image,frame:defaultFrame}
   }
 
   function artwork(c, d, area, detail = false, slot = "cover", owner=d.track) {
@@ -2578,9 +2674,9 @@ var drawMusicTemplate = (() => {
       fill.addColorStop(0, mix(tone, "#ffffff", .3)); fill.addColorStop(1, mix(tone, "#000000", .15));
       c.fillStyle = fill; c.fillRect(-radius, -radius, radius * 2, radius * 2);
       const ink = luminance(tone) > .4 ? "#2a2430" : "#fff8ef";
-      write(c, d.title, box(-radius * .8, -radius * .42, radius * 1.6, radius * .4),
+      creditWrite(c,d,"title", box(-radius * .8, -radius * .42, radius * 1.6, radius * .4),
         {size: radius * .2, min: radius * .1, family: d.family, style: d.type === "sans" ? "600" : "400", align: "center", color: ink, centerY: true});
-      if (d.artist) write(c, d.artist, box(-radius * .8, radius * .12, radius * 1.6, radius * .26),
+      if (d.artist) creditWrite(c,d,"artist", box(-radius * .8, radius * .12, radius * 1.6, radius * .26),
         {size: radius * .12, min: radius * .08, family: fonts.sans, align: "center", color: ink + "b3", centerY: true});
     } else artwork(c, d, box(-radius, -radius, radius * 2, radius * 2),false,null);
     c.restore();
@@ -2816,7 +2912,7 @@ var drawMusicTemplate = (() => {
     const titleOpt = {size: titleSize, min: titleSize * .52, lines: film ? 3 : 2,
       style: film && d.type === "serif" ? "italic 400" : d.type === "sans" ? "600" : "400",
       family: d.family, leading: film ? 1.05 : 1.10, color: p.ink};
-    const run = typeset(c, d.title, titleArea, titleOpt);
+    const run = typeset(c, d.title, titleArea, creditStyle(d,"title",titleOpt));
     const used = headerH + artistH + gap + run.height;
     let y = area.y + (area.h - used) * (book ? .26 : .55);
     if (kicker) {
@@ -2827,8 +2923,8 @@ var drawMusicTemplate = (() => {
       y += headerH;
     }
     titleArea.y = y;
-    write(c, d.title, titleArea, titleOpt);
-    if (d.artist) write(c, d.artist, box(area.x, y + run.height + gap, area.w, artistH),
+    creditWrite(c,d,"title", titleArea, titleOpt);
+    if (d.artist) creditWrite(c,d,"artist", box(area.x, y + run.height + gap, area.w, artistH),
       {size: u * (book ? .032 : .039), family: fonts.sans, color: p.ink, centerY: true});
   }
 
@@ -2840,7 +2936,7 @@ var drawMusicTemplate = (() => {
     const book = kind === "book", p = d.palette, u = d.u;
     const size = u * (book ? .048 : .042) * clampTo(number(d.s.textSize, 100), 65, 150) / 100;
     const indent = book ? u * .023 : u * .027, barH = Math.min(area.h * .6, size * 1.4);
-    c.save(); if(!scroll)c.globalAlpha *= cue.alpha;
+    c.save(); if(!scroll){c.globalAlpha *= cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h)}
     if (book) {
       c.fillStyle = mix(p.sheet, p.accent, .30) + "b8";
       c.fillRect(area.x, area.y, area.w, area.h);
@@ -2995,11 +3091,11 @@ var drawMusicTemplate = (() => {
     label(c,String(d.index+1).padStart(2,"0"),left+span,y+pad+u*.012,{...headingStyle,align:"right",family:fonts.mono});
     let top=y+u*.067;
     if(d.title){
-      write(c,d.title,box(left,top,span,u*.083),{color:ink,size:u*.066,min:u*.028,style:"900",family:fonts.sans,lines:2,leading:1.04,centerY:true});
+      creditWrite(c,d,"title",box(left,top,span,u*.083),{color:ink,size:u*.066,min:u*.028,style:"900",family:fonts.sans,lines:2,leading:1.04,centerY:true});
       top+=u*.086
     }
     if(d.artist){
-      label(c,d.artist,left,top+u*.017,{size:u*.029,style:"600",color:rule,align:"left",max:span});
+      creditLabel(c,d,"artist",left,top+u*.017,{size:u*.029,style:"600",color:rule,align:"left",max:span});
       top+=u*.046
     }
     if(lyrics)activeText(c,{...d,palette:{...d.palette,ink,accent,mark:accent}},box(left,top,span,u*.178),"glass");
@@ -3064,10 +3160,10 @@ var drawMusicTemplate = (() => {
     const titleBox=box(center-span/2,group,span,head-byline-gap);
     const opt={align:"center",family:fonts.sans,style:"900",size:titleSize,min:titleSize*.46,
       leading:1.04,lines:2,color:ink};
-    const titleH=d.title?typeset(c,d.title,titleBox,opt).height:0;
+    const titleH=d.title?typeset(c,d.title,titleBox,creditStyle(d,"title",opt)).height:0;
     titleBox.y+=(head-titleH-gap-byline)/2;
-    write(c,d.title,titleBox,opt);
-    if(d.artist)write(c,d.artist,box(titleBox.x,titleBox.y+titleH+gap,span,byline),
+    creditWrite(c,d,"title",titleBox,opt);
+    if(d.artist)creditWrite(c,d,"artist",box(titleBox.x,titleBox.y+titleH+gap,span,byline),
       {family:fonts.sans,style:"500",align:"center",centerY:true,size:byline,leading:1,color:ink});
 
     const iconY=group+iconOffset;
@@ -3102,7 +3198,7 @@ var drawMusicTemplate = (() => {
       const fitted=captions?Math.min(size,area.h/(2*leading+.92*captions)):size;
       const style={...face,size:fitted,min:fitted*.52,leading,lines:4,align:"center",centerY:true,color,
         karaoke:lyricKaraoke(d,cue,accent)};
-      c.save();c.globalAlpha*=cue.alpha;
+      c.save();c.globalAlpha*=cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
       if(!translatedText(c,d,area,style))write(c,cue.text,area,style);
       c.restore()
     }
@@ -3315,13 +3411,9 @@ var drawMusicTemplate = (() => {
   }
 
   function upcomingText(d) {
-    const cues = d.track?.cues;
-    if (!hasCueArea(d) || !Array.isArray(cues)) return "";
-    if (d.lyric) return clean(cues[d.lyric.index + 1]?.text);
-    const live=typeof cueIndex==="function"?cueIndex(cues,d.t):-1;
-    if(live>=0 && !clean(cues[live]?.text))return "";
-    const next = cues.find(cue => number(cue.t, -1) > d.t && clean(cue.text));
-    return next && next.t - d.t < 8 ? clean(next.text) : "";
+    // The muted second row belongs to an active verse. It must not
+    // announce a future lyric over an intro, break or empty cue.
+    return d.lyric?.win?.nextVisible ? clean(d.lyric.win.after.text) : "";
   }
 
   // Generic media glyphs drawn from simple shapes.
@@ -3429,7 +3521,7 @@ var drawMusicTemplate = (() => {
     const dim = custom ? mix(d.ui.ink, d.ui.top || tint, .58) : mix(tint, "#000000", .55);
     let used = 0;
     if (cue && cue.alpha > 0) {
-      c.save(); c.globalAlpha *= cue.alpha;
+      c.save(); c.globalAlpha *= cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
       const karaoke = lyricKaraoke(d, cue, d.ui.ink);
       const opt={size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", ...studioFace(d.s.lyricFace), color: hex(d.s.fxInk)||(karaoke ? dim : d.ui.ink),
         glow: karaoke ? null : alpha(d.ui.ink, .25), karaoke};
@@ -3449,7 +3541,7 @@ var drawMusicTemplate = (() => {
   function softBack(d) {
     const img = d.back, blur = number(d.s.backBlur, 0);
     if (!img || !blur) return img;
-    const live = (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement) || (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap);
+    const live = (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement) || (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap) || (typeof HimePortrait!=="undefined"&&HimePortrait.animated(img));
     if (live) return typeof liveBlur === "function" ? liveBlur(img, blur) : img;
     return typeof blurredPhoto === "function" ? blurredPhoto(img, blur) : img;
   }
@@ -3518,8 +3610,8 @@ var drawMusicTemplate = (() => {
     if(meta){
       const mid=top+v*.112,paired=d.title&&d.artist;
       const base={align:"left",max:length-v*.27,family:d.type==="mono"?fonts.mono:fonts.sans};
-      label(c,d.title,x,mid-(paired?v*.028:0),{...base,size:v*.049,style:"700",color:ink});
-      label(c,d.artist,x,mid+(paired?v*.029:0),{...base,size:v*.043,color:alpha(ink,.76)});
+      creditLabel(c,d,"title",x,mid-(paired?v*.028:0),{...base,size:v*.049,style:"700",color:ink});
+      creditLabel(c,d,"artist",x,mid+(paired?v*.029:0),{...base,size:v*.043,color:alpha(ink,.76)});
       icons.shuffle(c,end-v*.19,mid,v*.024,muted);
       c.save();c.translate(end-v*.106,mid);c.scale(v*.026,v*.026);
       c.beginPath();c.moveTo(0,.84);
@@ -3576,7 +3668,7 @@ var drawMusicTemplate = (() => {
     if(cue.win&&s.lyricMotion==="scroll"){
       drawLyricScroll(c,d.track,d.t,s,cue.win,area,{...opt,mist:true});
     }else if(cue.alpha>0){
-      c.save();c.globalAlpha*=cue.alpha;
+      c.save();c.globalAlpha*=cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
       const type={...opt,...studioFace(s.lyricFace),color:hex(s.fxInk)||ink,centerY:true,
         glow:alpha(hex(s.fxInk)||ink,.22),lines:6,min:px*.65,leading:1.42,
         karaoke:lyricKaraoke(d,cue,opt.sung)};
@@ -3617,9 +3709,9 @@ var drawMusicTemplate = (() => {
       const x = mx + size + h * .08, right = w - mx, width = right - x;
       if (width < h * .3) return;
       const plusR = h * .028;
-      write(c, d.title, box(x, cy, width - plusR * 3.2, h * .085),
+      creditWrite(c,d,"title", box(x, cy, width - plusR * 3.2, h * .085),
         {size: h * .07, min: h * .045, family, style: "700", color: d.ui.ink, centerY: true});
-      if (d.artist) write(c, d.artist, box(x, cy + h * .085, width - plusR * 3.2, h * .05),
+      if (d.artist) creditWrite(c,d,"artist", box(x, cy + h * .085, width - plusR * 3.2, h * .05),
         {size: h * .04, family, style: "500", color: alpha(d.ui.ink, .7), centerY: true});
       icons.plus(c, right - plusR, cy + h * .06, plusR, alpha(d.ui.ink, .85));
       const barY = cy + size - h * .17;
@@ -3634,9 +3726,9 @@ var drawMusicTemplate = (() => {
     const size = lyrics ? S * .72 : inner, coverY = y0 + S * .155;
     streamCover(c, d, x0 + (S - size) / 2, coverY, size);
     const titleY = coverY + size + S * .055, plusR = S * .036;
-    write(c, d.title, box(x0 + m, titleY, inner - plusR * 3, S * .075),
+    creditWrite(c,d,"title", box(x0 + m, titleY, inner - plusR * 3, S * .075),
       {size: S * .062, min: S * .042, family, style: "700", color: d.ui.ink, centerY: true});
-    write(c, d.artist || "", box(x0 + m, titleY + S * .075, inner - plusR * 3, S * .05),
+    creditWrite(c,d,"artist", box(x0 + m, titleY + S * .075, inner - plusR * 3, S * .05),
       {size: S * .04, family, style: "500", color: alpha(d.ui.ink, .7), centerY: true});
     icons.plus(c, x0 + S - m - plusR, titleY + S * .062, plusR, alpha(d.ui.ink, .85));
     const barY = titleY + S * .19;
@@ -3772,10 +3864,10 @@ var drawMusicTemplate = (() => {
     for(let i=0;i<3;i++)line(c,pad+u*i*.015,top*.66,pad+u*(i*.015+.012),top*.34,accent,u*.008);
     const end=s.extraDisc&&s.discOn!==false?w-u*.224:w-pad;
     const usable=end-marker;
-    write(c,d.title,box(marker,top*.12,both?usable*.62:usable,top*.76),
+    creditWrite(c,d,"title",box(marker,top*.12,both?usable*.62:usable,top*.76),
       {size:u*.063,style:"800",family:fonts.sans,color:ink,centerY:true});
     const width=both?usable*.34:usable;
-    write(c,d.artist,box(end-width,top*.15,width,top*.7),
+    creditWrite(c,d,"artist",box(end-width,top*.15,width,top*.7),
       {size:u*.032,style:"600",family:fonts.sans,align:"right",color:accent,centerY:true});
     const railHeight=d.showMeter||d.showProgress?h*.088:0;
     const region=box(pad,bottom+h*.014,w-2*pad,h*.965-bottom-railHeight);
@@ -3848,8 +3940,8 @@ var drawMusicTemplate = (() => {
     if(d.title||d.artist){
       line(c,x,cardTop+u*.052,x+u*.069,cardTop+u*.052,accent,u*.004);
       const titleArea=box(x,cardTop+u*.068,infoWidth,u*(d.artist?.143:.184));
-      write(c,d.title,titleArea,{size:u*.067,min:u*.031,style:"800",leading:1.04,lines:2,color:ink,centerY:true,glow:alpha(bg,.58)});
-      write(c,d.artist,box(x,cardTop+u*(d.title?.216:.091),infoWidth,u*.046),
+      creditWrite(c,d,"title",titleArea,{size:u*.067,min:u*.031,style:"800",leading:1.04,lines:2,color:ink,centerY:true,glow:alpha(bg,.58)});
+      creditWrite(c,d,"artist",box(x,cardTop+u*(d.title?.216:.091),infoWidth,u*.046),
         {size:u*(d.title?.032:.041),style:"500",color:ink,centerY:true})
     }
     if(hasWords){
@@ -3976,8 +4068,8 @@ var drawMusicTemplate = (() => {
     if(typeof sleeveMark==="function")sleeveMark(c,d,0,15,130,130);
     for(let i=0;i<4;i++){c.fillStyle="#ffffff";c.fillRect(6+2.6*i,10-i,1.5,2+i)}
     pill(111,7,12,5,1,"#ffffff");pill(123,8.5,1,2,.4,"#ffffff");
-    const text=(str,y,size,style)=>label(c,str,11,y,{size,style,color:"#ffffff",max:109,align:"left"});
-    text(d.title,155,11,"700");text(d.artist,167,6.8,"500");
+    const text=(role,y,size,style)=>creditLabel(c,d,role,11,y,{size,style,color:"#ffffff",max:109,align:"left"});
+    text("title",155,11,"700");text("artist",167,6.8,"500");
     if(d.showProgress){
       line(c,11,181,119,181,"#ffffff69",1);
       const head=11+108*ratio;
@@ -4041,9 +4133,9 @@ var drawMusicTemplate = (() => {
     const waveY=y+H*(queue?.404:.52)+spare*.28,waveHeight=H*(queue?.216:.362)+spare*.48;
     const controls=y+H*(queue?.635:.858)+spare*.65;
     if(n>1)words(id,x,y+M*.5,M*.81,accent);
-    write(c,d.title,box(x,y+.045*H,W,.153*H),{size:Math.min(u*.067,H*.119),min:M*1.14,lines:2,
+    creditWrite(c,d,"title",box(x,y+.045*H,W,.153*H),{size:Math.min(u*.067,H*.119),min:M*1.14,lines:2,
       color:ink,family:d.family,style:d.type==="serif"?"400":"700",centerY:true,leading:1.04});
-    words(d.artist,x,y+.237*H,1.31*M,muted,"left",W,fonts.sans);
+    creditLabel(c,d,"artist",x,y+.237*H,{size:1.31*M,color:muted,align:"left",max:W,family:fonts.sans});
     if(d.showMeter){
       const wave=typeof rhythmFor==="function"&&rhythmFor(d.track)?.curve?.wave;
       // Only a gallery tile or a project with no audio gets the sample shape.
@@ -4148,9 +4240,9 @@ var drawMusicTemplate = (() => {
       c.fillStyle=wash;c.fillRect(0,0,w,h);c.restore()
     }
     const meta=(title,artist)=>{
-      write(c,d.title,title,{size:u*(wide?.08:.059),min:u*.025,lines:2,leading:1.04,
+      creditWrite(c,d,"title",title,{size:u*(wide?.08:.059),min:u*.025,lines:2,leading:1.04,
         style:d.type==="sans"?"700":"400",family:d.family,align:"center",centerY:true,color:ink});
-      write(c,d.artist,artist,{size:u*.029,lines:1,align:"center",centerY:true,color:mix(ink,base,.18),family:fonts.sans,style:"500"})
+      creditWrite(c,d,"artist",artist,{size:u*.029,lines:1,align:"center",centerY:true,color:mix(ink,base,.18),family:fonts.sans,style:"500"})
     };
     let area,rail;
     if(windowed){
@@ -4230,7 +4322,7 @@ var drawMusicTemplate = (() => {
     const next=upcomingText(d);
     let used = 0;
     if (cue && cue.alpha > 0) {
-      c.save(); c.globalAlpha *= cue.alpha;
+      c.save(); c.globalAlpha *= cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
       const opt={size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: ink, glow: halo,
         karaoke: lyricKaraoke(d, cue, sung)};
       if(translatedText(c,d,area,opt)){c.restore();return}
@@ -4284,12 +4376,11 @@ var drawMusicTemplate = (() => {
     const textLeft = tall || d.s.discOn===false ? w * .08 : Math.max(cx + r + u * .05, w * .3), textRight = w - (tall ? w * .08 : u * .07);
     const head = tall ? h * .07 : h * .085;
     if (crystal) {
-      const name = d.artist || d.title;
-      label(c, name.toLocaleUpperCase(), w / 2, head, {size: u * .03, style: "600", spacing: u * .009, color: alpha(ink, .82), glow: halo, max: w * .7});
-      if (d.artist) label(c, d.title, w / 2, head + u * .042, {size: u * .023, style: "400", color: alpha(ink, .55), max: w * .6});
+      creditLabel(c,d,d.artist?"artist":"title",w / 2, head, {size: u * .03, style: "600", spacing: u * .009, color: alpha(ink, .82), glow: halo, max: w * .7},true);
+      if (d.artist) creditLabel(c,d,"title", w / 2, head + u * .042, {size: u * .023, style: "400", color: alpha(ink, .55), max: w * .6});
     } else {
-      label(c, d.title, w / 2, head, {size: u * .032, style: "500", color: alpha(ink, .85), glow: halo, max: w * .7});
-      if (d.artist) label(c, d.artist.toLocaleUpperCase(), w / 2, head + u * .04, {size: u * .018, style: "500", spacing: u * .005, color: alpha(ink, .5), max: w * .6});
+      creditLabel(c,d,"title", w / 2, head, {size: u * .032, style: "500", color: alpha(ink, .85), glow: halo, max: w * .7});
+      if (d.artist) creditLabel(c,d,"artist",w / 2, head + u * .04, {size: u * .018, style: "500", spacing: u * .005, color: alpha(ink, .5), max: w * .6},true);
     }
     const lyricTop = d.s.discOn===false ? h*.37 : tall ? cy + r + h * .035 : square ? h * .2 : h * .3, lyricH = tall ? h * .19 : square ? h * .5 : h * .4;
     if (hasCueArea(d)) airyLyrics(c, d, box(textLeft, lyricTop, textRight - textLeft, lyricH), ink, sung);
@@ -4352,6 +4443,8 @@ var drawMusicTemplate = (() => {
     };
     const words=(str,x,y,size,color=ink,weight="600",align="left",max=w,family=fonts.sans,spacing=0)=>
       label(c,str,x,y,{size,color,style:weight,align,max,family,spacing});
+    const bylineText=(role,x,y,size,color,style,align,max)=>
+      creditLabel(c,d,role,x,y,{size,color,style,align,max,family:fonts.sans});
     const micro=(str,x,y,size,max,align="left")=>words(str,x,y,size,muted,"600",align,max,fonts.mono,size*.095);
     const grad=(x,y,X,Y,...colors)=>{
       const g=c.createLinearGradient(x,y,X,Y);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
@@ -4465,8 +4558,8 @@ var drawMusicTemplate = (() => {
       photo(d,mx,cy-cover*.5,cover,cover,cover*.065);
       sleeveMark(c,d,mx,cy-cover*.5,cover,cover);
       const tx=mx+cover+SW*.042,right=mx+barW-tx;
-      words(d.title,tx,cy-SH*.113,ss*.078,ink,"800","left",right);
-      words(d.artist,tx,cy,ss*.052,muted,"500","left",right);
+      bylineText("title",tx,cy-SH*.113,ss*.078,ink,"800","left",right);
+      bylineText("artist",tx,cy,ss*.052,muted,"500","left",right);
       if(d.showMeter)badge(tx+ss*.04,cy+SH*.109,ss*.052);
       // Anchor an optional user credit to one place, even between verses.
       const inlineCredit=d.tagline&&s.lyricsOn&&!multi&&hasCueArea(d);
@@ -4556,8 +4649,8 @@ var drawMusicTemplate = (() => {
         photo(d,x-r,cy-r,2*r,2*r,u*.016);
         sleeveMark(c,d,x-r,cy-r,2*r,2*r)
       }
-      if(d.title)words(d.title,x,y+H*.29,Math.min(u*.046,H*.082),ink,"800","center",W*.87);
-      if(d.artist)words(d.artist,x,y+H*.365,Math.min(u*.03,H*.055),muted,"500","center",W*.85);
+      if(d.title)bylineText("title",x,y+H*.29,Math.min(u*.046,H*.082),ink,"800","center",W*.87);
+      if(d.artist)bylineText("artist",x,y+H*.365,Math.min(u*.03,H*.055),muted,"500","center",W*.85);
       progress(x-W*.42,y+H*.445,W*.84,Math.min(u*.019,H*.033));
       const lx=wide?w*(night?.06:.53):w*.055,lw=wide?w*.41:w*.89;
       // Reserve the lyric area even during instrumental passages.
@@ -4627,11 +4720,11 @@ var drawMusicTemplate = (() => {
       }
     });
     win(w*(wide?.618:.542),h*(wide?.114:.126),w*(wide?.265:.41),h*(wide?.34:.24),.04,(W,H)=>{
-      if(d.title)words(d.title,W*.052,H*(d.artist?.19:.15),u*.049,ink,"900","left",W*.89);
+      if(d.title)bylineText("title",W*.052,H*(d.artist?.19:.15),u*.049,ink,"900","left",W*.89);
       if(d.artist){
         const byline=H*(d.title?.29:.076);
         card(W*.048,byline,W*.9,H*.124,u*.003,soft);
-        words(d.artist,W*.065,byline+H*.064,u*.031,ink,"700","left",W*.85)
+        bylineText("artist",W*.065,byline+H*.064,u*.031,ink,"700","left",W*.85)
       }
       const top=H*(d.title&&d.artist?.47:d.title||d.artist?.26:.06);
       photo(d.back?{...d,cover:d.back,frame:d.backFrame}:other(songs[(now+1)%n]),W*.05,top,W*.9,H*.94-top,u*.01,"detail",true)
@@ -4655,6 +4748,33 @@ var drawMusicTemplate = (() => {
   }
 
   const layouts = ["winter-player","mist-player","petal-player","sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop","pocket-player","reflet-player","window-player","diptych","signal-player","sleeve-player", "cinema-disc", "lyric-notebook", "stream-player", "vinyl-airy", "vinyl-crystal"];
+  // The same physical jacket as the player, composited as one layer
+  // on films and other layouts which have no pocket of their own.
+  let lastJacket;
+  drawMusicTemplate.endJacket=function(c,track,time,s,p){
+    const w=c.canvas.width,h=c.canvas.height,u=Math.min(w,h);
+    const side=Math.round(u*.52),W=Math.round(side*1.7),H=Math.round(side*1.2);
+    if(!lastJacket)lastJacket=document.createElement("canvas");
+    if(lastJacket.width!==W||lastJacket.height!==H){lastJacket.width=W;lastJacket.height=H}
+    const g=lastJacket.getContext("2d");
+    g.clearRect(0,0,W,H);
+    const open=1-smoothStep((p-.2)/.54);
+    const style={...s,discOn:true,signOn:false,showTemplateMeter:false,lyricsOn:false};
+    const d=frameData(W,H,track,time,style,false,open);
+    if(!d.cover){d.cover=d.back;d.frame=d.backFrame}
+    const spot=discSpot;
+    try{jacket(g,d,box(W/2-side*(.5+.25*open),H/2-side*.52,side*1.49,side*1.04))}
+    finally{discSpot=spot}
+    c.save();
+    const land=smoothStep(p/.22);
+    c.globalAlpha=land*.85;
+    c.fillStyle="#090812";c.fillRect(0,0,w,h);
+    c.globalAlpha=land;
+    c.translate(w/2,h/2+u*(1-land)*.12);
+    if(!s.calmCuts)c.rotate(-.08*(1-land));
+    c.drawImage(lastJacket,-W/2,-H/2);
+    c.restore()
+  };
   drawMusicTemplate.listPage = listPage;
   drawMusicTemplate.customRail = customRail;
   drawMusicTemplate.palette = palette;
@@ -4731,10 +4851,17 @@ function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom
   if(typeof mediaPass!=="undefined" && mediaPass && source!==defaultArt){
     const pass=mediaPass,soft=backSource && pass.s.backBlur>0;
     // Do not sharpen intentionally blurred backgrounds or measure their reduced scratch surface.
-    if(pass.report && (!pass.label || (backSource?"back":"cover")===pass.target)){
-      pass.label=(backSource?"Fond · ":"Pochette · ")+HimeEnhance.describe(source,soft?null:pass.s,pass.long)+(soft?" · Flou conservé":"")
+    if(pass.apply && !soft)surface=HimeEnhance.enhance(img,pass.s,pass.long,pass.live,pass.workLong,pass.realtime);
+    const role=backSource?"back":"cover";
+    if(pass.report && (!pass.label || (role===pass.target&&pass.role!==role))){
+      pass.role=role;pass.blurred=!!soft;
+      pass.label=(backSource?"Fond · ":"Pochette · ")+HimeEnhance.describe(source,soft||compareSource?null:pass.s,pass.long)+(soft?" · Flou conservé":"");
+      if(pass.apply && !soft && img===surface){
+        pass.label+=pass.s.enhanceMode==="auto"?" · Essaie Relief pour accentuer les détails.":" · Traitement indisponible."
+      }
+      pass.compared=!!(pass.zoom&&surface!==img&&!pass.realtime&&
+        HimeEnhance.compare(pass.zoom,img,surface,(x+w/2-dx)/p.width,(y+h/2-dy)/p.height))
     }
-    if(pass.apply && !soft)surface=HimeEnhance.enhance(img,pass.s,pass.long,pass.live,pass.workLong,pass.realtime)
   }
   c.drawImage(surface,dx,dy,p.width,p.height);
   if(paintTint) colorFilter(c,Math.max(x,dx),Math.max(y,dy),Math.min(x+w,dx+p.width)-Math.max(x,dx),Math.min(y+h,dy+p.height)-Math.max(y,dy));
@@ -4871,8 +4998,8 @@ function multiText(c, text, x, y, maxW, lines, leading) {
 }
 const emptyTrack = {title: "Moonlight", artist: "", duration: 1, cues: [], coverId: null, backId: null};
 
-// A line finishes entering exactly when its first word is sung, and stays a moment after
-// its last word so the eye can follow. Word highlights use the true singing time.
+// Neighbouring lines can move together while singing. Never start a new
+// phrase early or leave a preview waiting over an instrumental.
 const lyricLead = .25, lyricTail = .35;
 // Capitalisation belongs to the image. Keep the text, original word timings,
 // matching keys, subtitles and saved edits on their original source clock.
@@ -4881,61 +5008,95 @@ function lyricDisplay(text,s){
   return s?.lyricCase==="upper"?text.toUpperCase():s?.lyricCase==="lower"?text.toLowerCase():text
 }
 function lyricWindow(track, t, settings) {
-  const cues = track?.cues;
-  if (!Array.isArray(cues) || !cues.length) return null;
-  const direct=settings?.lyricMotion==="still",view=direct?t:t+lyricLead;
-  const live=cueIndex(cues,t);
-  let i = direct ? live : cueIndex(cues, view);
-  // An explicit empty timed line starts and ends a hard silence. Never let a
-  // look-ahead jump over that rest or skip the syllable just before it.
-  if(i>live){
-    if((live>=0 && !cues[live]?.text) || !cues[live+1]?.text)i=live;
-    else i=Math.min(i,live+1)
-  }
-  // A following line may lead in over a rest, never over the last sung
-  // syllable of this one. This also works for rapid lines shorter than 250 ms.
-  // With line-only timing the wipe uses the whole interval. Even without
-  // the wipe, a short phrase must have time to appear before the next one.
-  const sungEnd=index=>{
-    const cue=cues[index];
-    if(!cue?.text)return -Infinity;
-    const end=Math.min(cue.e??Infinity,cues[index+1]?.t??Infinity,track.duration??Infinity);
-    if(end-cue.t<=lyricLead)return end;
-    const marks=track.wordCues?.[index];
-    if(marks?.length&&marks.length!==(cue.text.match(karaokeWord)||[]).length)return end;
-    return Math.min(end,track.wordCues?.[index]?.at(-1)?.e??(settings?.karaokeOn?end:-Infinity))
+  const cues=track?.cues;
+  if(!Array.isArray(cues)||!cues.length)return null;
+  const i=cueIndex(cues,t),cue=cues[i];
+  if(!cue)return null;
+  const direct=settings?.lyricMotion==="still",duration=finite(track.duration,Infinity);
+  const stop=Math.min(duration,settings?.lyricCutEnd??Infinity);
+  const automatic=track.cueMode!=="manual" && ["aligned","recognized","transcribed","estimated","uncertain"].includes(track.cueKind);
+  // Only trust word times that belong to this version of the line.
+  const timings=index=>{
+    const row=track.wordCues?.[index],line=cues[index];
+    return row?.length && line?.text && row[0]?.t>=line.t &&
+      row.length===(line.text.match(karaokeWord)||[]).length ? row : null
   };
-  if(i>live && sungEnd(live)>t)i=live;
-  const current = cues[i];
-  if (!current) return null;
-  const before = cues[i-1], after = cues[i+1], duration = finite(track.duration, Infinity);
-  const automatic=track.cueMode!=="manual" && (track.cueKind==="aligned" || track.cueKind==="recognized" ||
-    track.cueKind==="transcribed" || track.cueKind==="estimated" || track.cueKind==="uncertain");
-  // An older automatic line may have a measured final word but no line end.
-  // Never run the whole line across an instrumental or shorten a supplied end.
+  const onset=index=>timings(index)?.[0].t??cues[index].t;
   const release=index=>{
-    const word=track.wordCues?.[index]?.at(-1);
-    return automatic && word && track.wordCues[index].length===(cues[index].text.match(karaokeWord)||[]).length && !word.estimated && word.e>word.t && word.t>=cues[index].t ? word.e : undefined
+    const w=timings(index)?.at(-1);
+    return w?.e>w?.t && !w.estimated ? w.e : undefined
   };
-  const end = Math.min(current.e ?? release(i) ?? duration, after?.t ?? duration);
-  // Keep the full connecting animation between neighbouring phrases. Before
-  // a real rest, a fast automatic line clears promptly once the voice stops.
-  const tail=automatic && (after?.t??duration)-end>lyricLead+lyricTail+.06 ?
-    clamp((end-current.t)*.16,.11,.21) : lyricTail;
-  const until = direct ? Math.min(duration,end) : Math.min(duration, Math.max(end, Math.min(end + tail, (after?.t ?? Infinity) - lyricLead)));
-  const seconds = Math.max(.001, until - current.t + lyricLead);
-  const lead=direct || (before && !before.text)?0:Math.min(lyricLead,Math.max(0,current.t-sungEnd(i-1)));
-  const enter = Math.min(lead,seconds*.44);
-  const previousVisible = !!before?.text && (before.e ?? release(i-1) ?? Infinity) + lyricTail >= current.t - lyricLead - .06;
-  const nextVisible = !!after?.text && until >= after.t - lyricLead - .06;
-  const finish=sungEnd(i);
-  const display=cue=>{
-    const text=lyricDisplay(cue?.text,settings);
-    return text===cue?.text?cue:{...cue,text}
+  const start=onset(i);
+  if(t<start)return null;
+  const before=cues[i-1],after=cues[i+1];
+  // Never redistribute words when an export stops partway through a cue.
+  const measured=release(i);
+  const end=Math.min(cue.e??(automatic?measured:null)??duration,after?.t??duration);
+  const marks=timings(i);
+  let finish=Math.min(end,measured??Infinity);
+  let resume=after?.text?onset(i+1):Infinity;
+  // A measured instrumental inside a line is also a rest. Keep the
+  // original timestamps so that the wipe resumes on the right word.
+  if(marks){
+    const j=cueIndex(marks,t),here=marks[j],next=marks[j+1];
+    if(here && next && next.t-here.e>.55 && t>=here.e){
+      finish=here.e;resume=next.t
+    }
+  }
+  const clipped=cue.text && stop<end;
+  const words=clipped ? marks||karaokeTimes(track,i,cue.t,end) : null;
+  const skipped=words?.findIndex(w=>w.t>=stop)??-1;
+  if(skipped===0)return null;
+  let shown=cue;
+  if(skipped>0){
+    const index=Array.from(cue.text.matchAll(karaokeWord))[skipped]?.index;
+    if(index!=null)shown={...cue,text:cue.text.slice(0,index).trimEnd()};
+    finish=Math.min(finish,words[skipped-1].e??stop)
+  }
+  const tail=direct?0:clamp((finish-start)*.16,.11,.21);
+  const until=Math.min(stop,after?.t??Infinity,finish+tail);
+  const seconds=Math.max(.001,until-start);
+  const previousVisible=!!before?.text && Math.min(before.e??Infinity,release(i-1)??Infinity)+lyricTail>=start;
+  const nextVisible=!!after?.text && resume<stop && resume-finish<=lyricTail && resume>=after.t;
+  let exit=direct||t<=finish?1:smoothStep((until-t)/Math.max(.001,until-finish));
+  // Skip empty timestamp markers. A clipped verse is the final verse of
+  // that excerpt, even if the source song continues for several minutes.
+  let final=!after || after.t>=stop;
+  if(!final && !after.text){
+    let j=i+1;
+    while(j<cues.length && !cues[j].text && cues[j].t<stop)j++;
+    final=!cues[j]||cues[j].t>=stop
+  }
+  if(!final && after?.text && onset(i+1)>=stop)final=true;
+  const outro=final && resume>=stop ? settings?.lyricOutro : null;
+  let leaving=0;
+  if(outro==="none")exit=1;
+  else if(outro){
+    const last=words?.[skipped<0?words.length-1:skipped-1]??marks?.at(-1);
+    const anchor=Math.max(start,settings.lyricCutStart??0,last?.t??start);
+    const span=Math.min(.48*finite(settings.playbackSpeed,1),seconds*.48,(until-anchor)*.68);
+    if(span>0){
+      leaving=smoothStep(1-(until-t)/span);
+      exit=1-leaving
+    }
+  }
+  const display=line=>{
+    const text=lyricDisplay(line?.text,settings);
+    return text===line?.text?line:{...line,text}
   };
-  return {i, current:display(current), before:display(before), after:display(after), end, until, view, seconds, enter, previousVisible, nextVisible,
-    progress: enter>0?smoothStep((t-current.t+lead)/enter):1,
-    exit: direct || finish>t ? 1 : smoothStep((until - t) / Math.min(.22, seconds * .3,Math.max(.001,until-finish)))}
+  return {i,current:display(shown),before:display(before),after:display(after),end,until,view:t,
+    seconds,enter:0,previousVisible,nextVisible,progress:1,exit,outro,leaving,stop}
+}
+
+// The animation is local to the lyric rectangle, never the player or video.
+function lyricDeparture(c,win,x,y,w,h){
+  if(!win?.leaving || win.outro==="fade")return;
+  const p=win.leaving;
+  c.beginPath();c.rect(x,y,w,h);c.clip();
+  if(win.outro==="rise")c.translate(0,-h*.125*p);
+  else if(win.outro==="close"){
+    c.translate(x+w/2,y+h/2);c.scale(1-.17*p,1-.34*p);c.translate(-x-w/2,-y-h/2)
+  }
 }
 
 // Karaoke wipe: how far the sung colour has travelled through one wrapped row, in pixels.
@@ -5137,8 +5298,7 @@ function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
   const block=1.14+count*.96,pitch=block*.92+.21;
   const px=Math.min(opt.size,area.w/10,area.h/(past||future?2*pitch+block*.79:block+.13));
   const x=area.x+(opt.left?0:area.w/2),cy=area.y+area.h/2,width=area.w*.975;
-  // The interpolation uses the same song times on either side of the cue
-  // boundary, including the look-ahead used when karaoke is disabled.
+  // The interpolation uses the same song times on either side of the cue.
   const pace=s.calmCuts?.21:.15;
   function travel(k){
     const from=cues[k-1],to=cues[k],next=cues[k+1];
@@ -5148,25 +5308,20 @@ function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
   }
   const phase=(past?travel(i)-1:0)+(future?travel(i+1):0);
   const fade=(past?1:win.progress)*(future?1:win.exit);
-  // The next cue can be selected 250 ms before it is sung. Its predecessor
-  // is still on the clock, and the block above it may still be fading out.
-  const live=past && t<current.t ? lyricWindow(tr,t,{lyricMotion:"still"}) : null;
   const fadeRange=.14;
-  if(1+phase<fadeRange && live?.i===i-1 && live.previousVisible && linked(i-2)){
-    groups.push({index:i-2,lines:himeCaptionLines(tr,i-2)})
-  }
   c.save();
   c.beginPath();c.rect(area.x,area.y,area.w,area.h);c.clip();
   c.textBaseline="middle";c.textAlign=opt.left?"left":"center";
   c.font=(opt.style||"500")+" "+px+"px "+opt.family;
+  lyricDeparture(c,win,area.x,area.y,area.w,area.h);
   if(opt.halo){c.shadowColor=opt.halo;c.shadowBlur=px*.15}
   if(opt.outline){c.strokeStyle="#181321b0";c.lineWidth=px*.094;c.lineJoin="round"}
   for(const {index,lines} of groups){
     const dist=index-i-phase,a=Math.abs(dist),old=dist<0;
     if(a>=1+fadeRange)continue;
     const k=smoothStep(a),scale=1-(old?.46:.30)*k,opacity=1-(old?.60:.38)*k;
-    const active=index===i,cue=cues[index],timing=active?win:live?.i===index?live:null;
-    const rows=wrapped(c,lyricDisplay(cue.text,s),width,Infinity);
+    const active=index===i,cue=cues[index],timing=active?win:null;
+    const rows=wrapped(c,active?current.text:lyricDisplay(cue.text,s),width,Infinity);
     if(!rows.length)continue;
     const words=timing && (rows.length>1 || active&&s.karaokeOn) ? karaokeTimes(tr,index,cue.t,timing.end) : null;
     const starts=timing&&rows.length>1?scrollLineStarts(rows,words):null;
@@ -5215,9 +5370,10 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
   c.save();
   c.font=(opt.style||"500")+" "+px+"px "+opt.family;
   c.textBaseline="middle";c.textAlign=opt.left?"left":"center";
+  lyricDeparture(c,win,area.x,area.y,area.w,area.h);
   if(opt.halo){c.shadowColor=opt.halo;c.shadowBlur=px*.15}
   if(opt.outline){c.strokeStyle="#181321b0";c.lineWidth=px*.094;c.lineJoin="round"}
-  const rowsAt=k=>wrapped(c,lyricDisplay(cues[k].text,s),area.w*.975,Infinity);
+  const rowsAt=k=>wrapped(c,k===i?current.text:lyricDisplay(cues[k].text,s),area.w*.975,Infinity);
   const rows=rowsAt(i);
   if(!rows.length){c.restore();return}
   const words=karaokeTimes(tr,i,current.t,end);
@@ -5264,6 +5420,7 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
     if(!(dir<0?past:future))continue;
     let offset=dir<0?r+1:rows.length-r;
     for(let k=i+dir;offset<=range && linked(dir<0?k:k-1);k+=dir){
+      if(cues[k].t>=win.stop)break;
       const near=rowsAt(k);
       for(let j=0;j<near.length && offset<=range;j++,offset++)
         visible.push({text:near[dir<0?near.length-1-j:j],offset:dir*offset})
@@ -5335,7 +5492,8 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
     c.restore()
   };
   const active = rows(current);
-  const alpha=motion==="still"?1:win.progress*win.exit;
+  lyricDeparture(c,win,left?x:x-maxWidth/2,top,maxWidth,bottom-top);
+  const alpha=win.progress*win.exit;
   paint(active,top,1,alpha,i);
   if(subtitles.length){
     c.globalAlpha*=alpha;
@@ -5400,7 +5558,7 @@ function softenTemplateColors(s){
 function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
   // Full-frame is local to this track. A playlist may still use the same
   // album player on every other song and on the other side of a crossfade.
-  const film=!placeholder && track.clipMode==="musical" && track.musicFull!==false && himeHasEdit(track);
+  const film=!s.videoOnly && !placeholder && track.clipMode==="musical" && track.musicFull!==false && himeHasEdit(track);
   const fittedLyrics=film && s.paintLyrics;
   if(film)s={...s,layout:"caption-film",extraDisc:false,filmTitles:false,templateBack:"",
     backVeil:Math.min(10,s.backVeil),lyricsOn:fittedLyrics?false:s.lyricsOn};
@@ -5413,14 +5571,18 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
       const apply=s.enhanceMode && s.enhanceMode!=="off" && s.enhanceAmount>0 && !(live && compareSource);
       if(apply || report){
         const workLong=Math.max(canvas.width,canvas.height),long=live?Math.max(...dimensions(s)):workLong;
-        mediaPass={s,long,live,workLong,apply,realtime:live||!motionExact,
+        // Paused frames should show the actual sharpening kernel, including
+        // video and animated portraits on devices without WebGL.
+        const realtime=live?(typeof playing==="undefined"||playing||(typeof previewScrubbing!=="undefined"&&previewScrubbing)):!motionExact;
+        mediaPass={s,long,live,workLong,apply,realtime,
+          zoom:report&&HimeEnhance.compare?$("enhanceZoom"):null,
           report:report?$("enhanceReport"):null,target:report?$("frameTarget").value:null}
       }
     }
     const player=["pocket-player","window-player","mist-player","petal-player","sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop"].includes(s.layout);
     // These players paint their own opaque backplate. Avoid a full video,
     // blur and tint pass that would be completely covered on every frame.
-    if(player)drawMusicTemplate(ctx,canvas.width,canvas.height,track,t,{...s,templateType:s.font},placeholder,1);
+    if(player)drawMusicTemplate(ctx,canvas.width,canvas.height,track,t,{...s,templateType:s.font},placeholder,reveal);
     else drawSceneBody(ctx, canvas, track, t, s.gradeOnModel?{...s,grade:"raw"}:s, placeholder, reveal);
     const {width:w,height:h}=canvas,u=Math.min(w,h);
     if(fittedLyrics)drawLyricFx(ctx,canvas,track,t,{...s,lyricsOn:true},beatEnvelope(track,t));
@@ -5447,7 +5609,11 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
       himeCutDraw(ctx,w,h,track,t,{...s,cutFx:"none"},()=>{});
     if(mediaPass?.report){
       const label=mediaPass.label||"Ajoute une image ou une vidéo.";
-      if(mediaPass.report.textContent!==label)mediaPass.report.textContent=label
+      if(mediaPass.report.textContent!==label)mediaPass.report.textContent=label;
+      if(mediaPass.zoom){
+        $("qualityLoupe").hidden=!mediaPass.compared;
+        $("qualityUnblur").hidden=!mediaPass.blurred||!mediaPass.apply
+      }
     }
     // Film grain goes over the whole picture, templates included.
     if (s.backGrain > 0) {
@@ -5472,6 +5638,10 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   const movement = s.motion ? Math.max(0, t) : 0;
   const coverFrame = frameFor(track,"cover"), backFrame = frameFor(track,"back");
   drawMovingBackground(ctx,bg,track,w,h,t,s,backFrame,canvas);
+  if(s.videoOnly){
+    drawFilmForeground(ctx,w,h,track,t,s,placeholder);
+    ctx.restore();return
+  }
   const full = s.layout === "full" || s.layout === "caption-film";
   ctx.globalAlpha = backgroundAlpha * clamp(Math.max(s.backVeil/100, ground === s.templateBack ? .74 : 0),0,1);
   ctx.fillStyle = ground;
@@ -5541,20 +5711,22 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   ctx.textAlign = left ? "left" : "center";
   ctx.textBaseline = "top";
   const fam = s.font === "sans" ? 'DM Sans, Arial, sans-serif' : s.font === "mono" ? 'IBM Plex Mono, monospace' : 'Instrument Serif, Georgia, "Times New Roman", serif';
-  const titleSize = headOnly ? 37 : left ? 63 : vinyl ? (vertical ? 65 : 55) : 74;
+  const titleSize = (headOnly ? 37 : left ? 63 : vinyl ? (vertical ? 65 : 55) : 74)*(s.titleScale||100)/100;
   const withLyrics = s.lyricsOn && track.cues.length > 0;
   let y = headOnly ? h*.069 : left ? h * (withLyrics ? .32 : .382) : vinyl ? h*(vertical ? .59 : withLyrics ? .56 : .65) : h*(withLyrics ? .32 : .43);
   const ink = /^#[0-9a-f]{6}$/i.test(s.templateInk) ? s.templateInk : "#fff9f6";
   ctx.shadowColor = "#17101d8a";
   ctx.shadowBlur = 6;
-  ctx.fillStyle = ink;
-  ctx.font = (s.font === "serif" ? "italic " : "") + titleSize + "px " + fam;
+  ctx.fillStyle = s.titleColor||ink;
+  const titleFace=studioFace(s.titleFace),artistFace=studioFace(s.artistFace);
+  ctx.font = titleFace?faceAt(titleFace,titleSize):(s.font === "serif" ? "italic " : "") + titleSize + "px " + fam;
   if(s.showTemplateTitle!==false)y += multiText(ctx, track.title || "", tx, y, maxW, 2, titleSize * 1.06);
   if (s.showTemplateArtist!==false && (track.artist||s.templateArtist) && !placeholder) {
-    ctx.font = "400 23px DM Sans,Arial,sans-serif";
-    ctx.fillStyle = ink === "#fff9f6" ? "#e2d9e1" : ink + "d9";
+    const size=23*(s.artistScale||100)/100;
+    ctx.font = artistFace?faceAt(artistFace,size):"400 "+size+"px DM Sans,Arial,sans-serif";
+    ctx.fillStyle = s.artistColor||(ink === "#fff9f6" ? "#e2d9e1" : ink + "d9");
     y += 9;
-    y += multiText(ctx, track.artist||s.templateArtist, tx, y, maxW, 1, 29)
+    y += multiText(ctx, track.artist||s.templateArtist, tx, y, maxW, 1, size*1.26)
   }
   if(withLyrics&&!placeholder&&s.paintLyrics){
     const top=y+clamp(h*.032,19,29);
@@ -5630,12 +5802,12 @@ function fxWords(track, i, t0, t1) {
   lines.set(i, {id, words, title:track.title, timed, bounds, cues:track.cues});
   return words
 }
-function fxState(track, t) {
-  // Effects interpolate line-only timings like the wipe. Share its measured
-  // release so a lead-in cannot revive the old line across a musical rest.
-  const win = lyricWindow(track, t, {karaokeOn:true});
+function fxState(track, t, settings) {
+  // The animation and the karaoke wipe share the same exact vocal window.
+  const win = lyricWindow(track, t, settings);
   if (!win || !win.current?.text || t >= win.until) return null;
-  const words = fxWords(track, win.i, win.current.t, win.end);
+  let words = fxWords(track, win.i, win.current.t, win.end);
+  if(win.stop<win.end)words=words.filter(word=>word.t<win.stop);
   if (!words.length) return null;
   const captions=typeof himeCaptionLines==="function"?himeCaptionLines(track,win.i):[];
   return {win, words, t, i: win.i, alpha: win.progress*win.exit,captions,track}
@@ -6638,7 +6810,7 @@ function fxCutLyrics(c,w,h,u,fx,s,col,beat){
 
 function drawLyricFx(c, canvas, track, t, s, beat = 0, inverseBrush=null, slot=null) {
   if (!track?.cues?.length) return;
-  const fx = fxState(track,t);
+  const fx = fxState(track,t,s);
   if (!fx) return;
   if(s.lyricCase==="upper"||s.lyricCase==="lower"){
     fx.words=fx.words.map(word=>({...word,text:lyricDisplay(word.text,s)}))
@@ -6651,6 +6823,7 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0, inverseBrush=null, slot=n
     c.shadowBlur=0;c.shadowOffsetX=0;c.shadowOffsetY=0;
     c.shadowColor="transparent";c.globalCompositeOperation="source-over"
   }else c.setTransform(1,0,0,1,0,0);
+  lyricDeparture(c,fx.win,0,0,w,h);
   c.textBaseline = "middle"; c.textAlign = "left"; c.lineJoin = "round";
   if ("letterSpacing" in c) c.letterSpacing = "0px";
   const col = fxColors(s), u = Math.min(w, h) * (slot?Math.min(3.2,1+.37*w/h):1) * clamp(finite(s.fxSize, 100), 50, 170) / 100;
@@ -7125,13 +7298,9 @@ function fxEditorial(c,w,h,u,fx,s,col,inverseBrush){
       c.globalAlpha=alpha;
       c.strokeStyle="#100d1cce";c.lineWidth=px*(star?.044:negative?.052:.066);
       c.strokeText(it.text,0,0);
-      if(col.invert && col.singing && on){
-        // Difference cancels the accent colour. Keep the surrounding words
-        // inverted and draw the sung word in the chosen ink.
-        c.fillStyle=col.key
-      }else if(col.invert){
-        // White in difference mode computes 255 - channel on the actual
-        // video. An outer contour supports low-contrast, mid-grey frames.
+      if(col.invert){
+        // Keep the fill inverted even on a single-word cue. Draw the
+        // automatic karaoke accent on the edge, never in difference mode.
         if(inverseBrush)c.fillStyle=inverseBrush(c);
         else{c.globalCompositeOperation="difference";c.fillStyle="#ffffff"}
       }else if(negative){
@@ -7165,6 +7334,19 @@ function fxEditorial(c,w,h,u,fx,s,col,inverseBrush){
         }
       }
       c.fillText(it.text,0,0);
+      if(col.invert){
+        c.globalCompositeOperation="source-over";
+        if(s.fxNegativeAmount>0){
+          c.save();c.globalAlpha*=s.fxNegativeAmount/100;
+          c.fillStyle=s.fxNegativeTint;c.fillText(it.text,0,0);c.restore()
+        }
+        // A thin keyline keeps inverted ink legible against mid-grey.
+        c.lineWidth=px*.021;c.strokeStyle="#100d1c9a";
+        c.strokeText(it.text,0,0);
+        if(col.singing && on){
+          c.lineWidth=px*(.025+.016*energy);c.strokeStyle=col.key;c.strokeText(it.text,0,0)
+        }
+      }
       if(col.guide)fxGuideMark(c,col,word,t,it.text,0,0,px);
       if(on && col.line && s.lyricMotion==="starlit"){
         // Follow the measured syllable, with a tapered tail and a soft four-point glint.
@@ -7618,42 +7800,47 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
     if (photo) coverDraw(c, getImage(photo.id), 0, 0, canvas.width, canvas.height, {...defaultFrame, fit:"contain"});
     return;
   }
-  // Both layers of a crossfade receive the same animation time. A transient
-  // flag prevents a second signature on the video after painting the cover.
-  if(s.signOn && s.signWindow && s.signWindow!=="all"){
-    const speed=seq.speed||1, length=seq.outputDuration??seq.duration/speed;
-    const clock=t/speed, span=Math.min(length,s.signSpan);
-    const intro=s.signWindow!=="outro", outro=s.signWindow!=="intro";
-    const joined=intro&&outro&&2*span>=length;
-    const start=joined||intro&&clock<span?0:length-span;
-    const duration=joined?length:span, age=clock-start;
-    if(!(intro&&clock<span||outro&&clock>=length-span)||age<0||age>=duration)s={...s,signOn:false};
-    else s={...s,signAge:age,signDuration:duration}
-  }
-  if(s.signOn && (s.signPos==="sleeve"||s.signPos==="disc"))s={...s,signatureState:{clock:t,signed:false}};
+  const shared=s;
+  s=songAppearance(s,a.now.track);
+  // The end window belongs to the exported timeline, including excerpts.
+  // Source time still drives the song and the frames underneath.
+  const speed=seq.speed||1, length=seq.outputDuration??seq.duration/speed;
+  const clock=t/speed,endDuration=Math.min(length,s.endDuration||2);
+  const ending=s.endStyle&&s.endStyle!=="off"&&endDuration>0 ?
+    Math.max(0,Math.min(1,1-(length-clock)/endDuration)):0;
+  const close=ending>0 && s.endStyle==="sleeve";
+  const nativePocket=close && s.discOn!==false && !s.videoOnly &&
+    !(a.now.track.clipMode==="musical"&&a.now.track.musicFull!==false&&himeHasEdit(a.now.track)) &&
+    (["vinyl","petal-player"].includes(s.layout) ||
+      s.layout==="sleeve-player" && a.now.track.coverId && files.has(a.now.track.coverId));
+  const open=nativePocket?1-smoothStep(ending/.74):1;
+  s=timedSignature(s,seq,a.now,clock,t);
+  if(seq.excerpt)s={...s,lyricCutEnd:seq.duration-a.now.start,lyricCutStart:-a.now.start};
   const fx = lyricFxOn(s), view = s;
   const stage=a && typeof HimeStage!=="undefined" && HimeStage.at(a.now.track,t-a.now.start,s);
   const outgoingKey=routeMotionLayers(a,t);
   const fitted=fx&&!stage&&!view.fxFree&&view.layout!=="caption-film";
-  if(fitted){
-    // Let each player reserve its native text rectangle, including during crossfades.
-    s={...view,paintLyrics(ctx,track,time,area,ink,accent){
-      if(area.w<=0||area.h<=0)return;
-      drawLyricFx(ctx,ctx.canvas,track,time,{...view,templateInk:ink||view.templateInk,templateAccent:view.templateAccent||accent,inSlot:true,fxPlace:"center",subBottom:6,subRight:6},beatEnvelope(track,time),null,area)
-    }}
-  }else if (fx || stage) s = fxSceneSettings(view);
+  s=sceneLyrics(view,fitted,fx||stage);
   if (["sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop"].includes(s.layout)) {
     // The device and list stay still during a crossfade. Advance only the
     // content, once, at the incoming track’s start. Keep one clock for spin.
     drawScene(c,canvas,a.now.track,t-a.now.start,{...s,collectionTime:t})
   } else if (!a.prev) {
-    drawScene(c,canvas,a.now.track,t-a.now.start,s)
+    drawScene(c,canvas,a.now.track,t-a.now.start,s,false,open)
   } else {
     const sleeve = s.discOn!==false && s.transition === "sleeve" && himeDiscLayout(s.layout);
     const mix = sleeve ? smoothStep((a.blend-.43)/.14) : a.blend;
     const outgoing = sleeve ? 1-smoothStep(a.blend/.43) : 1;
-    const incoming = sleeve ? smoothStep((a.blend-.57)/.43) : 1;
-    if (mix < 1) drawScene(c,canvas,a.prev.track,t-a.prev.start,s,false,outgoing);
+    const incoming = (sleeve ? smoothStep((a.blend-.57)/.43) : 1)*open;
+    if (mix < 1){
+      let prev=s;
+      if(shared.songLooks||fullMedia(a.prev.track)!==fullMedia(a.now.track)){
+        prev=timedSignature(songAppearance(shared,a.prev.track),seq,a.prev,clock,t);
+        const effects=lyricFxOn(prev);
+        prev=sceneLyrics(prev,effects&&!prev.fxFree&&prev.layout!=="caption-film",effects)
+      }
+      drawScene(c,canvas,a.prev.track,t-a.prev.start,prev,false,outgoing)
+    }
     if (mix >= 1) drawScene(c,canvas,a.now.track,t-a.now.start,s,false,incoming);
     else if (mix > 0) {
       if (blendCanvas.width !== canvas.width || blendCanvas.height !== canvas.height) {
@@ -7692,11 +7879,140 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   if(seq.excerpt&&s.shortHook&&typeof HimeShorts!=="undefined"){
     HimeShorts.drawHook(c,canvas,s.shortHook,t/seq.speed,seq.outputDuration,s.calmCuts)
   }
+  // The overlay also covers particles, letterboxing and the last caption.
+  // Screen signatures are intentionally painted after it.
+  if(ending>0){
+    if(close && !nativePocket)drawMusicTemplate.endJacket(c,a.now.track,local,s,ending);
+    c.save();
+    const spotlight=s.signOn&&s.signWindow==="finish"&&s.signMotion==="focusStar"&&s.endStyle==="black";
+    c.globalAlpha=smoothStep(close?(ending-.7)/.28:ending/(spotlight ? .22 : .97));
+    if(spotlight)s={...s,signAlpha:s.signAlpha*smoothStep((ending-.09)/.18)};
+    c.fillStyle=s.endStyle==="white"?"#ffffff":"#000000";
+    c.fillRect(0,0,canvas.width,canvas.height);
+    c.restore()
+  }
   if (s.signOn && !(s.signPos === "disc" && discSpot?.signed) && !(s.signPos==="sleeve" && s.signatureState.signed)) {
     const signature = s.signPos === "disc" && !discSpot ? {...s,signPos:"br"} : s;
     // Keep continuous motion across track changes. The bass curve uses track time.
     drawSignature(c, canvas, signature, s.signMotion === "beat" ? local : t, a?.now.track)
   }
+}
+
+function timedSignature(s,seq,part,clock,t){
+  if(s.signOn && s.signWindow && s.signWindow!=="all"){
+    const window=signatureWindow(s,seq,part,clock);
+    if(!window)s={...s,signOn:false};
+    else s={...s,signAge:clock-window.start,signDuration:window.duration,
+      signPos:s.signWindow==="finish"&&["sleeve","disc"].includes(s.signPos)?"center":s.signPos}
+  }
+  if(s.signOn && (s.signPos==="sleeve"||s.signPos==="disc"))s={...s,signatureState:{clock:t,signed:false}};
+  return s
+}
+function sceneLyrics(view,fitted,hide){
+  if(fitted){
+    // Let each player reserve its native text rectangle, including during crossfades.
+    return {...view,paintLyrics(ctx,track,time,area,ink,accent){
+      if(area.w<=0||area.h<=0)return;
+      drawLyricFx(ctx,ctx.canvas,track,time,{...view,templateInk:ink||view.templateInk,templateAccent:view.templateAccent||accent,inSlot:true,fxPlace:"center",subBottom:6,subRight:6},beatEnvelope(track,time),null,area)
+    }}
+  }
+  return hide ? fxSceneSettings(view) : view
+}
+function fullMedia(tr){
+  return !!tr?.photoEdit?.enabled || (tr?.clipMode==="musical"&&tr.musicFull!==false&&himeHasEdit(tr))
+}
+function songAppearance(s,tr){
+  if(s.songLooks){
+    for(const group of Object.values(s.songLooks)){
+      if(group.id!==tr.id)s={...s,...(group.rows.find(r=>r.id===tr.id)?.values||group.base)}
+    }
+  }
+  if(!s.videoOnly&&!fullMedia(tr))return s;
+  return {...s,videoOnly:true,layout:"caption-film",discOn:false,extraDisc:false,showTemplateProgress:false,
+    showTemplateTitle:s.videoTitle,showTemplateArtist:s.videoArtist,filmTitles:s.videoTitle||s.videoArtist,
+    templateBack:"",templateTagline:"",backVeil:0,backBlur:0,backGrain:0,motion:false}
+}
+
+// All intervals here are in seconds of the finished video. Rewinding never
+// consumes a trigger, and two sides of a transition share one appearance.
+const signMomentCache=new WeakMap();
+function signatureWindow(s,seq,part,clock){
+  const speed=seq.speed||1,total=seq.outputDuration??seq.duration/speed;
+  const mode=s.signWindow,span=Math.min(total,s.signSpan||5);
+  function show(start,duration=span){
+    return clock>=start && clock<start+duration ? {start,duration} : null
+  }
+  if(mode==="finish"){
+    const duration=s.endStyle&&s.endStyle!=="off"?Math.min(total,s.endDuration||2):span;
+    return show(total-duration,duration)
+  }
+  if(mode==="repeat"){
+    const every=s.signEvery||30,start=Math.floor(clock/every)*every;
+    const duration=Math.min(span,every-.5,total-start);
+    return duration<.5 && start>0?null:show(start,duration)
+  }
+  if(mode==="joins"){
+    if(seq.parts.length===1)return show(total-span);
+    const i=seq.parts.indexOf(part);
+    const center=i=>{
+      const next=seq.parts[i];
+      return (next.start+next.fade/2)/speed
+    };
+    // A very short middle song must leave room for both appearances.
+    for(const k of [i,i+1]){
+      if(k<1 || k>=seq.parts.length)continue;
+      const at=center(k),before=k>1?at-center(k-1):2*at;
+      const after=k+1<seq.parts.length?center(k+1)-at:2*(total-at);
+      const duration=Math.min(span,before,after);
+      const active=show(at-duration/2,duration);
+      if(active)return active
+    }
+    return null
+  }
+  if(mode==="accents"){
+    const tr=part.track,map=himeGrid(tr,rhythmFor(tr)?.map);
+    const cuts=himeHasEdit(tr)?himePlan(tr):null;
+    const index=seq.parts.indexOf(part);
+    const start=Math.max(0,part.start/speed);
+    const stop=Math.min(total,(seq.parts[index+1]?.start??seq.duration)/speed);
+    const duration=Math.min(stop-start,span);
+    if(!(duration>0))return null;
+    let cache=signMomentCache.get(tr);
+    if(!cache||cache.map!==map||cache.cuts!==cuts||cache.cues!==tr.cues||
+        cache.start!==start||cache.stop!==stop||cache.origin!==part.start||cache.speed!==speed||cache.span!==span){
+      // In each passage prefer a drop, then a cut on an accent, then
+      // the strongest measured beat. Never schedule every kick in a run.
+      const distance=Math.max(8,duration*1.6),bins=new Map();
+      function collect(t,weight){
+        const at=(part.start+t)/speed;
+        if(!Number.isFinite(at)||at<start||at>=stop)return;
+        const key=Math.floor((at-start)/distance);
+        if(!bins.has(key)||bins.get(key).weight<weight)bins.set(key,{at,weight})
+      }
+      for(const b of map?.beats||[]){
+        if(b.drop||b.strong)collect(b.t,(b.drop?5:1)+(b.energy||0)+(b.strength||0))
+      }
+      for(const cut of cuts||[])if(cut.t>0){
+        collect(cut.syncAt??cut.t,cut.drop||cut.reason==="reprise"?6:cut.reason==="accent"?4:1)
+      }
+      if(!bins.size)for(const line of tr.cues||[])if(line.text?.trim())collect(line.t,1);
+      const starts=[];
+      for(const {at,weight} of [...bins.values()].sort((a,b)=>a.at-b.at)){
+        const atStart=Math.max(start,Math.min(stop-duration,at-Math.min(.45,duration*.25)));
+        const prev=starts.at(-1);
+        if(!prev||atStart-prev.t>=duration+.6)starts.push({t:atStart,weight});
+        else if(weight>prev.weight)starts[starts.length-1]={t:atStart,weight}
+      }
+      if(!starts.length)starts.push({t:stop-duration});
+      cache={map,cuts,cues:tr.cues,start,stop,origin:part.start,speed,span,starts};
+      signMomentCache.set(tr,cache)
+    }
+    const hit=cache.starts[cueIndex(cache.starts,clock)];
+    return hit?show(hit.t,duration):null
+  }
+  if(mode==="both"&&span*2>=total)return show(0,total);
+  if(mode!=="outro"&&clock<span)return show(0);
+  return mode!=="intro"?show(total-span):null
 }
 
 // Full-frame screen blend. Black contributes nothing, and cropping never stretches a spark.
@@ -7958,24 +8274,94 @@ function signatureChoreography(c,s,time,plate,x,y,pad,width,height,font,shape=nu
     }
     c.restore();return
   }
+  if(mode==="focusStar"){
+    const focus=smooth((p-.075)/.33),flash=Math.sin(Math.PI*sat((p-.54)/.35))**2;
+    c.save();c.translate(cx,cy);c.rotate(-.145);c.translate(-cx,-cy);
+    c.save();
+    if("filter" in c && focus<1)c.filter="blur("+(font*.13*(1-focus)).toFixed(2)+"px)";
+    c.shadowBlur=font*(.28+flash*.18);c.shadowColor=s.signColor||"#fff";
+    place(plate,.6+.4*focus,0,font*.05*(1-focus),1.08-.08*focus);c.restore();
+    if(flash>.001){
+      const r=font*.55*flash;
+      c.save();c.translate(x+width*.86,cy-font*.22);c.rotate(.14);
+      star(0,0,r);
+      c.globalAlpha*=flash;
+      for(const size of [1.9,1.3]){
+        const l=r*size,g=c.createLinearGradient(-l,0,l,0);
+        g.addColorStop(0,"#ffffff00");g.addColorStop(.5,"white");g.addColorStop(1,"#ffffff00");
+        c.fillStyle=g;c.fillRect(-l,-font*.009,l*2,font*.018);c.rotate(Math.PI/2)
+      }
+      c.restore()
+    }
+    c.restore();return
+  }
   if(mode==="sword"){
     place(plate);
-    const q=smooth(p/.22),fade=s.signOnce?1:1-smooth((p-.86)/.14);
-    const X=x+(s.bladeX??width*.5),Y=cy;
-    c.save();c.globalAlpha*=fade*q;
-    c.translate(X,Y-(1-q)*font*.57);c.scale(font,font);
-    c.rotate((1-q)*-.45+(s.signFont==="italic"?.15:0));
-    const steel=c.createLinearGradient(-.05,0,.05,0);
-    for(const [at,color] of [[0,"#589bc9"],[.42,"#ecfbff"],[.5,"white"],[.51,"#87b6d5"],[1,"#e4fcff"]])steel.addColorStop(at,color);
-    c.fillStyle=steel;c.strokeStyle="#162437";c.lineWidth=.012;
-    c.beginPath();c.moveTo(-.047,-.26);c.lineTo(.047,-.26);c.lineTo(.035,.24);c.lineTo(0,.35);c.lineTo(-.035,.24);c.closePath();c.fill();c.stroke();
-    c.fillStyle="#ffd689";
-    for(const rect of [[-.021,-.45,.042,.19],[-.135,-.29,.27,.043],[-.046,-.49,.092,.055]]){
-      c.fillRect(...rect);c.strokeRect(...rect)
+    // Vector lettering. The tip follows a damped landing, then a short
+    // reflection travels down both facets. Keep the letter between cycles.
+    const arrival=smooth(p/.19),strike=sat((p-.12)/.34);
+    const settle=Math.sin(Math.PI*strike*3)*Math.pow(1-strike,3);
+    const returnUp=s.signOnce?0:smooth((p-.91)/.09);
+    const lift=1-arrival+returnUp,angle=s.signFont==="italic"?.15:0;
+    const at=s.bladeX??width*.5,unit=at/Math.max(1,width);
+    const drift=s.signDrift==="flag"?font*.07*(.3+.7*unit)*Math.sin(unit*5.7-time*2.7):0;
+    const X=x+at,Y=cy+drift+(.065*settle-.33*lift)*font;
+    c.save();c.translate(X,Y);c.scale(font,font);
+    c.rotate(angle-.21*lift+.085*settle);
+    c.lineJoin="round";c.lineCap="round";
+    const path=(points,color,line=0)=>{
+      c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);
+      if(line){c.lineWidth=line;c.strokeStyle=color;c.stroke()}
+      else{c.closePath();c.fillStyle=color;c.fill()}
+    };
+    const metal=(x0,x1,colors)=>{
+      const grad=c.createLinearGradient(x0,0,x1,0);
+      for(const [k,col] of colors.entries())grad.addColorStop(k/(colors.length-1),col);
+      return grad
+    };
+    const steel=metal(-.05,.05,["#88b3db","#f2fdff","#bde9ff","#5889b7","#ecffff"]);
+    const chrome=metal(-.15,.15,["#557ca4","#feffff","#7c9db8","#edf8ff","#72abc4"]);
+    const tip=[[0,.38],[-.045,.24],[-.057,-.22],[.057,-.22],[.045,.24]];
+    const gleam=sat((p-.17)/.38),flash=Math.sin(gleam*Math.PI);
+    c.save();c.shadowColor="#94d6ff";c.shadowBlur=font*(.035+.13*flash);
+    path(tip.concat([tip[0]]),"#112341",.018);path(tip,steel);
+    c.restore();
+    path([[0,.37],[.003,-.2],[.042,-.2],[.027,.239]],"#3866a084");
+    path([[0,.32],[0,-.17]],"#ffffffd9",.009);
+    path([[0,-.41],[0,-.23]],"#132b4e",.065);
+    for(let i=0;i<5;i++){
+      const y=-.39+i*.027;
+      path([[-.023,y],[.023,y+.018]],"#b2d8e9",.01)
+    }
+    const guard=[[-.163,-.29],[-.084,-.254],[0,-.269],[.084,-.254],[.163,-.29],
+      [.136,-.228],[.048,-.208],[0,-.146],[-.048,-.208],[-.136,-.228]];
+    path(guard.concat([guard[0]]),"#102644",.012);
+    path(guard,chrome);
+    const gem=metal(-.036,.036,["#e2ffff","#6becff","#466aca"]);
+    for(const [y,r] of [[-.447,.05],[-.225,.041]]){
+      path([[0,y-r*1.35],[r,y],[0,y+r*1.35],[-r,y]],chrome);
+      path([[0,y-r*.88],[r*.66,y],[0,y+r*.88],[-r*.66,y]],gem);
+      path([[0,y-r*.7],[.55*r,y],[0,y]],"#ffffffee")
+    }
+    if(flash>.001){
+      c.save();
+      const beam=-.29+gleam*.69;
+      c.globalAlpha*=flash;
+      c.shadowBlur=font*.075;c.shadowColor="#b6ffff";
+      path([[-.046,beam+.029],[.044,beam-.032]],"#ffffff",.023);
+      c.restore()
     }
     c.restore();
-    const glint=sat((p-.19)/.34);
-    star(X,Y+font*(-.28+.57*glint),font*.22*Math.sin(glint*Math.PI));
+    const q=sat((p-.17)/.24),ray=Math.sin(Math.PI*q)**2;
+    if(ray>.01){
+      c.save();c.globalAlpha*=ray;
+      const len=Math.min(width*.52,font*1.26)*Math.sqrt(q);
+      const streak=c.createLinearGradient(X-len,0,X+len,0);
+      for(const [a,b] of [[0,"#a3caff00"],[.5,"#f2ffff"],[1,"#69cbff00"]])streak.addColorStop(a,b);
+      c.fillStyle=streak;c.fillRect(X-len,Y-font*.233,len*2,font*.012);
+      c.restore();
+      star(X+font*.018,Y-font*.22,font*.21*ray)
+    }
     return
   }
   if(!["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova"].includes(mode)||s.signOnce&&p>=1){place(plate);return}
@@ -8176,7 +8562,7 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
     s={...s,bladeX:blade<0?width+font*.12:iw+gap+c.measureText(original.slice(0,blade)).width+c.measureText(" ").width/2}
   }
   const relief=s.signMotion==="rimlight"||s.signMotion==="hearts";
-  const animated=relief||s.signDrift==="flag"||["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","holo"].includes(s.signMotion);
+  const animated=relief||s.signDrift==="flag"||["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","focusStar","holo"].includes(s.signMotion);
   if(s.signStyle==="negative"){
     const {mask,pad}=signatureMask(s,logo?image:null,text,font,iw,ih,tw,height,gap);
     if(signLens.width!==mask.width||signLens.height!==mask.height){signLens.width=mask.width;signLens.height=mask.height}
@@ -8185,6 +8571,23 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
     g.globalCompositeOperation="source-in";g.fillStyle="#fff";g.fillRect(0,0,mask.width,mask.height);
     g.globalCompositeOperation="source-over";c.globalCompositeOperation="difference";
     signatureChoreography(c,s,time,signLens,x,y,pad,width,height,font,{mask,pad});
+    c.restore();return
+  }
+  if(s.signStyle==="clear"){
+    // Transparent centre. Use only a faint wash and the opposing bevels so
+    // a face or a moving background remains visible through the signature.
+    const shape=signatureMask(s,logo?image:null,text,font,iw,ih,tw,height,gap);
+    const {mask,pad}=shape;
+    const layers=glassLayers(mask,font);
+    if(!layers.clear){
+      const art=document.createElement("canvas");
+      art.width=mask.width;art.height=mask.height;
+      const g=art.getContext("2d");
+      g.globalAlpha=.115;g.drawImage(mask,0,0);
+      g.globalAlpha=.83;g.drawImage(layers.art,0,0);
+      layers.clear=art
+    }
+    signatureChoreography(c,s,time,layers.clear,x,y,pad,width,height,font,shape);
     c.restore();return
   }
   if (s.signStyle !== "glass") {
@@ -8368,8 +8771,11 @@ function bindPortrait(){
       $("portraitAmount").value=p.amount;$("portraitValue").value=p.amount+" %";
       $("portraitTry").disabled=!p.enabled||!p.amount||(!p.hair&&!p.eyes&&!p.mouth)
     }
-    const warn=tr&&id&&id===(tr.backId||tr.coverId)&&(motionOf(tr)||himeHasEdit(tr))?" La vidéo est prioritaire sur le fond fixe.":"";
-    hint.textContent=(message||(!tr?"Choisis un morceau.":!id?"Associe une image au morceau depuis Images.":!files.has(id)?"Réassocie cette image dans Projet.":!loaded?"Chargement de l’image…":p?"Déplace les cercles si besoin. Vert pour les yeux, corail pour la bouche.":"Détection sur cet appareil, pour une photo ou un dessin."))+warn;
+    const warn=tr&&id&&id===(tr.backId||tr.coverId)&&(motionOf(tr)||himeHasEdit(tr))?" La vidéo masque le fond fixe.":"";
+    const help=!tr?"Choisis un morceau.":!id?"Associe une photo ou un dessin au morceau.":!files.has(id)?"Réassocie cette image dans Projet.":!loaded?"Chargement de l’image…":
+      !p?"Détection locale sur photo ou dessin de face.":!p.enabled?"Animation désactivée.":!p.amount?"Intensité à zéro. Augmente-la pour voir le mouvement.":
+      (!p.hair&&!p.eyes&&!p.mouth)?"Choisis une zone à animer.":"Animation active. Ajuste les yeux en vert et la bouche en corail.";
+    hint.textContent=(message||help)+warn;
     if(!started)draw()
   }
   function save(){
@@ -8382,7 +8788,8 @@ function bindPortrait(){
     if(!box.open||$("panel-framing").hidden){reset();return}
     const next=selected(),changed=next!==tr;
     if(changed){
-      source.value=next?.coverId&&(!next.backId||next.portrait?.image===next.coverId)?"cover":"back"
+      const saved=next?.portrait?.image;
+      source.value=next?.coverId&&(!next.backId||saved===next.coverId||(!saved&&($("frameTarget").value==="cover"||motionOf(next)||himeHasEdit(next))))?"cover":"back"
     }
     tr=next;
     const both=tr?.backId&&tr.coverId&&tr.backId!==tr.coverId;
@@ -8404,7 +8811,10 @@ function bindPortrait(){
       const poses=await HimePortrait.detect(img,()=>run!==token);
       if(token!==run||!tr||tr!==selected())return;
       busy=false;
-      if(!poses.length){controls("Visage incertain. Place les deux yeux puis la bouche avec « Placer 3 points ».");return}
+      if(!poses.length){
+        if(!pose())draft={};
+        controls(draft?"Visage incertain. Clique sur l’œil de gauche, puis celui de droite et la bouche.":"Visage incertain. Les repères existants sont conservés.");return
+      }
       faces=poses;faceIndex=0;
       tr.portrait=HimePortrait.valid({...poses[0],image:id});
       save();
@@ -8424,8 +8834,8 @@ function bindPortrait(){
   };
   const pos=e=>{
     const b=surface.getBoundingClientRect();
-    return {x:bound(((e.clientX-b.left)*surface.width/b.width-rect.x)/rect.w,0,1),
-      y:bound(((e.clientY-b.top)*surface.height/b.height-rect.y)/rect.h,0,1)}
+    return {x:clamp(((e.clientX-b.left)*surface.width/b.width-rect.x)/rect.w,0,1),
+      y:clamp(((e.clientY-b.top)*surface.height/b.height-rect.y)/rect.h,0,1)}
   };
   surface.onpointerdown=e=>{
     if(!rect||busy||e.button!==0)return;
@@ -8435,7 +8845,9 @@ function bindPortrait(){
       if(k!=="m"){controls(k==="l"?"Clique au centre de l’œil à droite.":"Clique au milieu de la bouche.");return}
       const candidate=HimePortrait.valid({...draft,image:id});draft=null;
       if(!candidate){controls("Repères inversés. Commence par l’œil à gauche de l’image.");return}
-      tr.portrait=candidate;save();return
+      tr.portrait=candidate;save();
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)$("portraitTry").click();
+      return
     }
     if(!v)return;
     const dist=k=>Math.hypot((v[k].x-p.x)*rect.w,(v[k].y-p.y)*rect.h);
@@ -8454,7 +8866,14 @@ function bindPortrait(){
     draw()
   };
   for(const [key,name] of Object.entries(toggles))$(name).onchange=e=>{
-    if(pose()){pose()[key]=e.target.checked;stop();save()}
+    const p=pose();if(!p)return;
+    stop();p[key]=e.target.checked;
+    if(key==="enabled"&&p.enabled){
+      if(!p.amount)p.amount=75;
+      if(!p.hair&&!p.eyes&&!p.mouth)p.eyes=p.hair=p.mouth=true
+    }
+    save();
+    if(p[key]&&p.enabled&&!matchMedia("(prefers-reduced-motion: reduce)").matches)$("portraitTry").click()
   };
   $("portraitAmount").oninput=e=>{if(pose()){pose().amount=+e.target.value;save()}};
   $("portraitClear").onclick=()=>{if(pose()){reset();delete tr.portrait;save()}}
@@ -8570,16 +8989,19 @@ const studioLayouts=[
   ["caption-film","Sous-titres"],["vinyl","Vinyle et photo"],["full","Plein écran"],["type","Texte centré"]
 ];
 const visualRanges={
+  titleScale:[65,130," %"],artistScale:[65,130," %"],
   templateBackOpacity:[0,100," %"],templateAccentStrength:[0,100," %"],templateInkStrength:[0,100," %"],
   backBlur:[0,28," px"],backGrain:[0,100," %"],backVeil:[0,100," %"],tintAmount:[0,100," %"],discSpeed:[0,100," %"],
   shakeAmount:[0,100," %"],shakeSpeed:[.3,12," Hz"],shakeAngle:[-180,180,"°"],
   thumbX:[0,100," %"],thumbY:[0,100," %"],thumbSize:[45,155," %"]
 };
-const visualKeys=["winterOrnament","progressStyle","showTemplateArtist","showTemplateTitle","playlistDense","discStyle","discLabel","showTemplateMeter","showTemplateProgress","templateArtist","templateTagline","shakeOn","shakeBass","thumbSource","thumbTitle","thumbSub","thumbStyle","thumbInk","thumbAlign","thumbResolution",...Object.keys(visualRanges)];
+const visualKeys=["videoOnly","titleFace","artistFace","titleColor","artistColor","winterOrnament","progressStyle","showTemplateArtist","showTemplateTitle","playlistDense","discStyle","discLabel","showTemplateMeter","showTemplateProgress","templateArtist","templateTagline","shakeOn","shakeBass","thumbSource","thumbTitle","thumbSub","thumbStyle","thumbInk","thumbAlign","thumbResolution",...Object.keys(visualRanges)];
 function cleanVisualSettings(s) {
+  for(const key of ["videoOnly","videoTitle","videoArtist"])s[key]=s[key]===true;
+  for(const key of ["titleFace","artistFace"])if(!["manrope","bebas","bodoni","caveat","barlow","sans","serif","mono"].includes(s[key]))s[key]="auto";
   if(!studioLayouts.some(([id])=>id===s.layout)) s.layout="vinyl";
   for(const [key,[min,max]] of Object.entries(visualRanges)) s[key]=clamp(finite(s[key],defaults[key]),min,max);
-  for(const key of ["templateAccent","templateInk","templateBack","discColor","tintColor"]) if(!/^#[a-f\d]{6}$/i.test(s[key])) s[key]="";
+  for(const key of ["titleColor","artistColor","templateAccent","templateInk","templateBack","discColor","tintColor"]) if(!/^#[a-f\d]{6}$/i.test(s[key])) s[key]="";
   if(!["auto","black","color","crystal","marble","picture","gold","glitter"].includes(s.discStyle)) s.discStyle="auto";
   if(!["cover","color"].includes(s.discLabel)) s.discLabel="cover";
   if(!/^#[a-f\d]{6}$/i.test(s.thumbInk)) s.thumbInk="#ffffff";
@@ -8602,12 +9024,15 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   c.save();c.textAlign="center";c.textBaseline="middle";
   c.fillStyle=ink;c.shadowColor="rgba(0,0,0,.8)";c.shadowBlur=unit*.009;c.shadowOffsetY=unit*.002;
   if(s.filmTitles!==false){
-  const size=unit*.056;
-  c.font="italic "+size+"px "+family;
+  const size=unit*.056*(s.titleScale||100)/100,artistSize=unit*.024*(s.artistScale||100)/100;
+  const titleFace=studioFace(s.titleFace),artistFace=studioFace(s.artistFace);
+  c.fillStyle=s.titleColor||ink;
+  c.font=titleFace?faceAt(titleFace,size):"italic "+size+"px "+family;
   const top=Math.max(h*.072,size);
   const titleRows=title?wrapped(c,title,w*.8,2):[];
   titleRows.forEach((v,i)=>c.fillText(v,w*.5,top+i*size*1.1));
-  c.font="500 "+unit*.024+"px DM Sans,Arial,sans-serif";
+  c.fillStyle=s.artistColor||ink;
+  c.font=artistFace?faceAt(artistFace,artistSize):"500 "+artistSize+"px DM Sans,Arial,sans-serif";
   const credit=[artist,s.templateTagline].filter(Boolean).join("  ·  ");
   if(credit) c.fillText(credit,w*.5,top+size*(titleRows.length+.02),w*.82);
   }
@@ -8634,7 +9059,7 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
         c.font=chosen?faceAt(chosen,px):"600 "+px+"px "+family;
         const {lines,x,base,words,skip,part,translationY,subtitles,maxWidth}=himeCaptionPage(c,tr,win,t,s,w,h,px);
         c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
-        if(s.lyricMotion!=="still") c.globalAlpha*=win.progress*win.exit;
+        c.save();lyricDeparture(c,win,0,0,w,h);c.globalAlpha*=win.progress*win.exit;
         if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68,{captions:subtitles,t,win,ink});
         lines.forEach((v,i)=>{c.strokeText(v,x,base+i*px*1.18);c.fillText(v,x,base+i*px*1.18);});
         if(s.karaokeOn){
@@ -8644,6 +9069,7 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
             karaokePaint(c,v,x,base+i*px*1.18,px,reach,sung)
           })
         }
+        c.restore()
       }
     }
   }
@@ -8708,6 +9134,7 @@ function refreshVisualEditor() {
   const s=project.settings;
   for(const id of visualKeys) {
     const node=$(id);
+    if(node.type==="color"&&!s[id])continue;
     if(node.type==="checkbox")node.checked=!!s[id];
     else if(node.value!==String(s[id]))node.value=s[id];
     if(visualRanges[id]) $(id+"Value").value=Number(s[id]).toLocaleString("fr-FR")+visualRanges[id][2];
@@ -8726,7 +9153,21 @@ function refreshVisualEditor() {
   $("progressOptions").hidden=!s.showTemplateProgress;
   $("playlistDisplay").hidden=!["pocket-player","sky-player","sky-deck","cd-mint","cd-night","cd-astral"].includes(s.layout);
   $("tintEnabled").checked=s.tintEnabled!==false && s.tintAmount>0;
-  if(s.layout==="caption-film" && s.filmTitles===false){
+  $("titleColor").value=s.titleColor||s.templateInk||palette.ink;
+  $("artistColor").value=s.artistColor||s.templateInk||palette.ink;
+  const photos=!!selected()?.photoEdit?.enabled, bare=fullMedia(selected())||s.videoOnly;
+  $("clipBare").checked=$("videoOnly").checked=bare;
+  $("clipBare").closest("label").hidden=photos;
+  for(const node of document.querySelectorAll("[data-scope]")){
+    node.checked=!s.songLooks?.[node.dataset.scope];
+    node.closest("label").hidden=project.tracks.length<2;
+  }
+  $("progressField").hidden=bare;
+  if(bare){
+    $("showTemplateTitle").checked=s.videoTitle;
+    $("showTemplateArtist").checked=s.videoArtist;
+    for(const id of ["discBox","ornamentField","recordField","progressOptions","playlistDisplay"])$(id).hidden=true
+  }else if(s.layout==="caption-film" && s.filmTitles===false){
     $("showTemplateArtist").checked=$("showTemplateTitle").checked=false
   }
   $("discColorField").hidden=s.discStyle==="picture";
@@ -8734,7 +9175,7 @@ function refreshVisualEditor() {
   markShakePreset(s);
   if(typeof refreshLyricPalette==="function")refreshLyricPalette(s);
   $("templateDetails").hidden=false;
-  $("meterField").hidden=!["sky-player","sky-deck","sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout);
+  $("meterField").hidden=bare||!["sky-player","sky-deck","sleeve-player","cinema-disc","lyric-notebook","vinyl-crystal"].includes(s.layout);
   $("thumbnailFileField").hidden=s.thumbSource!=="file";
   $("thumbnailFrameField").hidden=s.thumbSource!=="frame";
   $("thumbTimeLabel").textContent=timeLabel((s.thumbTime||0)/(s.playbackSpeed||1));
@@ -8782,6 +9223,15 @@ function liveVisualInput(id,s){
   previewFrame()
 }
 function bindVisualEditor() {
+  if(typeof HimePhotos!=="undefined")HimePhotos.bind();
+  for(const node of document.querySelectorAll("[data-scope]"))node.onchange=()=>scopeToggle(node.dataset.scope,node.checked);
+  $("clipBare").onchange=()=>{
+    $("videoOnly").checked=$("clipBare").checked;$("videoOnly").dispatchEvent(new Event("change"))
+  };
+  $("resetCredits").onclick=()=>{
+    for(const key of ["titleColor","artistColor","titleScale","artistScale","titleFace","artistFace"])project.settings[key]=defaults[key];
+    dirty();refreshVisualEditor();previewFrame()
+  };
   $("compositionList").ontoggle=()=>{if($("compositionList").open)refreshGallery(project.settings)};
   // Une seule section ouverte par onglet : le panneau reste court et on retrouve vite chaque réglage.
   for (const panel of document.querySelectorAll(".edit-body")) panel.addEventListener("toggle", e => {
@@ -8793,6 +9243,19 @@ function bindVisualEditor() {
   for(const id of visualKeys) {
     const node=$(id);
     node.addEventListener(["range","text","color"].includes(node.type)?"input":"change",()=>{
+      if(id==="titleFace"||id==="artistFace")loadSelectedFaces({...project.settings,[id]:node.value});
+      if(id==="videoOnly"){
+        const tr=selected();
+        if(!node.checked&&tr?.photoEdit)tr.photoEdit.enabled=false;
+        if(tr?.clipMode==="musical"&&himeHasEdit(tr)){
+          tr.musicFull=node.checked;
+          if(!project.settings.videoOnly||node.checked){dirty();refreshVisualEditor();previewFrame();return}
+        }
+      }
+      if((id==="showTemplateArtist"||id==="showTemplateTitle")&&(project.settings.videoOnly||fullMedia(selected()))){
+        project.settings[id==="showTemplateArtist"?"videoArtist":"videoTitle"]=node.checked;
+        dirty();refreshVisualEditor();previewFrame();return
+      }
       if((id==="showTemplateArtist"||id==="showTemplateTitle") && project.settings.layout==="caption-film" && project.settings.filmTitles===false){
         project.settings.showTemplateArtist=project.settings.showTemplateTitle=false;
         project.settings.filmTitles=true;$("filmTitles").checked=true
@@ -9092,7 +9555,7 @@ function queueImport(list, kind, category=$("imageKind").value, target=null, onI
   return importChain
 }
 
-async function importBatch(all, kind, category, target, onImage=null) {
+async function importBatch(all, kind, category, target, onImage=null, everyImage=false) {
   if (exporting) return;
   importing = true;
   const owner=project;
@@ -9145,7 +9608,7 @@ async function importBatch(all, kind, category, target, onImage=null) {
         if (!missing) project.images.push(entry);
         const chosen = project.tracks.find(t => t.id === target);
         if (chosen && accepted === 0) chosen[category === "cover" ? "coverId" : "backId"] = entry.id;
-        if(!accepted&&onImage)onImage(entry.id)
+        if((everyImage||!accepted)&&onImage)onImage(entry.id)
       }
       accepted++
     }
@@ -9231,6 +9694,10 @@ function removeItem(kind, id) {
       for (const tr of project.tracks) {
         if (tr.coverId === id) tr.coverId = null;
         if (tr.backId === id) tr.backId = null;
+        if(tr.photoEdit){
+          tr.photoEdit.slots=tr.photoEdit.slots.map(v=>v===id?null:v);
+          if(!tr.photoEdit.slots.some(Boolean))tr.photoEdit.enabled=false
+        }
         for(const [key,value] of Object.entries(tr.templateImages||{})){
           if(value===id)delete tr.templateImages[key]
         }
@@ -9770,6 +10237,7 @@ function seekTo(t, follow=true) {
   const changed=follow && a && project.selected !== a.now.track.id;
   if (changed) {
     project.selected = a.now.track.id;
+    if(project.settings?.songLooks&&selectScopes())updateSettings();
     tapIndex=0;
     drawMediaList("audio");
     drawMediaList("image");
@@ -9787,6 +10255,7 @@ function selectTrack(id) {
   const p = lineup.parts.find(p => p.track.id === id);
   if (!p) return;
   project.selected = id;
+  if(project.settings.songLooks)selectScopes();
   tapIndex = 0;
   seekTo(p.start + p.fade, false);
   dirty();
@@ -9844,6 +10313,7 @@ function playLoop() {
   const a = atTime(position,previewAudio.seq);
   if (a && project.selected !== a.now.track.id) {
     project.selected = a.now.track.id;
+    if(project.settings?.songLooks&&selectScopes())updateSettings();
     tapIndex = 0;
     drawMediaList("audio");
     drawMediaList("image");
@@ -14334,7 +14804,7 @@ nativeFile("voiceImportFiles",async list => {
 // The library is shared across projects, including the demo workspaces. Never
 // persist a project media id here. Each applied logo gets its own project file.
 function signatureSettings(s) {
-  const keys = ["signKind","signText","signFont","signStyle","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signSize","signAlpha","signPos","signX","signY"];
+  const keys = ["signKind","signText","signFont","signStyle","signColor","signMotion","signDrift","signWindow","signSpan","signEvery","signEdge","signPeriod","signOnce","signSize","signAlpha","signPos","signX","signY"];
   const values = Object.fromEntries(keys.map(key => [key, s[key]]));
   cleanSignature(values);
   return values
@@ -14838,7 +15308,7 @@ function himeExportSequence(range,settings=project.settings,copy=false){
     if(!clip)return null;
     // Keep an edited soundtrack and all captions. Bypass automatic picture
     // cuts and trims for a continuous excerpt of the source video.
-    track={...source,clips:[],clipsOn:false,motionBg:{kind:"video",id:clip.id,name:clip.name,
+    track={...source,photoEdit:undefined,clips:[],clipsOn:false,motionBg:{kind:"video",id:clip.id,name:clip.name,
       start:0,end:null,mode:"loop",original:true}}
   }
   const duration=Math.min(end,source.duration)-start,speed=playbackFactor(settings);
@@ -14848,6 +15318,7 @@ function himeExportSequence(range,settings=project.settings,copy=false){
 function himeExportVisuals(part,seq){
   const tr=part.track;
   const overlay=tr.particleVideo?.opacity>0?[tr.particleVideo]:[];
+  if(tr.photoEdit?.enabled)return overlay;
   if(!himeHasEdit(tr))return tr.motionBg?[tr.motionBg,...overlay]:overlay;
   if(!seq.excerpt)return [...tr.clips,...overlay];
   const from=-part.start,to=seq.duration-part.start;
@@ -15038,6 +15509,11 @@ function aborted(sig) {
 async function prepareAssets(seq, from=0, to=2, settings=project.settings) {
   await loadSelectedFaces(settings);
   const ids = new Set(seq.parts.filter(p => p.start <= to && p.end >= from).flatMap(p=>artworkIds(p.track,settings)));
+  if(settings.songLooks)for(const part of seq.parts){
+    const local=songAppearance(settings,part.track);
+    if(local.signOn&&local.signKind!=="text"&&files.has(local.signImageId))ids.add(local.signImageId);
+    await loadSelectedFaces(local)
+  }
   if (settings.signOn && settings.signKind !== "text" && files.has(settings.signImageId)) ids.add(settings.signImageId);
   for (const id of ids) {
     const im = getImage(id);
@@ -15310,7 +15786,9 @@ async function renderRealtime(seq, s, plan, sink, sig, onProgress, ctx) {
 // Load only the chosen layout, including neighbouring covers that are drawn
 // even when the export is a short excerpt of a single track.
 function artworkIds(track,s){
+  if(s.songLooks)s=songAppearance(s,track);
   const ids=[track.coverId,track.backId];
+  if(track.photoEdit?.enabled)ids.push(...track.photoEdit.slots.filter(Boolean));
   for(const [key,id] of Object.entries(track.templateImages||{})){
     if(key.startsWith(s.layout+":"))ids.push(id)
   }
@@ -15541,7 +16019,7 @@ async function startExport() {
     const estimatedBytes = (p.bitrate + (p.audio?.bitrate ?? 256000)) * (seq.outputDuration??seq.duration) / 8;
     sink = await makeSink(picker, filename, type, estimatedBytes);
     aborted(sig);
-    if (usesRhythm(s)||seq.parts.some(p=>himeHasEdit(p.track))) { $("progressText").textContent="Analyse du rythme des morceaux…"; await prepareRhythm(seq,s,sig); }
+    if (usesRhythm(s)||seq.parts.some(p=>p.track.photoEdit?.enabled||himeHasEdit(p.track))) { $("progressText").textContent="Analyse du rythme des morceaux…"; await prepareRhythm(seq,s,sig); }
     for(const part of seq.parts){
       for(const m of himeExportVisuals(part,seq)){
         aborted(sig);
@@ -16280,11 +16758,15 @@ function refreshQuality(s=project.settings){
   }
 }
 function chooseRepair(mode){
+  if(mode!=="off"&&!project.settings.enhanceAmount)project.settings.enhanceAmount=defaults.enhanceAmount;
   $("enhanceMode").value=mode;
   $("enhanceMode").dispatchEvent(new Event("change"))
 }
 for(const button of document.querySelectorAll("[data-repair]"))button.onclick=()=>chooseRepair(button.dataset.repair);
 $("repairOff").onclick=()=>chooseRepair("off");
+$("qualityUnblur").onclick=()=>{
+  $("backBlur").value="0";$("backBlur").dispatchEvent(new Event("input"))
+};
 $("compareImage").onclick=()=>{compareSource=!compareSource;refreshQuality();previewFrame()};
 $("format").onchange = () => {
   project.settings.format = $("format").value;
@@ -16304,6 +16786,37 @@ $("applySize").onclick = () => {
   previewFrame();
   notify("Dimensions appliquées.")
 };
+// Only seek when explicitly previewing the end. Adjusting the duration
+// or signature must not disturb a pending edit at the current playhead.
+$("watchEnding").onclick=()=>{
+  if(!lineup.duration)return notify("Ajoute un son pour lire la fin.");
+  if(exporting||startingPlay)return;
+  if(wordLoop)endWordLoop();
+  const s=project.settings,span=Math.max(s.endStyle==="off"?0:s.endDuration,
+    s.signOn&&["outro","both","finish"].includes(s.signWindow)?s.signSpan:0);
+  seekTo(Math.max(0,lineup.duration-(span+1)*(lineup.speed||1)));
+  if(!playing)playPlaylist()
+};
+function refreshEnding(s){
+  const final=s.endStyle!=="off",sync=s.signWindow==="finish"&&final;
+
+  $("endDurationRow").hidden=!final;
+  $("endDurationValue").value=s.endDuration.toLocaleString("fr-FR")+" s";
+  $("signEdges").hidden=s.signWindow==="all";
+  $("signSpanRow").hidden=sync;
+  $("signEveryRow").hidden=s.signWindow!=="repeat";
+  $("signEveryValue").value=s.signEvery+" s";
+  $("goEndStyle").hidden=s.signWindow!=="finish";
+  const hints={
+    finish:sync?"La signature suit les "+$("endDurationValue").value+" du final. Sur le disque ou la pochette, elle se recentre.":
+      "La vidéo se termine par une coupe. Choisis un fondu dans Effets ou garde la durée ci-dessous.",
+    joins:"Une apparition à chaque changement de morceau. Avec un seul morceau, elle apparaît à la fin.",
+    accents:"Priorité aux reprises, aux coupes et aux temps forts. Sans repère, la signature apparaît en fin de morceau.",
+    repeat:"Dès le début, puis toutes les "+s.signEvery+" s. Les apparitions sont raccourcies si elles se chevauchent."
+  };
+  $("signWindowHint").textContent=hints[s.signWindow]||"";
+  $("signWindowHint").hidden=!hints[s.signWindow]
+}
 // The small signature preview has its own clock and never seeks the project.
 // Stop scheduling when its panel is hidden and leave encoding full priority.
 if(typeof IntersectionObserver!=="undefined" && $("signDemo")){
@@ -16328,7 +16841,8 @@ if(typeof IntersectionObserver!=="undefined" && $("signDemo")){
       const time=staticDemo?s.signPeriod*.64:elapsed;
       const sample={...s,signPos:"center",signText:s.signText||"Hime",signSize:151};
       if(!staticDemo&&s.signWindow!=="all"){
-        sample.signAge=time%s.signSpan;sample.signDuration=s.signSpan
+        sample.signDuration=s.signWindow==="finish"&&s.endStyle!=="off"?s.endDuration:s.signSpan;
+        sample.signAge=time%sample.signDuration
       }
       if(s.signMotion==="beat"&&!playing)sample.signSize*=1+.09*Math.pow(1-time%0.6/.6,4);
       drawSignature(ctx,tile,sample,time,selected())
@@ -16350,7 +16864,7 @@ if(typeof IntersectionObserver!=="undefined" && $("signDemo")){
 }
 
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricIntensity","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
+const montageInputs = ["endStyle","endDuration","signEvery","particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricIntensity","lyricOutro","fxNegativeTint","fxNegativeAmount","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
 for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
   if(!$(id).checked)return;
   const s=project.settings;
@@ -16363,7 +16877,7 @@ $("fxUniform").onclick=()=>{
   dirty();updateSettings();previewFrame()
 };
 $("fxColorsReset").onclick=()=>{
-  Object.assign(project.settings,{fxInk:"",fxAccent:"",fxLine:"",fxLineOn:false, fxLineChosen:false,fxNegativeAuto:null});
+  Object.assign(project.settings,{fxInk:"",fxAccent:"",fxLine:"",fxLineOn:false, fxLineChosen:false,fxNegativeAuto:null,fxNegativeTint:"#a8edff",fxNegativeAmount:0});
   dirty();updateSettings();previewFrame()
 };
 // Sliders, text edits and colour pickers do not invalidate the entire
@@ -16371,6 +16885,10 @@ $("fxColorsReset").onclick=()=>{
 function liveMontageInput(id,s){
   const value=s[id];
   switch(id){
+    case "fxNegativeTint": case "fxNegativeAmount":
+      $("fxNegativeAmount").value=s.fxNegativeAmount;
+      $("fxNegativeAmountValue").value=s.fxNegativeAmount+" %";
+      scheduleInspector(refreshLyricPalette);break;
     case "lyricIntensity":
       $("lyricIntensityValue").value=value+" %";
       scheduleInspector(refreshLyricPalette);break;
@@ -16385,6 +16903,7 @@ function liveMontageInput(id,s){
     case "signSize": case "signAlpha":
       $(id==="signAlpha"?"alphaValue":"signSizeValue").value=value+" %";break;
     case "signPeriod":$("signPeriodValue").value=value+" s";break;
+    case "endDuration": case "signEvery":refreshEnding(s);break;
     case "signText":$("signOn").checked=s.signOn;break;
     case "signX": case "signY": case "signColor":
     case "particleCustom": case "barsColor":break;
@@ -16421,6 +16940,7 @@ for (const id of montageInputs) {
     // Once picked, the line, text, and emphasis remain independent.
     if(id==="fxAccent" && !settings.fxLine)settings.fxLine=karaokeColor(settings);
     if(id==="fxInk" && settings.lyricMotion==="negative")settings.fxNegativeAuto=false;
+    if(id==="fxNegativeTint" && !settings.fxNegativeAmount)settings.fxNegativeAmount=40;
     // The classic wipe and the animated word colour used to have separate
     // switches. A deliberate change now applies to both rendering paths.
     if(id==="fxLineOn")settings.fxLineChosen=value;
@@ -16436,6 +16956,10 @@ for (const id of montageInputs) {
     }
     if(id==="particleKind" && settings.particleKind!=="none")settings.lastParticleKind=settings.particleKind;
     project.settings[id] = id==="signSpan"?Number(value):value;
+    if(id==="layout"){
+      project.settings.videoOnly=false;
+      if(selected()?.photoEdit)selected().photoEdit.enabled=false
+    }
     if(id==="layout" && selected()?.clipMode==="musical")selected().musicFull=false;
     if(id==="enhanceMode" || id==="enhanceAmount")compareSource=false;
     if(id==="subjectAmount"){
@@ -16895,6 +17419,7 @@ function drawMotionSample(canvas,mode,time,sample=motionSample){
   const s={...defaults,lyricFace:p.lyricFace,lyricMotion:mode,lyricIntensity:p.lyricIntensity,fxSize:160,fxPlace:"center",lyricsOn:true,karaokeOn:p.karaokeOn,
     subRight:8,subBottom:8,textSize:118,theme:p.theme,templateAccent:p.templateAccent,templateInk:p.templateInk||"#ffffff",
     lyricCase:p.lyricCase,karaokeGuide:p.karaokeGuide,fxAccent:p.fxAccent,fxInk:p.fxInk,fxHighlight:p.fxHighlight,fxLine:p.fxLine,fxLineOn:p.fxLineOn,fxNegativeAuto:p.fxNegativeAuto,
+    fxNegativeTint:p.fxNegativeTint,fxNegativeAmount:p.fxNegativeAmount,lyricOutro:p.lyricOutro,
     tintColor:p.tintColor,tintAmount:p.tintAmount,tintEnabled:p.tintEnabled,calmCuts:p.calmCuts};
   const own=sample!==motionSample,loop=own?sample.duration:2.86;
   const t=(time+loop)%loop;
@@ -16937,6 +17462,8 @@ function refreshLyricPalette(s){
   $("classicPosition").hidden=fx;
   $("fxInverseRow").hidden=mode!=="negative";
   $("fxInverseHint").hidden=!col.invert;
+  $("fxNegativeMix").hidden=!col.invert;
+  $("fxNegativeAmountValue").value=(s.fxNegativeAmount||0)+" %";
   $("fxNegativeAuto").checked=col.invert;
   $("fxInkLabel").textContent=col.invert?"Couleur fixe du texte":!fx && !s.fxInk?"Texte du modèle · auto":"Couleur du texte";
   const rail=!fx&&["winter-player","sleeve-player","cinema-disc","lyric-notebook","sky-player","sky-deck","cd-mint","cd-night","cd-astral"].includes(s.layout);
@@ -16958,7 +17485,7 @@ function motionPickerState(mode){
   if(!$("motionPicker").hidden)for(const button of $("motionList").children)
     button.setAttribute("aria-pressed",String(button.dataset.motion===mode));
   const s=project.settings,face=s.lyricFace||"auto",c=$("motionCurrent");
-  const palette=[s.lyricIntensity,s.lyricCase,s.karaokeGuide,s.fxInk,s.fxAccent,s.fxLine,s.fxLineOn,s.fxHighlight,s.fxNegativeAuto,s.templateInk,s.templateAccent,
+  const palette=[s.lyricIntensity,s.lyricOutro,s.fxNegativeTint,s.fxNegativeAmount,s.lyricCase,s.karaokeGuide,s.fxInk,s.fxAccent,s.fxLine,s.fxLineOn,s.fxHighlight,s.fxNegativeAuto,s.templateInk,s.templateAccent,
     s.theme,s.tintColor,s.tintAmount,s.tintEnabled,s.karaokeOn,s.calmCuts].join("|");
   const repaint=c.dataset.face!==face || c.dataset.palette!==palette;
   if($("motionTitle").textContent===title && c.dataset.mode===mode && !repaint)return;
@@ -17122,7 +17649,7 @@ function updateSettings() {
   $("alphaValue").value = s.signAlpha + " %";
   $("signSizeValue").value = s.signSize + " %";
   $("signDemo").restartSignature?.();
-  $("signEdges").hidden=s.signWindow==="all";
+  refreshEnding(s);
   $("signPeriodValue").value = (s.signPeriod||5)+" s";
   $("signTiming").hidden=["still","beat","float","breathe"].includes(s.signMotion);
   $("particlesEnabled").checked = s.particleKind !== "none";
@@ -17153,7 +17680,7 @@ function updateSettings() {
   $("signText").disabled = s.signKind === "image";
   $("signTypeFields").hidden = s.signKind === "image";
   $("signText").style.font = signatureFont(s.signFont, s.signFont === "serif" || s.signFont === "italic" ? 20 : 16);
-  $("signColorField").hidden = ["glass","negative"].includes(s.signStyle) || (s.signKind === "image" && s.signStyle !== "glow");
+  $("signColorField").hidden = ["glass","negative","clear"].includes(s.signStyle) || (s.signKind === "image" && s.signStyle !== "glow");
   $("signColorLabel").textContent = s.signKind === "image" ? "Couleur du halo" : s.signStyle === "glow" ? "Texte et halo" : "Couleur du texte";
   $("signImageName").textContent = image ? (image.name || "Image de signature") : s.signKind !== "text" ? "Choisis une image pour ta signature." : "";
   refreshFraming(); refreshVisualEditor();
@@ -17183,6 +17710,7 @@ function drawSequence() {
 }
 
 function updateUI() {
+  if(project.settings.songLooks)selectScopes();
   if(typeof window!=="undefined")window.syncHimeHub?.();
   const n = project.tracks.length;
   const missing=[...mediaNames()].filter(([id])=>!files.has(id));
@@ -17231,7 +17759,7 @@ defaultArt.onload = () => { galleryKey=""; refreshVisualEditor() };
 const loadedFaces=new Map();
 async function loadSelectedFaces(s){
   if(!document.fonts)return;
-  const keys=[s.lyricFace,s.signFont].filter(key=>["manrope","bebas","bodoni","caveat","barlow"].includes(key));
+  const keys=[s.lyricFace,s.signFont,s.titleFace,s.artistFace].filter(key=>["manrope","bebas","bodoni","caveat","barlow"].includes(key));
   if(!s.lyricFace || s.lyricFace==="auto"){
     const kinetic=lyricKinetics[s.lyricMotion];
     if(kinetic && studioFace(kinetic.face))keys.push(kinetic.face);
@@ -18102,7 +18630,7 @@ function himeAutoMode(mode){return Object.hasOwn(himeAutoProfiles,mode)}
 function himeCutMode(track) {
   return ["continuous","2","4","8","strong","flow","rise","line"].includes(track?.clipMode) || himeAutoMode(track?.clipMode) ? track.clipMode : "4"
 }
-function himeHasEdit(track) {return track?.clipsOn!==false && himeClips(track).length>0}
+function himeHasEdit(track) {return !track?.photoEdit?.enabled && track?.clipsOn!==false && himeClips(track).length>0}
 function himeWindow(c) {
   const start=clamp(finite(c.start),0,Math.max(0,c.duration-.12));
   const end=clamp(finite(c.end,c.duration),start+.12,c.duration);
@@ -19453,9 +19981,16 @@ function himeDescription(seq,mode,intro) {
     const name=[safe(track.artist),safe(track.title)||"Sans titre"].filter(Boolean).join(" — ");
     return (mode==="plain"||mode==="short"?"":mode==="number"?(i+1)+". ":himeStamp(start/speed)+" ")+name
   });
-  if(mode==="short")return {valid,text:[safe(intro),lines.join("  /  ")].filter(Boolean).join("\n")};
+  // Private rights declarations stay in the project. Preserve line breaks
+  // in the public attribution supplied by the rights holder.
+  const credits=seq.parts.map(({track})=>{
+    const credit=String(track.musicCredit||"").replace(/[<>]/g,"").replace(/\r\n?/g,"\n").trim();
+    return credit?[safe(track.title),credit].filter(Boolean).join(" — "):""
+  }).filter(Boolean);
+  const attribution=credits.length?"Crédits musicaux\n"+credits.join("\n"):"";
+  if(mode==="short")return {valid,text:[safe(intro),lines.join("  /  "),attribution].filter(Boolean).join("\n")};
   const heading=mode==="youtube" ? (valid?"Chapitres":"Liste des morceaux"):"";
-  return {valid,text:[safe(intro),heading,lines.join("\n")].filter(Boolean).join("\n\n")}
+  return {valid,text:[safe(intro),heading,lines.join("\n"),attribution].filter(Boolean).join("\n\n")}
 }
 function himeSrt(seq,mode="original"){
   const events=[],speed=seq.speed||1;
@@ -19518,7 +20053,49 @@ function himeRefreshCredits(){
   himeControl("saveSrt").disabled=!seq.parts.some(p=>p.track.cues?.length);
   $("trPlaylistRow").hidden=!seq.parts.some(p=>himeSubtitleKeys.some(key=>himeTranslationValid(p.track,key)))
 }
-function himeOpenCredits(){
+function himeRightsEditor(){
+  const seq=himeCreditsSequence();
+  if(!seq)return;
+  // An original-video excerpt can hold a detached copy of its track.
+  const byId=new Map(project.tracks.map(tr=>[tr.id,tr]));
+  const tracks=seq.parts.map(p=>byId.get(p.track.id)).filter(Boolean);
+  const menu=$("rightsTrack"),status=$("rightsStatus"),credit=$("rightsCredit");
+  menu.replaceChildren();
+  const options=tracks.map((tr,i)=>{
+    const option=document.createElement("option");
+    option.value=tr.id;menu.append(option);
+    return option
+  });
+  const refresh=()=>{
+    let remaining=0;
+    for(const [i,tr] of tracks.entries()){
+      const check=!tr.musicRights||tr.musicRights==="check";
+      if(check)remaining++;
+      options[i].textContent=(i+1)+". "+(tr.title||"Sans titre")+(check?" · à vérifier":"")
+    }
+    $("rightsCount").textContent=remaining?remaining+" à vérifier":"Statuts renseignés"
+  };
+  const show=()=>{
+    const tr=byId.get(menu.value);
+    if(!tr)return;
+    status.value=tr.musicRights||"check";
+    credit.value=tr.musicCredit||"";
+    status.onchange=()=>{
+      tr.musicRights=status.value;
+      refresh();dirty()
+    };
+    credit.oninput=()=>{
+      tr.musicCredit=credit.value;
+      dirty();
+      if($("refreshCredits").hidden)himeRefreshCredits();
+      else $("creditsHint").textContent="Crédit enregistré. Ajoute-le à ton texte ou recalcule la liste pour remplacer tes modifications."
+    }
+  };
+  menu.value=tracks.find(tr=>tr.id===project.selected)?.id||tracks[0]?.id||"";
+  menu.onchange=show;
+  refresh();show()
+}
+function himeOpenCredits(event){
   if(!project.tracks.length){notify("Ajoute un son pour générer la description.");return}
   const range=himeCreditsRange();
   const sameTitle=range&&project.tracks.find(t=>t.id===range.trackId)?.title===range.title;
@@ -19530,7 +20107,10 @@ function himeOpenCredits(){
   }
   $("creditClips").checked=false;
   $("trPlaylist").checked=false;
-  himeRefreshCredits();$("credits").showModal()
+  const rights=event?.currentTarget?.id==="exportRights";
+  $("musicRights").open=rights;
+  himeRightsEditor();himeRefreshCredits();$("credits").showModal();
+  if(rights)$("rightsStatus").focus()
 }
 let himePending=false,himeUndo=null;
 let himeAutoTrack,himeAutoChoice="musical",himeAutoJob=false,himeAutoConfigured=false;
@@ -19580,7 +20160,7 @@ function himeAutoUI(tr,clips,can){
   $("playEdit").disabled=himePending||!ready||!can;
   if(actual==="musical"){
     $("musicFx").value=tr.musicFx||"auto";
-    $("musicView").value=tr.musicFull===false?"layout":"full"
+    $("musicView").value=tr.musicFull===false&&!project.settings.videoOnly?"layout":"full"
   }
   const note=applying==="keep"?"Couleurs, transitions et paroles sur la playlist. Format conservé.":"Seules les coupes de ce titre changeront.";
   $("autoNote").textContent=musical?active.note:active.note+" "+note;
@@ -19597,6 +20177,7 @@ function himeAutoUI(tr,clips,can){
   if(typeof himeShowRail==="function")himeShowRail(tr,parts)
 }
 function himeRefresh(){
+  if(typeof HimePhotos!=="undefined")HimePhotos.refresh();
   const tr=selected(),s=project.settings,clips=himeClips(tr);
   const can=!!tr && files.has(playbackFileId(tr));
   himeStyleState(s);himeSelectionNote(tr);
@@ -19862,7 +20443,7 @@ function himeRemember(tr){
   return stack.at(-1)
 }
 function himeApplyEdit(tr,patch){
-  himeRemember(tr);Object.assign(tr,patch);pauseMotion();dirty();himeRefresh();previewFrame()
+  himeRemember(tr);if(patch.clipsOn&&tr.photoEdit)tr.photoEdit.enabled=false;Object.assign(tr,patch);pauseMotion();dirty();himeRefresh();previewFrame()
 }
 function himeVaryEdit(tr){
   const clipSeed=himeNextVariation(tr);
@@ -20347,6 +20928,7 @@ async function himeInspectClips(auto=null){
       const streaming=!!audio&&!rhythm && typeof himeStreamSource==="function"&&himeStreamSource(tr);
       if(!rhythm?.map && !tr.cutBpm && !streaming){summary="Rythme indisponible. Le montage est conservé.";return}
       const patch={clips:staged,clipsOn:true,clipMode:auto.mode};
+      if(tr.photoEdit)patch.photoEdit={...tr.photoEdit,enabled:false};
       if(auto.mode==="musical"){
         patch.musicFx=auto.musicFx??tr.musicFx??"auto";
         patch.musicFull=auto.musicFull??tr.musicFull??true
@@ -20597,6 +21179,7 @@ async function himeAddClips(input,inspect=false){
       himeRemember(tr);
       for(const clip of staged){files.set(clip.id,clip.file);delete clip.file;dirtyBlobs.add(clip.id)}
       tr.clips=himeClips(tr).concat(staged);tr.clipsOn=true;
+      if(tr.photoEdit)tr.photoEdit.enabled=false;
       himeClipImport=null;$("cancelClips").hidden=true;
       if(inspect)tr.clipMode="flow";
       else if(tr.clips.length===1)tr.clipMode="continuous";
@@ -20641,10 +21224,10 @@ async function himeScan(tr=selected()){
 }
 // The same timeline is sampled by playback, scrubbing and offline export.
 // Never sample the previous frame: seeking to an impact must be repeatable.
-const himeTransitions=["none","dip","punch","panels","split","light","push","spin","pan","mist","dawn","mirror","tunnel","aperture","scope","booth","tape","vertical","whip","crash","flare","shutter","panes","rip","burn","loupe","adaptive"];
+const himeTransitions=["none","dip","punch","panels","split","light","push","spin","pan","mist","dawn","mirror","tunnel","aperture","scope","booth","tape","vertical","whip","crash","flare","shutter","panes","rip","burn","loupe","raster","adaptive"];
 const himeLenses=himeTransitions.slice(himeTransitions.indexOf("mist"));
 const himeTones={
-  raw:null,ash:["#181922","#abaab5"],ember:["#4c121c","#ff6f54"],iris:["#2c163f","#b681fc"],
+  raw:null,steel:["#0b1128","#d2e7ff"],ash:["#181922","#abaab5"],ember:["#4c121c","#ff6f54"],iris:["#2c163f","#b681fc"],
   night:["#041533","#30ccfa"],peach:["#682339","#ffd68a"],mint:["#032d2c","#77dfb6"],blue:["#042142","#8bc3ff"],
   lilac:["#35294b","#d8d1ff"],honey:["#58122d","#ffcc56"],lagoon:["#001c35","#1ae4c8"],plum:["#180d36","#d774da"]
 };
@@ -20728,7 +21311,7 @@ function himeMusicalMove(track,t,s){
   return {gain,dir:Math.floor(incoming.indexInClip*10)%2?1:-1,phase:Math.sin(x*Math.PI)*gain}
 }
 function himeCutEnvelope(track,t,s){
-  const cut=himeHasEdit(track)?himeFindCut(himePlan(track),t):null;
+  const cut=s.photoCut||(himeHasEdit(track)?himeFindCut(himePlan(track),t):null);
   if(!cut){
     if(["vertical","whip","crash","shutter","panes"].includes(s.cutFx))return {gain:0,dir:1};
     const map=s.pulseMode!=="off" && himeGrid(track,rhythmFor(track)?.map);
@@ -20766,6 +21349,20 @@ function himeCutDraw(c,w,h,track,t,s,paint){
     const scale=Math.max(cover,k);c.scale(scale,scale);c.translate(-w/2,-h/2);paint();c.restore()
   }
   if(a<.003||s.calmCuts)paint();
+  else if(mode==="raster"){
+    // A diagonal whip, a second shorter trail, then a halftone screen.
+    // Avoid a full white flash at the cut, even on high-contrast footage.
+    layer(1+.225*a,dir*u*.075*a,-dir*u*.036*a,-dir*.056*a);
+    layer(1+.16*a,dir*u*.025*a,dir*u*.014*a,0,.32*a);
+    const cell=Math.max(4,Math.round(u*.007));
+    const stamp=himeCutDraw.halftone??=document.createElement("canvas");
+    if(stamp.width!==cell||stamp.height!==cell){
+      stamp.width=stamp.height=cell;
+      const pen=stamp.getContext("2d");pen.fillStyle="#101329";
+      for(const v of [.25,.75]){pen.beginPath();pen.arc(cell*v,cell*v,cell*.235,0,Math.PI*2);pen.fill()}
+    }
+    c.save();c.globalAlpha*=.56*a;c.fillStyle=c.createPattern(stamp,"repeat");c.fillRect(0,0,w,h);c.restore()
+  }
   else if(mode==="surge"){
     layer(1+.235*a,0,-u*.017*a,.013*phase*power*dir)
   }else if(mode==="glide"){
@@ -20929,9 +21526,12 @@ function himeCutDraw(c,w,h,track,t,s,paint){
   c.save();
   const colors=himeTones[s.grade];
   if(colors){
-    if(s.grade==="ash" || s.grade==="iris"){
-      c.globalCompositeOperation="saturation";c.globalAlpha=(s.grade==="ash"?.98:.32)*power;
+    if(s.grade==="steel" || s.grade==="ash" || s.grade==="iris"){
+      c.globalCompositeOperation="saturation";c.globalAlpha=(s.grade==="ash"?.98:s.grade==="steel"?.58:.32)*power;
       c.fillStyle="#808080";c.fillRect(0,0,w,h)
+    }
+    if(s.grade==="steel"){
+      c.globalCompositeOperation="screen";c.globalAlpha=.18*power;c.fillStyle="#122044";c.fillRect(0,0,w,h)
     }
     const tone=c.createLinearGradient(w*.07,h,w*.85,h*.08);
     tone.addColorStop(0,colors[0]);tone.addColorStop(1,colors[1]);
@@ -21077,7 +21677,7 @@ function himeLookUI(s){
   $("lookName").textContent=active?active.title:s.cutFx!=="none"||s.grade!=="raw"?"Sur mesure":"";
   $("cutPower").value=s.cutPower;
   $("cutPowerOut").textContent=s.cutPower+" %";
-  $("cutFx").value=s.cutFx;$("grade").value=s.grade;$("calmCuts").checked=s.calmCuts;$("filmTitles").checked=s.filmTitles!==false;
+  $("cutFx").value=s.cutFx;$("grade").value=s.grade;$("calmCuts").checked=s.calmCuts;$("filmTitles").checked=s.videoOnly||fullMedia(tr)?!!(s.videoTitle||s.videoArtist):s.filmTitles!==false;
   $("lookInfo").textContent=active?active.title+" · "+({line:"Coupes sur les paroles",rise:"Montée avant les impacts",flow:"Coupes selon l’énergie"})[active.pace]+
     (tr && !himeHasEdit(tr)?" · Ajoute tes vidéos dans l’onglet Montage.":" · Sur toute la playlist."):""
 }
@@ -21086,8 +21686,9 @@ function himeLookUI(s){
 function himePersonalStyle(settings,pace){
   const patch={};
   const keys=[
-    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","karaokeGuide","lyricCase","lyricMotion","lyricIntensity","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxLineChosen","fxHighlight","fxNegativeAuto","fxSize","fxPlace","fxFree","capPlace",
-    "cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
+    "videoOnly","videoTitle","videoArtist","titleFace","artistFace","titleColor","artistColor","titleScale","artistScale",
+    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","karaokeGuide","lyricCase","lyricMotion","lyricIntensity","lyricOutro","fxNegativeTint","fxNegativeAmount","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxLineChosen","fxHighlight","fxNegativeAuto","fxSize","fxPlace","fxFree","capPlace",
+    "endStyle","endDuration","cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
     "templateAccent","templateInk","templateBack","templateBackOpacity","templateAccentStrength","templateInkStrength","winterOrnament","showTemplateMeter","showTemplateProgress","progressStyle","showTemplateTitle","showTemplateArtist","playlistDense","tintEnabled","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
     "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity",
     "particleKind","particleColor","particleCustom","particleBeat","particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"
@@ -21100,7 +21701,7 @@ function himePersonalStyle(settings,pace){
     if(node.type==="checkbox" && typeof value==="boolean")patch[key]=value;
     if(node.type==="color" && typeof value==="string" && (/^#[0-9a-f]{6}$/i.test(value) || (value==="" && defaults[key]==="")))patch[key]=value
   }
-  for(const key of ["spinOn","discOn","extraDisc","gradeOnModel","barsOn","barsWave","fxLineChosen","fxHighlight"])if(typeof settings?.[key]==="boolean")patch[key]=settings[key];
+  for(const key of ["videoTitle","videoArtist","spinOn","discOn","extraDisc","gradeOnModel","barsOn","barsWave","fxLineChosen","fxHighlight"])if(typeof settings?.[key]==="boolean")patch[key]=settings[key];
   if(patch.fxLineOn && !patch.fxLineChosen)patch.fxLineOn=false;
   if(settings?.lyricMotion==="negative" && settings.fxNegativeAuto===null)patch.fxNegativeAuto=!settings.fxInk;
   if(typeof settings?.theme==="string" && Object.hasOwn(themes,settings.theme))patch.theme=settings.theme;
@@ -21200,7 +21801,11 @@ function himeLookBindings(){
   for(const key of ["cutFx","grade","cutPower","calmCuts","filmTitles"]){
     const el=$(key);
     el[key==="cutPower"?"oninput":"onchange"]=()=>{
-      const s=project.settings;s[key]=el.type==="range"?Number(el.value):el.type==="checkbox"?el.checked:el.value;
+      const s=project.settings;
+      if(key==="filmTitles"&&(s.videoOnly||fullMedia(selected()))){
+        s.videoTitle=s.videoArtist=el.checked;dirty();refreshVisualEditor();previewFrame();return
+      }
+      s[key]=el.type==="range"?Number(el.value):el.type==="checkbox"?el.checked:el.value;
       if(key==="grade")s.gradeOnModel=true;
       if(key==="cutFx" && selected()?.clipMode==="musical")selected().musicFx="style";
       if(key==="filmTitles"){
@@ -21304,7 +21909,11 @@ function himeStudioUI(){
     const tr=selected();
     if(himePending||exporting)return;
     himeAutoConfigured=true;
-    if(tr?.clipMode==="musical"&&himeHasEdit(tr))himeApplyEdit(tr,{musicFx:$("musicFx").value,musicFull:$("musicView").value==="full"})
+    if(tr?.clipMode==="musical"&&himeHasEdit(tr)){
+      if(id==="musicView"&&$("musicView").value==="layout")project.settings.videoOnly=false;
+      himeApplyEdit(tr,{musicFx:$("musicFx").value,musicFull:$("musicView").value==="full"});
+      refreshVisualEditor()
+    }
   };
   $("continuousClip").onclick=()=>{
     const tr=selected();
@@ -21341,7 +21950,7 @@ function himeStudioUI(){
     himeUndo=null;dirty();updateUI()
   };
 
-  himeControl("quickDesc").onclick=$("exportCredits").onclick=himeOpenCredits;
+  himeControl("quickDesc").onclick=$("exportCredits").onclick=$("exportRights").onclick=himeOpenCredits;
   himeControl("creditsMode").onchange=himeControl("creditClips").onchange=$("creditsIntro").oninput=()=>{
     if($("refreshCredits").hidden)himeRefreshCredits();
     else $("creditsHint").textContent="Ton texte modifié est conservé. Recalculer remplacera tes modifications."
@@ -21367,7 +21976,7 @@ function himeStudioUI(){
   nativeFile("clipFiles",himeAddClips);
   himeControl("repairFiles").accept+=",video/*,.mov,.mkv";
   const refresh=()=>{dirty();himeRefresh();previewFrame()};
-  himeControl("useClips").onchange=()=>{const tr=selected();if(tr){himeRemember(tr);tr.clipsOn=$("useClips").checked;pauseMotion();refresh();refreshMotionBox();if(tr.clipsOn)himeScan(tr)}};
+  himeControl("useClips").onchange=()=>{const tr=selected();if(tr){himeRemember(tr);tr.clipsOn=$("useClips").checked;if(tr.clipsOn&&tr.photoEdit)tr.photoEdit.enabled=false;pauseMotion();refresh();refreshMotionBox();if(tr.clipsOn)himeScan(tr)}};
   himeControl("clipMode").onchange=()=>{
     const tr=selected();if(!tr)return;
     himeRemember(tr);tr.clipMode=$("clipMode").value;
@@ -21561,6 +22170,12 @@ function bindSettingFinder(){
     ["fxInk","Couleur des paroles","texte mots soulignement trait"],
     ["portraitBox","Animer un portrait","visage yeux clignement cheveux bouche photo dessin détecter image animer"],
     ["compositionList","Galerie des modèles","template lecteur playlist apparence cd mise en page disposition"],
+    ["photoBoard","Montage photo automatique","cases images photos refrain carrousel impact zoom rythme diaporama glisser"],
+    ["videoOnly","Sans modèle · vidéo et paroles","fond seul retirer disque désactiver cacher mise en page clips"],
+    ["titleFace","Police du titre","typographie chanson"],
+    ["artistFace","Police de l’artiste","typographie chanteur"],
+    ["titleColor","Couleur du titre","teinte nom"],
+    ["artistColor","Couleur de l’artiste","teinte interprète"],
     ["showTemplateTitle","Afficher le titre et l’artiste","masquer musique superposition"],
     ["openMotions","Animation des paroles","effet texte mouvement dialogue manga"],
     ["recordView","Disque et rotation","vinyle cacher afficher cd"],
@@ -21598,6 +22213,7 @@ function bindSettingFinder(){
     ["activeEdit","Lecture continue","vidéo sans coupes sans clignotement original"],
     ["autoLook","Effets sur la playlist","montage garder format coupes seules"],
     ["openShorts","Créer des clips courts","shorts reels extrait"],
+    ["exportRights","Droits YouTube","musique licence auteur crédit source bibliothèque monétisation content id"],
     ["onlyGrade","Filtre de couleur seul","style garder format"],
     ["lookFilter","Effets de la playlist","styles de montage cadence vertical filtres transitions"],
     ["styleDetails","Mes styles enregistrés","sauvegarder"],
@@ -21611,10 +22227,11 @@ function bindSettingFinder(){
     ["lyricFace","Police des paroles","typographie texte"],
     ["qualityBox","Améliorer l’image","netteté qualité"],
     ["frameTarget","Cadrer l’image","zoom position"],
-    ["signStyle","Rendu de la signature","négatif inverse verre halo logo"],
-    ["signMotion","Animation de la signature","logo mouvement étoile orbite comète ailes épée i liseré nacré balayage lumineux contours encart SF science-fiction hologramme cœurs coeurs relief"],
+    ["endStyle","Fin de la vidéo","fondu noir blanc transition dernier morceau fin du clip disque dvd pochette final durée sortie"],
+    ["signStyle","Rendu de la signature","négatif inverse verre transparent halo logo"],
+    ["signMotion","Animation de la signature","logo mouvement focus étoilé final croix netteté étoile orbite comète ailes lame épée i liseré nacré balayage lumineux contours encart SF science-fiction hologramme cœurs coeurs relief"],
     ["signDrift","Mouvement de la signature","ondulation souffle balancement logo drapeau"],
-    ["signWindow","Présence de la signature","début fin apparition disparition intro outro durée"],
+    ["signWindow","Présence de la signature","début fondu fin apparition disparition intro outro durée moments forts intervalles régulièrement entre les morceaux"],
     ["signText","Texte de la signature","pseudo nom watermark"],
     ["signPos","Position de la signature","logo coin pochette"],
     ["signAlpha","Opacité de la signature","transparence"],
@@ -21623,6 +22240,8 @@ function bindSettingFinder(){
     ["fxLine","Trait des paroles","couleur soulignement curseur"],
     ["fxAccent","Couleur du surlignage","mot chanté karaoké"],
     ["lyricIntensity","Intensité de l’animation","mouvement amplitude lettres originkit paroles"],
+    ["lyricOutro","Fin des paroles","animation sortie fondu resserrer montée derniers mots dernière phrase chantée fin de chanson"],
+    ["fxNegativeTint","Teinte du négatif","couleur inverse inversion paroles"],
     ["fxSize","Taille des paroles","animation"],
     ["fxPlace","Position des paroles","animation"],
     ["lyricsOn","Afficher les paroles","masquer cacher"],
@@ -21642,7 +22261,7 @@ function bindSettingFinder(){
   const items=entries.map(([id,label,keys])=>{
     const node=$(id),pane=node.closest(".edit-body")?.id.slice(6);
     const group=document.querySelector('[data-panel="'+pane+'"]')?.textContent.trim()||
-      (id==="openVoice"?"Sons":"Aperçu");
+      (id==="openVoice"?"Sons":id==="exportRights"?"Description":"Aperçu");
     return {node,pane,label,group,index:clean([label,keys,group].join(" "))}
   });
   // Direct matches land on the option without changing the project.
@@ -21697,9 +22316,19 @@ function bindSettingFinder(){
       const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
       $(tab).click()
     }
-    if(node.id==="openVoice"||node.id==="quickDeep"){query.focus();node.click();return}
+    if(["openVoice","quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
+    if(node.id==="photoBoard")node.open=true;
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
     if(node===speed){expandSpeed(true);node=$("playbackSpeed")}
+    if(node.id==="fxNegativeTint"&&$("fxNegativeMix").hidden){
+      if(project.settings.lyricMotion!=="negative"){
+        node=$("openMotions");selector='[data-motion="negative"]';
+        notify("Choisis Négatif pour régler sa teinte.")
+      }else{
+        node=$("fxNegativeAuto");
+        notify("Active l’inversion pour en régler la teinte.")
+      }
+    }
     if(node.id==="lyricIntensity"&&$("lyricIntensityRow").hidden){
       // Narrow the choices without applying a different animation.
       if($("motionPicker").hidden)$("openMotions").click();
@@ -21771,6 +22400,24 @@ function bindSettingFinder(){
     }));
     results.scrollTop=0
   }
+  $("starEnding").onclick=()=>{
+    // With independent signatures the outro belongs to the last song.
+    const last=lineup.parts.at(-1)?.track;
+    if(last&&project.settings.songLooks?.sign&&last.id!==project.selected)selectTrack(last.id);
+    const s=project.settings;
+    Object.assign(s,{endStyle:"black",endDuration:2.5,signWindow:"finish",signPos:"center",
+      signStyle:"glow",signColor:"#ffffff",signMotion:"focusStar",signEdge:"fade",signDrift:"off",
+      signAlpha:100,signPeriod:3,signOnce:true,signOn:true,signSize:85,signFont:"italic"});
+    if(s.signKind==="image"&&!files.has(s.signImageId))s.signKind="text";
+    const ready=s.signText.trim()||(s.signKind!=="text"&&files.has(s.signImageId));
+    dirty();updateSettings();previewFrame();
+    if(!ready){
+      go(items.find(item=>item.node.id==="signText"));
+      notify("Saisis ton nom ou importe un logo pour le final.")
+    }else if(lineup.duration)$("watchEnding").click()
+  };
+  $("goEndSign").onclick=()=>go(items.find(item=>item.node.id==="signWindow"));
+  $("goEndStyle").onclick=()=>go(items.find(item=>item.node.id==="endStyle"));
   $("titleOptions").onclick=()=>go(items.find(item=>item.node.id==="showTemplateTitle"));
   function clearSearch(){
     query.value="";dialog.hidden=true;results.replaceChildren()
@@ -21811,8 +22458,8 @@ function bindInspectorSections(){
   const scroll=$("inspectorScroll");
   const groups={
     style:[["Modèle"],["Couleurs",$("templateBack").closest("details")],["Bandes",$("cinemaBars")],["Vibrations",$("shakeBox")]],
-    looks:[["Particules"],["Transitions",$("transitionTune")],["Styles",$("styleTitle")]],
-    clips:[["Vidéo"],["Rythme",$("autoEditor")],["Sources",$("editSources")],["Plans",$("editFine")],["Extrait",$("openShorts")]],
+    looks:[["Fin"],["Particules",$("generatedParticles")],["Transitions",$("transitionTune")],["Styles",$("styleTitle")]],
+    clips:[["Photos"],["Vidéo",$("cutPanel")],["Rythme",$("autoEditor")],["Sources",$("editSources")],["Plans",$("editFine")],["Extrait",$("openShorts")]],
     framing:[["Cadrer"],["Netteté",$("qualityBox")],["Portrait",$("portraitBox")],["Zone",$("pointDetails")]],
     signature:[["Contenu"],["Animation",$("signAppearance")],["Position",$("signPlacement")]]
   };

@@ -41,7 +41,7 @@ const api=vm.runInContext([
   part('const himeFiller =','function himeMoveWords('),
   part('// EXPRESS-BEGIN','// EXPRESS-END').replace(/^himeBindDetection\(\);?$/gm,''),
   '({defaults,project,files,rhythmFiles,trackRecord,makeTimeline,projectBlob,readProject,'+
-  'lyricFxModes,drawLyricFx,renderFrame,normalize,setExport:on=>{exporting=motionExact=on}})'
+  'lyricWindow,fxState,drawScene,studioLayouts,lyricFxModes,drawLyrics,drawLyricFx,renderFrame,normalize,setExport:on=>{exporting=motionExact=on}})'
 ].join('\n;\n'),context);
 const modes=[
   'stagger-text-rise','letter-swing','rolling-letters','popcorn-text','text-dither','pixel-bulge',
@@ -212,5 +212,64 @@ test('La copie .hime et le rendu pour l’export conservent les animations à vi
       p.settings.lyricsOn=false;
       assert.ok(!preview.equals(draw(p,t,true)),mode+' · paroles absentes de la vidéo')
     }
+  }
+});
+
+test('Silences mesurés · aucune anticipation avant le chant, à la respiration ou avant la reprise',()=>{
+  const tr=Object.assign(song('La mer'),{
+    duration:5,cues:[{t:1,e:3,text:'La mer'},{t:3.5,e:5,text:'Après'}],
+    wordCues:[[{text:'La',t:1.25,e:1.7},{text:'mer',t:2.55,e:2.87}],[{text:'Après',t:3.5,e:5}]]
+  });
+  api.project.tracks=[tr];
+  for(const lyricMotion of [...api.lyricFxModes,'scroll','still','fade']){
+    const s={...opts,lyricMotion};
+    for(const t of [.96,1.1,2.1,3.35]){
+      const cv=surface(384,216),c=cv.getContext('2d');
+      if(api.lyricFxModes.includes(lyricMotion))api.drawLyricFx(c,cv,tr,t,s,.44);
+      else api.drawLyrics(c,tr,t,s,'sans-serif',180,32,326,168,false);
+      assert.equal(coverage(cv.data(),384),0,lyricMotion+' · '+t)
+    }
+    assert.ok(api.fxState(tr,1.46,s));
+    assert.ok(api.fxState(tr,2.73,s))
+  }
+  for(const [layout] of api.studioLayouts){
+    const cv=surface(384,216);
+    try{
+      painted=[];
+      for(const lyricMotion of ['scroll','still','fade']){
+        const s={...opts,layout,lyricMotion};
+        for(const t of [.96,1.1,2.1,3.35])api.drawScene(cv.getContext('2d'),cv,tr,t,s)
+      }
+      assert.doesNotMatch(painted.join(' '),/la mer|après/iu,layout)
+    }finally{painted=null}
+  }
+});
+
+test('Fin du chant · un extrait au milieu de la phrase garde son débit et les quatre sorties sont distinctes',()=>{
+  const tr=song('Au petit matin',[0,.48,1.12,2.5]);
+  api.project.tracks=[tr];
+  const cut={...opts,lyricOutro:'rise',lyricCutStart:.25,lyricCutEnd:1};
+  const state=api.fxState(tr,.95,cut);
+  assert.ok(state.alpha<.2);
+  assert.equal(state.win.current.text,'Au petit');
+  assert.equal(state.words.map(w=>w.text).join(' '),'Au petit');
+  assert.equal(state.words.at(-1).t,.48);
+  assert.equal(api.fxState(tr,.95,opts).alpha,1);
+  assert.equal(tr.cues[0].text,'Au petit matin');
+  assert.equal(api.fxState(tr,1,cut),null);
+  const clipped=Object.assign({},tr,{duration:1});
+  assert.equal(api.fxState(clipped,.95,opts).alpha,state.alpha);
+  for(const lyricMotion of ['negative','stagger-text-rise','scroll','still']){
+    const hashes=new Set();
+    for(const lyricOutro of ['none','fade','rise','close']){
+      const s={...opts,lyricMotion,lyricOutro};
+      api.project.settings=s;
+      const seq=api.makeTimeline([tr],s),cv=surface(384,216);
+      Object.assign(seq,{duration:.75,excerpt:true});
+      seq.parts[0].start=-.25;
+      api.renderFrame(cv,.66,seq,s);
+      hashes.add(crypto.createHash('sha256').update(cv.data()).digest('hex'))
+    }
+    assert.equal(hashes.size,4,lyricMotion)
   }
 });

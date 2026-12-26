@@ -11,7 +11,7 @@ const api=vm.runInNewContext([
   part('function himeFindCut(','function himeSource('),
   part('const himeTransitions=','const himeQuickChanges='),
   '({himeStyleDefaults,himeCutEnvelope,himeCutDraw})'
-].join('\n;\n'),{himeHasEdit:tr=>tr.cuts?.length>0,himePlan:tr=>tr.cuts});
+].join('\n;\n'),{himeHasEdit:tr=>tr.cuts?.length>0,himePlan:tr=>tr.cuts,document:{createElement:()=>createCanvas(1,1)}});
 const tr={duration:2,cuts:[{t:0,duration:1,energy:1},{t:1,duration:1,energy:1}]};
 const s={cutFx:'vertical',cutPower:100,grade:'raw',pulseMode:'strong'};
 function frame(t,over={},w=180,h=320){
@@ -87,6 +87,28 @@ test("Papier, pellicule et lentille · raccords visibles à puissance moyenne et
       assert.ok(shot(.91).equals(before));
       assert.ok(shot(.51).equals(still(.51))&&shot(1.49).equals(still(1.49)));
       if(cutFx==="rip")assert.ok(shot(.999).equals(shot(1.001)),"À la jonction, les deux plans sont entièrement masqués")
+    }
+  }
+});
+test("Filé tramé et Bleu acier · coupe vidéo, intensité, palette et déplacement de la tête de lecture",()=>{
+  const effect={cutFx:"raster",grade:"steel"};
+  const state={...s,...effect};
+  api.himeStyleDefaults(state);
+  assert.equal(state.cutFx,"raster");assert.equal(state.grade,"steel");
+  for(const [w,h] of [[180,320],[320,180],[240,240]]){
+    const sample=(t,settings={})=>frame(t,{...effect,...settings},w,h);
+    const raw=sample(.5,{grade:"raw",cutFx:"none"});
+    const idle=sample(.5);
+    assert.equal(idle.paints,1);
+    assert.ok(!idle.p.equals(raw.p));
+    assert.ok(sample(.5,{cutFx:"none"}).p.equals(idle.p));
+    for(const t of [.96,1.04]){
+      const current=sample(t);
+      assert.equal(current.paints,2);
+      assert.ok(!current.p.equals(sample(t,{cutFx:"none"}).p));
+      assert.ok(sample(t,{cutPower:0}).p.equals(sample(t,{cutFx:"none",grade:"raw"}).p));
+      assert.equal(sample(t,{calmCuts:true}).paints,1);
+      assert.ok(current.p.equals(sample(t).p))
     }
   }
 });

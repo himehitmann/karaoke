@@ -70,7 +70,7 @@ test('Mes styles · deux projets et deux titres, cadence sans médias, retour en
   a.project.tracks[0].clipMode='amv';
   a.$('saveStylePreset').onclick();a.dialog().fn('Crépuscule');
   const raw=[...storage.values()][0];
-  assert.doesNotMatch(raw,/SECRET|format|cutBpm|playbackSpeed|manualCuts|clipLocks|signText|signImage|fade"/);
+  assert.doesNotMatch(raw,/SECRET|format|cutBpm|playbackSpeed|manualCuts|clipLocks|signText|signImage|"fade":/);
   const b=studio(storage),before=structuredClone(b.project);
   b.$('styleDetails').open=true;b.$('styleDetails').ontoggle();
   assert.equal(b.$('stylePreset').value,'Crépuscule');

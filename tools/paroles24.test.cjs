@@ -46,7 +46,7 @@ test('Karaoké · ne pas masquer une voyelle longue ni une ligne rapide pendant 
   assert.equal(line(3.00).i,1);assert.equal(line(3.13).i,1);
   assert.equal(line(3.19).i,2);assert.equal(line(4.5).exit,1);
   assert.equal(line(.5),null);
-  tr.wordCues=null;assert.equal(line(2.89).i,1)
+  tr.wordCues=null;assert.equal(line(2.89).i,0);assert.equal(line(3).i,1)
 });
 test('Mots contractés et découpages différents · préserver les horaires intacts autour du mot',()=>{
   const row=model.forcedWordCues('Je t’aime encore',[
