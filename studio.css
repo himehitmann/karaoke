@@ -1916,3 +1916,44 @@ body .topbar{background:var(--panel)}
   #photoCropHelp{font-size:12px}
   #photoInspector{scroll-margin-block:46px 8px}
 }
+
+/* Studio vocal */
+#narrationDialog{width:min(94vw,630px);max-height:92dvh;background:var(--panel);color:var(--ink);overscroll-behavior:contain}
+#narrationDialog [hidden]{display:none!important}
+#narrationDialog fieldset{margin:0;padding:0;min-width:0;border:0}
+#narrationDialog :is(section,.talk-pair,.talk-tabs,.talk-profile,[data-n=result]){display:grid;gap:12px;min-width:0}
+#narrationDialog .talk-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#narrationDialog .talk-tabs{background:var(--soft);border-radius:11px;padding:4px;gap:3px;grid-template-columns:repeat(3,1fr);margin:10px 0 18px}
+#narrationDialog .talk-tabs button{border:0;background:none;color:var(--muted);font-size:.87rem;font-weight:650;cursor:pointer;min-height:39px;border-radius:8px;line-height:1.2}
+#narrationDialog .talk-tabs [aria-pressed=true]{color:var(--lav);background:var(--panel);box-shadow:0 1px 5px #1723431a}
+#narrationDialog .talk-row,#narrationDialog [data-n=busy]{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#narrationDialog label,#narrationDialog summary{display:block;color:var(--ink);font-weight:620;font-size:.86rem;min-width:0}
+#narrationDialog .talk-check{display:flex;align-items:center;gap:8px}
+#narrationDialog input[type=checkbox]{width:17px;height:17px;flex-shrink:0;accent-color:var(--primary)}
+#narrationDialog :is(textarea,select,input[type=text]){width:100%;min-width:0;border-radius:9px;color:var(--ink);background:var(--soft);border:1px solid var(--line);font-size:.91rem;padding:9px 10px;font-weight:450}
+#narrationDialog label :is(textarea,input[type=text],select,input[type=range]){display:block;margin-top:5px;width:100%}
+#narrationDialog textarea{resize:vertical;line-height:1.55}
+#narrationDialog .hint{margin:0;line-height:1.45;overflow-wrap:anywhere}
+#narrationDialog :is(.btn,.textbtn){height:auto;white-space:normal;line-height:1.35;min-height:35px}
+#narrationDialog .btn{min-height:42px}
+#narrationDialog :is(details,[data-n=result]){border-top:1px solid var(--line)}
+#narrationDialog summary{display:list-item;padding:12px 0;cursor:pointer}
+#narrationDialog details[open]>*+*{margin:6px 0}
+#narrationDialog output{float:right;color:var(--lav)}
+#narrationDialog progress{accent-color:var(--primary);flex:1}
+#narrationDialog [data-n=notice]{font-size:.87rem;color:var(--lav);margin:10px 0;overflow-wrap:anywhere}
+#narrationDialog [data-n=notice]:empty{display:none}
+#narrationDialog [data-n=notice].talk-error{color:var(--danger)}
+#narrationDialog .talk-profile{grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;margin-top:12px;padding:10px;border-radius:10px;background:var(--soft)}
+#narrationDialog .talk-profile :is(audio,small){grid-column:1/-1}
+#narrationDialog audio{width:100%;height:42px;min-width:0}
+#narrationDialog [data-n=result]{padding:14px 0;overflow-wrap:anywhere}
+#narrationDialog [data-n=saved]{display:grid;justify-items:start}
+@media(max-width:540px){
+ #narrationDialog .dialog-body{padding:14px}
+ #narrationDialog .talk-pair{grid-template-columns:minmax(0,1fr);gap:8px}
+ #narrationDialog .talk-tabs button{padding:3px;font-size:.8rem}
+ #narrationDialog .talk-profile{grid-template-columns:1fr 1fr}
+ #narrationDialog .talk-profile input{grid-column:1/-1}
+}
+#narrationDialog select{appearance:auto;cursor:pointer}

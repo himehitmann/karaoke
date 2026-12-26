@@ -21,8 +21,8 @@
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
 <link rel="preload" href="./photo-plan.js?v=87d66dec52b2" as="script">
 <link rel="preload" href="./photo-studio.js?v=cd0fb50284fb" as="script">
-<link rel="preload" href="./studio.js?v=418e23b1bf56" as="script">
-<link rel="stylesheet" href="./studio.css?v=45f399f0965c">
+<link rel="preload" href="./studio.js?v=29cedf974926" as="script">
+<link rel="stylesheet" href="./studio.css?v=97f5f43c5be9">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -145,6 +145,7 @@
   </div>
   <p id="duplicateHint" class="hint" hidden></p>
   <div id="tracks" class="media-list" aria-label="Ordre de lecture"></div>
+  <button class="textbtn voice-launch" id="openNarration" aria-haspopup="dialog"><i data-i="wave"></i>Studio vocal</button>
   <button class="textbtn voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
 </section>
 <section id="videosPane" aria-labelledby="videosTitle">
@@ -1147,6 +1148,8 @@
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
 </div></details>
 <label class="voice-all" id="voiceFidelityRow" hidden><input id="voiceFidelity" type="checkbox" checked aria-describedby="refNetwork">Fidélité renforcée</label>
+<label class="voice-all"><input id="voiceConsent" type="checkbox">C’est ma voix ou j’ai l’autorisation explicite de la reproduire.</label>
+<label class="voice-all" id="seedConsentRow" hidden><input id="seedConsent" type="checkbox">J’autorise l’envoi à Seed-VC sur Hugging Face de cette référence et du chant sélectionné.</label>
 <p id="refNetwork" class="hint"></p>
 <p class="hint">La ressemblance dépend de la référence et du chant source. Aucun modèle ne garantit une copie exacte de la voix.</p>
 </section>
@@ -1379,6 +1382,8 @@
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>
-<script src="./studio.js?v=418e23b1bf56"></script>
+<script src="./studio.js?v=29cedf974926"></script>
+<script src="./read-document.js?v=c5def8fff697"></script>
+<script src="./narration.js?v=50aec65f9f7e"></script>
 <script src="./hub.js?v=5a7b5900cc3b"></script>
 </body></html>

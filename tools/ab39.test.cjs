@@ -23,7 +23,8 @@ function rig(track=audio(wave(.2,8*rate)),options={}){
   const createBuffer=(n,len)=>audio(...Array.from({length:n},()=>new Float32Array(len)));
   const makeNode=()=>({gain:{setTargetAtTime(v){this.value=v}},connect(){},disconnect(){},start(){},stop(){}});
   const context={resume:async()=>{},currentTime:0,createGain:makeNode,createBuffer,createBufferSource:makeNode};
-  const nodes={},$=id=>nodes[id]??={checked:false,value:'',pause(){},setAttribute(){}};
+  const nodes={},$=id=>nodes[id]??={checked:false,value:'',focus(){},pause(){},setAttribute(){}};
+  $("voiceConsent").checked=true;$("seedConsent").checked=true;
   $("voiceMatch").checked=true;$("voiceLength").value="4";$("voiceStart").value="2";$("voiceListenTrack").value="t";$("voiceDialog").open=true;
   const settings={mode:"clone",revision:12,referenceId:"r",focus:"isolated",delayMs:0};
   const payloads=[],project={tracks:[{id:"t",fileId:"f"}]};
@@ -45,7 +46,7 @@ function rig(track=audio(wave(.2,8*rate)),options={}){
     assert.ok(api.active?.source,$("voiceStatus").textContent);
     return api.active
   }
-  return {api,settings,payloads,audition}
+  return {api,settings,payloads,audition,$}
 }
 test("A/B · limite les crêtes des deux canaux même si l’original est mono",()=>{
   const {api}=rig(),dry=audio(wave(.55)),l=wave(.088),r=wave(.88);
@@ -112,4 +113,15 @@ test("A/B · l’instrumental et la mesure du chant excluent les marges de calag
   const dry=(await audition("solo")).before.buffer.getChannelData(0);
   assert.ok(dry.every((v,i)=>Math.abs(v-expected[i]*.6)<2e-5));
   assert.equal(payloads.length,1);assert.equal(split,1)
+});
+
+test("A/B · le consentement est nécessaire avant une conversion ou un envoi",async()=>{
+  const {api,settings,payloads,$}=rig();
+  $("voiceConsent").checked=false;
+  await api.listenToVoice("wet");
+  assert.match($("voiceStatus").textContent,/Confirme/);
+  $("voiceConsent").checked=true;$("seedConsent").checked=false;settings.mode="neural";
+  await api.listenToVoice("solo");
+  assert.match($("voiceStatus").textContent,/envoi/);
+  assert.deepEqual(payloads,[]);
 });

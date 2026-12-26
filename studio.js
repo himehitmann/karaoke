@@ -13068,6 +13068,7 @@ function releaseReferenceAnalysis(id){
   if(voicePreviewCache?.settings.referenceId===id)voicePreviewCache=null
 }
 function refreshReferences(preferred) {
+  $("voiceConsent").checked=$("seedConsent").checked=false;
   const box=$("refChoice"), previous=preferred??project.settings.lastReference;
   const refs=referenceItems(),items=refs.filter(item=>files.has(item.id));
   // Only an explicit edit can replace an older take. A missing file, or
@@ -14362,6 +14363,7 @@ function syncVoiceButtons() {
 }
 
 function syncVoiceSelection() {
+  $("seedConsent").checked=false;
   const chosen = voiceTracksChosen(), eligible = project.tracks.filter(t => files.has(t.fileId));
   const master = $("voiceAll"), listen = $("voiceListenTrack"), previous = listen.value;
   master.checked = !!eligible.length && eligible.length === chosen.length;
@@ -14435,7 +14437,7 @@ function showVoiceSettings() {
   $("voiceDetail").hidden=s.mode==="quick";
   $("voiceFidelityRow").hidden=s.mode!=="clone" || ["-12","12"].includes(s.pitch);
   $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refEraseBox").hidden=$("refPitchBox").hidden||s.focus==="isolated";$("refStrengthBox").hidden=s.mode!=="clone";
-  $("hfTokenBox").hidden=seedFallback.parentNode.hidden=s.mode!=="neural";
+  $("seedConsentRow").hidden=$("hfTokenBox").hidden=seedFallback.parentNode.hidden=s.mode!=="neural";
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
@@ -14562,6 +14564,19 @@ function loopVoiceComparison(loop){
   if(!voiceAudition?.before)return;
   voiceAudition.before.loop=voiceAudition.source.loop=loop
 }
+function referenceAuthorized() {
+  const settings=voiceSettings();
+  if (!settings.mode || settings.mode==="external" || !settings.referenceId) return true;
+  if ($("voiceConsent").checked) {
+    if(settings.mode!=="neural" || $("seedConsent").checked)return true;
+    $("voiceStatus").textContent="Confirme l’envoi de ces extraits à Seed-VC ou choisis OpenVoice sur cet appareil.";
+    $("seedConsent").focus();
+    return false
+  }
+  $("voiceStatus").textContent="Confirme ton droit de reproduire cette voix avant de la transformer.";
+  $("voiceConsent").focus();
+  return false
+}
 async function listenToVoice(mode) {
   const track = project.tracks.find(t => t.id === $("voiceListenTrack").value);
   const togglingOff = voiceAudition?.mode === mode;
@@ -14569,6 +14584,7 @@ async function listenToVoice(mode) {
   stopVoiceAudition();
   if (togglingOff) { $("voiceStatus").textContent = ""; return }
   if (!track || voiceJob || !$("voiceDialog").open) return;
+  if (["wet","solo"].includes(mode) && !referenceAuthorized()) return;
   const controller = new AbortController(), audition = {mode, controller};
   voiceAudition = audition;
   syncVoiceButtons();
@@ -14663,7 +14679,7 @@ function editVoiceSettings() {
 }
 
 async function applyVoice(restore = false) {
-  if (voiceJob) return;
+  if (voiceJob || (!restore && !referenceAuthorized())) return;
   const chosen = voiceTracksChosen(), settings = voiceSettings();
   if (!chosen.length || (!restore && settings.mode && (!settings.referenceId || referenceBusy || (settings.mode==="external" && chosen.length!==1)))) return;
   stopVoiceAudition();stopTrimPlayback();$("refPlayer").pause();
@@ -22279,6 +22295,7 @@ function bindSettingFinder(){
     ["speedToggle","Vitesse et hauteur","son audio pitch tempo vitesse personnalisée régler curseur"],
     ["speedNormal","Vitesse normale","original retourner rétablir tempo 1x"],
     ["spatialSummary","Son 3D et 8D","spatial casque audio"],
+    ["openNarration","Studio vocal","synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes"],
     ["openVoice","Remplacer la voix","copier clonage timbre chant"],
     ["cinemaBars","Bandes cinéma","bordures bords barres noires cadre droites ondulées animer"],
     ["shakeOn","Vibrations du fond","vibration tremblement secouer bouger animer arrière plan mouvement shake doux énergique basses amplitude direction vitesse"],
@@ -22349,7 +22366,7 @@ function bindSettingFinder(){
   const items=entries.map(([id,label,keys])=>{
     const node=$(id),pane=node.closest(".edit-body")?.id.slice(6);
     const group=document.querySelector('[data-panel="'+pane+'"]')?.textContent.trim()||
-      (id==="openVoice"?"Sons":id==="exportRights"?"Description":"Aperçu");
+      (["openNarration","openVoice"].includes(id)?"Sons":id==="exportRights"?"Description":"Aperçu");
     return {node,pane,label,group,index:clean([label,keys,group].join(" "))}
   });
   // Direct matches land on the option without changing the project.
@@ -22404,7 +22421,7 @@ function bindSettingFinder(){
       const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
       $(tab).click()
     }
-    if(["openVoice","quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
+    if(["openNarration","openVoice","quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
     if(node.id==="photoBoard")node.open=true;
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
     if(node===speed){expandSpeed(true);node=$("playbackSpeed")}

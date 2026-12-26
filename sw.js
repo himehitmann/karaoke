@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "ca209ecff34cddd5f20f6c0f4ea79ed30df5700d743ee814e145fb4e12629907";
+const RELEASE = "7195fabe6c462ad8624fff140b1eba80216011c1b414fdf7d1ad239f99e2add4";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';
@@ -330,6 +330,8 @@ self.addEventListener('fetch', event => {
   // A remote request is never placed in the local cache. The application
   // enables online features only after an explicit choice in this tab.
   if (url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
+  // Only the optional loopback service handles its own endpoints and models.
+  if (ROOT.hostname==='127.0.0.1' && /^\/(voice-api|speech-model)\//.test(url.pathname)) return;
   if (!['GET','HEAD'].includes(req.method)) {
     event.respondWith(new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})); return;
   }

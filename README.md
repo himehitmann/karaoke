@@ -1,6 +1,10 @@
 # Hime · Lyrics Studio
 [Ouvrir le studio](https://himehitmann.github.io/karaoke/) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant)
 
+## Studio vocal
+
+Dans **Médiathèque → Sons → Studio vocal**, transforme un texte, un document ou un dialogue en voix off. Ajoute une référence autorisée depuis le micro ou un fichier, compare les voix et récupère les pistes séparées. La synthèse Web télécharge environ 99 Mo au premier usage. Le [guide du studio vocal](STUDIO-VOCAL.md) décrit le mode local sans connexion, les formats d’export, les esquisses musicales, le consentement et les limites.
+
 ## Commencer et reprendre un projet
 
 Clique sur **Commencer un projet** pour ouvrir un éditeur vide. Tu peux aussi déposer directement des fichiers sur l’accueil. Les sons, vidéos, images et paroles peuvent arriver ensemble. Donne le même nom à un son et à son fichier de paroles pour les associer.

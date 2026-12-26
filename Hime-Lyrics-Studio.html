@@ -1925,6 +1925,47 @@ body .topbar{background:var(--panel)}
   #photoInspector{scroll-margin-block:46px 8px}
 }
 
+/* Studio vocal */
+#narrationDialog{width:min(94vw,630px);max-height:92dvh;background:var(--panel);color:var(--ink);overscroll-behavior:contain}
+#narrationDialog [hidden]{display:none!important}
+#narrationDialog fieldset{margin:0;padding:0;min-width:0;border:0}
+#narrationDialog :is(section,.talk-pair,.talk-tabs,.talk-profile,[data-n=result]){display:grid;gap:12px;min-width:0}
+#narrationDialog .talk-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#narrationDialog .talk-tabs{background:var(--soft);border-radius:11px;padding:4px;gap:3px;grid-template-columns:repeat(3,1fr);margin:10px 0 18px}
+#narrationDialog .talk-tabs button{border:0;background:none;color:var(--muted);font-size:.87rem;font-weight:650;cursor:pointer;min-height:39px;border-radius:8px;line-height:1.2}
+#narrationDialog .talk-tabs [aria-pressed=true]{color:var(--lav);background:var(--panel);box-shadow:0 1px 5px #1723431a}
+#narrationDialog .talk-row,#narrationDialog [data-n=busy]{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#narrationDialog label,#narrationDialog summary{display:block;color:var(--ink);font-weight:620;font-size:.86rem;min-width:0}
+#narrationDialog .talk-check{display:flex;align-items:center;gap:8px}
+#narrationDialog input[type=checkbox]{width:17px;height:17px;flex-shrink:0;accent-color:var(--primary)}
+#narrationDialog :is(textarea,select,input[type=text]){width:100%;min-width:0;border-radius:9px;color:var(--ink);background:var(--soft);border:1px solid var(--line);font-size:.91rem;padding:9px 10px;font-weight:450}
+#narrationDialog label :is(textarea,input[type=text],select,input[type=range]){display:block;margin-top:5px;width:100%}
+#narrationDialog textarea{resize:vertical;line-height:1.55}
+#narrationDialog .hint{margin:0;line-height:1.45;overflow-wrap:anywhere}
+#narrationDialog :is(.btn,.textbtn){height:auto;white-space:normal;line-height:1.35;min-height:35px}
+#narrationDialog .btn{min-height:42px}
+#narrationDialog :is(details,[data-n=result]){border-top:1px solid var(--line)}
+#narrationDialog summary{display:list-item;padding:12px 0;cursor:pointer}
+#narrationDialog details[open]>*+*{margin:6px 0}
+#narrationDialog output{float:right;color:var(--lav)}
+#narrationDialog progress{accent-color:var(--primary);flex:1}
+#narrationDialog [data-n=notice]{font-size:.87rem;color:var(--lav);margin:10px 0;overflow-wrap:anywhere}
+#narrationDialog [data-n=notice]:empty{display:none}
+#narrationDialog [data-n=notice].talk-error{color:var(--danger)}
+#narrationDialog .talk-profile{grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;margin-top:12px;padding:10px;border-radius:10px;background:var(--soft)}
+#narrationDialog .talk-profile :is(audio,small){grid-column:1/-1}
+#narrationDialog audio{width:100%;height:42px;min-width:0}
+#narrationDialog [data-n=result]{padding:14px 0;overflow-wrap:anywhere}
+#narrationDialog [data-n=saved]{display:grid;justify-items:start}
+@media(max-width:540px){
+ #narrationDialog .dialog-body{padding:14px}
+ #narrationDialog .talk-pair{grid-template-columns:minmax(0,1fr);gap:8px}
+ #narrationDialog .talk-tabs button{padding:3px;font-size:.8rem}
+ #narrationDialog .talk-profile{grid-template-columns:1fr 1fr}
+ #narrationDialog .talk-profile input{grid-column:1/-1}
+}
+#narrationDialog select{appearance:auto;cursor:pointer}
+
 /* barlow-condensed-LICENSE.txt
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
@@ -2823,6 +2864,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </div>
   <p id="duplicateHint" class="hint" hidden></p>
   <div id="tracks" class="media-list" aria-label="Ordre de lecture"></div>
+  <button class="textbtn voice-launch" id="openNarration" aria-haspopup="dialog"><i data-i="wave"></i>Studio vocal</button>
   <button class="textbtn voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
 </section>
 <section id="videosPane" aria-labelledby="videosTitle">
@@ -3825,6 +3867,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
 </div></details>
 <label class="voice-all" id="voiceFidelityRow" hidden><input id="voiceFidelity" type="checkbox" checked aria-describedby="refNetwork">Fidélité renforcée</label>
+<label class="voice-all"><input id="voiceConsent" type="checkbox">C’est ma voix ou j’ai l’autorisation explicite de la reproduire.</label>
+<label class="voice-all" id="seedConsentRow" hidden><input id="seedConsent" type="checkbox">J’autorise l’envoi à Seed-VC sur Hugging Face de cette référence et du chant sélectionné.</label>
 <p id="refNetwork" class="hint"></p>
 <p class="hint">La ressemblance dépend de la référence et du chant source. Aucun modèle ne garantit une copie exacte de la voix.</p>
 </section>
@@ -25580,6 +25624,7 @@ function releaseReferenceAnalysis(id){
   if(voicePreviewCache?.settings.referenceId===id)voicePreviewCache=null
 }
 function refreshReferences(preferred) {
+  $("voiceConsent").checked=$("seedConsent").checked=false;
   const box=$("refChoice"), previous=preferred??project.settings.lastReference;
   const refs=referenceItems(),items=refs.filter(item=>files.has(item.id));
   // Only an explicit edit can replace an older take. A missing file, or
@@ -26874,6 +26919,7 @@ function syncVoiceButtons() {
 }
 
 function syncVoiceSelection() {
+  $("seedConsent").checked=false;
   const chosen = voiceTracksChosen(), eligible = project.tracks.filter(t => files.has(t.fileId));
   const master = $("voiceAll"), listen = $("voiceListenTrack"), previous = listen.value;
   master.checked = !!eligible.length && eligible.length === chosen.length;
@@ -26947,7 +26993,7 @@ function showVoiceSettings() {
   $("voiceDetail").hidden=s.mode==="quick";
   $("voiceFidelityRow").hidden=s.mode!=="clone" || ["-12","12"].includes(s.pitch);
   $("refPitchBox").hidden=!["clone","neural"].includes(s.mode);$("refEraseBox").hidden=$("refPitchBox").hidden||s.focus==="isolated";$("refStrengthBox").hidden=s.mode!=="clone";
-  $("hfTokenBox").hidden=seedFallback.parentNode.hidden=s.mode!=="neural";
+  $("seedConsentRow").hidden=$("hfTokenBox").hidden=seedFallback.parentNode.hidden=s.mode!=="neural";
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
@@ -27074,6 +27120,19 @@ function loopVoiceComparison(loop){
   if(!voiceAudition?.before)return;
   voiceAudition.before.loop=voiceAudition.source.loop=loop
 }
+function referenceAuthorized() {
+  const settings=voiceSettings();
+  if (!settings.mode || settings.mode==="external" || !settings.referenceId) return true;
+  if ($("voiceConsent").checked) {
+    if(settings.mode!=="neural" || $("seedConsent").checked)return true;
+    $("voiceStatus").textContent="Confirme l’envoi de ces extraits à Seed-VC ou choisis OpenVoice sur cet appareil.";
+    $("seedConsent").focus();
+    return false
+  }
+  $("voiceStatus").textContent="Confirme ton droit de reproduire cette voix avant de la transformer.";
+  $("voiceConsent").focus();
+  return false
+}
 async function listenToVoice(mode) {
   const track = project.tracks.find(t => t.id === $("voiceListenTrack").value);
   const togglingOff = voiceAudition?.mode === mode;
@@ -27081,6 +27140,7 @@ async function listenToVoice(mode) {
   stopVoiceAudition();
   if (togglingOff) { $("voiceStatus").textContent = ""; return }
   if (!track || voiceJob || !$("voiceDialog").open) return;
+  if (["wet","solo"].includes(mode) && !referenceAuthorized()) return;
   const controller = new AbortController(), audition = {mode, controller};
   voiceAudition = audition;
   syncVoiceButtons();
@@ -27175,7 +27235,7 @@ function editVoiceSettings() {
 }
 
 async function applyVoice(restore = false) {
-  if (voiceJob) return;
+  if (voiceJob || (!restore && !referenceAuthorized())) return;
   const chosen = voiceTracksChosen(), settings = voiceSettings();
   if (!chosen.length || (!restore && settings.mode && (!settings.referenceId || referenceBusy || (settings.mode==="external" && chosen.length!==1)))) return;
   stopVoiceAudition();stopTrimPlayback();$("refPlayer").pause();
@@ -34791,6 +34851,7 @@ function bindSettingFinder(){
     ["speedToggle","Vitesse et hauteur","son audio pitch tempo vitesse personnalisée régler curseur"],
     ["speedNormal","Vitesse normale","original retourner rétablir tempo 1x"],
     ["spatialSummary","Son 3D et 8D","spatial casque audio"],
+    ["openNarration","Studio vocal","synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes"],
     ["openVoice","Remplacer la voix","copier clonage timbre chant"],
     ["cinemaBars","Bandes cinéma","bordures bords barres noires cadre droites ondulées animer"],
     ["shakeOn","Vibrations du fond","vibration tremblement secouer bouger animer arrière plan mouvement shake doux énergique basses amplitude direction vitesse"],
@@ -34861,7 +34922,7 @@ function bindSettingFinder(){
   const items=entries.map(([id,label,keys])=>{
     const node=$(id),pane=node.closest(".edit-body")?.id.slice(6);
     const group=document.querySelector('[data-panel="'+pane+'"]')?.textContent.trim()||
-      (id==="openVoice"?"Sons":id==="exportRights"?"Description":"Aperçu");
+      (["openNarration","openVoice"].includes(id)?"Sons":id==="exportRights"?"Description":"Aperçu");
     return {node,pane,label,group,index:clean([label,keys,group].join(" "))}
   });
   // Direct matches land on the option without changing the project.
@@ -34916,7 +34977,7 @@ function bindSettingFinder(){
       const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
       $(tab).click()
     }
-    if(["openVoice","quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
+    if(["openNarration","openVoice","quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
     if(node.id==="photoBoard")node.open=true;
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
     if(node===speed){expandSpeed(true);node=$("playbackSpeed")}
@@ -35218,6 +35279,902 @@ var scheduleEnergy=(()=>{
   function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(paint)}
   new ResizeObserver(schedule).observe(seek);
   return schedule
+})();
+</script>
+<script>// Import local de texte pour Hime. Aucun document n'est envoyé.
+// DOCX : partie principale OOXML. PDF : PDF.js (Mozilla, Apache-2.0),
+// https://github.com/mozilla/pdf.js — seuls ses deux modules sont téléchargés.
+(() => {
+  "use strict";
+  const MB = 1024 * 1024, MAX_TEXT = 500000;
+  const PDF = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/";
+  const MODULES = [
+    ["pdf.min.mjs", "3a88402882cfa3e7e72c2c9b5149f52f0f88baf1c5b62aa11a41abdbc2072440", 474284],
+    ["pdf.worker.min.mjs", "1e64c8240e54735ec5913b37acd5134747799cb8c6bb3777c70adbc01232d2aa", 1271915]
+  ];
+  const CACHE = "hime-document-pdf-v1";
+  function check(signal) {
+    if (signal?.aborted) throw new DOMException("Import annulé.", "AbortError");
+  }
+  function limit(size) {
+    if (size > MAX_TEXT) throw Error("Plus de 500 000 caractères. Découpe le document en plusieurs parties.");
+  }
+  async function bounded(stream, max, signal) {
+    const reader = stream.getReader(), data = new Uint8Array(max);
+    let used = 0;
+    const stop = () => reader.cancel().catch(() => {});
+    signal?.addEventListener("abort", stop, {once:true});
+    try {
+      while (true) {
+        check(signal);
+        const {value, done} = await reader.read();
+        if (done) break;
+        if (used + value.length > max) throw Error("Contenu trop volumineux ou endommagé.");
+        data.set(value, used);
+        used += value.length;
+      }
+      check(signal);
+      if (used !== max) throw Error("Contenu incomplet.");
+      return data;
+    } finally {
+      signal?.removeEventListener("abort", stop);
+      stop();
+    }
+  }
+
+  // EOCD puis répertoire central ZIP. On décompresse uniquement word/document.xml,
+  // sans charger les médias, les liens externes, les champs ou les macros.
+  function findDocument(data) {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const u16 = i => view.getUint16(i, true), u32 = i => view.getUint32(i, true);
+    const invalid = () => { throw Error("DOCX endommagé, protégé ou non pris en charge."); };
+    let end = data.length - 22;
+    const min = Math.max(0, end - 65535);
+    while (end >= min && (u32(end) !== 0x06054b50 || end + 22 + u16(end+20) !== data.length)) end--;
+    if (end < min || u32(end+4) || u16(end+8) !== u16(end+10)) invalid();
+    const count = u16(end+10);
+    let offset = u32(end+16), result;
+    if (count > 12000 || offset + u32(end+12) !== end) invalid();
+    const name = "word/document.xml", decode = new TextDecoder();
+    for (let i=0; i<count; i++) {
+      if (offset+46 > end || u32(offset)!==0x02014b50) invalid();
+      const p=offset, len=u16(p+28);
+      offset += 46 + len + u16(p+30) + u16(p+32);
+      if (offset > end) invalid();
+      if (len !== name.length || decode.decode(data.subarray(p+46,p+46+len)) !== name) continue;
+      const local=u32(p+42), method=u16(p+10), size=u32(p+24), compressed=u32(p+20);
+      if (result || (u16(p+8)&1) || local+30 > p || u32(local)!==0x04034b50 ||
+          u16(local+8)!==method || (u16(local+6)&1) || u16(local+26)!==len ||
+          decode.decode(data.subarray(local+30,local+30+len))!==name ||
+          (method!==0 && method!==8) || (!method && size!==compressed)) invalid();
+      const start = local+30+len+u16(local+28);
+      if (start + compressed > u32(end+16)) invalid();
+      if (!size || size > 8*MB) throw Error("Cette partie Word dépasse la limite de lecture de 8 Mio.");
+      result = {data:data.subarray(start,start+compressed),method,size,crc:u32(p+16)};
+    }
+    if (!result || offset!==end) invalid();
+    return result;
+  }
+
+  function verifyCRC(data, expected) {
+    let crc = -1;
+    for (const byte of data) {
+      crc ^= byte;
+      for (let n=0;n<8;n++) crc = (crc>>>1) ^ ((crc&1) ? 0xedb88320 : 0);
+    }
+    if ((~crc>>>0)!==expected) throw Error("Le texte Word est incomplet ou endommagé.");
+  }
+  async function word(data,signal) {
+    const part = findDocument(data);
+    let xml = part.data;
+    if (part.method === 8) {
+      let inflater;
+      try { inflater = new DecompressionStream("deflate-raw"); }
+      catch { throw Error("Ce navigateur ne sait pas décompresser un DOCX. Colle le texte ou utilise une version récente."); }
+      xml = await bounded(new Blob([part.data]).stream().pipeThrough(inflater),part.size,signal);
+    }
+    check(signal);
+    verifyCRC(xml,part.crc);
+    const source = new TextDecoder("utf-8",{fatal:true}).decode(xml);
+    if (/<!DOCTYPE|<!ENTITY/i.test(source)) throw Error("Ce DOCX contient des déclarations XML non prises en charge.");
+    const dom = new DOMParser().parseFromString(source,"application/xml");
+    const ns = dom.documentElement.namespaceURI;
+    if (!["http://schemas.openxmlformats.org/wordprocessingml/2006/main","http://purl.oclc.org/ooxml/wordprocessingml/main"].includes(ns) ||
+        dom.documentElement.localName!=="document" || dom.getElementsByTagName("parsererror").length)
+      throw Error("Le document Word ne peut pas être lu.");
+    const body = dom.getElementsByTagNameNS(ns,"body")[0];
+    if (!body) throw Error("Aucun corps de texte dans ce DOCX.");
+    let text="";
+    const walker=dom.createTreeWalker(body,NodeFilter.SHOW_ELEMENT,{
+      acceptNode(el) {
+        if (el.namespaceURI!==ns) return NodeFilter.FILTER_REJECT;
+        if (["del","moveFrom","instrText","drawing","object","pict"].includes(el.localName))
+          return NodeFilter.FILTER_REJECT;
+        if (el.localName==="r" && el.getElementsByTagNameNS(ns,"vanish").length)
+          return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let el;
+    while ((el=walker.nextNode())) {
+      switch (el.localName) {
+        case "p": case "br": case "cr": text+="\n"; break;
+        case "tab": text+="\t"; break;
+        case "t": text+=el.textContent; break;
+      }
+      limit(text.length);
+    }
+    return text.trim();
+  }
+
+  async function loadModule([name, hash, size],signal,allowDownload,cache) {
+    const url=PDF+name;
+    const read=async response=>{
+      if (!response?.ok || !response.body) return null;
+      const data=await bounded(response.body,size,signal);
+      const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",data));
+      return Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")===hash ? data : null;
+    };
+    if (cache) {
+      let stored;
+      try { stored=await read(await cache.match(url)); }
+      catch { check(signal); }
+      if (stored) return stored;
+    }
+    check(signal);
+    if (!allowDownload) throw Error("Lecteur PDF absent du cache. Autorise son téléchargement (1,75 Mo) ou colle le texte.");
+    let response;
+    try {
+      response=await fetch(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store"});
+      if (!response.ok) throw Error();
+    } catch {
+      check(signal);
+      throw Error("Téléchargement du lecteur PDF impossible. Vérifie ta connexion ou colle le texte.");
+    }
+    const bytes=await read(response);
+    if (!bytes) throw Error("Le contrôle d’intégrité du lecteur PDF a échoué.");
+    check(signal);
+    if (cache) await cache.put(url,new Response(bytes)).catch(()=>{});
+    return bytes;
+  }
+  async function pdf(data,signal,allowDownload) {
+    if (!new TextDecoder().decode(data.subarray(0,1024)).includes("%PDF-"))
+      throw Error("Le fichier ne semble pas être un PDF.");
+    if (!window.crypto?.subtle) throw Error("Le lecteur PDF nécessite HTTPS ou une origine locale sécurisée.");
+    let cache;
+    try { cache=await caches.open(CACHE); } catch { /* Stockage privé désactivé. */ }
+    const modules=await Promise.all(MODULES.map(m=>loadModule(m,signal,allowDownload,cache)));
+    check(signal);
+    const urls=modules.map(m=>URL.createObjectURL(new Blob([m],{type:"text/javascript"})));
+    let port,worker,task,timer,stop;
+    try {
+      const library=await import(urls[0]);
+      check(signal);
+      port=new Worker(urls[1],{type:"module"});
+      worker=library.PDFWorker.create({port});
+      const extract=async()=>{
+        task=library.getDocument({
+          data, worker, useWorkerFetch:false, useWasm:false, disableFontFace:true,
+          useSystemFonts:false, enableXfa:false, isEvalSupported:false, verbosity:0
+        });
+        const doc=await task.promise;
+        if (doc.numPages>200) throw Error("Importe au maximum 200 pages à la fois.");
+        let text="";
+        for (let n=1;n<=doc.numPages;n++) {
+          check(signal);
+          const page=await doc.getPage(n);
+          const stream=page.streamTextContent().getReader();
+          let previous;
+          for (;;) {
+            check(signal);
+            const {done,value}=await stream.read();
+            if (done) break;
+            for (const item of value.items) {
+              if (typeof item.str!=="string") continue;
+              const y=item.transform[5];
+              if (previous!==undefined && Math.abs(y-previous)>Math.max(3,item.height*.6) && !text.endsWith("\n")) text+="\n";
+              text+=item.str;
+              if (item.hasEOL) text+="\n";
+              previous=y;
+              limit(text.length);
+            }
+          }
+          page.cleanup();
+          text+="\n";
+        }
+        return text.trim();
+      };
+      const interrupt=new Promise((_,reject)=>{
+        stop=()=>reject(new DOMException("Import annulé.","AbortError"));
+        signal?.addEventListener("abort",stop,{once:true});
+        timer=setTimeout(()=>reject(Error("PDF trop complexe. Importe moins de pages.")),45000);
+        port.onerror=()=>reject(Error("Le lecteur PDF ne démarre pas dans ce navigateur."));
+      });
+      return await Promise.race([extract(),interrupt]);
+    } catch (e) {
+      if (e.name==="PasswordException") throw Error("Ce PDF est protégé par mot de passe.");
+      if (e.name==="InvalidPDFException") throw Error("Le PDF est illisible ou endommagé.");
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort",stop);
+      task?.destroy().catch(()=>{});
+      worker?.destroy();
+      port?.terminate();
+      for (const url of urls) URL.revokeObjectURL(url);
+    }
+  }
+
+  async function readDocument(file,signal,allowDownload=false) {
+    check(signal);
+    if (!file?.size || file.size>20*MB) throw Error("Choisis un document non vide de 20 Mio maximum.");
+    const type=file.name.split(".").pop().toLowerCase();
+    if (!["pdf","docx"].includes(type)) throw Error("Utilise un fichier PDF ou DOCX.");
+    const data=new Uint8Array(await file.arrayBuffer());
+    check(signal);
+    const text=type==="pdf" ? await pdf(data,signal,allowDownload===true) : await word(data,signal);
+    check(signal);
+    if (!text) throw Error("Aucun texte lisible. Pour un document scanné, utilise d’abord une reconnaissance de texte.");
+    return text;
+  }
+  readDocument.clearCache=async()=>{if (window.caches) await caches.delete(CACHE);};
+  window.HimeReadDocument=readDocument;
+})();
+</script>
+<script>/* Studio vocal. The only persisted objects are the project draft, its explicit
+   references and tracks. No user text or audio is sent to a web service. */
+(()=>{
+"use strict";
+const voices = {
+  ff_siwis:"Français · Siwis", af_heart:"English US · Heart", am_michael:"English US · Michael",
+  bf_emma:"English UK · Emma", ef_dora:"Español · Dora", em_alex:"Español · Alex",
+  if_sara:"Italiano · Sara", im_nicola:"Italiano · Nicola", pf_dora:"Português BR · Dora", pm_alex:"Português BR · Alex"
+};
+const dialog = el("dialog");
+dialog.id="narrationDialog";
+dialog.setAttribute("aria-labelledby","narrationTitle");
+dialog.innerHTML=`
+<div class="dialog-body">
+  <div class="dialog-head"><h2 id="narrationTitle">Studio vocal</h2><button class="iconbtn" data-n="close" aria-label="Fermer le studio vocal">✕</button></div>
+  <div class="talk-tabs" role="group" aria-label="Outils vocaux">
+    <button data-tab="say" aria-pressed="true">Voix off</button><button data-tab="profiles">Mes voix</button><button data-tab="stems">Pistes audio</button>
+  </div>
+  <fieldset data-n="controls">
+    <section data-view="say">
+      <div class="talk-row"><label for="talkScript">Texte à lire</label><button class="textbtn" data-n="openDoc">Importer · TXT, PDF, Word</button>
+        <input hidden data-n="document" type="file" accept=".txt,.srt,.vtt,.md,.docx,.pdf"></div>
+      <textarea data-n="text" id="talkScript" rows="5" placeholder="Écris ou colle ton texte ici…"></textarea>
+      <div class="talk-row"><label class="talk-check"><input type="checkbox" data-n="dialogue">Dialogue</label>
+        <span class="hint" data-n="count"></span></div>
+      <p class="hint" data-n="speakers" hidden>Commence une ligne par A: ou B: pour changer de voix. Les préfixes C: et D: ajoutent deux autres rôles.</p>
+      <div class="talk-pair">
+        <label>Langue et voix <select data-n="voice"></select></label>
+        <label>Timbre <select data-n="profile"></select></label>
+        <label data-n="speakerB" hidden>Deuxième voix <select data-n="voiceB"></select></label>
+        <label data-n="timbreB" hidden>Deuxième timbre <select data-n="profileB"></select></label>
+        <label data-n="speakerC" hidden>Voix C <select data-n="voiceC"></select></label>
+        <label data-n="timbreC" hidden>Timbre C <select data-n="profileC"></select></label>
+        <label data-n="speakerD" hidden>Voix D <select data-n="voiceD"></select></label>
+        <label data-n="timbreD" hidden>Timbre D <select data-n="profileD"></select></label>
+      </div>
+      <label data-n="engineRow" hidden>Transfert du timbre<select data-n="transfer"><option value="auto">Automatique</option><option value="neural">OpenVoice · calcul approfondi</option><option value="quick">Couleur rapide · ajuster le spectre</option></select></label>
+      <p class="hint" data-n="timbreInfo" hidden>Le timbre est une approximation. Écoute la version d’origine et la version transformée avant de publier.</p>
+      <label data-n="permission" class="talk-check" hidden><input type="checkbox" data-n="authorized">J’ai l’autorisation explicite de reproduire chaque voix sélectionnée.</label>
+      <details>
+        <summary>Interprétation, débit et prononciation</summary>
+        <label>Interprétation<select data-n="reading"><option value="neutral">Naturelle</option><option value="calm">Posée · lente et douce</option><option value="bright">Enjouée · plus vive</option><option value="story">Récit · pauses et accents</option></select></label>
+        <p class="hint">Les interprétations modulent le débit, la hauteur, le niveau et les pauses selon la ponctuation.</p>
+        <div class="talk-pair">
+          <label>Débit <output data-n="speedValue"></output><input data-n="speed" type="range" min="70" max="140" step="5" value="100"></label>
+          <label>Hauteur <output data-n="pitchValue"></output><input data-n="pitch" type="range" min="-5" max="5" value="0"></label>
+          <label>Volume <output data-n="gainValue"></output><input data-n="gain" type="range" min="10" max="160" step="5" value="100"></label>
+          <label>Pause entre les phrases <output data-n="pauseValue"></output><input data-n="pause" type="range" min="0" max="2000" step="50" value="150"></label>
+        </div>
+        <label>Prononciation · une règle par ligne<textarea rows="2" data-n="dictionary" placeholder="Hime = Himé"></textarea></label>
+        <p class="hint">Insère [pause 800] dans le texte pour ajouter 800 ms de silence. La ponctuation influence l’intonation.</p>
+        <label class="talk-check"><input type="checkbox" data-n="chapters">Proposer aussi un WAV par ligne pour les chapitres</label>
+        <label data-n="useNative" class="talk-check" hidden><input type="checkbox" data-n="native" checked>Accélération sur cet ordinateur</label>
+      </details>
+      <button class="btn accent" data-n="speak">Générer la voix</button>
+      <p class="hint" data-n="info"></p>
+      <details><summary>Modèles et confidentialité</summary>
+        <p class="hint">Lecture des PDF dans le navigateur avec PDF.js · environ 1,75 Mo depuis jsDelivr au premier import. Les documents restent locaux.</p>
+        <p class="hint">Kokoro prononce le texte. Le mode auto choisit une correction spectrale pour les textes longs ou les appareils modestes et OpenVoice pour les autres transferts. Le résultat est synthétique. Le texte et les profils sont enregistrés avec ce projet sur cet appareil et dans tes sauvegardes .hime.</p>
+        <button data-n="forget" class="textbtn">Effacer le cache vocal et PDF du navigateur</button>
+      </details>
+    </section>
+    <section data-view="profiles" hidden>
+      <label>Nom du profil<input data-n="name" type="text" maxlength="80" placeholder="Ma voix"></label>
+      <div class="talk-pair"><button class="btn tint" data-n="pick">Audio ou vidéo</button><button class="btn" data-n="mic">Enregistrer au micro</button></div>
+      <input type="file" data-n="files" multiple hidden accept="audio/*,video/*">
+      <p class="hint" data-n="takes">Choisis une ou plusieurs prises du même locuteur. Vise au moins 5 secondes de voix sans musique.</p>
+      <button class="textbtn" data-n="resetTakes" hidden>Retirer les prises en attente</button>
+      <label class="talk-check"><input type="checkbox" data-n="isolate">Isoler la voix si une musique est présente</label>
+      <label class="talk-check"><input type="checkbox" data-n="consent">C’est ma voix ou j’ai l’autorisation explicite de la reproduire.</label>
+      <button class="btn accent" data-n="save">Analyser et créer le profil</button>
+      <p class="hint">Un extrait nettoyé de 25 secondes maximum est conservé dans ce projet et ses sauvegardes. Aucun entraînement.</p>
+      <div data-n="library"></div>
+    </section>
+    <section data-view="stems" hidden>
+      <label>Son du projet<select data-n="source"></select></label>
+      <p class="hint" data-n="stemHint"></p>
+      <div class="talk-pair"><button class="btn accent" data-n="separate">Séparer voix et musique</button>
+        <button class="btn" data-n="mix">Préparer le son entier</button></div>
+      <button class="textbtn" data-n="sing">Remplacer la voix du morceau</button>
+      <p class="hint" data-n="setup">Le <a href="https://github.com/himehitmann/karaoke/blob/claude/great-ride-bo764p/STUDIO-VOCAL.md" target="_blank" rel="noopener noreferrer">serveur vocal local</a> ajoute les formats audio compressés, le débruitage et les esquisses musicales.</p>
+    </section>
+  </fieldset>
+  <div data-n="busy" hidden><progress max="1" value="0" aria-label="Progression"></progress><button class="textbtn" data-n="cancel">Annuler</button></div>
+  <p data-n="notice" role="status" aria-live="polite"></p>
+  <fieldset data-n="result" hidden>
+    <div class="talk-row"><strong data-n="label"></strong><button class="textbtn" data-n="batch">Tout télécharger (.zip)</button></div>
+    <select aria-label="Piste à écouter" data-n="choice"></select>
+    <audio data-n="audio" controls preload="metadata"></audio>
+    <button class="textbtn" data-n="compare" hidden>Écouter la voix d’origine</button>
+    <details data-n="advanced" hidden><summary>Traitement et format d’export</summary>
+      <div class="talk-pair"><label>Traitement<select data-n="effect"><option value="none">Aucun</option><option value="clear">Voix nette · bruit et dynamique</option><option value="master">Normaliser à −16 LUFS</option><option value="trim">Raccourcir les silences</option><option value="duo">Doubler à l’octave grave</option><option value="third">Tierce majeure (+4)</option><option value="fifth">Quinte (+7)</option><option value="choir">Chœur · octave et quinte</option></select></label>
+        <label>Format<select data-n="format"><option value="wav">WAV</option></select></label>
+        <label>Fréquence<select data-n="rate"><option>24000</option><option>44100</option><option>48000</option></select></label>
+        <label data-n="quality">Qualité<select data-n="bitrate"><option value="96">Légère</option><option value="160" selected>Standard</option><option value="256">Haute</option></select></label>
+      </div><p data-n="scoreHelp" class="hint" hidden>Utilise une voix isolée de 0,25 à 90 s. Les esquisses ajustent les notes et ajoutent un accompagnement original sur quatre mesures répétées.</p><button class="btn" data-n="process">Appliquer au son sélectionné</button>
+    </details>
+    <div class="talk-pair"><button class="btn" data-n="download">Télécharger</button><button class="btn accent" data-n="insert">Ajouter au projet</button></div>
+  </fieldset>
+  <details data-n="history" hidden><summary>Générations ajoutées au projet</summary><div data-n="saved"></div></details>
+</div>`;
+document.body.append(dialog);
+const ui=Object.fromEntries(Array.from(dialog.querySelectorAll("[data-n]"),node=>[node.dataset.n,node]));
+const rate=24000;
+const labels={speed:" %",pitch:" demi-tons",gain:" %",pause:" ms"};
+const roles=["","B","C","D"];
+const fields=["text","dialogue","reading","chapters","transfer",...roles.flatMap(id=>["voice"+id,"profile"+id]),"dictionary",...Object.keys(labels)];
+const read=node=>node.type==="checkbox"?node.checked:node.value;
+const defaults={...Object.fromEntries(fields.map(f=>[f,read(ui[f])])),voice:"ff_siwis",voiceB:"am_michael",voiceC:"af_heart",voiceD:"bf_emma"};
+let job, worker, recorder, owner, backend, last=[], takes=[], urls=[], reused=0, persistent=true, playbackURL;
+const passages=new Map();
+const local=location.hostname==="127.0.0.1";
+const status=(text="",error=false)=>{ui.notice.textContent=text;ui.notice.classList.toggle("talk-error",error)};
+const showError=e=>status(e.name==="AbortError"?"Annulé. Les passages déjà calculés restent disponibles dans cette fenêtre.":e.message||"Traitement impossible.",e.name!=="AbortError");
+function cleanupWorker(){worker?.terminate();worker=null}
+function url(blob){const value=URL.createObjectURL(blob);urls.push(value);return value}
+function releaseMedia(){if(playbackURL)URL.revokeObjectURL(playbackURL);playbackURL=null;ui.audio.pause();ui.audio.removeAttribute("src");urls.forEach(v=>URL.revokeObjectURL(v));urls=[]}
+dialog.addEventListener("play",event=>{for(const a of dialog.querySelectorAll("audio"))if(a!==event.target)a.pause()},true);
+function selectTab(name){
+  for(const tab of dialog.querySelectorAll("[data-tab]"))tab.setAttribute("aria-pressed",tab.dataset.tab===name);
+  for(const view of dialog.querySelectorAll("[data-view]"))view.hidden=view.dataset.view!==name;
+  dialog.scrollTop=0;
+}
+dialog.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
+function options(node,entries,current){
+  node.replaceChildren(...entries.map(([value,label])=>new Option(label,value)));
+  if(entries.some(([key])=>key===current))node.value=current;
+}
+function useQuick(){
+  if(ui.transfer.value!=="auto")return ui.transfer.value==="quick";
+  return (navigator.deviceMemory||8)<=4 || (navigator.hardwareConcurrency||8)<=2 || ui.text.value.length>600;
+}
+function reflect(){
+  ui.speakers.hidden=ui.timbreB.hidden=ui.speakerB.hidden=!ui.dialogue.checked;
+  for(const id of ["C","D"]){
+    ui["speaker"+id].hidden=ui["timbre"+id].hidden=!ui.dialogue.checked || !new RegExp("^\\s*"+id+"\\s*:","mi").test(ui.text.value);
+  }
+  ui.engineRow.hidden=ui.timbreInfo.hidden=ui.permission.hidden=!roles.some(id=>ui["profile"+id].value && (!id || !ui["speaker"+id].hidden));
+  for (const [k,v] of Object.entries(labels))ui[k+"Value"].value=ui[k].value+v;
+  if(!ui.timbreInfo.hidden)ui.timbreInfo.textContent=(useQuick()?"Couleur rapide · le spectre se rapproche de ta référence. ":"OpenVoice · le timbre est une approximation. ")+"Compare avec l’original avant de publier.";
+  ui.count.textContent=ui.text.value.length.toLocaleString("fr-FR")+" caractères";
+  ui.speak.disabled=location.protocol==="file:"||!ui.text.value.trim()||(!ui.permission.hidden&&!ui.authorized.checked);
+  ui.resetTakes.hidden=!takes.length;
+  ui.save.disabled=!!recorder||!takes.length||!ui.consent.checked;
+  ui.takes.textContent=takes.length?takes.map(f=>f.name).join(" · "):"Choisis une ou plusieurs prises du même locuteur. Vise au moins 5 secondes de voix sans musique.";
+}
+function saveDraft(){
+  if(!dialog.open || project!==owner)return;
+  project.settings.narration=Object.fromEntries(fields.map(f=>[f,read(ui[f])]));
+  reflect();dirty();
+}
+for(const f of fields)ui[f].oninput=()=>{
+  if(f.startsWith("profile")||f==="dialogue")ui.authorized.checked=false;
+  saveDraft();
+};
+ui.authorized.onchange=ui.consent.onchange=reflect;
+function clearOutput(){
+  releaseMedia();last=[];ui.result.hidden=true;ui.choice.replaceChildren();
+}
+function refresh(){
+  releaseMedia();
+  const refs=referenceItems().filter(r=>files.has(r.id));
+  const entries=[["","Voix d’origine"],...refs.map(r=>[r.id,r.name])];
+  for(const id of roles){const node=ui["profile"+id];options(node,entries,node.value)}
+  ui.library.replaceChildren();
+  for(const r of refs){
+    const row=el("div","talk-profile"),input=el("input"),audio=el("audio");
+    input.maxLength=80;input.value=r.name;input.setAttribute("aria-label","Renommer le profil");
+    input.onchange=()=>{r.name=input.value.trim()||r.name;dirty();refresh()};
+    audio.controls=true;audio.preload="none";audio.src=url(files.get(r.id));
+    const use=el("button","textbtn","Utiliser"),remove=el("button","textbtn","Supprimer");
+    use.onclick=()=>{ui.profile.value=r.id;ui.authorized.checked=false;saveDraft();selectTab("say");ui.text.focus()};
+    remove.onclick=()=>{
+      if(!confirm("Supprimer ce profil du projet ? Les pistes déjà générées et les copies exportées resteront disponibles."))return;
+      releaseReferenceAnalysis(r.id);
+      project.settings.voiceRefs=referenceItems().filter(item=>item.id!==r.id);
+      if(project.settings.lastReference===r.id)delete project.settings.lastReference;
+      ui.authorized.checked=false;passages.clear();clearOutput();releaseUnusedMedia();refresh();saveDraft();flushSave();
+      status("Profil supprimé du projet.");
+    };
+    row.append(input,use,remove,audio);
+    if(r.credit)row.append(el("small","hint",r.credit));
+    ui.library.append(row);
+  }
+  const sources=project.tracks.filter(t=>files.has(t.fileId));
+  options(ui.source,sources.map(t=>[t.id,t.title]),selected()?.id);
+  ui.separate.disabled=ui.sing.disabled=ui.mix.disabled=!sources.length;
+  ui.stemHint.textContent=sources.length?"Le séparateur local extrait le chant du mix d’origine. Pour des harmonies, traite ensuite la piste vocale seule.":"Ajoute un son dans la médiathèque ou génère une voix off.";
+  ui.saved.replaceChildren();
+  for(const t of sources.filter(t=>t.syntheticVoice).reverse()){
+    const btn=el("button","textbtn",t.title+" · "+timeLabel(t.duration)+" · "+(t.syntheticVoice.engine||"Synthèse"));
+    btn.onclick=()=>show([{name:t.title,blob:files.get(t.fileId),format:t.fileName.split(".").pop().toLowerCase(),synthetic:t.syntheticVoice,cues:t.cues,inserted:true}]);
+    ui.saved.append(btn);
+  }
+  ui.history.hidden=!ui.saved.children.length;
+  if(last.length)playable();
+  reflect();
+}
+async function run(action){
+  if(job||recorder)return;
+  for(const a of dialog.querySelectorAll("audio"))a.pause();
+  const controller=job=new AbortController(),signal=controller.signal;
+  ui.controls.disabled=ui.result.disabled=true;
+  ui.history.inert=true;ui.busy.hidden=false;
+  const report=(message,progress=0)=>{voiceAborted(signal);status(message);ui.busy.querySelector("progress").value=progress};
+  try{
+    report("Préparation…");ui.busy.scrollIntoView({block:"nearest"});await action(signal,report);
+  }catch(e){if(job===controller)showError(e)}
+  finally{
+    if(job===controller){
+      ui.busy.hidden=true;ui.controls.disabled=ui.result.disabled=ui.history.inert=false;job=null;reflect();
+    }
+  }
+}
+function cancel(){
+  job?.abort();cleanupWorker();
+}
+ui.cancel.onclick=cancel;
+ui.close.onclick=()=>dialog.close();
+dialog.onclose=()=>{
+  cancel();stopRecording(true);passages.clear();clearOutput();ui.library.replaceChildren();
+  takes=[];owner=null;ui.text.value=ui.dictionary.value=ui.name.value="";ui.saved.replaceChildren();
+  releaseClonePool();clearSingerAnalysis();
+};
+function modelInfo(){
+  ui.info.textContent=location.protocol==="file:"?"La synthèse nécessite Hime en HTTPS ou le serveur vocal local. Les profils et la séparation restent accessibles.":
+    backend?.native?"Kokoro sur cet ordinateur · PDF, DOCX et TXT · traitement local":
+    backend?.models?"Kokoro dans le navigateur · modèles sur cet ordinateur":
+    onlineLyricsReachable()?"Première génération · environ 99 Mo depuis Hugging Face et jsDelivr. Ton texte reste sur ton appareil.":
+    "Synthèse hors ligne avec les modèles déjà en cache. Pour les installer, utilise le serveur vocal local ou autorise les services en ligne.";
+}
+$("openNarration").onclick=async()=>{
+  await studioReady;await importChain;
+  if(exporting || job || dialog.open)return;
+  stopPlay();owner=project;backend=null;persistent=true;
+  ui.authorized.checked=ui.consent.checked=ui.isolate.checked=false;
+  ui.setup.hidden=false;ui.native.checked=true;ui.advanced.hidden=ui.useNative.hidden=true;
+  for(const id of roles)options(ui["voice"+id],Object.entries(voices));
+  refresh();
+  const draft=project.settings.narration||{};
+  for(const f of fields){
+    const node=ui[f],value=Object.hasOwn(draft,f)&&typeof draft[f]===typeof defaults[f]?draft[f]:defaults[f];
+    if(node.type==="checkbox")node.checked=value;
+    else{node.value=value;if(node.tagName==="SELECT"&&!node.value)node.value=defaults[f]}
+  }
+  selectTab("say");reflect();status();modelInfo();dialog.showModal();ui.text.focus();
+  if(local){
+    try{
+      const data=await (await fetch("./voice-api/info",{redirect:"error",cache:"no-store"})).json();
+      if(dialog.open && data.service==="hime-voice-1"){
+        backend=data;ui.useNative.hidden=!data.native;
+        ui.advanced.hidden=!data.formats?.includes("wav");ui.setup.hidden=!!data.score?.ballad;
+        options(ui.format,data.formats.map(k=>[k,k==="mp4"?"MP4 audio":k.toUpperCase()]),"wav");
+        ui.effect.querySelectorAll("[data-score]").forEach(node=>node.remove());
+        for(const [id,label] of Object.entries(data.score||{})){
+          const node=new Option(label,id);node.dataset.score="true";ui.effect.add(node);
+        }
+        ui.effect.onchange();ui.format.onchange();modelInfo();
+      }
+    }catch{/* Standalone kit or ordinary static web server. */}
+  }
+};
+
+function speechQueue(draft){
+  const words=draft.dictionary.split(/\r?\n/).map(line=>line.split("=").map(t=>t.trim())).filter(p=>p.length===2&&p[0]&&p[1]);
+  const rules=words.map(([key,value])=>[new RegExp("(?<![\\p{L}\\p{N}])"+key.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\p{L}\\p{N}])","giu"),value]);
+  const queue=[];
+  let role="",chapter=0;
+  for(let line of draft.text.split(/\r?\n/)){
+    if(!line.trim())continue;
+    chapter++;
+    const label=draft.dialogue&&line.match(/^\s*([ABCD])\s*:\s*/i);
+    if(label){role=label[1].toUpperCase()==="A"?"":label[1].toUpperCase();line=line.slice(label[0].length)}
+    const voice=draft["voice"+role],ref=draft["profile"+role];
+    for(const phrase of line.split(/(\[pause\s+\d+\])/gi)){
+      const hold=phrase.match(/^\[pause\s+(\d+)\]$/i);
+      if(hold){
+        const ms=Number(hold[1]);
+        if(ms>60000)throw Error("Chaque pause peut durer jusqu’à 60 000 ms.");
+        queue.push({ms,chapter});continue
+      }
+      const sentences=typeof Intl.Segmenter==="function"
+        ?Array.from(new Intl.Segmenter(({f:"fr",a:"en",b:"en",i:"it",p:"pt",e:"es"})[voice[0]],{granularity:"sentence"}).segment(phrase),s=>s.segment)
+        :phrase.split(/(?<=[.!?…])\s+/);
+      for(const sentence of sentences){
+        const tokens=sentence.trim().split(/\s+/);
+        let chunk="";
+        function push(){
+          if(!/[\p{L}\p{N}]/u.test(chunk))return;
+          let text=chunk;
+          for(const [re,v] of rules){
+            text=text.replace(re,()=>v);
+            if(text.length>Math.max(4096,chunk.length*4))throw Error("La prononciation crée une répétition trop longue.");
+          }
+          queue.push({caption:chunk,text,voice,ref,chapter});
+        }
+        for(const word of tokens){
+          if(chunk && chunk.length+word.length>180){push();chunk=""}
+          chunk+=(chunk?" ":"")+word;
+        }
+        push();
+      }
+    }
+  }
+  if(!queue.some(q=>q.text))throw Error("Écris au moins une phrase à lire.");
+  return queue;
+}
+function infer(payload,signal,notify){
+  voiceAborted(signal);
+  worker ||= new Worker(new URL("./tts-worker.js",document.baseURI));
+  return new Promise((resolve,reject)=>{
+    const abort=()=>finish(new DOMException("Annulé","AbortError"));
+    function finish(error,data){
+      signal.removeEventListener("abort",abort);
+      if(worker)worker.onerror=worker.onmessage=null;
+      if(error){cleanupWorker();reject(error)}else resolve(data);
+    }
+    signal.addEventListener("abort",abort,{once:true});
+    worker.onerror=e=>finish(Error(e.message||"Moteur vocal interrompu. Ferme les autres onglets puis réessaie."));
+    worker.onmessage=({data})=>{
+      if(data.status)return notify(data.status);
+      if(data.persistent===false)persistent=false;
+      finish(data.error?Error(data.error):null,data.pcm);
+    };
+    worker.postMessage(payload);
+  });
+}
+function pcmBytes(samples,gain){
+  const pcm=new Int16Array(samples.length);
+  let peak=0;
+  for(const s of samples)peak=Math.max(peak,Math.abs(s));
+  const level=Math.min(gain,.98/(peak||1));
+  for(let i=0;i<samples.length;i++){
+    const ramp=Math.min(i,samples.length-i-1,120)/120;
+    pcm[i]=Math.round(samples[i]*level*ramp*32767);
+  }
+  return pcm;
+}
+async function generate(signal,report){
+  if(location.protocol==="file:")throw Error("Ouvre la version web ou le serveur vocal local pour utiliser la synthèse.");
+  if(!ui.permission.hidden&&!ui.authorized.checked)throw Error("Confirme ton autorisation.");
+  const draft=Object.fromEntries(fields.map(f=>[f,read(ui[f])]));
+  const queue=speechQueue(draft),parts=[],cues=[];
+  const dry=[],chapters=new Map(),hasRef=queue.some(q=>q.ref);
+  if(hasRef&&!ui.authorized.checked)throw Error("Confirme ton autorisation.");
+  function add(bytes,chapter,original=bytes){
+    const block=new Blob([bytes]);
+    parts.push(block);
+    if(hasRef)dry.push(original===bytes?block:new Blob([original]));
+    if(draft.chapters){
+      if(!chapters.has(chapter))chapters.set(chapter,[]);
+      chapters.get(chapter).push(block);
+    }
+    frames+=bytes.length;
+  }
+  const native=!!(backend?.native && ui.native.checked),quick=useQuick();
+  const localMode=backend?true:onlineLyricsReachable()&&!document.documentElement.hasAttribute("data-hime-offline")?false:"cache";
+  let frames=0;
+  reused=0;
+  const referenced=new Set(),engines=new Set();
+  for(let i=0;i<queue.length;i++){
+    voiceAborted(signal);
+    const {ms,text,caption,voice,ref,chapter}=queue[i];
+    if(ms!=null){add(new Int16Array(ms*24),chapter);continue}
+    const accent=/[!?]$/.test(caption),ending=/[.!?…]$/.test(caption);
+    const [pace,shift,level,rest]=({
+      calm:[.89,-1,.86,140],bright:[1.08,accent?2:1,1.08,-60],
+      story:accent?[1.03,1.4,1.08,90]:[.96,ending?-.45:0,.97,ending?130:0]
+    })[draft.reading]||[1,0,1,0];
+    const ratio=2**((Number(draft.pitch)+shift)/12);
+    const speed=clamp(Number(draft.speed)*pace/100/ratio,.52,1.95),gain=Number(draft.gain)*level/100;
+    const step="Passage "+(i+1)+" sur "+queue.length;
+    report(step,i/queue.length);
+    const key=JSON.stringify([voice,text,speed,ref,ref&&quick,ratio,native]);
+    if(ref)referenced.add(ref);
+    let sample=passages.get(key);
+    if(!sample){
+      let pcm=await infer({text,voice,speed,local:localMode,native},signal,msg=>report(step+" · "+msg,i/queue.length));
+      voiceAborted(signal);
+      const original=ref?pcm.slice():null;
+      if(ref){
+        const blob=files.get(ref);
+        if(!blob || !referenceItems().some(r=>r.id===ref))throw Error("Réassocie cette voix au projet.");
+        const update=(msg,p)=>report(step+" · "+msg,(i+.5+p*.45)/queue.length);
+        if(quick){
+          const profile=await singerReferenceProfile(blob,rate,"quick",signal,update);
+          voiceAborted(signal);
+          const channels=await runVoiceModel({engine:"quick",channels:[pcm],rate,profile},signal,update);
+          pcm=channels[0];
+        }else pcm=await cloneVocal(pcm,blob,rate,signal,update,{strength:100,pitch:0});
+      }
+      if(ratio!==1)pcm=await resampleVoice(pcm,Math.round(rate*ratio),rate);
+      voiceAborted(signal);
+      sample={wet:new Blob([pcm])};
+      if(original)sample.dry=new Blob([ratio===1?original:await resampleVoice(original,Math.round(rate*ratio),rate)]);
+      passages.set(key,sample);
+      // Blobs allow the browser to spool long chapters to disk. Keep only
+      // recent passages for editing, without bounding the generated length.
+      if(passages.size>400)passages.delete(passages.keys().next().value);
+    }else reused++;
+    const audio=new Float32Array(await sample.wet.arrayBuffer());
+    voiceAborted(signal);engines.add(voice);
+    const pcm=pcmBytes(audio,gain);
+    const before=sample.dry?pcmBytes(new Float32Array(await sample.dry.arrayBuffer()),gain):pcm;
+    voiceAborted(signal);
+    cues.push({t:frames/rate,e:(frames+pcm.length)/rate,text:caption});
+    add(pcm,chapter,before);
+    if(queue[i+1]?.text){
+      const silence=Math.max(0,Number(draft.pause)+rest)*24;add(new Int16Array(silence),chapter);
+    }
+  }
+  const wav=new Blob([voiceWavHeader(frames,1,rate),...parts],{type:"audio/wav"});
+  let n=1;
+  while(project.tracks.some(t=>t.title==="Voix synthétique "+n))n++;
+  const name="Voix synthétique "+n;
+  const synthetic={date:new Date().toISOString(),engine:referenced.size?(quick?"Kokoro + couleur spectrale":"Kokoro + OpenVoice V2"):"Kokoro",voices:[...engines],custom:!!referenced.size};
+  const original=hasRef?new Blob([voiceWavHeader(frames,1,rate),...dry],{type:"audio/wav"}):null;
+  const results=[{name,blob:wav,synthetic,cues,rate,frames,original}];
+  let offset=0,cursor=0;
+  if(chapters.size>1)for(const [chapter,blocks] of chapters){
+    const length=blocks.reduce((sum,b)=>sum+b.size,0)/2;
+    const blob=new Blob([voiceWavHeader(length,1,rate),...blocks],{type:"audio/wav"});
+    const lines=[];
+    while(cursor<cues.length && Math.round(cues[cursor].t*rate)<offset+length){
+      const c=cues[cursor++];lines.push({...c,t:c.t-offset/rate,e:c.e-offset/rate});
+    }
+    if(lines.length)results.push({name:name+" · Chapitre "+chapter,blob,synthetic,cues:lines,rate,frames:length});
+    offset+=length;
+  }
+  show(results);
+  status("Voix prête · "+timeLabel(frames/rate)+(reused?" · "+reused+(reused===1?" passage réutilisé":" passages réutilisés"):"")+(persistent?"":" · cache indisponible"));
+}
+ui.speak.onclick=()=>run(generate);
+ui.forget.onclick=async()=>{
+  cleanupWorker();passages.clear();
+  try{await window.HimeReadDocument.clearCache();await caches.delete("hime-speech|"+new URL("./",document.baseURI).href);status("Cache de synthèse du navigateur effacé. Les fichiers installés sur l’ordinateur sont conservés.")}
+  catch{status("Stockage du navigateur indisponible.",true)}
+};
+async function request(path,body,signal){
+  if(!local||!backend)throw Error("Cette fonction nécessite le serveur vocal local.");
+  const res=await fetch("./voice-api/"+path,{method:"POST",headers:{"X-Hime":"local"},body,signal,credentials:"omit",redirect:"error"});
+  if(!res.ok)throw Error(res.status===413?"Fichier trop volumineux. Découpe-le en plusieurs parties.":res.status===503?"Serveur occupé. Réessaie dans un instant.":(await res.text()).slice(0,200)||"Format ou réglages non pris en charge.");
+  return res;
+}
+ui.openDoc.onclick=()=>ui.document.click();
+ui.document.onchange=()=>{
+  const file=ui.document.files[0];ui.document.value="";
+  if(!file)return;
+  run(async(signal,report)=>{
+    report("Lecture du document…");
+    const ext=file.name.split(".").pop().toLowerCase();
+    let text;
+    if(["pdf","docx"].includes(ext)){
+      if(backend?.[ext])text=await (await request("document?format="+ext,file,signal)).text();
+      else text=await window.HimeReadDocument(file,signal,onlineLyricsReachable()&&!document.documentElement.hasAttribute("data-hime-offline"));
+    }else{
+      if(!["txt","srt","vtt","md"].includes(ext))throw Error("Format inconnu. Choisis TXT, SRT, VTT, MD, PDF ou DOCX.");
+      text=await file.text();
+      if(["srt","vtt"].includes(ext))text=text.replace(/^WEBVTT.*$/gm,"").replace(/^\d+\s*\r?\n(?=[^\n]*-->)/gm,"").replace(/^.*-->.*$/gm,"").replace(/<[^>]*>/g,"").replace(/\n+/g,"\n");
+    }
+    voiceAborted(signal);
+    ui.text.value=[ui.text.value.trim(),text.trim()].filter(Boolean).join("\n");saveDraft();status("Document ajouté au texte.");
+  });
+};
+
+function stopRecording(discard=false){
+  if(!recorder)return;
+  recorder.discard=discard;
+  if(recorder.state!=="inactive")recorder.stop();
+  recorder.stream.getTracks().forEach(t=>t.stop());
+  recorder=null;ui.mic.textContent="Enregistrer au micro";
+  for(const node of [ui.pick,ui.save,...dialog.querySelectorAll("[data-tab]")])node.disabled=false;
+  reflect();
+}
+ui.mic.onclick=async()=>{
+  if(recorder){stopRecording();return}
+  if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)return status("Micro indisponible. Importe un enregistrement.",true);
+  let stream;
+  const current=owner;
+  try{
+    ui.mic.disabled=true;
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    if(!dialog.open || current!==owner || job){stream.getTracks().forEach(t=>t.stop());return}
+    const rec=recorder=new MediaRecorder(stream),pieces=[];
+    rec.ondataavailable=ev=>{if(ev.data.size)pieces.push(ev.data)};
+    rec.onstop=()=>{
+      if(recorder===rec)stopRecording();
+      if(!rec.discard && pieces.length && current===owner && dialog.open){
+        takes.push(new File(pieces,"Micro "+(takes.length+1),{type:rec.mimeType}));reflect();status("Prise ajoutée.");
+      }
+    };
+    rec.onerror=()=>{stopRecording(true);status("Enregistrement interrompu.",true)};
+    rec.start();
+    for(const node of [ui.pick,ui.save,...dialog.querySelectorAll("[data-tab]")])node.disabled=true;
+    ui.mic.textContent="Arrêter la prise";status("Micro actif · parle à volume régulier.");
+  }catch{stream?.getTracks().forEach(t=>t.stop());recorder=null;status("Micro inaccessible. Vérifie les permissions ou importe un fichier.",true)}
+  finally{ui.mic.disabled=false}
+};
+ui.resetTakes.onclick=()=>{takes=[];ui.consent.checked=false;reflect();status()};
+ui.pick.onclick=()=>ui.files.click();
+ui.files.onchange=()=>{
+  takes.push(...ui.files.files);ui.files.value="";reflect();
+};
+function cleanTake(samples,maxSeconds){
+  const scan=voiceSurvey(samples,rate);
+  const range=suggestedVoiceRange(scan)||{start:0,end:scan.duration};
+  range.end=Math.min(range.end,range.start+maxSeconds);
+  const stats=voiceSelectionStats(scan,range.start,range.end);
+  if(stats.active<.35 || stats.peak<.001)throw Error("Trop peu de signal audible dans une prise. Choisis un extrait plus net.");
+  const out=samples.slice(Math.round(range.start*rate),Math.round(range.end*rate));
+  let prev=0,last=0,energy=0,peak=0;
+  for(let i=0;i<out.length;i++){
+    const x=out[i];last=x-prev+.984*last;prev=x;
+    out[i]=last;energy+=last*last;peak=Math.max(peak,Math.abs(last));
+  }
+  const gain=Math.min(10,.14/Math.sqrt(energy/out.length),.95/(peak||1));
+  for(let i=0;i<out.length;i++)out[i]*=gain*Math.min(1,i/180,(out.length-1-i)/180);
+  return {out,stats};
+}
+ui.save.onclick=()=>run(async(signal,report)=>{
+  if(!ui.consent.checked || !takes.length)return;
+  const parts=[];
+  let length=0,active=0,clipped=0,tonal=0;
+  for(let i=0;i<takes.length;i++){
+    const file=takes[i];report("Analyse · "+file.name,i/takes.length);
+    const buffer=await decodeBlob(file,rate).catch(()=>{throw Error("Piste audio illisible · "+file.name+". Essaie un WAV ou MP3.")});
+    voiceAborted(signal);
+    let mono=monoSamples(buffer);
+    if(ui.isolate.checked){
+      const channels=await splitVocalStem(buffer,0,buffer.length,signal,(msg,p)=>report(msg,(i+p)/takes.length));
+      mono=channels[0].map((v,n)=>(v+channels.at(-1)[n])/2);
+    }
+    const {out,stats}=cleanTake(mono,25/takes.length);
+    length+=out.length;parts.push(out);active+=stats.active;tonal+=stats.tonal;clipped+=stats.clip;
+  }
+  if(length<rate*.5)throw Error("Enregistre une prise plus longue.");
+  const joined=new Float32Array(length);
+  let start=0;
+  for(const part of parts){joined.set(part,start);start+=part.length}
+  const id=uid(),name=ui.name.value.trim()||"Ma voix "+(referenceItems().length+1);
+  const credit=parts.length+" prise(s) · "+(length/rate).toFixed(1)+" s · "+active.toFixed(1)+" s de signal actif"+(clipped?" · saturation détectée":"")+(tonal<active*.25?" · voix peu distincte":"")+(active<3?" · extrait court":"");
+  voiceAborted(signal);
+  files.set(id,sampleWav(joined,rate));dirtyBlobs.add(id);
+  referenceItems().push({id,name,credit,start:0,end:length/rate,isolated:ui.isolate.checked});
+  project.settings.lastReference=id;ui.name.value="";takes=[];ui.consent.checked=false;
+  refresh();ui.profile.value=id;ui.authorized.checked=false;saveDraft();
+  status("Profil ajouté · "+credit);
+});
+
+function playable(){
+  const item=last[Number(ui.choice.value)||0];
+  if(!item)return;
+  ui.audio.pause();if(playbackURL)URL.revokeObjectURL(playbackURL);
+  ui.audio.src=playbackURL=URL.createObjectURL(item.blob);
+  ui.compare.hidden=!item.original;ui.compare.setAttribute("aria-pressed","false");
+  ui.compare.textContent="Écouter la voix d’origine";
+  ui.download.textContent="Télécharger "+(item.format||"wav").toUpperCase();
+  ui.advanced.hidden=!backend?.formats?.includes("wav") || (item.format||"wav")!=="wav";
+  ui.rate.value=String(item.rate||rate);
+  ui.effect.value="none";ui.effect.onchange();
+  ui.insert.disabled=!!item.inserted;
+  ui.insert.textContent=item.inserted?"Ajouté au projet":"Ajouter au projet";
+}
+function show(list){
+  last=list;
+  options(ui.choice,list.map((t,i)=>[String(i),t.name]),"0");
+  ui.choice.hidden=ui.batch.hidden=list.length===1;
+  ui.label.textContent=list.length===1?list[0].name:"Pistes disponibles";
+  ui.result.hidden=false;playable();
+  ui.result.scrollIntoView({block:"nearest"});
+}
+ui.choice.onchange=playable;
+ui.compare.onclick=async()=>{
+  const item=last[Number(ui.choice.value)],original=ui.compare.getAttribute("aria-pressed")!=="true";
+  const time=ui.audio.ended?0:ui.audio.currentTime;
+  ui.audio.pause();URL.revokeObjectURL(playbackURL);
+  ui.audio.src=playbackURL=URL.createObjectURL(original?item.original:item.blob);
+  ui.audio.currentTime=time;
+  ui.compare.setAttribute("aria-pressed",String(original));
+  ui.compare.textContent=original?"Revenir au timbre transformé":"Écouter la voix d’origine";
+  status(original?"Écoute de l’original · l’export conserve le timbre transformé":"Écoute du timbre transformé");
+  try{await ui.audio.play()}catch{status("Relance le lecteur pour comparer les voix.")}
+};
+ui.effect.onchange=()=>ui.scoreHelp.hidden=!ui.effect.selectedOptions[0]?.dataset.score;
+ui.format.onchange=()=>ui.quality.hidden=["wav","flac"].includes(ui.format.value);
+ui.download.onclick=()=>{
+  const item=last[Number(ui.choice.value)];
+  downloadBlob(item.blob,safeName(item.name)+"."+(item.format||"wav"));
+};
+ui.batch.onclick=()=>run(async(signal,report)=>{
+  const entries=[];
+  if(last.reduce((sum,t)=>sum+t.blob.size,0)>512*1024*1024)throw Error("Télécharge ces pistes individuellement pour limiter la mémoire nécessaire.");
+  for(const [i,t] of last.entries()){
+    report("Préparation du ZIP…",i/last.length);
+    entries.push({name:(i+1)+"-"+safeName(t.name)+"."+(t.format||"wav"),bytes:new Uint8Array(await t.blob.arrayBuffer())});
+  }
+  voiceAborted(signal);downloadBlob(zipKit(entries),"Hime-pistes.zip");status("Archive prête.");
+});
+ui.insert.onclick=()=>run(async(signal)=>{
+  const item=last[Number(ui.choice.value)];
+  if(item.inserted)return;
+  const file=new File([item.blob],safeName(item.name)+"."+(item.format||"wav"),{type:item.blob.type});
+  const duration=item.frames?item.frames/item.rate:(await decodeBlob(file,rate)).duration;
+  voiceAborted(signal);
+  const tr=trackRecord(file,duration);
+  tr.autoLyricsOff=true;
+  if(item.synthetic)tr.syntheticVoice=item.synthetic;
+  if(item.cues?.length){
+    tr.cues=deepCopy(item.cues);tr.lyrics=tr.cues.map(c=>c.text).join("\n");
+    tr.cueKind="timed";tr.cueMode="manual";
+  }
+  files.set(tr.fileId,file);dirtyBlobs.add(tr.fileId);project.tracks.push(tr);
+  item.inserted=true;rebuildTimeline(true);selectTrack(tr.id);dirty();refresh();status("Ajouté dans Sons · "+tr.title);
+});
+ui.process.onclick=()=>run(async(signal,report)=>{
+  const t=last[Number(ui.choice.value)],effect=ui.effect.value,format=ui.format.value;
+  report("Traitement sur ton ordinateur…",.15);
+  const query=new URLSearchParams({effect,format,rate:ui.rate.value,bitrate:ui.bitrate.value});
+  const blob=await (await request("encode?"+query,t.blob,signal)).blob();
+  voiceAborted(signal);
+  const suffix=effect==="none"?ui.rate.value+" Hz":ui.effect.selectedOptions[0].textContent;
+  show([{...t,blob,original:null,format,rate:Number(ui.rate.value),frames:0,inserted:false,name:t.name+" · "+suffix,cues:effect==="trim"?[]:t.cues},...last]);
+  status("Version prête · "+format.toUpperCase()+" · "+(blob.size<1e6?Math.ceil(blob.size/1000)+" ko":prettySize(blob.size)));
+});
+function source(separate){
+  run(async(signal,report)=>{
+    report("Décodage de la piste…");
+    const tr=project.tracks.find(t=>t.id===ui.source.value),blob=files.get(tr.fileId);
+    const buffer=await decodeBlob(blob,44100);
+    voiceAborted(signal);
+    const count=Math.min(2,buffer.numberOfChannels),frames=buffer.length;
+    const vocals=separate?await splitVocalStem(buffer,0,frames,signal,(m,p)=>report(m,p*.85)):null;
+    const results=[];
+    for(const kind of separate?["Voix","Accompagnement","Mix original"]:["Mix original"]){
+      const parts=[voiceWavHeader(frames,count,44100)];
+      for(let start=0;start<frames;start+=65536){
+        const n=Math.min(frames-start,65536),pcm=new Int16Array(n*count);
+        for(let c=0;c<count;c++){
+          const ch=buffer.getChannelData(c);
+          for(let i=0;i<n;i++){
+            const k=i+start,s=kind==="Voix"?vocals[c][k]:kind==="Accompagnement"?ch[k]-vocals[c][k]:ch[k];
+            pcm[i*count+c]=Math.round(32767*clamp(s,-1,1));
+          }
+        }
+        parts.push(new Blob([pcm]));
+        if(start%1048576===0){await tick();voiceAborted(signal)}
+      }
+      results.push({name:kind+" · "+tr.title,blob:new Blob(parts,{type:"audio/wav"}),frames,rate:44100,synthetic:tr.syntheticVoice});
+    }
+    show(results);status(separate?"Pistes séparées. Vérifie le chant et l’accompagnement à l’écoute.":"Son entier prêt.");
+  });
+}
+ui.separate.onclick=()=>source(true);ui.mix.onclick=()=>source(false);
+ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor("clone")};
 })();
 </script>
 <script>/* Hime · local start screen, example projects and interactive sound mark. */
@@ -35588,6 +36545,8 @@ var scheduleEnergy=(()=>{
   })
 })();
 </script>
+
+
 
 
 
