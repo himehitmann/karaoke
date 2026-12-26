@@ -12,10 +12,10 @@ const additions=[
   "stagger-text-rise","letter-swing","rolling-letters","popcorn-text","text-dither","pixel-bulge",
   "skew-in-text-effect","type-sequence","letter-drop","text-emerge","focus-reveal","falling-text",
   "infinite-text-passage","cube-roll-letter-role","blob-text-reveal","scroll-text-reveal","smokytext",
-  "shiny-pill","typewriter","random-letter-swap","scrambletext","flickertext","textmorph","meshtexthover"
+  "shiny-pill","typewriter","random-letter-swap","scrambletext","flickertext","textmorph","meshtexthover","negativeXL","overlayWord"
 ];
 
-const spellings={smokytext:"Smoky Text",scrambletext:"Scramble Text",
+const spellings={negativeXL:"Négatif XL",overlayWord:"Superposé",smokytext:"Smoky Text",scrambletext:"Scramble Text",
   flickertext:"Flicker Text",textmorph:"Text Morph",meshtexthover:"Mesh Text Hover"};
 
 async function load(p){
@@ -50,8 +50,9 @@ function checkPixels(decoded=false){
   const c=frame.getContext("2d",{alpha:false,willReadFrequently:true});
   const read=()=>c.getImageData(0,0,width,height).data;
   c.drawImage(media,0,0);const actual=read();
-  renderFrame(frame,t,lineup,settings);const expected=read();
-  renderFrame(frame,t,lineup,{...settings,lyricsOn:false});const background=read();
+  const seq=decoded?himeExportSequence(exportRange,settings,true):lineup;
+  renderFrame(frame,t,seq,settings);const expected=read();
+  renderFrame(frame,t,seq,{...settings,lyricsOn:false});const background=read();
   let total=0,error=0,blank=0;
   for(let i=0;i<actual.length;i+=4){
     for(let j=i;j<i+3;j++){
@@ -120,7 +121,7 @@ async function check(browser,width,height){
     await tap("#motionClose");await checkSection();
     await tap("#openMotions");await checkSection();
     const names=await p.evaluate(()=>Object.entries(motionNames));
-    assert.equal(names.length,60);
+    assert.equal(names.length,62);
     assert.deepEqual(await p.locator("#motionList [data-motion]").evaluateAll(tiles=>tiles.map(b=>b.dataset.motion)),names.map(([id])=>id));
     const recent=names.filter(([id])=>additions.includes(id));
     assert.equal(recent.length,additions.length);

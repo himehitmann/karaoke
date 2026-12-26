@@ -578,10 +578,7 @@ main :is(button,input,select,textarea,summary):focus-visible,dialog :focus-visib
   #audioBar button{min-height:29px}
 }
 /* Retain the track's name, effect and WAV link when there is just one. */
-#voiceTrackList:has(.voice-track:only-child) :is(.voice-section-head,.voice-all),
 #voiceListenTrack:has(option:only-child){display:none}
-#voiceDialog .voice-actions{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding-top:12px;padding-bottom:10px;z-index:2}
-#voiceDialog{scroll-padding-bottom:85px}
 #voiceDialog #voiceReset:disabled{display:none}
 #voiceDialog .voice-presets button:hover{border-color:var(--lav)}
 #voiceDialog .voice-presets button[aria-pressed=true] strong{color:var(--lav)}
@@ -1755,7 +1752,20 @@ body .topbar{background:var(--panel)}
 .art-slot svg{opacity:0;width:min(34px,100%);height:min(34px,100%);padding:4px;background:#162142bc;border-radius:9px}
 .art-slot:is(:hover,:focus-visible,.drop){outline:2px solid white;outline-offset:-3px;background:#243f8240;box-shadow:inset 0 0 0 4px #11204a66}
 .art-slot:is(:hover,:focus-visible,.drop) svg{opacity:1}
+#artSlots :is(.preview-back,.preview-text){position:absolute;transform-origin:top left;pointer-events:auto;background:none;padding:0;min-width:0;min-height:0;border:0;color:white;cursor:pointer}
+#artSlots .preview-text{z-index:1;cursor:text;border-radius:4px}
+#artSlots :is(.preview-back,.preview-text):is(:hover,:focus-visible,.drop){outline:2px solid #eef5ff;outline-offset:-2px;box-shadow:inset 0 0 0 3px #15233b80}
+#artSlots .preview-text:is(:hover,:focus-visible,.drop){background:#3077ff24}
+#artSlots :is(.preview-back,.preview-text):is(:hover,:focus-visible,.drop)::after{content:attr(data-label);position:absolute;top:8px;left:8px;background:#10172eea;color:#fff;padding:4px 8px;white-space:nowrap;line-height:1.35;font-size:12px;font-weight:600;pointer-events:none;border-radius:6px;box-shadow:0 1px 5px #07122c42}
+#artSlots .preview-text:is(:hover,:focus-visible,.drop)::after{top:auto;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%)}
+#imageDragHint{margin:0 0 6px}
+#images .media-main{cursor:grab}
+#images .media-main:active{cursor:grabbing}
+#artSlots[data-image-drop]::after{content:attr(data-image-drop);pointer-events:none;position:absolute;z-index:2;left:50%;top:10px;transform:translateX(-50%);width:max-content;max-width:90%;padding:5px 11px;text-align:center;background:#10172ef2;color:white;border:1px solid #ffffff80;border-radius:7px;line-height:1.35;font-size:13px;font-weight:600}
+#artSlots[data-image-drop] :is(.preview-back,.preview-text)::after{display:none}
+#artSlots[data-image-drop] .drop{background:#527bff24;outline:2px solid #dfe9ff;outline-offset:-3px}
 #slotDialog{width:min(440px,94vw)}
+#slotGallery:empty{display:none}
 #slotDialog .dialog-body{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 #slotName{margin:0;font-size:1.04rem;overflow-wrap:anywhere;flex:1}
 #slotGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:7px;max-height:44dvh;overflow:auto;padding:3px}
@@ -1816,6 +1826,110 @@ body .topbar{background:var(--panel)}
 #voiceDialog .voice-trial :is(select,input){width:100%}
 #voiceDialog .voice-trial label{font-size:13px}
 #voiceDialog #voiceComparisons{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Replace voice: the playlist, the reference and the audition share one scroll area. */
+#voiceDialog{--voice-pad:22px;width:min(95vw,960px);max-height:92dvh;overflow:hidden}
+#voiceDialog [hidden]{display:none!important}
+#voiceDialog .dialog-body,#voiceEditor{display:flex;flex-direction:column;min-height:0;max-height:inherit;padding:0}
+#voiceDialog .dialog-body{max-height:calc(92dvh - 2px)}
+#voiceDialog .voice-head{flex:none;padding:14px var(--voice-pad);margin:0;border-bottom:1px solid var(--line)}
+#voiceDialog .voice-head h2{font-size:clamp(17px,2.1vw,20px)}
+#voiceDialog :is(#voiceEmpty,#voicePending){margin:0;padding:var(--voice-pad)}
+#voiceWorkspace{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding-block:12px}
+#voiceControls{
+  padding:15px var(--voice-pad) 18px;display:grid;align-items:start;
+  grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:18px 22px
+}
+#voiceControls section{min-width:0}
+#voiceDialog :is(.field,.voice-all,.hint){font-size:13px;line-height:1.42;margin:0}
+#voiceDialog .voice-all{color:var(--ink);min-height:30px}
+#voiceDialog .field{font-weight:610}
+#voiceDialog select,#voiceDialog input:not([type=checkbox]){width:100%;font-size:14px;font-weight:450;text-overflow:ellipsis}
+#voiceDialog .voice-step{display:flex;align-items:center;gap:9px;margin:0;font-size:15px;letter-spacing:-.02em;color:var(--ink)}
+#voiceDialog .voice-step>span{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:700;color:var(--lav);background:var(--accent-bg)}
+#voiceTrackList{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:6px 22px;padding-bottom:15px;border-bottom:1px solid var(--line)}
+#voiceDialog .voice-section-head{justify-content:flex-start;flex-wrap:wrap;gap:2px 10px}
+#voiceTrackList .voice-all{margin-left:auto}
+#voiceTrackList:has(.voice-track:only-child) :is(#voiceCount,.voice-all){display:none}
+#voiceTracks{grid-column:1;align-self:start;max-height:clamp(84px,14vh,130px);background:var(--panel)}
+#voiceDialog .voice-track{min-height:40px;padding-inline:10px;font-size:14px}
+#voiceDialog .voice-track:has(input:checked){background:var(--accent-bg)}
+#voiceDialog .voice-track small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#voiceDialog .voice-method{grid-column:2;grid-row:1/3;display:grid;gap:8px;align-content:center}
+#voiceDialog #hfTokenBox,#voiceTrackList>.voice-all{grid-column:1/-1;justify-self:start;margin:0;width:100%}
+#voiceDialog :is(.ref-box,.voice-refs,#studioVoiceSettings,.voice-audition){display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0}
+#voiceDialog :is(.ref-box,.voice-audition){background:none;border:0;padding:0}
+#voiceDialog :is(.voice-presets,.voice-sliders,.voice-focus){margin:0}
+#voiceDialog .voice-slider{font-size:13px}
+#voiceDialog .voice-sources{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px}
+#voiceDialog .voice-sources .textbtn{min-height:34px;padding:3px 0}
+#voiceDialog .voice-sources .btn,#voiceDialog #voiceComparisons .btn{font-size:13px;line-height:1.3}
+#voiceDialog .voice-refs:has(#refChoice[disabled]) #refChoice,#voiceDialog .voice-credit:has(#refCredit:empty):has(#refSourceLink[hidden]),
+#voiceDialog #refStatus:empty,#refBox:has(#refTrim:not([hidden])) :is(.voice-refs,#voiceFidelityRow,#voiceDetail,#refNetwork){display:none}
+#voiceDialog .voice-search,#voiceDialog #voiceDetail,#voiceDialog #voiceMixTools{padding:0;margin:0;border:0;border-radius:0;border-top:1px solid var(--line)}
+#voiceDialog details>summary{display:list-item;padding:9px 0 2px;min-height:0;cursor:pointer;color:var(--ink);font-weight:600;font-size:13px}
+#voiceDialog details[open]>summary{padding-bottom:8px;color:var(--lav);background:none;border:0}
+#voiceDialog #voiceDetail .fold-body{padding:4px 0}
+#voiceDialog #voiceFidelityRow{font-weight:600}
+#voiceDialog #refNetwork{margin-top:-6px}
+#voiceDialog .ref-trim{padding:0;border:none;background:none;gap:6px}
+#voiceDialog .trim-head{align-items:center;flex-wrap:wrap;gap:2px 6px}
+#voiceDialog .trim-head h3,#voiceDialog .trim-head span{font-size:13px}
+#voiceDialog #refWave{height:64px}
+#voiceDialog #refTrim .two-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#voiceDialog .voice-isolate{display:flex;align-items:center;gap:8px}
+#voiceDialog .voice-isolate .btn{flex:none}
+#voiceDialog .voice-trim-actions{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#voiceDialog .voice-trim-actions button{height:auto;white-space:normal;line-height:1.35;min-height:36px;font-size:13px;justify-content:center}
+#voiceDialog #refTrimSave{background:var(--primary);color:var(--on-primary,#fff)}
+#voiceDialog #refTrackPicker:not([hidden]){display:flex;gap:8px;align-items:end}
+#voiceDialog #refTrackPicker .field{flex:1}
+#voiceDialog #voiceComparisons,#voiceDialog #voiceAB{margin:0}
+#voiceDialog #voiceComparisons .btn{min-height:40px;padding-inline:6px;gap:6px}
+#voiceDialog #voicePermissions{display:grid;gap:7px}
+#voiceDialog #voiceMixTools[open]>*+*{margin:6px 0}
+#voiceDialog #voiceMixTools [type=range]{margin-bottom:5px}
+#voiceDialog .voice-footer{
+  flex:none;padding:11px var(--voice-pad);border-top:1px solid var(--line);
+  display:flex;gap:6px 18px;align-items:center;justify-content:space-between
+}
+#voiceDialog .voice-feedback{min-width:0;flex:1;max-height:min(110px,17dvh);overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere}
+#voiceDialog .voice-feedback:has(#voiceStatus:not(:empty)) #voiceNext,#voiceDialog .voice-feedback:has(#voiceProgress:not([hidden])) #voiceNext{display:none}
+#voiceDialog .voice-actions{margin:0;padding:0;justify-content:flex-end}
+#voiceDialog .voice-actions .btn{min-height:40px;margin:0;padding:8px 14px}
+#voiceDialog #voiceStatus{color:var(--ink)}
+#voiceDialog #voiceProgress{margin:0}
+#voiceDialog #voiceProgress progress{width:100%;display:block;accent-color:var(--primary)}
+@media(max-width:850px){
+  #voiceDialog{--voice-pad:16px}
+  #voiceControls,#voiceTrackList{column-gap:15px}
+  #voiceDialog .voice-sources{gap:4px 9px}
+  #voiceDialog .voice-presets button{padding:8px}
+}
+@media(max-width:740px){
+  #voiceDialog{--voice-pad:14px}
+  #voiceDialog .voice-head{padding-block:10px}
+  #voiceControls,#voiceTrackList{grid-template-columns:minmax(0,1fr);row-gap:12px}
+  #voiceDialog .voice-method,#voiceTracks{grid-column:1;grid-row:auto}
+  #voiceDialog .voice-section-head{row-gap:0}
+  #voiceDialog .voice-section-head .voice-all{margin-left:0}
+  #voiceDialog #voiceAuditionPanel{padding-top:12px;border-top:1px solid var(--line)}
+  #voiceDialog .voice-footer{display:block;padding-block:9px}
+  #voiceDialog .voice-actions{margin-top:7px}
+  #voiceDialog .voice-actions button{font-size:13px}
+  #voiceDialog .voice-actions .btn{padding-inline:7px;line-height:1.32}
+  #voiceDialog .voice-feedback .hint{font-size:12px}
+  #voiceDialog .voice-isolate{flex-wrap:wrap}
+  #voiceDialog .voice-isolate .hint{flex:1 1 152px}
+  #voiceDialog .voice-slider>span{align-items:start;gap:4px;flex-wrap:wrap}
+}
+@media(max-width:400px){
+  #voiceDialog .voice-step{font-size:14px}
+  #voiceDialog #refTrackPicker:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
+  #voiceDialog .voice-trim-actions button{padding-inline:3px}
+  #voiceDialog .voice-trim-actions .btn,#voiceDialog #voiceComparisons .btn{font-size:12px}
+  #voiceDialog #voiceReset{max-width:39%;white-space:normal;line-height:1.3}
+}
+
 @container(max-width:325px){
   #inspectorScroll .section-links{gap:1px}
   .section-links button{font-size:12px;padding-inline:1px}
@@ -1969,3 +2083,15 @@ body .topbar{background:var(--panel)}
 #narrationDialog{scroll-padding-top:56px}
 #narrationDialog .dialog-head{position:sticky;top:0;z-index:2;background:var(--panel);padding:10px 0;margin-top:-10px}
 #narrationDialog [data-n=notice]{scroll-margin-top:54px}
+
+#trialActions {
+  position:absolute;z-index:6;top:8px;left:50%;transform:translateX(-50%);
+  display:flex;gap:6px;align-items:center;padding:5px 5px 5px 12px;
+  max-width:calc(100% - 12px);border:1px solid #fff3;border-radius:12px;
+  color:#fff;background:#151829ed;box-shadow:0 3px 14px #0003;font-size:12px;font-weight:600;
+}
+#trialActions span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trialActions button {flex:none}
+#trialActions[hidden],#himeAdapt[hidden],#himeStartRow[hidden] {display:none}
+#himeAdapt .field {gap:5px;margin-bottom:8px}
+#himeAudition {width:100%;margin-bottom:6px}

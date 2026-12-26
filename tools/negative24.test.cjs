@@ -121,3 +121,28 @@ test('Pop, flou et glitch · toutes les pages demeurent dans les marges en portr
     }
   }
 });
+test('Négatif XL · un mot par repère, sans trait, couleur réellement inversée et silence',()=>{
+  for(const [t,text] of [[.29,"ÉCLAT"],[.71,"DE"],[1.44,"LUMIÈRE"]]){
+    const f=frame(tr,t,"negativeXL",{karaokeOn:false,fxHighlight:false});
+    assert.deepEqual(f.words.map(w=>w.text),[text]);
+    assert.deepEqual(f.marks,[]);
+    const d=f.cv.data();let inverted=0;
+    for(let j=0;j<d.length;j+=4)if(d[j]===222&&d[j+1]===203&&d[j+2]===154)inverted++;
+    assert.ok(inverted>1200)
+  }
+  assert.equal(frame(tr,2.52,"negativeXL").words.length,0);
+});
+test('Superposé · mot de fond stable, choix du mot chanté, transparence, couleur et texte intact',()=>{
+  const text="baby which one",track={duration:3,cues:[{t:0,e:3,text}]};
+  const paint=(t,settings={})=>frame(track,t,"overlayWord",{karaokeOn:false,fxHighlight:false,...settings});
+  for(const t of [.4,1.3,2.6])assert.deepEqual(paint(t).words.map(w=>w.text),["ONE",text]);
+  assert.deepEqual(paint(.4,{fxOverlayWord:"active"}).words.map(w=>w.text),["BABY",text]);
+  function ink(f){
+    const d=f.cv.data();let count=0;
+    for(let j=0;j<d.length;j+=4)if(d[j]===255&&d[j+1]===0&&d[j+2]===153)count++;
+    return count
+  }
+  assert.ok(ink(paint(1,{fxOverlayInk:"#ff0099"}))>1000);
+  assert.equal(ink(paint(1,{fxOverlayInk:"#ff0099",fxOverlayOpacity:0})),0);
+  assert.equal(track.cues[0].text,text)
+});

@@ -30,7 +30,7 @@ function editor(){
     settings:{lastReference:"a",voiceRefs:[{id:"a",name:"Autre"},{id:"b",name:"Prise",sourceId:"mix",isolated:true,start:1,end:3}]}};
   const files=new Map(),dirtyBlobs=new Set(),urls=new Map(),singerProfiles=[],voicePitches=new WeakMap(),keepRef={};
   let serial=0;
-  const deps={$ ,Option,project,files,dirtyBlobs,urls,singerProfiles,voicePitches,keepRef,refGuide:{},
+  const deps={$ ,Option,project,files,dirtyBlobs,urls,singerProfiles,voicePitches,localVoiceTakes:new WeakMap(),keepRef,refGuide:{},
     window:{addEventListener:noop},syncVoiceButtons:noop,stopVoiceAudition:noop,editVoiceSettings:noop,
     cleanVisualSettings:noop,himeStyleDefaults:noop,particleKinds:[],particleColors:{},themes:{},
     cleanMotion:noop,himeClips:()=>[],himeEditState:noop,himeCutMode:noop,validMotionPoints:noop,
@@ -43,7 +43,7 @@ function editor(){
       return {duration:pcm.length/rate,length:pcm.length,sampleRate:rate,numberOfChannels:1,getChannelData:()=>samples}
     }};
   const api=Function(...Object.keys(deps),core+
-    '\nreturn {refreshReferences,activeReference,referenceSlice,trimEdge,sampleWav,projectBlob,readProject,sameVoice,draft:()=>trimDraft,cache:()=>voicePreviewCache}')(...Object.values(deps));
+    '\nreturn {refreshReferences,activeReference,referenceSlice,trimEdge,sampleWav,projectBlob,readProject,sameVoice,draft:()=>trimDraft,cache:()=>voicePreviewCache,takes:()=>localVoiceTakes}')(...Object.values(deps));
   const wav=(hz,duration)=>api.sampleWav(Float32Array.from({length:rate*duration},(_,i)=>.2*Math.sin(2*Math.PI*i*hz/rate)),rate);
   files.set("a",wav(160,1));files.set("b",wav(430,2));files.set("mix",wav(110,4));files.set("render",wav(215,1));
   dirtyBlobs.add("b");singerProfiles.push({ref:files.get("b")});voicePitches.set(files.get("b"),430);
@@ -73,6 +73,7 @@ test("La redécoupe suit la bonne voix sur plusieurs modifications et après sau
     assert.equal(app.activeReference().end,end);assert.equal(app.activeReference().name,"Prise")
   }
   assert.equal(cache(),null);assert(!voicePitches.has(old));assert.equal(singerProfiles.length,0);
+  assert.notEqual(app.takes(),app.localVoiceTakes);
   assert(!dirtyBlobs.has("b"));assert(!dirtyBlobs.has("edited-1"));assert(files.has("mix"));
   const {p,blobs}=await app.readProject(app.projectBlob());
   assert.deepEqual([...blobs.keys()].sort(),["a","edited-2","mix","render"]);

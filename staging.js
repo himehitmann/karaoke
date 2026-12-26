@@ -147,7 +147,7 @@ const HimeStage=(()=>{
     const g=ink.getContext("2d");
     g.clearRect(0,0,w,h);
     if(lyricFxOn(view)){
-      const backdrop=view.lyricMotion==="negative"?inverseBrush(canvas,dx,dy,dw,dh):null;
+      const backdrop=(view.lyricMotion==="negative" || view.lyricMotion==="negativeXL")?inverseBrush(canvas,dx,dy,dw,dh):null;
       drawLyricFx(g,ink,tr,t,view,beat,backdrop)
     }
     else{

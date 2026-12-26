@@ -74,7 +74,8 @@ test("A/B · un décalage sur un extrait interne garde les deux bords du rendu e
     assert.ok(wet.every((v,i)=>v===full.getChannelData(0)[2*rate+i]),"continuité jusque sur les bords");
     assert.deepEqual(trial.before.buffer.getChannelData(0),track.getChannelData(0).slice(2*rate,6*rate))
   }
-  assert.equal(payloads.length,4,"trois exports et une seule conversion d’essai")
+  assert.deepEqual(payloads,[rate*4+2*Math.ceil(.58*rate),track.length],
+    "une conversion d’essai avec marges et une prise complète réutilisée pour les trois mix")
 });
 test("A/B · l’essai distant reste strictement borné aux secondes sélectionnées",async()=>{
   const {audition,payloads,settings}=rig();

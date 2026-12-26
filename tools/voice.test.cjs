@@ -85,6 +85,75 @@ test('Même passage, comparaison voix seule, instrumental et mix sans seconde co
   }
   await assert.rejects(previewVoiceBand(buffer,{focus:'isolated'},1000,4000,signal),/isolée/)
 });
+test('Prise locale · le mix réutilise la calibration exacte et invalide chaque changement de source ou de timbre',async()=>{
+  const files=new Map([['ref',{}]]),src=mono(8000,.125);
+  let converted=0,erased=0,fit,shift,colour;
+  const stems=[new Float32Array(4000).fill(.1)];
+  const {renderReference}=engine({files,splitVocalStem:async()=>stems,
+    cloneVocal:async(v,ref,rate,sig,report,s)=>{
+      converted++;
+      s.onFit("Calibrée");s.onColour("Profil");s.onShift(0);
+      return v.slice()
+    },
+    runVoiceModel:async job=>{
+      assert.equal(job.engine,'erase');erased++;
+      return [new Float32Array(4000).fill(job.amount==='strong'?.01:.02)]
+    }});
+  const defaults={mode:'clone',referenceId:'ref',revision:13,focus:'mix',erase:'strong',fidelity:true};
+  const run=(opts={},source=src,at=0)=>renderReference(source,{...defaults,...opts},at,4000,signal);
+  const first=await pcm(await run({monitor:'solo'}));
+  const wet=await pcm(await run({onFit:v=>fit=v,onShift:v=>shift=v,onColour:v=>colour=v}));
+  assert.deepEqual([converted,erased,fit,shift,colour],[1,1,'Calibrée',0,'Profil']);
+  close(first.getChannelData(0)[40],.1);close(wet.getChannelData(0)[40],.11);
+  const remix=await pcm(await run({delayMs:100,gainDb:6,erase:'normal'}));
+  assert.deepEqual([converted,erased],[1,2]);
+  close(remix.getChannelData(0)[40],.02);close(remix.getChannelData(0)[140],.02+.1*10**.3);
+  for(const opts of [{pitch:'12'},{strength:90},{fidelity:false},{revision:14},{focus:'isolated'},{}]){
+    const n=converted;await run(opts);assert.equal(converted,n+1)
+  }
+  const n=converted;
+  files.set('ref',{});await run();await run({},src,1);await run({},mono(8000,.125),1);
+  assert.equal(converted,n+3);
+});
+test('Mode auto · une seule lecture de chaque référence, empreinte source partagée entre timbres sur la même fenêtre',async()=>{
+  const prints=[],calls=[],files=new Map([['ref',{}],['other',{}]]);
+  let decodes=0,resamples=0;
+  const deps={
+    voiceAborted:s=>s.throwIfAborted(),singerProfiles:[],
+    decodeBlob:async()=>{decodes++;return mono(22050,.1,22050)},
+    monoSamples:b=>b.getChannelData(0),
+    resampleVoice:async(x,from,to,n)=>{resamples++;return new Float32Array(n??Math.round(x.length*to/from)).fill(.1)},
+    runVoiceModel:async job=>{
+      calls.push(job.engine);
+      if(job.engine==='pitch')return [220];
+      if(job.engine==='clone-profile')return {embedding:new Float32Array(256),colour:{}};
+      assert.equal(job.engine,'clone-fit');prints.push(job.sourcePrint);
+      return {choice:'standard',changed:job.source,sourcePrint:job.sourcePrint||new Float32Array(256)}
+    }};
+  const cloneVocal=Function(...Object.keys(deps),
+    read('async function singerReferenceProfile(','const seedOrigin=')+
+    read('const voicePitches =','async function renderReference(')+'return cloneVocal')(...Object.values(deps));
+  const {renderReference}=engine({cloneVocal,files}),src=mono(8001,.12,48000);
+  for(const [referenceId,strength,start] of [['ref',100,0],['ref',85,0],['other',85,0],['other',85,1]]){
+    await renderReference(src,{mode:'clone',focus:'isolated',pitch:'auto',referenceId,fidelity:true,strength},start,8000,signal)
+  }
+  assert.equal(decodes,2);assert.equal(resamples,8);
+  assert.equal(calls.filter(s=>s==='clone-profile').length,2);
+  assert.equal(prints.length,4);assert.equal(prints[0],null);
+  assert.ok(prints[1] instanceof Float32Array);assert.equal(prints[1],prints[2]);assert.equal(prints[3],null)
+});
+test('Prise locale · abandon et comparaison incomplète ne mémorisent pas une conversion dégradée',async()=>{
+  const src=mono(4000,.12),controller=new AbortController();
+  let count=0;
+  const {renderReference}=engine({cloneVocal:async(v,ref,rate,sig,report,s)=>{
+    if(++count===1)controller.abort();
+    s.onFit('Essai',count===2);
+    return v.slice()
+  }});
+  const run=sig=>renderReference(src,{mode:'clone',focus:'isolated',referenceId:'ref',fidelity:true},0,4000,sig);
+  await assert.rejects(run(controller.signal),{name:'AbortError'});
+  await run(signal);await run(signal);await run(signal);assert.equal(count,3)
+});
 test('Le gain et le décalage modifient le rendu sauvegardé, tout en réutilisant la même conversion',()=>{
   const {sameVoice}=engine(),settings={mode:'clone',referenceId:'a',revision:6,focus:'mix'};
   assert.ok(sameVoice(settings,{...settings,gainDb:0,delayMs:0}));
@@ -141,6 +210,21 @@ test('Égalisation RMS de comparaison et protection des crêtes uniquement sur l
 
 // Exercise the actual post-processing functions without loading ONNX or a remote model.
 const workerText=fs.readFileSync(path.join(path.dirname(studio),'clone-worker.js'),'utf8');
+test('Chargement local · deux fragments en vol, arrivées inversées et contrôle des tailles',async()=>{
+  let active=0,peak=0,truncated=false;
+  const fetch=async url=>{
+    const index=Number(url.at(-1));peak=Math.max(peak,++active);
+    await new Promise(resolve=>setTimeout(resolve,index===0?8:0));
+    active--;
+    const n=index===2?9:index===0&&truncated?7999999:8000000;
+    return {ok:true,arrayBuffer:async()=>new Uint8Array(n).fill(index+1).buffer}
+  };
+  const load=Function('self','fetch',workerText+'\nreturn voiceModelFile')({postMessage(){}},fetch);
+  const bytes=await load('https://local.invalid/','converter.onnx',16000009);
+  assert.equal(peak,2);assert.equal(bytes.length,16000009);
+  assert.deepEqual([bytes[0],bytes[7999999],bytes[8000000],bytes[15999999],bytes.at(-1)],[1,1,2,2,3]);
+  truncated=true;await assert.rejects(load('https://local.invalid/','converter.onnx',16000009),/incomplet/)
+});
 const {keepVocalMelody,medianPitch,eraseOriginalVoice}=Function('self',workerText+'\nreturn {keepVocalMelody,medianPitch,eraseOriginalVoice}')({postMessage(){}});
 test('Post-traitement sur 15 s synthétiques avec note tenue, silence, bruit de consonne et deux fréquences superposées',t=>{
   const rate=22050,n=15*rate;

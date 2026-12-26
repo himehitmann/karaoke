@@ -59,7 +59,7 @@ test('Import de dix fichiers, quatre décodages concurrents, un échec et deux p
   const input=Array.from({length:10},(_,i)=>new File([String(i)],(i===7?1:i)+'.wav',{type:'audio/wav'}));
   const noop=()=>{},ui={},files=new Map(),project={tracks:[],pendingLyrics:[]};
   const api=use([part('function trackRecord','function makeWavDemo'),part('async function importBatch','let dragged =')],{
-    project,files,dirtyBlobs:new Set(),exporting:false,importing:false,acceptsFile:()=>true,lyricPattern:/\.txt$/,
+    project,files,audioTags:async()=>({}),dirtyBlobs:new Set(),exporting:false,importing:false,acceptsFile:()=>true,lyricPattern:/\.txt$/,
     $:id=>ui[id]??={},readMedia:async f=>{let i=input.indexOf(f);await new Promise(r=>setTimeout(r,10-i));if(i===3)throw Error();return i>7?1850:30},
     decodeBlob:async()=>{throw Error()},dirty:noop,updateUI:noop,queueProjectLyrics:noop,matchLyricFiles:async()=>0,
     rebuildTimeline:noop,tick:()=>{if(project.tracks.length===3)project.tracks.reverse()}
@@ -105,7 +105,7 @@ test('Sauvegarde .hime, réouverture et contrôle des médias, titres, repères 
 test('Une demande d’export laisse le calage finir puis revérifie l’encodeur',async()=>{
   let calls=0; const syncQueue=new Map([['T',Date.now()]]);
   const api=use([part('function nextSync()','// Give the foreground')],{
-    syncQueue,syncTimer:0,activeSync:null,exporting:false,project:{selected:'T',tracks:[{id:'T',fileId:'A',lyrics:'ligne'}]},
+    syncQueue,songListening:false,syncTimer:0,activeSync:null,exporting:false,project:{selected:'T',tracks:[{id:'T',fileId:'A',lyrics:'ligne'}]},
     files:new Map([['A',1]]),$:id=>({open:id==='exportDialog',hidden:false}),probeExport:()=>calls++,
     alignTrack:()=>api.nextSync()
   });

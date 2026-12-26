@@ -83,7 +83,7 @@ test("Karaoké · le premier et le dernier mot suivent le chant même si le mot 
     }
   }
 });
-test("Guidage et casse · les 60 animations respectent les quatre guidages et la casse sans toucher au morceau",()=>{
+test("Guidage et casse · les 62 animations respectent les quatre guidages et la casse sans toucher au morceau",()=>{
   const before=JSON.stringify(tr);
   for(const mode of modes){
     const choices=[];
@@ -101,8 +101,8 @@ test("Guidage et casse · les 60 animations respectent les quatre guidages et la
     assert.equal(JSON.stringify(tr),before)
   }
 });
-test("Les 60 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
-  assert.equal(modes.length,60);
+test("Les 62 animations utilisent la couleur de texte précise, même en mode monochrome",()=>{
+  assert.equal(modes.length,62);
   for(const mode of modes){
     const patch={fxHighlight:false,karaokeOn:false,fxLineOn:false};
     const pic=image(mode,patch);
@@ -244,7 +244,7 @@ test("Panneau d’animation · du négatif automatique au texte fixe, puis retou
       $("fxInk").value="#123456";$("fxUniform").onclick();
       assert.equal(s.fxInk,"#123456");assert.equal(s.karaokeOn,false)
     }
-    assert.equal($("fxInverseRow").hidden,m!=="negative");
+    assert.equal($("fxInverseRow").hidden,m!=="negative"&&m!=="negativeXL");
     assert.equal($("karaokeOn").checked,false)
   }
 });

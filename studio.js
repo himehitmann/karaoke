@@ -157,6 +157,7 @@ const defaults = {
   lyricsOn: true,
   cutFx:"none",grade:"raw",cutPower:75,calmCuts:false,filmTitles:true,
   subjectBehind:false,subjectAmount:100,sceneInk:"solid",lyricFace:"auto",enhanceMode:"off",enhanceAmount:70,
+  fxOverlayWord:"last", fxOverlayInk:"#000000", fxOverlayOpacity:100,
   lyricOutro:"fade", fxNegativeTint:"#a8edff", fxNegativeAmount:0,
   lyricMotion: "scroll", lyricIntensity:100, lyricCase:"auto", karaokeGuide:"auto", fxAccent: "", fxInk: "", fxHighlight:true, fxLine:"", fxLineOn:false, fxLineChosen:false, fxNegativeAuto:null, fxSize: 100, fxPlace: "center", fxFree:false,
   barsOn: false, barsWave: false, barsSync: "auto", barsColor: "#000000", barsSize: 8, barsBeat: 50, barsSides: "tb",
@@ -911,7 +912,7 @@ function normalize(p) {
   s.glowPower = clamp(finite(s.glowPower,defaults.glowPower),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
   himeStyleDefaults(s);
-  if (!["scroll","fade","still","starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"].includes(s.lyricMotion) && !Object.hasOwn(lyricKinetics,s.lyricMotion)) s.lyricMotion = "scroll";
+  if (!["scroll","fade","still","negativeXL","overlayWord","starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"].includes(s.lyricMotion) && !Object.hasOwn(lyricKinetics,s.lyricMotion)) s.lyricMotion = "scroll";
   // Legacy files saved fxLineOn=true even when the owner had never
   // requested an underline. Only restore deliberate, opt-in line settings.
   s.fxLineChosen=s.fxLineChosen===true;
@@ -922,6 +923,9 @@ function normalize(p) {
   if(!["auto","word","letters","underline","line"].includes(s.karaokeGuide))s.karaokeGuide="auto";
   if(!["none","fade","rise","close"].includes(s.lyricOutro))s.lyricOutro="fade";
   if(!/^#[0-9a-f]{6}$/i.test(s.fxNegativeTint||""))s.fxNegativeTint="#a8edff";
+  if(!["last","key","active"].includes(s.fxOverlayWord))s.fxOverlayWord="last";
+  if(!/^#[0-9a-f]{6}$/i.test(s.fxOverlayInk||""))s.fxOverlayInk="#000000";
+  s.fxOverlayOpacity=clamp(finite(s.fxOverlayOpacity,100),0,100);
   s.fxNegativeAmount=clamp(finite(s.fxNegativeAmount),0,100);
   if(typeof s.fxNegativeAuto!=="boolean")s.fxNegativeAuto=null;
   for (const key of ["fxAccent","fxInk","fxLine"]) if (!/^#[0-9a-f]{6}$/i.test(s[key] || "")) s[key] = "";
@@ -1712,14 +1716,14 @@ const motionFade = Symbol("outgoing layer");
 const motionJoinKeys = new WeakMap();
 let motionExact = false;
 function motionOf(track) {
-  if(track?.photoEdit?.enabled)return null;
+  if(track?.photoEdit?.enabled || track?.motionBg?.photoFirst && track.backId)return null;
   const m = track?.motionBg;
   return m && typeof m.id === "string" && files.has(m.id) ? m : null
 }
 function cleanMotion(m) {
   if (!m || typeof m.id !== "string" || !["video","gif"].includes(m.kind)) return null;
   const start = Math.max(0, finite(m.start)), end = Number.isFinite(Number(m.end)) && Number(m.end) > start ? Number(m.end) : null;
-  return {id: m.id, kind: m.kind, name: String(m.name || "").slice(0, 200), start, end, mode: m.mode === "stretch" ? "stretch" : "loop"}
+  return {...(m.photoFirst===true?{photoFirst:true}:{}),id: m.id, kind: m.kind, name: String(m.name || "").slice(0, 200), start, end, mode: m.mode === "stretch" ? "stretch" : "loop"}
 }
 async function decodeAnimation(file,entry) {
   if (typeof ImageDecoder !== "function") throw new Error("decoder");
@@ -2172,7 +2176,7 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
     if(held.missedAt===join.at)other=null
   }
   const live=backgroundVideo(track,t,join,other)||other;
-  if(!live && (himeHasEdit(track)||track?.motionBg)){
+  if(!live && (himeHasEdit(track)||track?.motionBg && !(track.backId && track.motionBg.photoFirst))){
     ctx.save();ctx.fillStyle="#101015";ctx.fillRect(0,0,w,h);ctx.restore();return
   }
   const still=!live ? portraitImage(bg,track,track.backId||track.coverId,t,s) : null;
@@ -2312,7 +2316,7 @@ var drawMusicTemplate = (() => {
 
   function creditStyle(d,role,opt){
     const s=d.s,face=s[role+"Face"]!=="auto"&&typeof studioFace==="function"&&studioFace(s[role+"Face"]);
-    return {...opt,...face,size:opt.size*(s[role+"Scale"]||100)/100,color:s[role+"Color"]||opt.color}
+    return {...opt,...face,size:opt.size*(s[role+"Scale"]||100)/100,color:s[role+"Color"]||opt.color,track:d.track,role}
   }
   function creditWrite(c,d,role,area,opt){return write(c,d[role],area,creditStyle(d,role,opt))}
   function creditLabel(c,d,role,x,y,opt,upper=false){
@@ -2376,6 +2380,7 @@ var drawMusicTemplate = (() => {
     }
     c.font = run.font; c.textAlign = align; c.textBaseline = "middle"; c.fillStyle = opt.color;
     if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = run.size * .32; }
+    if((opt.role||win)&&typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,opt.track,opt.role||"lyrics",rows,x,y+run.step/2,run.step,win?.i);
     for (let i = 0; i < rows.length; i++) c.fillText(rows[i], x, y + (i + .5) * run.step);
     const k = opt.karaoke;
     if (k && typeof karaokeReach === "function") {
@@ -2474,7 +2479,7 @@ var drawMusicTemplate = (() => {
       s.layout === "sleeve-player" ? "sans" : "serif";
     const duration = placeholder ? NaN : number(track?.duration, NaN);
     const showMeter = s.showTemplateMeter !== false;
-    const video=!placeholder && typeof backgroundVideo==="function" && (track?.motionBg||himeHasEdit(track));
+    const video=!placeholder && typeof backgroundVideo==="function" && (track?.motionBg && !(track.backId && track.motionBg.photoFirst)||himeHasEdit(track));
     const still=id=>track?.portrait?.enabled?portraitImage(userImage(id),track,id,t,s):userImage(id);
     const back=video?backgroundVideo(track,t):still(track?.backId);
     // These players can hide the entire backdrop behind a solid colour.
@@ -3171,6 +3176,7 @@ var drawMusicTemplate = (() => {
   // Solid players normally skip the expensive video pass. When the colour is
   // translucent, paint the same source, framing and movement as in full screen.
   function paintMatte(c,d,color){
+    if(typeof HimeArtSlots!=="undefined")HimeArtSlots.matte(c);
     const {w,h,s,backgroundAlpha}=d;
     if(backgroundAlpha<1){
       c.fillStyle="#ffffff";c.fillRect(0,0,w,h);
@@ -3466,6 +3472,7 @@ var drawMusicTemplate = (() => {
       const n = prefixLength(c, chars, 0, opt.max, "…");
       shown = chars.slice(0, n).join("").trimEnd() + "…";
     }
+    if(opt.role&&typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,opt.track,opt.role,[shown],x,y,opt.size*1.14);
     c.fillText(shown, x, y);
     c.restore();
   }
@@ -3896,7 +3903,7 @@ var drawMusicTemplate = (() => {
       c.closePath()
     }
     const cut=(at)=>{c.beginPath();c.moveTo(pivot+slope+at,top);c.lineTo(pivot-slope+at,bottom);c.stroke()};
-    const moving=d.track?.motionBg||(typeof himeHasEdit==="function"&&himeHasEdit(d.track));
+    const moving=d.track?.motionBg && !(d.track.backId && d.track.motionBg.photoFirst)||(typeof himeHasEdit==="function"&&himeHasEdit(d.track));
     if(!moving)slotArtwork(c,d,box(0,top,pivot,height),"back");
     d=slotArtwork(c,d,box(pivot,top,w-pivot,height),"detail");
     c.save();pane(true);c.clip();
@@ -4115,7 +4122,7 @@ var drawMusicTemplate = (() => {
     circle(c,0,129,10.4,sheen(-7,119,9,137,"#d4d3dd","#f3f3f7"));
     pill(-66,-114,132,228,2,"#353441");
     c.save();c.translate(-65,-113);c.beginPath();c.rect(0,0,130,226);c.clip();
-    const video=d.track?.motionBg||(typeof himeHasEdit==="function"&&himeHasEdit(d.track));
+    const video=d.track?.motionBg && !(d.track.backId && d.track.motionBg.photoFirst)||(typeof himeHasEdit==="function"&&himeHasEdit(d.track));
     if(!d.cover&&(d.back||video)&&typeof drawMovingBackground==="function"){
       slotArtwork(c,d,box(0,0,130,226),"cover");
       c.save();c.scale(1/k,1/k);
@@ -5051,8 +5058,9 @@ function wrapped(c, str, width, maxLines, balance=false) {
   return list
 }
 
-function multiText(c, text, x, y, maxW, lines, leading) {
+function multiText(c, text, x, y, maxW, lines, leading, track, role) {
   const rows = wrapped(c, text, maxW, lines);
+  if(role&&typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,track,role,rows,x,y+leading/2,leading);
   rows.forEach((s, i) => c.fillText(s, x, y + i * leading));
   return rows.length * leading
 }
@@ -5423,6 +5431,7 @@ function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
     c.translate(x,cy+pitch*px*dist);c.scale(scale,scale);
     c.fillStyle=opt.ink;
     if(opt.outline)c.strokeText(row,0,top);
+    if(typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,tr,"lyrics",[row],0,top,px*1.14,index);
     c.fillText(row,0,top);
     if(active&&s.karaokeOn){
       const reach=karaokeReach(c,row,words,{...(starts?.[page]||{n:0,part:0})},t,s.karaokeGuide);
@@ -5495,7 +5504,7 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
   }
   const visible=[],range=count+1;
   for(let j=Math.max(0,r-range);j<=Math.min(rows.length-1,r+range);j++){
-    visible.push({text:rows[j],offset:j-r,active:r===j})
+    visible.push({text:rows[j],offset:j-r,active:r===j,index:i})
   }
   // Add one arriving row on either side of the visible neighbours.
   for(const dir of [-1,1]){
@@ -5504,7 +5513,7 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
     for(let k=i+dir;offset<=range && (k===i+dir || win.neighbor(k));k+=dir){
       const near=rowsAt(k);
       for(let j=0;j<near.length && offset<=range;j++,offset++)
-        visible.push({text:near[dir<0?near.length-1-j:j],offset:dir*offset})
+        visible.push({text:near[dir<0?near.length-1-j:j],offset:dir*offset,index:k})
     }
   }
   for(const row of visible){
@@ -5520,6 +5529,7 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
       if(!chosen&&a>.52)c.font="500 "+px+"px "+opt.family;
       if(a<.8){c.shadowColor=opt.ink+"45";c.shadowBlur=px*.38}
     }
+    if(typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,tr,"lyrics",[row.text],0,0,px*1.14,row.index);
     if(opt.outline)c.strokeText(row.text,0,0);
     c.fillStyle=opt.ink;c.fillText(row.text,0,0);
     if(row.active && s.karaokeOn){
@@ -5562,6 +5572,7 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
   const paint = (lines, y, scale, opacity, cueNumber = -1) => {
     if (!lines.length || opacity <= 0) return;
     c.save(); c.globalAlpha *= opacity; c.translate(x,y); c.scale(scale,scale);
+    if(typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,track,"lyrics",lines,0,size*.585,size*1.17,cueNumber);
     const karaoke=!!s.karaokeOn&&cueNumber===i;
     const sung=karaoke ? karaokeColor(s) : "";
     for (let j=0;j<lines.length;j++) {
@@ -5802,13 +5813,13 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
   ctx.fillStyle = s.titleColor||ink;
   const titleFace=studioFace(s.titleFace),artistFace=studioFace(s.artistFace);
   ctx.font = titleFace?faceAt(titleFace,titleSize):(s.font === "serif" ? "italic " : "") + titleSize + "px " + fam;
-  if(s.showTemplateTitle!==false)y += multiText(ctx, track.title || "", tx, y, maxW, 2, titleSize * 1.06);
+  if(s.showTemplateTitle!==false)y += multiText(ctx, track.title || "", tx, y, maxW, 2, titleSize * 1.06,track,"title");
   if (s.showTemplateArtist!==false && (track.artist||s.templateArtist) && !placeholder) {
     const size=23*(s.artistScale||100)/100;
     ctx.font = artistFace?faceAt(artistFace,size):"400 "+size+"px DM Sans,Arial,sans-serif";
     ctx.fillStyle = s.artistColor||(ink === "#fff9f6" ? "#e2d9e1" : ink + "d9");
     y += 9;
-    y += multiText(ctx, track.artist||s.templateArtist, tx, y, maxW, 1, size*1.26)
+    y += multiText(ctx, track.artist||s.templateArtist, tx, y, maxW, 1, size*1.26,track,"artist")
   }
   if(withLyrics&&!placeholder&&s.paintLyrics){
     const top=y+clamp(h*.032,19,29);
@@ -5819,7 +5830,7 @@ function drawSceneBody(ctx, canvas, track, t, s, placeholder, reveal) {
 }
 // ---- Edit-style lyric animations: full-frame kinetic type over any layout ----
 // Each mode reads the line's word timings, so words land exactly when they are sung.
-const lyricFxModes = ["starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation",...Object.keys(lyricKinetics)];
+const lyricFxModes = ["negativeXL","overlayWord","starlit","kinetic","negative","neon3d","pop","blur","glitch","marker","verse","echo","comic","sweep","label","type","focus","ink","capsule","prism","shutter","whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation",...Object.keys(lyricKinetics)];
 const fxStopWords = new Set(("a an the and or but of to in on at for with is are was be been am i im you he she it its we they me my your our their his her this that " +
   "so oh ah ooh yeah na la le les l un une des de du d et ou mais a à au aux en dans sur pour par avec est es suis je j tu il elle on nous vous ils elles " +
   "me m te t se s ma ta sa mon ton son mes tes ses ce c cet cette qui que qu quoi ne n pas plus y el los las lo una no").split(" "));
@@ -5917,7 +5928,7 @@ function fxColors(s) {
   const line=ok(s.fxLine)?s.fxLine:accent;
   // A fixed ink is never blended with the video. Automatic negative is
   // retained for existing projects with no explicit foreground colour.
-  const invert=s.lyricMotion==="negative" && (s.fxNegativeAuto??!custom);
+  const invert=(s.lyricMotion==="negative" || s.lyricMotion==="negativeXL") && (s.fxNegativeAuto??!custom);
   const guide=s.karaokeOn && s.karaokeGuide && s.karaokeGuide!=="auto"?s.karaokeGuide:"";
   return {ink,custom,accent,highlight,singing:highlight&&!!s.karaokeOn,key:highlight?accent:ink,
     guide,line:s.fxLineOn===true&&guide!=="underline"?line:"",invert}
@@ -6893,6 +6904,105 @@ function fxCutLyrics(c,w,h,u,fx,s,col,beat){
   }
 }
 
+// Display type is fitted to the visible glyphs, including accents and descenders.
+// The inversion is painted only once, directly over the current video pixels.
+function fxDisplayType(c,w,h,u,fx,s,col,inverseBrush){
+  const {t,words,track,i,captions}=fx,over=s.lyricMotion==="overlayWord";
+  const {right,bottom}=himeBounds(s,h>w*1.1),left=w*.06,top=h*.1;
+  const W=w*(.94-right/100),H=h*(.90-bottom/100);
+  const cx=s.fxPlace==="center"?w*.5:left+W*.5,limit=2*Math.min(cx-left,left+W-cx);
+  const active=Math.max(0,words.findLastIndex(word=>word.t<=t)),sung=words[active];
+  // Break dense lines into short, stable phrases, never across a vocal rest.
+  let start=0,end=words.length;
+  if(over){
+    let count=0;
+    for(let n=0;n<words.length;n++){
+      const len=words[n].text.length;
+      if(n>start && (n-start>=6 || count+len>27 || words[n].t-words[n-1].e>.55)){
+        if(n>active){end=n;break}
+        start=n;count=0
+      }
+      count+=len+1
+    }
+  }
+  const group=over?words.slice(start,end):[sung];
+  const forced=track.lyricKeys?.[i];
+  const pinned=forced?.text===track.cues[i].text && forced.index>=0 && group.find(word=>word.key);
+  let large=sung;
+  if(over && s.fxOverlayWord!=="active"){
+    large=pinned || (s.fxOverlayWord==="key" && group.find(word=>word.key)) || group.at(-1)
+  }
+  const headline=fxUpper(large.text),phrase=group.map((word,n)=>(n&&!word.joined?" ":"")+word.text).join("");
+  const strength=s.calmCuts?0:clamp(finite(s.lyricIntensity,100)/100,0,1.4);
+  const motion=word=>strength*(1-fxEase((t-word.t)/clamp((word.e-word.t)*.55,.045,.20)));
+  const entering=motion(group[0]),zoom=over && s.fxOverlayWord!=="active"?entering:motion(sung);
+  const scale=clamp(finite(s.fxSize,100)/100,.5,1.7);
+  const cap=captions.length?Math.min(u*.052,H*.074,limit*.087):0,extra=cap*1.65*captions.length;
+  const room=Math.max(1,H-extra),maxW=limit*Math.min(.982,(over?.925:.98)*scale);
+  const maxH=Math.min(room*.78,Math.min(w,h)*(over?.51:.46)*scale);
+  c.beginPath();c.rect(left,top,W,H);c.clip();
+  c.textAlign="center";c.textBaseline="middle";
+  c.shadowColor="transparent";c.shadowBlur=0;c.shadowOffsetX=0;c.shadowOffsetY=0;
+  c.globalAlpha*=fx.alpha;
+  const px=160;
+  function fit(text,font,mw,mh,stretch,edge){
+    c.font=font;
+    const m=c.measureText(text);
+    const l=m.actualBoundingBoxLeft??m.width/2,r=m.actualBoundingBoxRight??m.width/2;
+    const a=m.actualBoundingBoxAscent??px*.4,b=m.actualBoundingBoxDescent??px*.4;
+    const width=Math.max(1,l+r+edge),height=Math.max(1,a+b+edge);
+    const sy=Math.min(mh/height,mw/width);
+    const sx=Math.min(mw/width,sy*stretch);
+    return {font,x:(l-r)/2,y:(a-b)/2,sx,sy,width:width*sx,height:height*sy}
+  }
+  const heavy=(!over && fxFace)?faceAt(fxFace,px):'1000 '+px+'px "DM Sans",Arial,sans-serif';
+  const edge=over?px*.055:0;
+  const back=fit(headline,heavy,maxW,maxH,over?1.24:1.46,edge);
+  const front=over && fit(phrase,fxFace?faceAt(fxFace,px):'400 '+px+'px "Instrument Serif",Georgia,serif',
+    Math.min(limit*.94,Math.max(back.width*.68,limit*Math.min(.91,.67*scale))),
+    Math.min(room*.30,Math.max(back.height*.35,Math.min(w,h)*.105*scale)),1.02,0);
+  const block=Math.max(back.height,front?front.height*1.4:0)+room*.09;
+  const cy=clamp(fxCentre(h,s),top+block*.5,top+room-block*.5);
+  function put(shape,k,y){
+    c.font=shape.font;
+    c.translate(cx,cy+y);c.scale(shape.sx*k,shape.sy*k);
+    c.translate(shape.x,shape.y)
+  }
+  c.save();
+  put(back,1-zoom*.07,0);
+  if(over){
+    c.globalAlpha*=clamp(finite(s.fxOverlayOpacity,100)/100,0,1);
+    c.fillStyle=c.strokeStyle=s.fxOverlayInk||"#000000";
+    c.lineJoin="miter";c.miterLimit=2;c.lineWidth=edge;c.strokeText(headline,0,0);
+    c.fillText(headline,0,0)
+  }else{
+    c.save();
+    if(col.invert){
+      if(inverseBrush)c.fillStyle=inverseBrush(c);
+      else{c.globalCompositeOperation="difference";c.fillStyle="#ffffff"}
+    }else c.fillStyle=col.ink;
+    c.fillText(headline,0,0);c.restore();
+    if(col.invert && s.fxNegativeAmount>0){
+      c.save();c.globalAlpha*=s.fxNegativeAmount/100;
+      c.fillStyle=s.fxNegativeTint;c.fillText(headline,0,0);c.restore()
+    }
+    if(col.singing && t>=sung.t && t<sung.e){
+      c.strokeStyle=col.accent;c.lineWidth=px*.017;c.strokeText(headline,0,0)
+    }
+    if(col.guide)fxGuideMark(c,col,sung,t,headline,0,0,px)
+  }
+  c.restore();
+  if(front){
+    c.save();put(front,1,entering*front.height*.27);
+    c.fillStyle=col.custom?col.ink:"#ffffff";
+    c.shadowColor="#140d18bc";c.shadowBlur=front.height*.11;c.shadowOffsetY=front.height*.056;
+    c.fillText(phrase,0,0);c.shadowColor="transparent";
+    if(col.guide || col.singing)fxGuideMark(c,col.guide?col:{...col,guide:"word"},group,t,phrase,0,0,px);
+    c.restore()
+  }
+  if(extra)himeTranslationDraw(c,track,i,s,cx,cy+(block+extra)*.5,limit*.94,cap,fx)
+}
+
 function drawLyricFx(c, canvas, track, t, s, beat = 0, inverseBrush=null, slot=null) {
   if (!track?.cues?.length) return;
   const fx = fxState(track,t,s);
@@ -6921,7 +7031,8 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0, inverseBrush=null, slot=n
   fxKeepCase=!!s.lyricCase&&s.lyricCase!=="auto";
   try {
     const mode = s.lyricMotion;
-    if (mode === "starlit" || mode === "kinetic" || mode === "negative") fxEditorial(c,w,h,u,fx,s,col,inverseBrush);
+    if(mode==="negativeXL" || mode==="overlayWord")fxDisplayType(c,w,h,u,fx,s,col,inverseBrush);
+    else if (mode === "starlit" || mode === "kinetic" || mode === "negative") fxEditorial(c,w,h,u,fx,s,col,inverseBrush);
     else if (mode === "neon3d") fxNeon(c, w, h, u, fx, s, col, beat, track);
     else if (mode === "pop") fxPop(c, w, h, u, fx, s, col, beat);
     else if (mode === "blur") fxBlur(c, w, h, u, fx, s, col);
@@ -7954,6 +8065,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
       if(e.video && !e.video.paused)e.video.pause()
     }
   }
+  if((stage||fx&&!fitted)&&typeof HimeArtSlots!=="undefined")HimeArtSlots.motion(c,a.now.track,local,s,null,stage);
   if(stage)HimeStage.paint(c,canvas,a.now.track,local,s,stage,beatEnvelope(a.now.track,local));
   else if (fx && a && !fitted) drawLyricFx(c, canvas, a.now.track, local, s, beatEnvelope(a.now.track, local));
   if(a?.prev?.track.particleVideo)drawParticleVideo(c,canvas,a.prev,t,1-a.blend);
@@ -7998,6 +8110,7 @@ function sceneLyrics(view,fitted,hide){
     // Let each player reserve its native text rectangle, including during crossfades.
     return {...view,paintLyrics(ctx,track,time,area,ink,accent){
       if(area.w<=0||area.h<=0)return;
+      if(typeof HimeArtSlots!=="undefined")HimeArtSlots.motion(ctx,track,time,view,area);
       drawLyricFx(ctx,ctx.canvas,track,time,{...view,templateInk:ink||view.templateInk,templateAccent:view.templateAccent||accent,inSlot:true,fxPlace:"center",subBottom:6,subRight:6},beatEnvelope(track,time),null,area)
     }}
   }
@@ -8785,8 +8898,12 @@ function drawPreview(t=position) {
     c.height = H
   }
   const cleanView=typeof HimeStage!=="undefined" && HimeStage.hideInk() && !playing && !exporting;
-  if(typeof HimeArtSlots!=="undefined")HimeArtSlots.begin(c);
-  renderFrame(c,t,wordLoop?.solo??lineup,cleanView?fxSceneSettings(project.settings):project.settings);
+  if(typeof HimeArtSlots!=="undefined")HimeArtSlots.begin(c,t,wordLoop?.solo??lineup);
+  const seq=wordLoop?.solo??lineup;
+  const trial=!exporting && !wordLoop && !cleanView && typeof lyricTrial==="function" && lyricTrial(seq,t);
+  const notice=$("trialActions");
+  if(notice && notice.hidden!==!trial)notice.hidden=!trial;
+  renderFrame(c,t,trial||seq,cleanView?fxSceneSettings(project.settings):trial?{...project.settings,lyricsOn:true}:project.settings);
   if(typeof HimeArtSlots!=="undefined")HimeArtSlots.finish(c,box);
   himeGuide(c);
   if(typeof HimeStage!=="undefined" && !exporting)HimeStage.guide(c,t);
@@ -9115,10 +9232,12 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
   c.font=titleFace?faceAt(titleFace,size):"italic "+size+"px "+family;
   const top=Math.max(h*.072,size);
   const titleRows=title?wrapped(c,title,w*.8,2):[];
+  if(typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,tr,"title",titleRows,w*.5,top,size*1.1);
   titleRows.forEach((v,i)=>c.fillText(v,w*.5,top+i*size*1.1));
   c.fillStyle=s.artistColor||ink;
   c.font=artistFace?faceAt(artistFace,artistSize):"500 "+artistSize+"px DM Sans,Arial,sans-serif";
   const credit=[artist,s.templateTagline].filter(Boolean).join("  ·  ");
+  if(artist&&typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,tr,"artist",[credit],w*.5,top+size*(titleRows.length+.02),artistSize*1.15,null,w*.82);
   if(credit) c.fillText(credit,w*.5,top+size*(titleRows.length+.02),w*.82);
   }
   if(s.lyricsOn && tr.cues?.length && !placeholder) {
@@ -9146,6 +9265,7 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
         c.lineJoin="round";c.lineWidth=px*.105;c.strokeStyle="#181321";c.fillStyle=ink;
         c.save();lyricDeparture(c,win,0,0,w,h);c.globalAlpha*=win.progress*win.exit;
         if(translationY!=null)himeTranslationDraw(c,tr,win.i,s,x,translationY,maxWidth,px*.68,{captions:subtitles,t,win,ink});
+        if(typeof HimeArtSlots!=="undefined")HimeArtSlots.text(c,tr,"lyrics",lines,x,base,px*1.18,win.i,maxWidth);
         lines.forEach((v,i)=>{c.strokeText(v,x,base+i*px*1.18);c.fillText(v,x,base+i*px*1.18);});
         if(s.karaokeOn){
           const cursor={n:skip,part},sung=karaokeColor(s);
@@ -9658,6 +9778,7 @@ async function importBatch(all, kind, category, target, onImage=null, everyImage
   const status = $("importStatus");
   status.hidden = false;
   status.textContent = "Lecture des fichiers…";
+  const embeddedFiles=[];
   const work = async file => {
     try {
       let value;
@@ -9669,7 +9790,10 @@ async function importBatch(all, kind, category, target, onImage=null, everyImage
         value = b.duration;
         if (!value) throw e
       }
-      return {file, value}
+      // Read bounded metadata alongside the import, even without network
+      // or transcription. A paired subtitle file still has priority.
+      const tags=kind==="audio" ? await audioTags(file) : null;
+      return {file,value,tags}
     } catch {
       return {file, error: true}
     }
@@ -9677,7 +9801,7 @@ async function importBatch(all, kind, category, target, onImage=null, everyImage
   for (let i = 0;i < entries.length;i += 4) {
     const batch = await Promise.all(entries.slice(i, i + 4).map(work));
     if(project!==owner){importing=false;return}
-    for (const {file, value, error} of batch) {
+    for (const {file, value, error, tags} of batch) {
       if (error) {
         failed.push(file.name);
         continue
@@ -9688,7 +9812,10 @@ async function importBatch(all, kind, category, target, onImage=null, everyImage
         tr.duration = value;
         tr.fileName = file.name;
         if (missing) delete tr.alignVersion;
-        if (!missing) project.tracks.push(tr);
+        if (!missing){
+          project.tracks.push(tr);
+          if(tags?.lyrics)embeddedFiles.push({tr,tags})
+        }
         files.set(tr.fileId, file);
         dirtyBlobs.add(tr.fileId);
         if (!project.selected) project.selected = tr.id;
@@ -9711,6 +9838,11 @@ async function importBatch(all, kind, category, target, onImage=null, everyImage
   }
   const linked = kind === "audio" ? await matchLyricFiles(lyrics) : 0;
   if(project!==owner){importing=false;return}
+  for(const {tr,tags} of embeddedFiles){
+    if(hasLyricText(tr) || tr.autoLyricsOff || !project.tracks.includes(tr))continue;
+    const choice=embeddedLyricChoice(tr,tags);
+    if(choice){applyOnlineLyrics(tr,choice,true);tr.onlineTried=true}
+  }
   const skipped = all.length - entries.length - lyrics.length;
   const msgs = [accepted + " " + (kind === "audio" ? (accepted > 1 ? "sons ajoutés" : "son ajouté") : (accepted > 1 ? "images ajoutées" : "image ajoutée"))];
   if (skipped) msgs.push(skipped + " fichier(s) d’un autre type");
@@ -9757,6 +9889,7 @@ function applyImage(id, target=project.selected, role=null) {
   const remove=role && track[role+"Id"]===id;
   role ||= img.kind;
   track[role === "cover" ? "coverId" : "backId"] = remove?null:id;
+  if(role==="back" && !remove && track.motionBg)track.motionBg.photoFirst=true;
   $("frameTarget").value=role;
   dirty();
   updateUI();
@@ -10028,6 +10161,7 @@ function drawMediaList(kind) {
     $("openVoice").hidden = !arr.length
   } else {
     $("imageActions").hidden = !arr.length || project.tracks.length<2;
+    $("imageDragHint").hidden=!arr.length||!chosen;
     $("imageBatch").hidden = arr.length<2 || project.tracks.length<2;
     $("imageTargetRow").hidden = project.tracks.length<2;
     $("openFraming").hidden = !chosen?.coverId && !chosen?.backId;
@@ -10899,12 +11033,13 @@ function recognizeWords(samples, language, status, signal, alignment=null, onPar
   })
 }
 
+let songListening=false;
 let syncWorkerURL, activeSync = null, syncTimer = 0, tapIndex = 0, pcmCache = null;
 const syncQueue = new Map(), alignmentVersion = 7, attemptedSpeech = new WeakSet();
 
 function nextSync() {
   clearTimeout(syncTimer); syncTimer = 0;
-  if (activeSync || $("voiceDialog").open || exporting) return;
+  if (activeSync || songListening || $("voiceDialog").open || exporting) return;
   if (!syncQueue.size) {
     if($("exportDialog").open && !$("exportOptions").hidden)probeExport();
     return
@@ -11004,7 +11139,7 @@ function statusFor(track) {
   if(track.cueKind==="aligned" || track.cueKind==="recognized"){
     const direct=track.recognitionCount||0,forced=track.cueKind==="aligned" ? track.forceCount||0 : 0;
     const total=track.cues.length,count=Math.min(total,direct+forced),rest=total-count;
-    const source=track.lyricsSource ? "Paroles trouvées en ligne. " : "";
+    const source=track.lyricsSource?.site==="Fichier"?"Paroles du fichier. ":track.lyricsSource ? "Paroles trouvées en ligne. " : "";
     if(!count)return source+"Aucune ligne confirmée par la voix. Vérifie les repères à l’écoute.";
     const plural=count>1?"s":"";
     const label=count+" ligne"+plural+(rest?" sur "+total:"")+" calée"+plural;
@@ -11013,6 +11148,8 @@ function statusFor(track) {
     const check=rest>1?"les "+rest+" autres lignes":rest?"l’autre ligne":"les mots";
     return source+label+method+detail+". Vérifie "+check+" à l’écoute."
   }
+  if(track.cueKind==="online" && track.lyricsSource?.keepTiming)
+    return track.lyricsSource.site+" · "+track.cues.length+" lignes · repères conservés"+(track.lyricsSource.words?" · "+track.lyricsSource.words+" repères de mots":"")+".";
   if(track.cueKind==="online" && track.lyricsSource?.trusted && track.lyricsSource.words)
     return "LRCLIB · "+track.cues.length+" lignes · "+track.lyricsSource.words+" repères de mots.";
   if (track.cueKind==="transcribed") return "Transcription locale à vérifier. Pour un texte exact, vérifie le titre et l’artiste puis « Trouver les paroles », ou colle les paroles.";
@@ -11073,22 +11210,41 @@ function onlineLyricsReachable() {
   return location.protocol==="https:" && !["localhost","127.0.0.1","[::1]"].includes(location.hostname) &&
     navigator.onLine !== false && (!navigator.serviceWorker?.controller || document.documentElement.dataset.himeRemote==="on")
 }
-const songVariant = /\b(sped[\s._-]*up|speed[\s._-]*up|nightcore|slowed|daycore|pitched|8d audio)\b/i;
+const songVariant = /(?<![\p{L}\d])(?:version\s+)?(?:spee?d[\s._-]*up|night[\s._-]*core|day[\s._-]*core|(?:(?:super|ultra)[\s._-]*)?slowed(?:[\s._-]*down)?|acc[eé]l[eé]r[eé]e?|ralentie?)(?:\s+(?:version|edit))?(?![\p{L}\d])/iu;
+const songRate = /(?<![\p{L}\d])(?:[x×]\s*([01][.,]\d{1,3})|([01][.,]\d{1,3})\s*[x×])(?![\p{L}\d])/iu;
+function songSpeed(source){
+  const marker=source.match(songVariant)?.[0],number=source.match(songRate);
+  const rate=number?Number((number[1]||number[2]).replace(",",".")):0;
+  const direction=marker ? (/slow|day|ralenti/i.test(marker)?-1:1) : 0;
+  return {variant:!!marker||!!rate,rate,direction}
+}
 function cleanSongTitle(text) {
-  return String(text || "").slice(0,512).normalize("NFKC").replace(/\s+/gu," ").trim()
-    .replace(/\.(mp3|m4a|wav|flac|ogg|opus|aac|webm|mp4|mov|mkv|m4v)$/i, "")
+  const plain=String(text || "").slice(0,512).normalize("NFKC").replace(/[\u200b\u2060\ufeff]/g,"").replace(/\s+/gu," ").trim()
+    .replace(/\.(mp3|m4a|wav|flac|ogg|opus|aac|webm|mp4|mov|mkv|m4v|aiff?|wma)$/i, "")
     .replace(/\[[A-Za-z0-9_-]{11}\]/g, "")
     .replace(/_+/g, " ")
+    .replace(/^(?:y2mate|yt1s|yt5s)\.com\s*[-–—|]\s*/i,"")
     .replace(/[\[(【「](?:가사|한글자막|歌詞(?:付き)?|字幕|日本語字幕|中字|中文歌詞)[\])】」]/gu, " ")
     .replace(/^\s*\d{1,3}\s*[.)]\s*(?=\D)/, "").replace(/^\s*0\d\s+(?:[-–—]\s*)?(?=\D)/, "")
-    .replace(/[\[(【「（][^\])】」）]*\b(official|officiel(le)?|video|vid[ée]o|clip|audio|lyrics?|paroles|mv|m\/v|hd|hq|4k|visuali[sz]er|remaster(ed)?|sped|speed|slowed|reverb|nightcore|tiktok|version|extended|live|karaoke|instrumental)\b[^\])】」）]*[\])】」）]/gi, "")
-    .replace(/\b(sped[\s._-]*up|speed[\s._-]*up|slowed(\s*(\+|and|&)\s*reverb)?|nightcore|tiktok version|official (music )?video|lyrics? video)\b/gi, "")
-    .replace(/\s*[\[(（](feat|ft|featuring)\.?\s[^\])）]*[\])）]/gi, "")
-    .replace(/\s+(feat|ft|featuring)\.?\s.*$/i, "")
+    .replace(/[\[(【「][^\])】」]*[\])】」]/gu,part=>
+      songVariant.test(part)||songRate.test(part)||/\b(official|officiel(le)?|video|vid[ée]o|clip|audio|lyrics?|paroles|mv|m\/v|hd|hq|4k|(?:720|1080|1440|2160)p|\d{2,3}\s*kbps|visuali[sz]er|remaster(ed)?|reverb|tiktok|version|extended|live|karaoke|instrumental)\b/i.test(part)?" ":part)
+    .replace(/^(?:night[\s.-]*core|day[\s.-]*core|spee?d[\s.-]*up|slowed(?:\s*[+&]\s*reverb)?)\s*[-–—|:]\s*/i,"")
+    .replace(/\b(official (music )?video|lyrics? video)\b/gi, "")
     .replace(/[\[(（]\s*[\])）]/g, "")
     .replace(/\s+(?:lyrics?|paroles)\s+(?:한글\s*)?가사$/iu,"")
-    .replace(/(?:\s+|\s*[-–—|:]\s*|([』」”’"']))(?:(?:official\s+)?(?:music\s+)?(?:m\/?v|video|audio|visuali[sz]er)|(?:color\s+coded\s+)?lyrics?(?:\s+video)?|paroles|歌詞(?:付き)?|가사)\s*$/iu,"$1")
-    .replace(/\s{2,}/g, " ").replace(/^[\s\-–—|·:]+|[\s\-–—|·:]+$/g, "").trim()
+    .replace(/\s{2,}/g, " ").replace(/^[\s\-–—|·:]+|[\s\-–—|·:]+$/g, "");
+  // Peel stacked upload labels from the end without cutting a title at an
+  // internal word such as “Speed”, “Live” or a guest artist before a dash.
+  let title=plain;
+  for(let i=0;i<5;i++){
+    const next=title.replace(/(?:\s+|\s*[-–—|:]\s*|([』」”’"']))(?:(?:official\s+)?(?:music\s+)?(?:m\/?v|video|audio|visuali[sz]er)|(?:color\s+coded\s+)?lyrics?(?:\s+video)?|paroles|歌詞(?:付き)?|가사|clip officiel|tiktok(?: (?:edit|version))?|(?:720|1080|1440|2160)p|hd|hq|4k|\d{2,3}\s*kbps|(?:\+|and|&)\s*reverb)$/iu,"$1")
+      .replace(songRate,(part,x,y,index,s)=>index+part.length===s.length?"":part)
+      .replace(songVariant,(part,index,s)=>index+part.length===s.length?"":part)
+      .replace(/[\s\-–—|·:]+$/g,"");
+    if(!next||next===title)break;
+    title=next
+  }
+  return title
 }
 const lyricKey = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function textOverlap(a, b) {
@@ -11130,9 +11286,14 @@ async function containerAudioTags(blob,head){
     for(let i=0;i<count && at+4<=b.length;i++){
       const n=next();
       if(n>b.length-at)break;
-      if(n<=4096){
-        const m=decode(b.subarray(at,at+n)).match(/^(TITLE|ARTIST|ALBUM)=(.+)$/is);
-        if(m)put(m[1].toLowerCase(),m[2])
+      const key=b.subarray(at,at+Math.min(32,n)),eq=key.indexOf(61);
+      if(eq>0){
+        const field=String.fromCharCode(...key.subarray(0,eq));
+        const value=()=>decode(b.subarray(at+eq+1,at+n));
+        try{
+          if(embeddedLyricKey(field))rememberEmbeddedLyrics(tags,value(),"Vorbis");
+          else if(n<=4096 && /^(TITLE|ARTIST|ALBUM)$/i.test(field))put(field.toLowerCase(),value())
+        }catch{}
       }
       at+=n
     }
@@ -11171,8 +11332,8 @@ async function containerAudioTags(blob,head){
   }else if(name(head,4)==="ftyp"){
     // ISO base media (M4A/MP4), iTunes text tags. Skip mdat even if moov
     // follows the recording. Only descend through the known container path.
-    const keys=new Map([["©nam","title"],["©ART","artist"],["©alb","album"]]);
-    let remaining=96;
+    const keys=new Map([["©nam","title"],["©ART","artist"],["©alb","album"],["©lyr","lyrics"]]);
+    let remaining=96,budget=2*limit;
     async function boxes(at,end,parent){
       while(at+8<=end && remaining-->0){
         const b=await read(at,8),type=name(b,4);
@@ -11187,11 +11348,15 @@ async function containerAudioTags(blob,head){
         if((!parent&&type==="moov")||(parent==="moov"&&type==="udta")||
            ((parent==="moov"||parent==="udta")&&type==="meta")||(parent==="meta"&&type==="ilst")||
            (parent==="ilst"&&keys.has(type)))await boxes(start+(type==="meta"?4:0),stop,type);
-        else if(type==="data"&&keys.has(parent)&&stop-start>8&&stop-start<=4104){
-          const data=await read(start,stop-start);
-          if(data[3]===1||data[3]===2)put(keys.get(parent),decode(data.subarray(8),data[3]===2))
+        else if(type==="data" && keys.has(parent) && stop-start>8 && stop-start<=budget && stop-start<=(parent==="©lyr"?limit:4104)){
+          const data=await read(start,stop-start);budget-=data.length;
+          if(data[3]===1||data[3]===2)try{
+            const value=decode(data.subarray(8),data[3]===2);
+            if(parent==="©lyr")rememberEmbeddedLyrics(tags,value,parent);
+            else put(keys.get(parent),value)
+          }catch{}
         }
-        if(tags.title&&tags.artist&&tags.album)return;
+        if(tags.title&&tags.artist&&tags.album&&tags.lyrics)return;
         at=stop
       }
     }
@@ -11200,32 +11365,143 @@ async function containerAudioTags(blob,head){
   return tags
 }
 
-// ID3v2 (MP3) : titre et artiste enregistrés dans le fichier.
-async function audioTags(blob) {
-  try {
-    const head = new Uint8Array(await blob.slice(0, 10).arrayBuffer());
-    if (head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return await containerAudioTags(blob,head);
-    const version = head[3], size = (head[6] & 127) << 21 | (head[7] & 127) << 14 | (head[8] & 127) << 7 | (head[9] & 127);
-    const data = new Uint8Array(await blob.slice(10, 10 + Math.min(size, 4 << 20)).arrayBuffer()), tags = {};
-    const decode = bytes => {
-      const kind = bytes[0], body = bytes.subarray(1);
-      const label = kind === 0 ? "latin1" : kind === 1 ? "utf-16" : kind === 2 ? "utf-16be" : "utf-8";
-      try { return new TextDecoder(label).decode(body).replace(/\0+$/g, "").split("\0")[0].trim() } catch { return "" }
-    };
-    for (let at = 0; at + 10 <= data.length;) {
-      const id = String.fromCharCode(...data.subarray(at, at + 4));
-      if (!/^[A-Z0-9]{4}$/.test(id)) break;
-      const raw = data.subarray(at + 4, at + 8);
-      const length = version >= 4 ? (raw[0] & 127) << 21 | (raw[1] & 127) << 14 | (raw[2] & 127) << 7 | (raw[3] & 127) : (raw[0] << 24 | raw[1] << 16 | raw[2] << 8 | raw[3]) >>> 0;
-      if (!length || at + 10 + length > data.length) break;
-      if (id === "TIT2" && !tags.title) tags.title = decode(data.subarray(at + 10, at + 10 + length));
-      if (id === "TPE1" && !tags.artist) tags.artist = decode(data.subarray(at + 10, at + 10 + length));
-      if (id === "TALB" && !tags.album) tags.album = decode(data.subarray(at + 10, at + 10 + length));
-      if (tags.title && tags.artist && tags.album) break;
-      at += 10 + length
+// ID3 strings have a per-frame encoding. UTF-16 terminators must be found
+// on code unit boundaries, including after the three-byte language code.
+function readID3Frame(tags,id,b){
+  const kind=b[0],step=kind===1||kind===2?2:1;
+  if(kind>3||!b.length)return;
+  let encoding=["windows-1252","utf-16le","utf-16be","utf-8"][kind],p=1;
+  function field(terminated=false){
+    const from=p;
+    if(kind===1){
+      if(b[p]===0xfe&&b[p+1]===0xff)encoding="utf-16be";
+      if(b[p]===0xff&&b[p+1]===0xfe)encoding="utf-16le"
     }
-    return tags
-  } catch { return {} }
+    while(p+step<=b.length && (b[p] || (step===2&&b[p+1])))p+=step;
+    if(terminated && p+step>b.length)throw Error();
+    const text=new TextDecoder(encoding,{fatal:true}).decode(b.subarray(from,p));
+    p+=step;
+    return text
+  }
+  const key={TIT2:"title",TPE1:"artist",TALB:"album"}[id];
+  if(key){
+    const value=field().trim();
+    if(value && value.length<=512 && !tags[key])tags[key]=value;
+    return
+  }
+  if(id==="TXXX"){
+    if(embeddedLyricKey(field(true)))rememberEmbeddedLyrics(tags,field(),id);
+    return
+  }
+  if(id==="USLT"){
+    p=4;field(true);
+    rememberEmbeddedLyrics(tags,field(),id);
+    return
+  }
+  // SYLT time format 1 is MPEG frame numbers, never milliseconds.
+  if(id!=="SYLT" || b[4]!==2 || b[5]!==1)return;
+  p=6;field(true);
+  const view=new DataView(b.buffer,b.byteOffset,b.byteLength),events=[];
+  let previous=-1,joined=false;
+  while(p<b.length){
+    if(events.length>=8192)return;
+    const text=field(true).replace(/\r\n?/g,"\n");
+    const ms=view.getUint32(p);p+=4;
+    if(ms<previous || ms>=60000000)return;
+    previous=ms;
+    if(/^\s|\s$/u.test(text))joined=true;
+    const stamp=String(Math.floor(ms/60000)).padStart(2,"0")+":"+String(Math.floor(ms/1000)%60).padStart(2,"0")+"."+String(ms%1000).padStart(3,"0");
+    events.push({text,stamp})
+  }
+  // Preserve word spaces, syllable fragments and explicit line breaks.
+  // Some writers store one complete line per event, without line breaks.
+  const lines=[];let newLine=true,last="";
+  for(const {text,stamp} of events){
+    const part=text.replace(/\n/g,"");
+    if(!part.trim()){
+      if(!part)lines.push("["+stamp+"]");
+      else if(!text.includes("\n") && !newLine)lines[lines.length-1]+=" ";
+      newLine=!part || text.includes("\n") || newLine;
+      continue
+    }
+    if(newLine || !joined || text.startsWith("\n"))lines.push("["+stamp+"]"+part);
+    else lines[lines.length-1]+=(last===stamp?"":"<"+stamp+">")+part;
+    newLine=text.endsWith("\n");last=stamp
+  }
+  rememberEmbeddedLyrics(tags,lines.join("\n"),id)
+}
+async function audioTags(blob) {
+  const tags={};
+  try {
+    const read=async(at,n)=>new Uint8Array(await blob.slice(at,at+n).arrayBuffer());
+    const head=await read(0,10);
+    if(head[0]!==73||head[1]!==68||head[2]!==51)return await containerAudioTags(blob,head);
+    const version=head[3],legacy=version===2,header=legacy?6:10;
+    if(head.length!==10 || version<2 || version>4 || (legacy&&head[5]&64))return tags;
+    const sizeOf=(b,sync=false)=>b.reduce((n,x)=>n*(sync?128:256)+(sync?x&127:x),0);
+    const size=sizeOf(head.subarray(6),true);
+    if(size>blob.size-10)return tags;
+    const unsync=b=>b.filter((byte,i)=>byte!==0||b[i-1]!==255);
+    // Bulk-read small tags. On large files skip artwork by declared size.
+    // ID3v2.3 global unsynchronisation must be undone before walking frames.
+    const globalSync=version<4 && head[5]&128;
+    if(globalSync && size>4*1024*1024)return tags;
+    const data=globalSync?unsync(await read(10,size)):size<=262144?await read(10,size):null;
+    const get=(at,n)=>data?data.subarray(at,at+n):read(10+at,n);
+    const end=data?.length??size;
+    let at=0,budget=512*1024;
+    if(head[5]&64)at=sizeOf(await get(0,4),version===4)+(version===3?4:0);
+    for(let i=0;i<256 && at+header<=end;i++){
+      const frame=await get(at,header),name=String.fromCharCode(...frame.subarray(0,legacy?3:4));
+      if(!/^[A-Z0-9]{3,4}$/.test(name))break;
+      const id=legacy?({TT2:"TIT2",TP1:"TPE1",TAL:"TALB",ULT:"USLT",SLT:"SYLT",TXX:"TXXX"}[name]||""):name;
+      const length=sizeOf(frame.subarray(legacy?3:4,legacy?6:8),version===4);
+      const flags=frame[9]||0,from=at+header;
+      at=from+length;
+      if(!length || at>end)break;
+      if(!/^(TIT2|TPE1|TALB|USLT|SYLT|TXXX)$/.test(id) || length>262144 || length>budget)continue;
+      if(flags&(version===4?12:192))continue; // compressed or encrypted
+      budget-=length;
+      let body=await get(from,length);
+      if(version===4 && (head[5]&128 || flags&2))body=unsync(body);
+      if(flags&(version===4?64:32))body=body.subarray(1);
+      if(version===4 && flags&1)body=body.subarray(4);
+      try{readID3Frame(tags,id,body)}catch{} // A bad lyric must not discard the title or artist.
+    }
+  } catch {}
+  return tags
+}
+
+function embeddedLyricKey(key){
+  // FFmpeg can store the literal key USLT inside a TXXX frame.
+  return /^(?:USLT|(?:(?:un)?sync(?:ed|hroni[sz]ed)?[ _-]?)?lyrics)$/i.test(key)
+}
+function rememberEmbeddedLyrics(tags,text,id){
+  const value=text.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trim();
+  if(!value || value.length>131072 || !/[\p{L}\p{N}]/u.test(value))return;
+  const timed=s=>/\[\d{1,3}:\d{1,2}(?:[.,:]\d+)?\]|-->/.test(s);
+  if(tags.lyrics && (tags.lyricsTag==="SYLT" || (id!=="SYLT" && (timed(tags.lyrics)||!timed(value)))))return;
+  tags.lyrics=value;tags.lyricsTag=id
+}
+function embeddedLyricChoice(tr,tags){
+  const text=tags?.lyrics;
+  if(!text || !Number.isFinite(tr.duration) || tr.duration<=0)return null;
+  // Bound repeated LRC stamps before parseLyrics expands each occurrence.
+  const lines=text.split("\n");
+  if(lines.length>4096 || lines.some(line=>line.length>8192 || (line.match(/\[\d+:/g)||[]).length>32))return null;
+  const parsed=parseLyrics(text,tr.duration);
+  const timed=parsed.kind==="timed" && !parsed.notice && parsed.cues.length &&
+    parsed.cues.every((c,i,all)=>!c.estimated && (!i||all[i-1].t<c.t));
+  const choice=lyricCandidate(tr,{id:tags.lyricsTag,trackName:tags.title,artistName:tags.artist,
+    albumName:tags.album,duration:tr.duration,syncedLyrics:timed?text:"",plainLyrics:text},false,false);
+  if(!choice)return null;
+  // Catalogue candidates allow a five-second duration tolerance. The file
+  // clock is exact; retain syllables on its last word and skip empty rests.
+  if(choice.trusted && parsed.wordCues){
+    const words=new Map(parsed.cues.map((cue,i)=>[cue.t,parsed.wordCues[i]]));
+    choice.wordCues=choice.cues.map(cue=>words.get(cue.t)||null)
+  }
+  return {...choice,embedded:true,site:"Fichier",name:"Paroles intégrées au fichier"}
 }
 
 // Accept bilingual names only when the file actually supplies both spellings.
@@ -11244,9 +11520,27 @@ function songNames(value){
 function songSame(a,b){
   return a.some(x=>lyricKey(x)&&b.some(y=>lyricKey(x)===lyricKey(y)))
 }
+function songCredit(title){
+  const found=title.match(/^(.+?)(?:\s+|\s*[(\[])(?:feat(?:uring)?|ft)(?:\.\s*|\s+)(.+?)\s*[)\]]?$/iu);
+  return found?{title:found[1].trim(),guest:found[2].trim()}:{title,guest:""}
+}
+function songPeople(artist="",guest=""){
+  // Keep the full credit for the first lookup. The lead artist is only a
+  // search fallback, never an alias for the entire collaboration.
+  const credit=songCredit(artist);
+  return [credit.title,credit.guest,guest].flatMap(name=>name.split(/\s*[,;×]\s*|\s+(?:x|&|\+|\/|and|avec)\s+|(?<=\p{L}{3})\/(?=\p{L}{3})/iu))
+    .map(name=>name.trim()).filter(Boolean)
+}
+function songCreditsMatch(a,b,guest="",otherGuest=""){
+  if(!guest&&!otherGuest&&songSame(a,b))return true;
+  const key=(name,extra)=>[...new Set(songPeople(name,extra).map(lyricKey).filter(Boolean))].sort().join("\0");
+  const left=a.map(x=>key(x,guest)).filter(Boolean);
+  return b.some(y=>left.includes(key(y,otherGuest)))
+}
 function songParts(value){
-  const parts=value.split(/\s*(?:[–—|·]|:(?!\d))\s*|\s+[-/]\s+|\s+-|-\s+/u).filter(Boolean);
+  const parts=value.split(/\s*(?:[–—|·•]|:(?!\d))\s*|\s+-|-\s+/u).map(part=>part.trim()).filter(Boolean);
   if(parts.length>=2)return parts;
+  if(/\s+\/\s+/.test(value))return value.split(/\s+\/\s+/);
   const alias=value.match(/^([^()[\]]{1,100}[(\[][^()[\]]{1,60}[)\]])\s*(.+)$/u);
   if(alias&&songNames(alias[1]).length>1)return [alias[1],cleanSongTitle(alias[2])];
   const quoted=value.match(/^(.+?)\s*[「『《“"](.+)[」』》”"]$/u)||value.match(/^(.+?)\s+['‘](.+)['’]$/u);
@@ -11254,21 +11548,26 @@ function songParts(value){
   return [value]
 }
 function songQuery(tr, tags = {}) {
-  const source=[tr.title,tr.fileName,tags.title].join(" ");
+  const source=[tr.title,tr.fileName,tags.title].map(name=>String(name||"").slice(0,512)).join(" ").normalize("NFKC").replace(/_/g," ");
   const clean=value=>cleanSongTitle(value).replace(/\s+[\[(]?(\d{1,3}):(\d{2})[\])]?$/u,(all,m,s)=>
     Number(s)<60&&Math.abs(Number(m)*60+Number(s)-tr.duration)<=2?"":all);
-  let title=clean(tags.title||tr.title||tr.fileName);
-  let artists=songNames(cleanSongTitle(tags.artist||tr.artist)),split=false;
+  const known=value=>!/^(?:unknown (?:artist|track|title)|artiste inconnu|titre inconnu|(?:track|piste)\s*\d{1,3})$/iu.test(value);
+  let title=[tags.title,tr.title,tr.fileName].filter(Boolean).map(clean).find(name=>name&&known(name))||"";
+  let artists=songNames([tags.artist,tr.artist].filter(Boolean).map(cleanSongTitle).find(name=>name&&known(name))),split=false;
   const parts=songParts(title);
   if(parts.length>=2){
     const left=songNames(parts[0]),right=songNames(parts.at(-1));
-    if(!artists.length){artists=left;split=true}
-    if(songSame(artists,left)){
+    if(!artists.length&&known(parts[0])&&known(parts.at(-1))){artists=left;split=true}
+    const same=names=>songCreditsMatch(artists,names)||songSame(artists,[songPeople(names[0])[0]])||
+      songSame(names,[songPeople(artists[0])[0]]);
+    if(!known(parts[0]))title=parts.slice(1).join(" ");
+    else if(!known(parts.at(-1)))title=parts.slice(0,-1).join(" ");
+    else if(same(left)){
       title=parts.slice(1).join(" ");
-      if(left.length>artists.length)artists=left
-    }else if(songSame(artists,right)){
+      if(left.length>artists.length||songPeople(left[0]).length>songPeople(artists[0]).length)artists=left
+    }else if(same(right)){
       title=parts.slice(0,-1).join(" ");
-      if(right.length>artists.length)artists=right
+      if(right.length>artists.length||songPeople(right[0]).length>songPeople(artists[0]).length)artists=right
     }
   }else if(artists.length){
     // Strip an artist already supplied by hand or in the tags, never a
@@ -11279,17 +11578,20 @@ function songQuery(tr, tags = {}) {
       }
     }
   }
-  const titles=songNames(title);
+  const credit=songCredit(title),titles=songNames(credit.title);
   // A file can have an ID3 title but no artist. Require the title in the
   // filename to agree before using its artist or alternate spelling.
   if(tr.fileName&&artists.length<=1){
     const pair=songParts(clean(tr.fileName));
     if(pair.length===2){
-      const other=songNames(pair[0]);
-      if(songSame(titles,songNames(pair[1]))&&(!artists.length||songSame(artists,other))&&other.length>artists.length)artists=other
+      for(const [name,track] of [pair,[pair[1],pair[0]]]){
+        if(!known(name))continue;
+        const other=songNames(name);
+        if(songSame(titles,songNames(songCredit(track).title))&&(!artists.length||songSame(artists,other))&&other.length>artists.length)artists=other
+      }
     }
   }
-  return {title:titles[0]||"",artist:artists[0]||"",titles,artists,split,album:tags.album||"",offset:tags.offset,variant:songVariant.test(source)}
+  return {title:titles[0]||"",artist:artists[0]||"",titles,artists,guest:credit.guest,split,album:tags.album||"",offset:tags.offset,...songSpeed(source)}
 }
 
 let himeRetryLyrics = 0, himeNextLyrics = 0, lyricSearchQueue=Promise.resolve();
@@ -11370,6 +11672,69 @@ function sameLyricLines(tr,choice) {
   return !!lines.length && tr.cues.length===lines.length &&
     lines.every((c,i)=>lyricKey(c.text)===lyricKey(tr.cues[i].text))
 }
+// A comparison exists only on the preview canvas. Exports, autosave and
+// transcription always refer to the committed track, even while playing.
+function lyricTrial(seq,t){
+  const tr=selected(),offer=himeOffers.get(tr);
+  if(!offer?.trial || !validLyricOffer(tr,offer) || himeDetection.has(tr) || atTime(t,seq)?.now.track!==tr)return;
+  return {...seq,parts:seq.parts.map(p=>p.track===tr?{...p,track:offer.trial}:p)}
+}
+function showLyricMoment(tr,track=tr){
+  if(typeof lineup==="undefined" || tr!==selected() || !track.cues?.length || exporting)return;
+  if(track===tr && project.settings.lyricsOn===false){
+    project.settings.lyricsOn=$("lyricsOn").checked=true;
+    refreshLyricPalette(project.settings);dirty()
+  }
+  const part=lineup.parts.find(p=>p.track===tr);
+  if(!playing && part){
+    const t=position-part.start;
+    const visible=lyricWindow(track,t,project.settings);
+    if(!visible?.current?.text || visible.exit<.2 || t-visible.vocalStart<.04 || t<part.fade*.5 || atTime(position)?.now.track!==tr){
+      // Use source time. line-up playback speed is applied by the transport.
+      let nearest,dist=Infinity;
+      for(const [i,c] of track.cues.entries()){
+        if(!c.text.trim())continue;
+        const word=track.wordCues?.[i]?.[0],start=word?.t??c.t;
+        const stop=Math.min(track.duration,c.e??Infinity,track.cues[i+1]?.t??Infinity,word?.e??Infinity);
+        const point=start+Math.min(.32,(stop-start)*.55);
+        if(stop<=start || Math.abs(point-t)>=dist)continue;
+        nearest=point;dist=Math.abs(point-t)
+      }
+      if(nearest!=null)seekTo(part.start+nearest,false)
+    }
+  }
+  previewFrame()
+}
+function differentExcerpt(tr,c){
+  return !c.cues.length && c.duration>tr.duration+2 && c.duration>tr.duration/.55
+}
+function offerChoice(offer){
+  return offer.override||offer.choices[offer.index]
+}
+function auditionLyrics(tr,offer){
+  if(!validLyricOffer(tr,offer) || himeDetection.has(tr))return;
+  const choice=offerChoice(offer);
+  if(differentExcerpt(tr,choice)){
+    endLyricTrial(tr,offer);himeDetectionUI(tr);return
+  }
+  const draft=choice.cues.length?null:parseLyrics(choice.lines.join("\n"),tr.duration);
+  offer.trial=Object.assign(Object.create(tr),{
+    lyrics:choice.lines.join("\n"),cues:draft?.cues||choice.cues,wordCues:choice.wordCues,
+    cueKind:draft?.kind||"timed",cueMode:"auto",lyricKeys:null,translationsHidden:true
+  });
+  if(typeof position!=="undefined"){
+    if(offer.last!==position)offer.from=position;
+    showLyricMoment(tr,offer.trial);offer.last=position
+  }
+  himeDetectionUI(tr)
+}
+function endLyricTrial(tr,offer){
+  if(!offer?.trial)return;
+  delete offer.trial;
+  if(offer.from!=null && !playing && position===offer.last && tr===selected())seekTo(offer.from,false);
+  delete offer.from;delete offer.last;
+  previewFrame()
+}
 function commitLyricChoice(tr,choice,timesOnly=false) {
   if(!project.tracks.includes(tr) || (timesOnly && !sameLyricLines(tr,choice)))return false;
   cancelSync(tr.id);
@@ -11381,14 +11746,16 @@ function commitLyricChoice(tr,choice,timesOnly=false) {
     tr.cues=choice.cues.map((c,i)=>({...c,text:tr.cues[i].text}));
     tr.wordCues=choice.wordCues?.map((row,i)=>row?.length===(tr.cues[i].text.match(karaokeWord)||[]).length?row:null);
     tr.cueKind=tr.cueMode="manual";
+    delete tr.onlineCues;delete tr.onlineWords;delete tr.lyricsSource;
     delete tr.manualCues;delete tr.manualWords;delete tr.speechRetry;delete tr.lyricNotice;
     dirty();refreshLyrics();previewFrame()
   } else if(choice.raw!=null)storeText(tr,choice.raw);
   else {
-    applyOnlineLyrics(tr,choice);tr.onlineTried=true;delete tr.alignVersion;
+    applyOnlineLyrics(tr,choice,false,true);tr.onlineTried=true;delete tr.alignVersion;
     attemptedSpeech.delete(tr);queueLyricSync(tr,150);refreshLyrics()
   }
   finish();
+  showLyricMoment(tr);
   return true
 }
 function himeWaitMessage(){
@@ -11466,20 +11833,31 @@ function searchLyricsSite(params, signal) {
 }
 
 async function findOnlineLyrics(tr, query, signal) {
-  const {title,artist,variant}=query,duration=tr.duration;
+  const {title,variant}=query,duration=tr.duration;
+  const artist=query.unknownArtist?"":query.artist,guest=query.unknownArtist?"":query.guest;
   if(!lyricKey(title) || (!artist && lyricKey(title).length<2))return null;
-  const titles=query.titles||songNames(title),artists=query.artists||songNames(artist);
-  const tries=[];
-  for(const name of artists)tries.push({track_name:title,artist_name:name});
-  if(artist&&titles[1])tries.push({track_name:titles[1],artist_name:artist});
-  tries.push({q:(artist?artist+" ":"")+title});
-  if(artist)tries.push({track_name:title});
-  if(query.split&&tries.length<5)tries.push({track_name:artist,artist_name:title});
+  const titles=query.titles||songNames(title),artists=artist?query.artists||songNames(artist):[];
+  const people=songPeople(artist,guest),credits=new Set(people.map(lyricKey).filter(Boolean)),tries=new Map();
+  const trySearch=params=>{
+    if(tries.size<5)tries.set(String(new URLSearchParams(params)),params)
+  };
+  for(const name of artists)trySearch({track_name:title,artist_name:name});
+  if(artist&&titles[1])trySearch({track_name:titles[1],artist_name:artist});
+  if(artist&&people.length>1)trySearch({track_name:title,artist_name:people[0]});
+  trySearch({q:(artist?artist+" ":"")+title});
+  if(artist)trySearch({track_name:title});
+  if(artist&&query.split)trySearch({track_name:artist,artist_name:title});
+  // An unspaced dash may belong to a real title. Ask for the words too,
+  // then require confirmation before separating an artist out of the result.
+  if(!artist){
+    trySearch({q:title.replace(/[.-]+/g," ").replace(/\s+/g," ").trim()});
+    trySearch({track_name:title})
+  }
   const candidates=new Map();
   const version=label=>(lyricKey(label).match(/\b(remix|live|acoustic|acoustique|instrumental|karaoke|cover|demo|(?:japanese|korean|english|chinese) ver(?:sion)?)\b/g)||[]).sort().join(" ");
   const wantedVersion=version(tr.title)||version(tr.fileName);
   const similarity=(a,b)=>Math.max(0,...a.flatMap(x=>b.map(y=>textOverlap(x,y))));
-  for(const params of tries){
+  for(const params of tries.values()){
     let list;
     try{list=await searchLyricsSite(params,signal)}
     catch(error){if(signal?.aborted || !candidates.size)throw error;break}
@@ -11487,19 +11865,29 @@ async function findOnlineLyrics(tr, query, signal) {
     if(himeRetryLyrics>Date.now())break;
     let reliable=false;
     for(const item of list){
-      const names=songNames(item.artistName),tracks=songNames(item.trackName);
-      const reversed=query.split && songSame(names,titles) && songSame(tracks,artists);
+      const names=songNames(item.artistName),credit=songCredit(cleanSongTitle(item.trackName)),tracks=songNames(credit.title);
+      const reversed=artist&&query.split&&songCreditsMatch(titles,names,guest,credit.guest)&&songSame(tracks,artists);
       // Without a separator, let the catalogue suggest a split for review.
       // Never silently infer an artist from a word in a bare title.
       const joined=!artist && names.some(x=>tracks.some(y=>songSame(titles,[x+" "+y,y+" "+x])));
+      const sameArtists=songCreditsMatch(artists,names,guest,credit.guest);
+      const credited=new Set(songPeople(item.artistName,credit.guest).map(lyricKey).filter(Boolean));
+      const shared=[...credited].filter(name=>credits.has(name)).length;
+      if(!reversed&&!sameArtists&&shared<credits.size&&shared<credited.size&&credits.size>1&&credited.size>1)continue;
       const titleMatch=reversed||joined?1:similarity(titles,tracks);
-      const artistMatch=reversed?1:artist?similarity(artists,names):.6;
-      if(titleMatch<.7 || (artist && artistMatch<.45) || (!artist && titleMatch<.95))continue;
+      const artistMatch=reversed||sameArtists ? 1 : !artist ? .6 : shared ? .8 : similarity(artists,names);
+      if(titleMatch<.7 || (artist && artistMatch<.7) || (!artist && !joined && !songSame(titles,tracks)))continue;
       const gap=Math.abs(item.duration-tr.duration);
       const cover=/\b(?:covers?|tribute|karaoke|instrumental)\b/.test(lyricKey(item.artistName+" "+(item.albumName||"")));
-      const wrongVersion=version(item.trackName)!==wantedVersion || cover;
+      // Only rescale a compatible speed edit. A cut, a slower version of
+      // a “sped up” file, or reverb alone must not invent word timestamps.
+      const incompatible=gap>2 && variant && item.duration>0 &&
+        ((query.direction && (item.duration-duration)*query.direction<0) ||
+        (query.rate && Math.abs(duration*query.rate-item.duration)>2.5));
+      const wrongVersion=version(item.trackName)!==wantedVersion || cover || !!incompatible ||
+        (songSpeed(item.trackName).variant && (!variant||gap>2));
       const albumMatch=query.album && item.albumName ? textOverlap(query.album,item.albumName) : 0;
-      const exact=reversed || (songSame(titles,tracks) && (!artist || songSame(artists,names)));
+      const exact=reversed || (songSame(titles,tracks) && (artist?sameArtists:!guest));
       const wordSync=item.lyricsfile||/<\d{1,3}:\d{2}/.test(item.syncedLyrics||"");
       const score=titleMatch*3+artistMatch*1.6+(item.syncedLyrics ? .7 : 0)+albumMatch*.6+(exact ? .25 : 0)
         +(wordSync ? .05 : 0)+(variant?0:Math.max(0,2-gap)*.06)
@@ -11526,9 +11914,20 @@ async function findOnlineLyrics(tr, query, signal) {
         candidates.set(id,result)
       }
     }
-    if(reliable)break
+    if(reliable&&(artist||!query.manual))break
   }
   const ranked=[...candidates.values()].sort((a,b)=>b.priority-a.priority||b.score-a.score);
+  if(!artist){
+    // Five editions by one singer must not hide another possible “Maria”.
+    // Keep the best result per artist first, then any additional editions.
+    const seen=new Set(),reissues=new Set();
+    for(const result of ranked){
+      const name=lyricKey(result.item.artistName);
+      if(seen.has(name))reissues.add(result);
+      else seen.add(name)
+    }
+    if(reissues.size)ranked.sort((a,b)=>Number(reissues.has(a))-Number(reissues.has(b)))
+  }
   const options=[];
   const normalized=option=>lyricKey(option.lines.join(" "));
   let first,firstText,ambiguous=false;
@@ -11547,7 +11946,7 @@ async function findOnlineLyrics(tr, query, signal) {
     }
     if(!first){
       first=result;firstText=normalized(option);
-      ambiguous=!!option.excerpt || option.wrongVersion || !result.exact || !option.duration ||
+      ambiguous=!artist || !!option.excerpt || option.wrongVersion || !result.exact || !option.duration ||
         (!option.scaled && Math.abs(option.duration-tr.duration)>2)
     }else{
       const namesDiffer=!songSame(songNames(option.artist),songNames(options[0].artist)) &&
@@ -11648,17 +12047,27 @@ function lyricCandidate(tr,best,variant,wrongVersion,offset){
       return lyricCandidate(tr,{...best,syncedLyrics:"",lyricsfile:""},variant,wrongVersion,offset);
     return null
   }
-  return {lines,cues,language,wordCues:wordCues.some(Boolean)?wordCues:undefined,excerpt,notice:excerpt?"Extrait repéré vers "+Math.max(0,offset).toFixed(1)+" s dans le morceau. Vérifie le début à l’écoute.":"",album:String(best.albumName||"").slice(0,80),duration:Number(best.duration)||0,wrongVersion,trusted: sameCut && cues.length > 0, scaled: !!scaled && cues.length>0, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
+  // A shorter recording could be an excerpt OR a faster master. Do not
+  // silently warp its clock. Keep the source only on the temporary offer.
+  const adapt=!wrongVersion && !variant && !cues.length && best.syncedLyrics && best.duration>0 &&
+    Math.abs(tr.duration-best.duration)>2 && offset===undefined ?
+      {canScale:lengthRatio>.55 && lengthRatio<1.7,
+       original:()=>lyricCandidate({duration:best.duration},best,false,false),
+       retime:seconds=>lyricCandidate(tr,best,seconds==null,false,seconds)} : {};
+  return {...adapt,lines,cues,language,wordCues:wordCues.some(Boolean)?wordCues:undefined,excerpt,notice:excerpt?"Extrait repéré vers "+Math.max(0,offset).toFixed(1)+" s dans le morceau. Vérifie le début à l’écoute.":"",album:String(best.albumName||"").slice(0,80),duration:Number(best.duration)||0,wrongVersion,trusted: sameCut && cues.length > 0, scaled: !!scaled && cues.length>0, name: [best.artistName, best.trackName].filter(Boolean).join(" – "), id: best.id,
     track: String(best.trackName || "").slice(0, 120), artist: String(best.artistName || "").slice(0, 120)}
 }
 
-function applyOnlineLyrics(tr, found, deferRefresh=false) {
+function applyOnlineLyrics(tr, found, deferRefresh=false, keepTiming=false) {
   // A raw file name ("Artist - Title (Official Video)") gives way to the clean published names.
   if (found.track && tr.title === (tr.fileName || "").replace(/\.[^.]+$/, "").replace(/_/g, " ")) tr.title = found.track;
-  if (found.artist && !tr.artist) tr.artist = found.artist;
+  if(found.verified && found.track && tr.lyricsSource?.site==="LRCLIB")tr.title=found.track;
+  if (found.artist && (!tr.artist || found.verified && tr.lyricsSource?.site==="LRCLIB")) tr.artist = found.artist;
   tr.lyrics = found.lines.join("\n");
   tr.autoLyricsOff = false;
-  tr.lyricsSource = {site: "LRCLIB", id: found.id, name: found.name, synced: found.cues.length > 0, trusted: found.trusted};
+  tr.lyricsSource = {site: found.embedded?"Fichier":"LRCLIB", id: found.id, name: found.name, synced: found.cues.length > 0, trusted: found.trusted};
+  if(found.cues.length && (keepTiming || found.embedded || found.verified))tr.lyricsSource.keepTiming=true;
+  if(found.verified)tr.lyricsSource.verified=found.verified;
   if(found.language)tr.lyricsSource.language=found.language;
   if(found.trusted && found.wordCues?.some(Boolean))
     tr.lyricsSource.words=found.wordCues.reduce((sum,row)=>sum+(row?.length||0),0);
@@ -11686,13 +12095,21 @@ async function lookupOnlineLyrics(tr, signal, report = () => {}) {
   if (signal.aborted || tr.title!==before[0] || tr.artist!==before[1] || !project.tracks.includes(tr) || protectedText()) return null;
   if (tags.artist && !tr.artist) tr.artist = tags.artist.slice(0, 120);
   if (tags.title && tr.title === (tr.fileName || "").replace(/\.[^.]+$/, "").replace(/_/g, " ")) tr.title = tags.title.slice(0, 120);
+  const local=tags.lyrics && embeddedLyricChoice(tr,tags);
+  if(local)return local;
   if (!onlineLyricsReachable() || !onlineLyricsOn()) return null;
   report("Recherche des paroles en ligne…");
   const timer = new AbortController(), stop = setTimeout(() => timer.abort(), 9000);
   const both = AbortSignal.any ? AbortSignal.any([signal, timer.signal]) : timer.signal;
   const title = tr.title, artist = tr.artist;
   try {
-    const found = await findOnlineLyrics(tr, songQuery(tr,{album:tags.album}), both);
+    const query=songQuery(tr,{album:tags.album});
+    query.manual=!query.artist;
+    let found=await findOnlineLyrics(tr,query,both);
+    clearTimeout(stop);
+    if(signal.aborted || protectedText() || tr.title!==title || tr.artist!==artist)return null;
+    if(found?.ambiguous)found=await verifySongChoice(tr,found,signal,report);
+    if(found?.ambiguous && found.choices.every(c=>differentExcerpt(tr,c)))return null;
     return tr.title===title && tr.artist===artist && !signal.aborted && !protectedText() ? found : null
   }
   catch (error) { if (signal.aborted) throw error; return null }
@@ -12345,7 +12762,7 @@ async function alignTrack(tr=selected(),forceListen=false) {
           if($("exportDialog").open&&!exporting)probeExport();
           return
         }
-      }else applyOnlineLyrics(tr, found)
+      }else applyOnlineLyrics(tr,found,false,found.trusted || found.scaled)
     }
     if (activeSync !== job) return;
   }
@@ -12388,8 +12805,9 @@ async function alignTrack(tr=selected(),forceListen=false) {
     // A matched release with per-word timing is already playable. Leave
     // individual untimed lines on their LRC cues. Explicit recalibration
     // remains available, as does voice matching for line-only versions.
-    if(!forceListen && trusted && online && !keepManual && tr.lyricsSource?.words &&
-       guideWords?.length===online.length && guideWords.filter(row=>row?.length).length>=.85*online.length){
+    if(!forceListen && online && !keepManual && (tr.lyricsSource?.keepTiming ||
+       (trusted && tr.lyricsSource?.words && guideWords?.length===online.length &&
+        guideWords.filter(row=>row?.length).length>=.85*online.length))){
       restoreGuide();tr.alignVersion=alignmentVersion;tr.speechRetry=false;
       delete tr.speechError;dirty();previewFrame();return
     }
@@ -12500,6 +12918,10 @@ async function alignTrack(tr=selected(),forceListen=false) {
         delete tr.alignMode
       }
       let cache=tr.speechWords;
+      const prior=typeof songSamples!=="undefined" && songSamples.get(files.get(tr.fileId));
+      if(!lines.length && prior?.complete && prior.words.length && prior.lang===(tr.lang||"auto")){
+        cache={lang:language,size:files.get(tr.fileId).size,words:prior.words,onsetVersion:0}
+      }
       if (!cache || cache.lang!==language || cache.size!==files.get(tr.fileId).size) {
         // No text at all: listen to the isolated voice only. Instruments are what make the
         // model invent words, and its quiet parts (intro, solo) are skipped faster.
@@ -12732,7 +13154,7 @@ function drawCues(jump) {
       seekTo(p.start + c.t, false);
       if (!playing) playPlaylist()
     });
-    if(lyricFxOn(project.settings) && ["kinetic","negative","blur","ink","whisper","poster","match","stack","halftone"].includes(project.settings.lyricMotion) && c.text){
+    if(lyricFxOn(project.settings) && ["kinetic","negative","overlayWord","blur","ink","whisper","poster","match","stack","halftone"].includes(project.settings.lyricMotion) && c.text){
       const pick=el("select");
       pick.setAttribute("aria-label","Mot à accentuer, ligne "+(i+1));
       pick.style.cssText="display:block;width:100%;max-width:14em;margin-top:4px;background:#1a1b22;color:inherit";
@@ -12841,7 +13263,7 @@ window.addEventListener("online",()=>{
 let cloneWorker,cloneURL,cloneIdleTimer,cloneQueue=Promise.resolve(),cachedVocalStem;
 const singerProfiles=[];
 function clearSingerAnalysis(){
-  cachedVocalStem=null;singerProfiles.length=0
+  cachedVocalStem=null;singerProfiles.length=0;localVoiceTakes=new WeakMap();backingByStem=new WeakMap()
 }
 function releaseCloneWorker() {
   clearTimeout(cloneIdleTimer);cloneWorker?.terminate();cloneWorker=null
@@ -12868,7 +13290,7 @@ function runVoiceModel(inputs,signal,report=()=>{}) {
   })
 }
 function cloneWorkerURL() {
-  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=14',document.baseURI).href}
+  if(!cloneURL){const script=$('cloneWorker');cloneURL=script?URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'})):new URL('clone-worker.js?v=15',document.baseURI).href}
   return cloneURL
 }
 // Extra voice engines: each runs on its own processor core (the runtime itself stays
@@ -13041,13 +13463,13 @@ async function splitVocalStem(buffer,start,length,signal,report) {
   return stems
 }
 
-async function singerReferenceProfile(ref,rate,engine,signal,report) {
+async function singerReferenceProfile(ref,rate,engine,signal,report,samples=null) {
   voiceAborted(signal);
   const index=singerProfiles.findIndex(p=>p.ref===ref && p.rate===rate && p.engine===engine);
   if(index>=0){
     const [hit]=singerProfiles.splice(index,1);singerProfiles.push(hit);return hit.profile
   }
-  const reference=monoSamples(await decodeBlob(ref,rate));
+  const reference=samples||monoSamples(await decodeBlob(ref,rate));
   voiceAborted(signal);
   report('Analyse du timbre de la référence…',0);
   const profile=await runVoiceModel({engine:engine+'-profile',reference,rate},signal,report);
@@ -13062,6 +13484,7 @@ let layerURL, referenceBusy=false, refSearchController, refImportId=0;
 function referenceItems() {return project.settings.voiceRefs || (project.settings.voiceRefs=[])}
 function activeReference() {return referenceItems().find(item=>item.id===$("refChoice").value && files.has(item.id))}
 function releaseReferenceAnalysis(id){
+  localVoiceTakes=new WeakMap();
   if(id && typeof currentProjectStore!=="undefined" && currentProjectStore?.db){
     globalThis.HimeSpeechCache?.clear(currentProjectStore.db,id).catch(()=>notify("Reprises vocales à effacer dans Studio vocal."));
   }
@@ -13310,26 +13733,28 @@ async function medianVoicePitch(samples,rate,signal,key=null) {
   return hz
 }
 // Transpose only by whole octaves: the new voice then stays in tune with the band.
-async function voiceShift(settings,vocal,ref,rate,signal,report) {
+async function voiceShift(settings,vocal,ref,rate,signal,report,trial={}) {
   const chosen=String(settings.pitch ?? "auto");
   if(chosen!=="auto")return clamp(Math.round(Number(chosen)||0),-24,24);
   try{
     report("Comparaison de la hauteur des deux voix…",.02);
-    const reference=monoSamples(await decodeBlob(ref,22050));
-    const [a,b]=[await medianVoicePitch(reference,22050,signal,ref),await medianVoicePitch(await resampleVoice(vocal,rate,22050),22050,signal)];
+    if(!voicePitches.has(ref))trial.reference=monoSamples(await decodeBlob(ref,22050));
+    const a=await medianVoicePitch(trial.reference,22050,signal,ref);
+    const b=await medianVoicePitch(rate===22050?vocal:await resampleVoice(vocal,rate,22050),22050,signal);
     if(!(a>0 && b>0))return 0;
     const octaves=Math.log2(a/b);
     // A spoken extract sits lower than the same person's singing: only clear gaps count.
     return octaves>.8 ? 12 : octaves<-.85 ? -12 : 0
   }catch(error){if(error.name==="AbortError")throw error;return 0}
 }
-async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
-  const modelRate=22050;
-  const shift=await voiceShift(settings,vocal,ref,rate,signal,report);
+async function cloneVocal(vocal,ref,rate,signal,report,settings={},analysis={}) {
+  const modelRate=22050,trial={};
+  const voice=await resampleVoice(vocal,rate,modelRate);
+  const shift=await voiceShift(settings,voice,ref,modelRate,signal,report,trial);
   settings.onShift?.(shift);
   if(shift)report(shift>0 ? "Voix importée plus aiguë : le chant monte d’une octave pour rester juste." : "Voix importée plus grave : le chant descend d’une octave pour rester juste.",.05);
-  const profile=await singerReferenceProfile(ref,modelRate,"clone",signal,(msg,p)=>report(msg,.12*p));
-  const voice=await resampleVoice(vocal,rate,modelRate),strength=(Number(settings.strength)||100)/100;
+  const profile=await singerReferenceProfile(ref,modelRate,"clone",signal,(msg,p)=>report(msg,.12*p),trial.reference);
+  const strength=(Number(settings.strength)||100)/100;
   report("Empreinte de la voix d’origine…",.13);
   let fit=null;
   const trialCost=Math.min(.74,modelRate*6/(voice.length+modelRate*6));
@@ -13337,8 +13762,9 @@ async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
     // Calibration owns a copy like clone-source. Its print can go to every
     // worker, but a short trial already contains the complete finished take.
     try{
-      fit=await runVoiceModel({engine:"clone-fit",source:voice.slice(),profile,strength},signal,
+      fit=await runVoiceModel({engine:"clone-fit",source:voice.slice(),profile,strength,sourcePrint:analysis.sourcePrint},signal,
         (msg,p)=>report(msg,.15+.75*trialCost*p))
+      if(fit?.sourcePrint)analysis.sourcePrint=fit.sourcePrint
     }catch(error){
       if(signal.aborted || error.name==="AbortError")throw error;
       report("Comparaison indisponible · reprise avec le timbre standard.",.15)
@@ -13349,11 +13775,11 @@ async function cloneVocal(vocal,ref,rate,signal,report,settings={}) {
       standard:"Premier timbre conservé.",texture:"Harmoniques et souffle ajustés.",
       adjusted:"Timbre ajusté à la référence.",both:"Timbre, harmoniques et souffle ajustés."
     })[fit.choice];
-    settings.onFit?.(summary)
+    settings.onFit?.(summary,!shift && (!fit || !!fit.limited))
   }
   settings.onColour?.(profile.colour);
   if(fit?.changed)return resampleVoice(fit.changed,modelRate,rate,vocal.length);
-  const sourcePrint=fit?.sourcePrint||await runVoiceModel({engine:"clone-source",source:voice.slice()},signal);
+  const sourcePrint=analysis.sourcePrint??=await runVoiceModel({engine:"clone-source",source:voice.slice()},signal);
   const start=fit?.sourcePrint?.length ? .15+.75*trialCost : .15;
   const converted=await parallelRevoice(voice,{profile:fit?.embedding||profile.embedding||profile,shift,strength,sourcePrint},signal,
     (msg,p)=>report(msg,start+(.90-start)*p));
@@ -13393,9 +13819,33 @@ async function renderReference(buffer,settings,start,length,signal,progress=()=>
     result={vocal}
   }
   voiceAborted(signal);
-  let changed=result.changed;
+  let changed=result.changed,remember;
   if(settings.mode==="clone") {
-    changed=await cloneVocal(result.vocal,ref,rate,signal,report,settings)
+    // The local take precedes mixing. Never splice an excerpt into a longer
+    // song: the separator and calibration need exactly the same context.
+    const owner=localVoiceTakes,prior=owner.get(buffer);
+    const windowKey=JSON.stringify([start,length,rate,settings.revision,settings.focus]);
+    const key=JSON.stringify([settings.referenceId,settings.pitch??"auto",settings.strength??100,!!settings.fidelity]);
+    const sameWindow=prior?.windowKey===windowKey;
+    if(sameWindow && prior.ref===ref && prior.key===key){
+      changed=prior.changed;
+      settings.onShift?.(prior.shift);
+      settings.onColour?.(prior.colour);
+      if(prior.fit)settings.onFit?.(prior.fit);
+      report("Prise locale réutilisée · ajustement du mix…",1)
+    }else{
+      const take={ref,key,windowKey,sourcePrint:sameWindow?prior.sourcePrint:null};
+      changed=await cloneVocal(result.vocal,ref,rate,signal,report,{...settings,
+        onShift:value=>{take.shift=value;settings.onShift?.(value)},
+        onColour:value=>{take.colour=value;settings.onColour?.(value)},
+        onFit:(text,limited)=>{take.fit=text;take.limited=limited;settings.onFit?.(text)}
+      },take);
+      // One mono channel, at most 48 MiB. Keep no AudioBuffer, callback,
+      // project or remote result alive. Only commit after successful mixing.
+      if(!take.limited && changed.byteLength<=48*1024*1024)remember=()=>{
+        if(owner===localVoiceTakes)localVoiceTakes=new WeakMap([[buffer,{...take,changed}]])
+      }
+    }
   }else if(settings.mode==="neural") {
     const timeout=new AbortController();
     const timer=setTimeout(()=>timeout.abort(),Math.max(180000,Math.ceil(length/rate/35)*150000));
@@ -13414,8 +13864,12 @@ async function renderReference(buffer,settings,start,length,signal,progress=()=>
     }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
   }
   voiceAborted(signal);
-  return mixVocalLayer(buffer,start,length,result.vocal,changed,signal,progress,stems,settings,!isolated && ["clone","neural"].includes(settings.mode) ? settings.erase || "strong" : "off")
+  const wav=await mixVocalLayer(buffer,start,length,result.vocal,changed,signal,progress,stems,settings,!isolated && ["clone","neural"].includes(settings.mode) ? settings.erase || "strong" : "off");
+  voiceAborted(signal);
+  remember?.();
+  return wav
 }
+let localVoiceTakes=new WeakMap();
 async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,stems=null,settings={},erase="strong") {
   let originalPower=0,changedPower=0;
   for(let i=0;i<length;i+=8){originalPower+=vocal[i]**2;changedPower+=changed[i]**2}
@@ -13439,12 +13893,17 @@ async function mixVocalLayer(buffer,start,length,vocal,changed,signal,progress,s
 // The cached preview contains at most one excerpt and lives only in this dialog.
 async function voiceBacking(buffer,start,length,stems,erase,signal){
   voiceAborted(signal);
+  const prior=backingByStem.get(stems);
+  if(prior?.erase===erase && prior.start===start && prior.length===length && prior.source.has(buffer))return prior.band;
   $("voiceStatus").textContent="Atténuation de la voix d’origine dans l’accompagnement…";
   const mix=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c).slice(start,start+length));
   const result=await runVoiceModel({engine:"erase",channels:mix,stems:stems.map(stem=>stem.slice()),amount:erase,rate:buffer.sampleRate},signal);
   voiceAborted(signal);
+  if(result.reduce((sum,ch)=>sum+ch.byteLength,0)<=8*1024*1024)
+    backingByStem=new WeakMap([[stems,{source:new WeakSet([buffer]),start,length,erase,band:result}]]);
   return result
 }
+let backingByStem=new WeakMap();
 // Align the envelope, never the samples: the singer's pitch and phase can differ.
 // Only a distinct peak with several matching attacks can move the converted take.
 function voicePolishRecipe(dry,wet,rate){
@@ -13686,7 +14145,12 @@ async function writeVocalMix(buffer,start,length,signal,progress,delta) {
 $("refExample").onclick=useNarrator;
 $("refPick").onclick=()=>$("refFile").click();
 nativeFile("refFile",list=>addReference(list[0]));
-$("refChoice").onchange=()=>{discardReferenceDraft();project.settings.lastReference=$("refChoice").value;dirty();refreshReferences();editVoiceSettings()};
+$("refChoice").onchange=()=>{
+  discardReferenceDraft(false);
+  project.settings.lastReference=$("refChoice").value;
+  $("refStatus").textContent="";
+  dirty();refreshReferences();editVoiceSettings()
+};
 $("refFind").onclick=searchReferences;
 $("refQuery").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();searchReferences()}};
 $("refQuery").oninput=()=>{
@@ -13694,7 +14158,8 @@ $("refQuery").oninput=()=>{
   $("refStatus").textContent=""
 };
 $("removeRef").onclick=()=>{
-  discardReferenceDraft();const id=$("refChoice").value;releaseReferenceAnalysis(id);
+  discardReferenceDraft(false);const id=$("refChoice").value;releaseReferenceAnalysis(id);
+  $("refStatus").textContent="";
   project.settings.voiceRefs=referenceItems().filter(item=>item.id!==id);
   if(project.settings.lastReference===id)delete project.settings.lastReference;
   releaseUnusedMedia();dirty();refreshReferences(id);editVoiceSettings()
@@ -13875,11 +14340,11 @@ function stopTrimPlayback() {
   $('refTrimPlay').textContent='Écouter la sélection';
   $('refTrimPlay').setAttribute('aria-pressed','false')
 }
-function discardReferenceDraft() {
+function discardReferenceDraft(refresh=true) {
   trimDraft?.clean?.controller?.abort();
   refImportId++; stopTrimPlayback(); trimDraft=trimDrag=null; referenceBusy=false;
   $('refTrim').hidden=$('refTrackPicker').hidden=true;
-  syncVoiceButtons()
+  if(refresh)syncVoiceButtons()
 }
 function referencePeaks(samples) {
   const peaks=new Float32Array(Math.min(samples.length,1536)); let max=.001;
@@ -13985,8 +14450,8 @@ function commitTrimFields() {
 }
 window.addEventListener('resize',paintReferenceWave);
 async function addReference(file, info={}, previous=null) {
-  discardReferenceDraft();stopVoiceAudition();$('refPlayer').pause();
-  const owner=project,id=refImportId;referenceBusy=true;syncVoiceButtons();
+  discardReferenceDraft(false);$('refPlayer').pause();
+  const owner=project,id=refImportId;referenceBusy=true;stopVoiceAudition();
   $('refStatus').textContent='Lecture de l’audio et préparation de la forme d’onde…';
   try {
     const buffer=await decodeBlob(file,44100);
@@ -14169,7 +14634,7 @@ $('refTrimSave').onclick=()=>{
     releaseReferenceAnalysis(previous.id);
     list[index]=item
   }else list.push(item);
-  project.settings.lastReference=key;releaseUnusedMedia();dirty();discardReferenceDraft();refreshReferences(key);editVoiceSettings();
+  project.settings.lastReference=key;releaseUnusedMedia();dirty();discardReferenceDraft(false);refreshReferences(key);editVoiceSettings();
   $('refStatus').textContent='Extrait retenu de '+referenceTime(item.start)+' à '+referenceTime(item.end)+' s.'
 };
 $('refTrimCancel').onclick=()=>{discardReferenceDraft();$('refStatus').textContent='Découpe annulée.'};
@@ -14340,16 +14805,23 @@ function voiceTracksChosen() {
   return project.tracks.filter(t => voiceSelection.has(t.id) && files.has(t.fileId))
 }
 
-function syncVoiceButtons() {
-  const chosen = voiceTracksChosen(), n = chosen.length;
-  const suffix = n === 1 ? "un morceau" : n + " morceaux";
+function syncVoiceButtons(chosen=voiceTracksChosen()) {
+  const n=chosen.length, suffix=n>1 ? " aux "+n+" morceaux" : n ? " au morceau" : "";
   $("voiceControls").disabled = !!voiceJob;
   const settings=voiceSettings(),referenceOK=!settings.mode || (!!settings.referenceId && !referenceBusy);
   const replacing=settings.mode==="clone" || settings.mode==="neural", external=settings.mode==="external";
   $("voiceListenSolo").hidden=!replacing && !external;
   $("voiceListenBand").hidden=(!replacing && !external) || settings.focus==="isolated" || settings.focus==="backing";
   $("externalName").textContent=(n!==1 ? "Sélectionne un seul morceau. " : "")+(externalTake ? "Chant choisi · "+externalTake.file.name : "Aucune piste de chant importée.");
-  $("voiceApply").textContent = settings.mode==="neural" ? "Envoyer et remplacer · "+suffix : replacing ? (n>1 ? "Remplacer la voix de "+suffix : "Remplacer la voix de la musique") : n ? "Appliquer à " + suffix : "Appliquer";
+  $("voiceApply").textContent=(settings.mode==="neural"?"Envoyer et appliquer":"Appliquer")+suffix;
+  $("voicePermissions").hidden=!settings.mode || external || !referenceOK;
+  $("voiceNext").textContent=!n?"Sélectionne un morceau.":
+    external && n!==1?"Choisis un seul morceau pour ce mix.":
+    referenceBusy?"Garde l’extrait pour essayer la nouvelle voix.":
+    !referenceOK?(external?"Importe le chant à mixer.":"Choisis une voix de référence."):
+    settings.mode && !external && !$("voiceConsent").checked?"Confirme ton autorisation pour essayer la voix.":
+    settings.mode==="neural" && !$("seedConsent").checked?"Confirme l’envoi à Seed-VC pour essayer la voix.":
+    "L’original reste disponible après application.";
   $("voiceApply").disabled = !n || !referenceOK || (external && n!==1);
   $("voiceApply").hidden = $("voiceReset").hidden = !!voiceJob;
   $("voiceReset").textContent = n > 1 ? "Rétablir les originaux" : "Rétablir l’original";
@@ -14360,40 +14832,60 @@ function syncVoiceButtons() {
     const active = voiceAudition?.mode === mode, button = $(id);
     const prepared=mode==="wet" || mode==="solo";
     button.disabled = !n || (prepared && (!referenceOK || (external && n!==1)));
-    button.setAttribute("aria-pressed", String(active));
-    button.replaceChildren(icon(active ? "pause" : "play"), document.createTextNode(!active && prepared && settings.mode==="neural" ? "Envoyer et écouter "+label : (active ? "Arrêter " : "Écouter ") + label))
+    const text=!active && prepared && settings.mode==="neural" ? "Envoyer et écouter "+label : (active ? "Arrêter " : "Écouter ") + label;
+    if(button.getAttribute("aria-pressed")!==String(active) || button.textContent!==text){
+      button.setAttribute("aria-pressed",String(active));
+      button.replaceChildren(icon(active ? "pause" : "play"),document.createTextNode(text))
+    }
   }
 }
 
-function syncVoiceSelection() {
-  $("seedConsent").checked=false;
-  const chosen = voiceTracksChosen(), eligible = project.tracks.filter(t => files.has(t.fileId));
+function syncVoiceSelection(eligible=project.tracks.filter(t => files.has(t.fileId))) {
+  const chosen = eligible.filter(t=>voiceSelection.has(t.id));
   const master = $("voiceAll"), listen = $("voiceListenTrack"), previous = listen.value;
   master.checked = !!eligible.length && eligible.length === chosen.length;
   master.indeterminate = chosen.length > 0 && !master.checked;
   master.disabled = !eligible.length;
   $("voiceCount").textContent = chosen.length + " sur " + eligible.length;
-  listen.replaceChildren(...chosen.map(t => new Option(t.title || t.fileName, t.id)));
-  if (chosen.some(t => t.id === previous)) listen.value = previous;
-  else if (chosen.some(t => t.id === project.selected)) listen.value = project.selected;
-  if (!chosen.length) listen.add(new Option("Sélectionne un morceau", ""));
-  listen.disabled = !chosen.length;
-  if (previous !== listen.value) { voicePreviewCache=null;$("voiceStart").value=""; stopVoiceAudition() }
-  syncVoiceButtons()
+  // A settings refresh should not recreate the selector or interrupt playback.
+  const options=listen.options;
+  if(!chosen.length || options.length!==chosen.length ||
+      chosen.some((t,i)=>options[i].value!==t.id || options[i].text!==(t.title || t.fileName))){
+    $("seedConsent").checked=false;
+    listen.replaceChildren(...chosen.map(t=>new Option(t.title || t.fileName,t.id)));
+    if(chosen.some(t=>t.id===previous))listen.value=previous;
+    else if(chosen.some(t=>t.id===project.selected))listen.value=project.selected;
+    if(!chosen.length)listen.add(new Option("Sélectionne un morceau",""));
+  }
+  listen.disabled=!chosen.length;
+  if(previous!==listen.value){voicePreviewCache=null;$("voiceStart").value="";cancelVoiceAudition()}
+  syncVoiceButtons(chosen)
 }
 
 function drawVoiceTracks() {
+  if(!$("voicePending").hidden)return;
   const eligible = project.tracks.filter(t => files.has(t.fileId));
   if (!voiceHadAudio && eligible.length) {
     voiceSelection.add((eligible.find(t => t.id === project.selected) || eligible[0]).id)
   }
   voiceHadAudio = eligible.length > 0;
   $("voiceEmpty").hidden = !!project.tracks.length;
-  $("voiceTrackList").hidden = !project.tracks.length;
+  $("voiceEditor").hidden = !project.tracks.length;
   $("voiceAuditionPanel").hidden = $("refFromTrack").hidden = !eligible.length;
-  const rows = document.createDocumentFragment();
-  for (const track of project.tracks) {
+  const rows=$("voiceTracks");
+  // Keep the focused checkbox and the list's scroll position on a background refresh.
+  for (const [i,track] of project.tracks.entries()) {
+    const effect=track.voice && files.has(track.voice.fileId) ? track.voice : null;
+    const existing=rows.children[i],name=track.title || track.fileName;
+    const status=!files.has(track.fileId) ? "Son à réimporter" : effect ? voiceName(effect) : "Original";
+    if(existing && existing.dataset.id===track.id && existing.dataset.take===(effect?.fileId||"") &&
+        existing.firstChild.lastChild.title===name && existing.children[1].textContent===status){
+      const box=existing.firstChild.firstChild;
+      box.checked=!box.disabled && voiceSelection.has(track.id);
+      continue
+    }
     const row = el("div", "voice-track"), label = el("label"), box = el("input");
+    row.dataset.id=track.id;row.dataset.take=effect?.fileId||"";
     box.type = "checkbox"; box.value = track.id;
     box.disabled = !files.has(track.fileId);
     box.checked = !box.disabled && voiceSelection.has(track.id);
@@ -14402,12 +14894,10 @@ function drawVoiceTracks() {
       $("voiceStatus").textContent = "";
       syncVoiceSelection()
     };
-    const title = el("span", "", track.title || track.fileName);
-    title.title = title.textContent;
-    label.append(box, title);
-    row.append(label);
-    const effect = track.voice && files.has(track.voice.fileId);
-    row.append(el("small", "", box.disabled ? "Son à réimporter" : effect ? voiceName(track.voice) : "Original"));
+    const title=el("span","",name);
+    title.title=title.textContent;
+    label.append(box,title);
+    row.append(label,el("small","",status));
     if (effect) {
       const download = el("a", "textbtn");
       download.href = assetURL(track.voice.fileId);
@@ -14417,16 +14907,17 @@ function drawVoiceTracks() {
       download.append(icon("download"), document.createTextNode("WAV"));
       row.append(download)
     }
-    rows.append(row)
+    if(existing)existing.replaceWith(row);else rows.append(row)
   }
-  $("voiceTracks").replaceChildren(rows);
-  syncVoiceSelection()
+  while(rows.childElementCount>project.tracks.length)rows.lastElementChild.remove();
+  syncVoiceSelection(eligible)
 }
 
 function showVoiceSettings() {
   const s = voiceSettings();
   const reference=!!s.mode && s.mode!=="external";
-  $("voiceExternal").hidden=s.mode!=="external";
+  $("voiceExternal").hidden=$("externalBaseRow").hidden=s.mode!=="external";
+  $("refMixRow").hidden=!reference;
   $("voiceMixTools").hidden=!["clone","neural","external"].includes(s.mode);
   $("voicePolishRow").hidden=$("voiceLoopRow").hidden=!["clone","neural"].includes(s.mode);
   for(const [id,unit] of [["voiceGain","dB"],["voiceDelay","ms"]]){
@@ -14434,7 +14925,7 @@ function showVoiceSettings() {
     const label=(value>0?"+":"")+value.toLocaleString("fr-FR")+" "+unit;
     $(id+"Value").value=label;$(id).setAttribute("aria-valuetext",label)
   }
-  $("voiceTitle").textContent=s.mode?"Remplacer la voix du morceau":"Changer la voix sans changer le tempo";
+  $("voiceTitle").textContent=s.mode?"Remplacer la voix":"Modifier le timbre de la voix";
   $("studioVoiceSettings").hidden=!!s.mode;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
   $("voiceDetail").hidden=s.mode==="quick";
@@ -14444,9 +14935,9 @@ function showVoiceSettings() {
   const likeness=Number($("refStrength").value), likenessText=likeness<90?"discrète":likeness<115?"naturelle":likeness<140?"forte":"maximale";
   $("refStrengthValue").value=likeness+" % · "+likenessText;$("refStrength").setAttribute("aria-valuetext",likeness+" %, "+likenessText);
   $("refNetwork").textContent=s.mode==="quick"
-    ? "Le chant garde ses notes, son vibrato et son articulation. Le timbre se rapproche de ton extrait. "+(s.focus==="isolated"?"La piste isolée est traitée sans modèle à charger.":"Le premier mix charge le modèle local de séparation du chant.")+" L’audio reste sur cet appareil."
+    ? "Le timbre se rapproche de la référence. "+(s.focus==="isolated"?"Traitement sur cet appareil.":"Le premier essai charge le modèle local de séparation.")
     : s.mode==="clone" ? (s.fidelity
-      ? "Le studio compare deux essais sur cet appareil. Le calcul prend plus de temps. La comparaison se fait à la hauteur d’origine."
+      ? "Compare deux essais sur cet appareil. Désactive cette option pour un essai plus rapide."
       : "OpenVoice analyse jusqu’à quatre passages sur cet appareil. Commence avec 100 % de timbre.")
     : s.mode==="neural" ? "Seed-VC sur Hugging Face reçoit la référence et le chant de l’extrait ou des morceaux sélectionnés. Utilise des voix autorisées. Le mode chant utilise 50 étapes." : "Le studio rapproche la couleur du chant de celle de l’extrait sur ton appareil. La mélodie et les paroles sont conservées.";
   if(s.mode==="clone" && ["auto","-12"].includes(s.pitch))
@@ -14466,6 +14957,10 @@ function showVoiceSettings() {
 }
 
 function stopVoiceAudition() {
+  cancelVoiceAudition();
+  syncVoiceButtons()
+}
+function cancelVoiceAudition() {
   clearTimeout(voiceReplayTimer);
   voiceReplayTimer = 0;
   const audition = voiceAudition;
@@ -14481,7 +14976,6 @@ function stopVoiceAudition() {
     try { audition.source.stop() } catch {}
     audition.source.disconnect();audition.gain?.disconnect()
   }
-  syncVoiceButtons()
 }
 
 function voiceExcerptStart(buffer, track, length) {
@@ -14785,12 +15279,22 @@ const voiceModeMenu=$("voiceMode");
 if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Rapprocher le timbre · rapide","quick"));
 $("openVoice").onclick=()=>openVoiceEditor();
 $("quickDeep").onclick=()=>openVoiceEditor("studio");
+let voiceOpening=0;
 async function openVoiceEditor(mode){
-  await studioReady;
-  await importChain;
-  if ($("voiceDialog").open || exporting) return;
+  const dialog=$("voiceDialog");
+  if(dialog.open || exporting)return;
+  const request=++voiceOpening;
+  // Show the close button immediately, even if a large import is still decoding.
+  $("voiceEditor").hidden=$("voiceEmpty").hidden=true;
+  $("voicePending").hidden=false;
+  $("voiceTitle").textContent=mode==="studio"?"Modifier le timbre de la voix":"Remplacer la voix";
+  dialog.showModal();
   clearTimeout(upgradeTimer);upgradeTimer=0;upgradeController?.abort();
   stopPlay();
+  await studioReady;
+  await importChain;
+  if(!dialog.open || request!==voiceOpening)return;
+  $("voicePending").hidden=true;
   voiceSelection.clear(); voiceHadAudio = false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
@@ -14801,7 +15305,7 @@ async function openVoiceEditor(mode){
   $("voiceGain").value=previous?.gainDb??0;$("voiceDelay").value=previous?.delayMs??0;
   $("externalBase").value=previous?.focus==="backing"?"backing":"mix";
   refreshReferences(previous?.referenceId??(previous?.mode && previous.mode!=="external"?"":undefined));
-  $("refStatus").textContent="Un extrait avec une seule voix bien audible donne un timbre plus fidèle.";
+  $("refStatus").textContent=activeReference()?"":"Privilégie une voix seule, sans musique ni écho.";
   $("refMix").value=previous?.focus==="isolated" ? "isolated" : "mix";$("refAmount").value=previous?.mode==="color" ? previous.warmth : 80;
   $("refPitch").value=["auto","0","12","-12"].includes(String(previous?.pitch)) ? String(previous.pitch) : "0";
   $("refStrength").value=previous?.mode==="clone" && previous.strength ? previous.strength : 100;
@@ -14812,8 +15316,8 @@ async function openVoiceEditor(mode){
   $("voiceStatus").textContent = "";
   showVoiceSettings();
   drawVoiceTracks();
-  $("voiceDialog").showModal();
-  $("voiceDialog").scrollTop=0
+  $("voiceTracks").querySelector("input:checked")?.scrollIntoView({block:"nearest"});
+  $("voiceWorkspace").scrollTop=0
 }
 $("voiceAll").onchange = e => {
   voiceSelection.clear();
@@ -14866,8 +15370,20 @@ nativeFile("externalFile",list=>{
   externalTake={file:list[0],id:uid()};
   editVoiceSettings()
 });
+$("voiceConsent").onchange=$("seedConsent").onchange=()=>{
+  if($("voiceStatus").textContent.startsWith("Confirme "))$("voiceStatus").textContent="";
+  syncVoiceButtons()
+};
+$("refTrimSave").addEventListener("click",()=>{
+  // After saving a take, show the next controls on small screens without checking consent.
+  if($("refTrim").hidden && !$("voicePermissions").hidden){
+    $("voiceConsent").focus({preventScroll:true});
+    $("voiceAuditionPanel").scrollIntoView({block:"nearest"})
+  }
+});
 $("voiceMode").onchange=()=>{
-  stopVoiceAudition();discardReferenceDraft();$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
+  $("seedConsent").checked=false;
+  cancelVoiceAudition();discardReferenceDraft(false);$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
 };
 $("voiceFidelity").onchange=$("refMix").onchange=$("refAmount").oninput=$("refPitch").onchange=$("refStrength").oninput=editVoiceSettings;
 $("voiceDepth").oninput = $("voiceWarmth").oninput = $("voiceFocus").onchange = editVoiceSettings;
@@ -14891,7 +15407,7 @@ $("voiceDialog").addEventListener("cancel", e => {
   if (voiceJob) { e.preventDefault(); $("voiceCancel").click() }
 });
 $("voiceDialog").addEventListener("close", () => {
-  stopVoiceAudition();discardReferenceDraft();refSearchController?.abort();releaseCloneWorker();releaseClonePool();clearSingerAnalysis();$("hfToken").value="";
+  cancelVoiceAudition();discardReferenceDraft(false);refSearchController?.abort();releaseCloneWorker();releaseClonePool();clearSingerAnalysis();$("hfToken").value="";
   $("refPlayer").pause?.();
   $("refResults").replaceChildren();$("refBrowseLink").hidden=true;
   externalTake = voiceDecoded = voicePreviewCache = null;
@@ -15433,7 +15949,7 @@ function himeExportVisuals(part,seq){
   const tr=part.track;
   const overlay=tr.particleVideo?.opacity>0?[tr.particleVideo]:[];
   if(tr.photoEdit?.enabled)return overlay;
-  if(!himeHasEdit(tr))return tr.motionBg?[tr.motionBg,...overlay]:overlay;
+  if(!himeHasEdit(tr))return tr.motionBg && !(tr.motionBg.photoFirst && tr.backId)?[tr.motionBg,...overlay]:overlay;
   if(!seq.excerpt)return [...tr.clips,...overlay];
   const from=-part.start,to=seq.duration-part.start;
   const clips=new Set();
@@ -16575,6 +17091,11 @@ function refreshMotionBox() {
   $("motionPick").disabled = !tr;
   if(himeHasEdit(tr)){$("motionName").textContent="Montage de clips actif. Gère les vidéos dans Montage.";$("motionClear").hidden=$("motionAll").hidden=$("motionTrim").hidden=true;return}
   $("motionClear").hidden = $("motionAll").hidden = $("motionTrim").hidden = !m;
+  if(tr?.motionBg?.photoFirst && tr.backId){
+    $("motionName").textContent="Photo affichée. Retire-la pour retrouver "+tr.motionBg.name+".";
+    $("motionClear").hidden=false;
+    return
+  }
   if (!m) { $("motionName").textContent = tr?.motionBg ? "Fichier à réassocier : " + tr.motionBg.name : "Une vidéo ou un GIF remplace l’image de fond de ce morceau."; return }
   const e = motionEntry(m);
   if (!e.ready) {
@@ -16618,7 +17139,7 @@ $("motionClear").onclick = () => { const tr = selected(); if (tr) { tr.motionBg 
 $("motionAll").onclick = () => {
   const m = motionOf(selected());
   if (!m) return;
-  for (const tr of project.tracks) tr.motionBg = {...m};
+  for (const tr of project.tracks) { tr.motionBg = {...m}; delete tr.motionBg.photoFirst }
   dirty(); notify(project.tracks.length===1 ? "Fond animé appliqué au morceau." : "Fond animé appliqué aux " + project.tracks.length + " morceaux.");
 };
 $("coverCurrent").onclick = () => quickPicker("cover");
@@ -16979,7 +17500,7 @@ if(typeof IntersectionObserver!=="undefined" && $("signDemo")){
 }
 
 const particleRanges = ["particleOpacity","particleDensity","particleSize","particleSpeed","particleGlow"];
-const montageInputs = ["endStyle","endDuration","signEvery","particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricIntensity","lyricOutro","fxNegativeTint","fxNegativeAmount","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
+const montageInputs = ["endStyle","endDuration","signEvery","particleKind","particleColor","particleCustom","particleBeat",...particleRanges,"lyricsOn","lyricMotion","lyricIntensity","lyricOutro","fxOverlayWord","fxOverlayInk","fxOverlayOpacity","fxNegativeTint","fxNegativeAmount","lyricCase","karaokeGuide","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxNegativeAuto","fxSize","fxPlace","fxFree","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity","karaokeOn","motion","discTitleOn","glowOn","glowColor","glowPower","layout","font","transition","fade","textSize","signOn","signText","signKind","signSize","signPos","signStyle","signFont","signColor","signMotion","signDrift","signWindow","signSpan","signEdge","signPeriod","signOnce","signX","signY","signAlpha"];
 for(const id of ["barsOff","barsOn","barsWave"])$(id).onchange=()=>{
   if(!$(id).checked)return;
   const s=project.settings;
@@ -16992,7 +17513,7 @@ $("fxUniform").onclick=()=>{
   dirty();updateSettings();previewFrame()
 };
 $("fxColorsReset").onclick=()=>{
-  Object.assign(project.settings,{fxInk:"",fxAccent:"",fxLine:"",fxLineOn:false, fxLineChosen:false,fxNegativeAuto:null,fxNegativeTint:"#a8edff",fxNegativeAmount:0});
+  Object.assign(project.settings,{fxInk:"",fxAccent:"",fxLine:"",fxLineOn:false, fxLineChosen:false,fxNegativeAuto:null,fxNegativeTint:"#a8edff",fxNegativeAmount:0,fxOverlayInk:"#000000",fxOverlayOpacity:100});
   dirty();updateSettings();previewFrame()
 };
 // Sliders, text edits and colour pickers do not invalidate the entire
@@ -17000,6 +17521,8 @@ $("fxColorsReset").onclick=()=>{
 function liveMontageInput(id,s){
   const value=s[id];
   switch(id){
+    case "fxOverlayInk": case "fxOverlayOpacity":
+      scheduleInspector(refreshLyricPalette);break;
     case "fxNegativeTint": case "fxNegativeAmount":
       $("fxNegativeAmount").value=s.fxNegativeAmount;
       $("fxNegativeAmountValue").value=s.fxNegativeAmount+" %";
@@ -17011,7 +17534,7 @@ function liveMontageInput(id,s){
       $(id+"Value").value=value+" %";
       scheduleInspector(himeStyleState);break;
     case "fxInk": case "fxAccent": case "fxLine":
-      if(id==="fxInk" && s.lyricMotion==="negative")$("fxNegativeAuto").checked=false;
+      if(id==="fxInk" && ["negative","negativeXL"].includes(s.lyricMotion))$("fxNegativeAuto").checked=false;
       scheduleInspector(refreshLyricPalette);
       if(id!=="fxLine")scheduleInspector(himeStyleState);
       break;
@@ -17054,7 +17577,7 @@ for (const id of montageInputs) {
     // Freeze the inherited line colour on the first change of the accent.
     // Once picked, the line, text, and emphasis remain independent.
     if(id==="fxAccent" && !settings.fxLine)settings.fxLine=karaokeColor(settings);
-    if(id==="fxInk" && settings.lyricMotion==="negative")settings.fxNegativeAuto=false;
+    if(id==="fxInk" && ["negative","negativeXL"].includes(settings.lyricMotion))settings.fxNegativeAuto=false;
     if(id==="fxNegativeTint" && !settings.fxNegativeAmount)settings.fxNegativeAmount=40;
     // The classic wipe and the animated word colour used to have separate
     // switches. A deliberate change now applies to both rendering paths.
@@ -17067,7 +17590,7 @@ for (const id of montageInputs) {
     if(id==="lyricMotion"){
       // Changing animation must not change the karaoke switch.
       settings.fxHighlight=settings.karaokeOn=$("karaokeOn").checked;
-      if(value==="negative"&&settings.fxNegativeAuto==null)settings.fxNegativeAuto=true
+      if(value==="negativeXL" || (value==="negative"&&settings.fxNegativeAuto==null))settings.fxNegativeAuto=true
     }
     if(id==="particleKind" && settings.particleKind!=="none")settings.lastParticleKind=settings.particleKind;
     project.settings[id] = id==="signSpan"?Number(value):value;
@@ -17153,19 +17676,19 @@ $("lyricsText").oninput = e => {
 $("pickLyrics").onclick = () => $("lyricFile").click();
 $("onlineLyrics").checked = onlineLyricsOn();
 $("onlineLyrics").onchange = e => { try { localStorage.setItem(onlineLyricsKey, e.target.checked ? "1" : "0") } catch {} };
-nativeFile("lyricFile", async list => {
-  const tr = selected();
-  if(!tr || !list[0])return;
+nativeFile("lyricFile",list=>importLyricFile(selected(),list[0]));
+async function importLyricFile(tr,file){
+  if(!tr||!file)return;
   let text;
-  try{text=await list[0].text()}catch{notify("Ce fichier de paroles est illisible.");return}
+  try{text=await file.text()}catch{notify("Ce fichier de paroles est illisible.");return}
   if(!project.tracks.includes(tr) || !text.trim())return;
   const parsed=parseLyrics(text,tr.duration);
   if(!parsed.cues.length){notify(parsed.notice||"Aucune ligne de paroles utilisable.");return}
   if(tr.lyrics.trim()||tr.autoLyricsOff){
-    offerLyrics(tr,[fileLyricsChoice(list[0].name,text,parsed)]);
+    offerLyrics(tr,[fileLyricsChoice(file.name,text,parsed)]);
     notify("Compare la proposition dans Paroles avant de remplacer ton texte.")
-  } else {rememberLyrics(tr);storeText(tr,text)}
-});
+  } else {rememberLyrics(tr);storeText(tr,text);showLyricMoment(tr)}
+}
 himeTranslationBind();
 $("lightSync").onchange=()=>{
   const enabled=$("lightSync").checked;
@@ -17449,8 +17972,13 @@ function bindWordEditor(){
 }
 
 // The picker uses the same Canvas renderers as playback. It never seeks or mutates a project.
-const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",starlit:"Fil étoilé",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre",capsule:"Capsule",prism:"Prisme",shutter:"Volet",whisper:"Murmure",poster:"Affiche",match:"Raccord",stack:"Bloc",duet:"Duo",halftone:"Trame",medallion:"Pastille",caustic:"Cristalline",quill:"Plume",salvo:"Salve RVB",opal:"Opaline",filmstrip:"Photogramme",fold:"Papier plié",constellation:"Constellation",
+const motionNames={scroll:"Défilement",fade:"Fondu",still:"Direct",negativeXL:"Négatif XL",overlayWord:"Superposé",starlit:"Fil étoilé",kinetic:"Cinétique",negative:"Négatif",neon3d:"Néon 3D",pop:"Rebond",blur:"Flou",glitch:"Décalage RGB",marker:"Surligneur",verse:"Italique",echo:"Écho",comic:"Cases",sweep:"Balayage",label:"Rubans",type:"Saisie",focus:"Mot central",ink:"Encre",capsule:"Capsule",prism:"Prisme",shutter:"Volet",whisper:"Murmure",poster:"Affiche",match:"Raccord",stack:"Bloc",duet:"Duo",halftone:"Trame",medallion:"Pastille",caustic:"Cristalline",quill:"Plume",salvo:"Salve RVB",opal:"Opaline",filmstrip:"Photogramme",fold:"Papier plié",constellation:"Constellation",
   ...Object.fromEntries(Object.entries(lyricKinetics).map(([id,item])=>[id,item.name]))};
+const displaySamples={
+  negativeXL:{duration:2.86,cues:[{t:0,e:1.43,text:"they"},{t:1.43,e:2.86,text:"say"}]},
+  overlayWord:{duration:2.86,cues:[{t:0,e:2.86,text:"baby which one"}],
+    wordCues:[[{text:"baby",t:0,e:.85},{text:"which",t:.85,e:1.54},{text:"one",t:1.54,e:2.86}]]}
+};
 const motionSample={
   title:"Lyrics",duration:4.2,
   cues:[{t:0,e:1.28,text:"Lyrics"},{t:1.28,e:2.86,text:"Tes Lyrics"},{t:2.86,e:4.2,text:"Lyrics"}],
@@ -17534,6 +18062,7 @@ function drawMotionSample(canvas,mode,time,sample=motionSample){
   const s={...defaults,lyricFace:p.lyricFace,lyricMotion:mode,lyricIntensity:p.lyricIntensity,fxSize:160,fxPlace:"center",lyricsOn:true,karaokeOn:p.karaokeOn,
     subRight:8,subBottom:8,textSize:118,theme:p.theme,templateAccent:p.templateAccent,templateInk:p.templateInk||"#ffffff",
     lyricCase:p.lyricCase,karaokeGuide:p.karaokeGuide,fxAccent:p.fxAccent,fxInk:p.fxInk,fxHighlight:p.fxHighlight,fxLine:p.fxLine,fxLineOn:p.fxLineOn,fxNegativeAuto:p.fxNegativeAuto,
+    fxOverlayWord:p.fxOverlayWord,fxOverlayInk:p.fxOverlayInk,fxOverlayOpacity:p.fxOverlayOpacity,
     fxNegativeTint:p.fxNegativeTint,fxNegativeAmount:p.fxNegativeAmount,lyricOutro:p.lyricOutro,
     tintColor:p.tintColor,tintAmount:p.tintAmount,tintEnabled:p.tintEnabled,calmCuts:p.calmCuts};
   const own=sample!==motionSample,loop=own?sample.duration:2.86;
@@ -17543,7 +18072,15 @@ function drawMotionSample(canvas,mode,time,sample=motionSample){
     const g=c.createLinearGradient(0,0,w,h);
     g.addColorStop(0,"#28234a");g.addColorStop(.58,"#462949");g.addColorStop(1,"#172642");
     c.fillStyle=g;c.fillRect(0,0,w,h);
-    if(mode==="negative" && fxColors(s).invert){
+    if(mode==="negativeXL" || mode==="overlayWord"){
+      s.fxSize=100;
+      if(mode==="negativeXL" && p.lyricMotion!==mode)s.fxNegativeAuto=true;
+      const wash=c.createLinearGradient(0,h,w,0);
+      const tones=mode==="overlayWord"?["#a26777","#e4a599","#fbe1c4"]:["#0c101b","#192630","#070810"];
+      tones.forEach((v,i)=>wash.addColorStop(i*.5,v));
+      c.fillStyle=wash;c.fillRect(0,0,w,h)
+    }
+    if(fxColors(s).invert){
       const x=w*(.12+.76*t/loop),stripe=c.createLinearGradient(x-w*.25,0,x+w*.25,0);
       stripe.addColorStop(0,"#fdc08a00");stripe.addColorStop(.5,"#f5c69c");stripe.addColorStop(1,"#fdc08a00");
       c.fillStyle=stripe;c.fillRect(0,0,w,h)
@@ -17552,6 +18089,10 @@ function drawMotionSample(canvas,mode,time,sample=motionSample){
     light.addColorStop(0,"#be7fff68");light.addColorStop(1,"#6256c000");
     c.fillStyle=light;c.fillRect(0,0,w,h);
     if(lyricFxOn(s)){
+      if(Object.hasOwn(displaySamples,mode)){
+        drawLyricFx(c,canvas,own?sample:displaySamples[mode],t,s);
+        return
+      }
       // Start on the two-word example to show both typefaces in the still thumbnail.
       const paired=!own && (Object.hasOwn(lyricKinetics,mode) || ["whisper","poster","match","stack","duet","halftone","medallion","caustic","quill","salvo","opal","filmstrip","fold","constellation"].includes(mode));
       const time=paired?(t+1.28)%loop:t;
@@ -17572,18 +18113,20 @@ function refreshLyricPalette(s){
   const mode=s.lyricMotion,fx=lyricFxModes.includes(mode),col=fxColors(s);
   // Keep the active appearance of older projects until the first toggle.
   $("karaokeOn").checked=s.lyricsOn!==false && (fx?col.highlight:!!s.karaokeOn);
-  $("lyricIntensityRow").hidden=!Object.hasOwn(lyricKinetics,mode);
+  $("lyricIntensityRow").hidden=!Object.hasOwn(lyricKinetics,mode)&&!Object.hasOwn(displaySamples,mode);
   $("fxControls").hidden=!fx;
   $("classicPosition").hidden=fx;
-  $("fxInverseRow").hidden=mode!=="negative";
+  $("fxInverseRow").hidden=mode!=="negative"&&mode!=="negativeXL";
+  $("fxOverlayRow").hidden=mode!=="overlayWord";
+  $("fxOverlayOpacityValue").value=(s.fxOverlayOpacity??100)+" %";
   $("fxInverseHint").hidden=!col.invert;
   $("fxNegativeMix").hidden=!col.invert;
   $("fxNegativeAmountValue").value=(s.fxNegativeAmount||0)+" %";
   $("fxNegativeAuto").checked=col.invert;
-  $("fxInkLabel").textContent=col.invert?"Couleur fixe du texte":!fx && !s.fxInk?"Texte du modèle · auto":"Couleur du texte";
+  $("fxInkLabel").textContent=mode==="overlayWord"?"Phrase au premier plan":col.invert?"Couleur fixe du texte":!fx && !s.fxInk?"Texte du modèle · auto":"Couleur du texte";
   const rail=!fx&&["winter-player","sleeve-player","cinema-disc","lyric-notebook","sky-player","sky-deck","cd-mint","cd-night","cd-astral"].includes(s.layout);
   const native=rail&&["sleeve-player","cinema-disc","lyric-notebook"].includes(s.layout)?drawMusicTemplate.palette(s):null;
-  $("fxInk").value=!s.fxInk&&rail?(native?.ink||$("templateInk").value):col.ink;
+  $("fxInk").value=mode==="overlayWord"&&!s.fxInk?"#ffffff":!s.fxInk&&rail?(native?.ink||$("templateInk").value):col.ink;
   $("fxAccent").value=col.accent;
   $("fxAccent").disabled=!$("karaokeOn").checked;
   $("fxLineField").hidden=!rail&&!["quill","duet","starlit","kinetic","negative","ink","whisper","glitch","verse","label","shutter","type"].includes(mode);
@@ -17600,7 +18143,7 @@ function motionPickerState(mode){
   if(!$("motionPicker").hidden)for(const button of $("motionList").children)
     button.setAttribute("aria-pressed",String(button.dataset.motion===mode));
   const s=project.settings,face=s.lyricFace||"auto",c=$("motionCurrent");
-  const palette=[s.lyricIntensity,s.lyricOutro,s.fxNegativeTint,s.fxNegativeAmount,s.lyricCase,s.karaokeGuide,s.fxInk,s.fxAccent,s.fxLine,s.fxLineOn,s.fxHighlight,s.fxNegativeAuto,s.templateInk,s.templateAccent,
+  const palette=[s.fxOverlayWord,s.fxOverlayInk,s.fxOverlayOpacity,s.lyricIntensity,s.lyricOutro,s.fxNegativeTint,s.fxNegativeAmount,s.lyricCase,s.karaokeGuide,s.fxInk,s.fxAccent,s.fxLine,s.fxLineOn,s.fxHighlight,s.fxNegativeAuto,s.templateInk,s.templateAccent,
     s.theme,s.tintColor,s.tintAmount,s.tintEnabled,s.karaokeOn,s.calmCuts].join("|");
   const repaint=c.dataset.face!==face || c.dataset.palette!==palette;
   if($("motionTitle").textContent===title && c.dataset.mode===mode && !repaint)return;
@@ -17614,11 +18157,11 @@ function bindMotionPicker(){
   const picker=$("motionPicker"),select=$("lyricMotion"),list=$("motionList");
   const tiles=[],visible=new Set(),trigger=$("openMotions");
   picker.hidden=true;
-  const family=mode=>lyricKinetics[mode]?.family || (["scroll","fade","still","verse","blur","shutter","type","whisper","duet","quill","fold"].includes(mode)?"clean":
-    ["starlit","neon3d","prism","glitch","echo","negative","ink","poster","caustic","opal","constellation"].includes(mode)?"light":"beat");
+  const family=mode=>lyricKinetics[mode]?.family || (["overlayWord","scroll","fade","still","verse","blur","shutter","type","whisper","duet","quill","fold"].includes(mode)?"clean":
+    ["negativeXL","starlit","neon3d","prism","glitch","echo","negative","ink","poster","caustic","opal","constellation"].includes(mode)?"light":"beat");
   function filter(group){
     for(const b of $("motionFilters").children)b.setAttribute("aria-pressed",String(b.dataset.family===group));
-    for(const b of tiles)b.hidden=group==="new"?!Object.hasOwn(lyricKinetics,b.dataset.motion):group!=="all" && family(b.dataset.motion)!==group;
+    for(const b of tiles)b.hidden=group==="new"?!Object.hasOwn(lyricKinetics,b.dataset.motion)&&!Object.hasOwn(displaySamples,b.dataset.motion):group!=="all" && family(b.dataset.motion)!==group;
     list.scrollTop=0
   }
   $("motionFilters").onclick=e=>{
@@ -18125,7 +18668,20 @@ function himeDetectionUI(tr) {
   const show=validLyricOffer(tr,offer) && !busy;
   $("himeOfferBox").hidden=!show;
   if(!show)return;
-  const list=$("himeOfferList"), choice=offer.choices[offer.index],existing=hasLyricText(tr);
+  const list=$("himeOfferList"), choice=offerChoice(offer),existing=hasLyricText(tr);
+  const original=offer.choices[offer.index];
+  const cutNeeded=differentExcerpt(tr,choice);
+  $("himeAdapt").hidden=!original.retime;
+  if(cutNeeded && original.retime)$("himeAdapt").open=true;
+  if(offer.mode!=="slice" && $("himeStartAt").value!=="0")$("himeStartAt").value="0";
+  $("himeStretch").hidden=!original.canScale;
+  $("himeStretch").textContent="Même morceau · "+(original.duration/tr.duration).toFixed(2).replace(".",",")+"×";
+  $("himeSlice").hidden=!(original.duration>tr.duration);
+  $("himeAdaptMode").value=offer.mode||"voice";
+  $("himeStartRow").hidden=offer.mode!=="slice";
+  $("himeStartAt").max=String(Math.max(0,original.duration-tr.duration));
+  $("himeAudition").textContent=offer.trial?"Revenir à l’original":"Voir sur la vidéo";
+  $("himeAudition").disabled=!!offer.problem || cutNeeded;
   list.replaceChildren(...offer.choices.map((item,k)=>{
     const label=[item.name,item.duration?timeLabel(item.duration):"",item.wrongVersion?"autre version":item.trusted?"horodaté":item.cues.length?"avec repères":"texte",item.album].filter(Boolean).join(" · ");
     return new Option(label,String(k))
@@ -18134,14 +18690,139 @@ function himeDetectionUI(tr) {
   $("himeSample").textContent=choice.lines.slice(0,3).join("\n") || "Aucune ligne utilisable";
   $("himeExistingBox").hidden=!existing;
   $("himeExisting").textContent=tr.cues.slice(0,3).map(c=>c.text).join("\n") || tr.lyrics.slice(0,260);
-  $("himeApplyTimes").hidden=$("himeApplyTimes").disabled=!sameLyricLines(tr,choice);
-  $("himeApplyText").disabled=!choice.lines.length;
+  $("himeApplyTimes").hidden=$("himeApplyTimes").disabled=!!offer.problem || !sameLyricLines(tr,choice);
+  $("himeApplyText").disabled=!!offer.problem || cutNeeded || !choice.lines.length;
   $("himeApplyText").textContent=existing?"Remplacer les paroles":"Utiliser cette version";
   $("himeDismissOffer").textContent=existing?"Garder mon texte":"Fermer";
-  $("himeChoiceHint").textContent=choice.notice || (choice.wrongVersion?"Autre version. Le texte sera recalé sur ce son.":
+  $("himeChoiceHint").textContent=offer.problem || choice.notice || (choice.wrongVersion?"Autre version. Le texte sera recalé sur ce son.":
     choice.scaled?"Repères adaptés à la vitesse du morceau.":choice.cues.length?"Le texte et ses repères sont prêts.":
-    choice.duration && Math.abs(tr.duration-choice.duration)>2?"Durée différente. Vérifie que le texte convient à cet extrait.":
+    choice.duration && Math.abs(tr.duration-choice.duration)>2?"Durée différente. "+timeLabel(tr.duration)+" ici, "+timeLabel(choice.duration)+" pour cette version.":
     "Ce texte sera calé sur ton morceau.")
+}
+function compareSungLyrics(words,choices,anchors){
+  if(!Array.isArray(words)||!Array.isArray(choices)||!choices.length||choices.length>20)return null;
+  const tokens=s=>s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"").normalize("NFC").replace(/['’′ʻ]/g,"")
+    .match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}\p{N}]+/gu)||[];
+  const filler=new Set(("the and but with are were has have had her him our she his you your youre that this from its all can could would will was not " +
+    "dont cant for say like just when what why how which never know come back need want love baby tonight yeah hey let gonna wanna feel " +
+    "les dans que pas une des mon ton mes tes nos par sur pour sous avec tout plus suis qui elle est les etre cest jai toi moi nous vous " +
+    "aime amour toujours quand jamais encore contigo quiero que del los las una con para amor como eres soy tengo siempre uh oh hey " +
+    "music musique applause instrumental subtitles sous titres thank thanks watching subscribe please channel merci regarde").split(" "));
+  const heard=[];
+  if(words.length>512)return null;
+  for(const entry of words){
+    if(!Array.isArray(entry))continue;
+    const [text,time,end]=entry;
+    if(typeof text!=="string"||text.length>512||!Number.isFinite(time)||time<0)continue;
+    if(heard.length&&time<heard.at(-1).time)return null;
+    for(const word of tokens(text)){
+      const east=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word);
+      const strong=east || (word.length>=3&&!filler.has(word)&&!/^(?:\d+|(?:oh|ah|la|na|ha|yeah)+)$/.test(word));
+      heard.push({word,time,end:Number.isFinite(end)?end:time,east,strong});
+      if(heard.length>512)return null
+    }
+  }
+  if(heard.length<6)return null;
+  // Local alignment: an excerpt may start anywhere in a longer song. Keep
+  // only two score rows, with one byte per cell to recover exact matches.
+  function align(song,skip){
+    const width=heard.length+1,trace=skip?null:new Uint8Array(song.length*width);
+    let above=new Int16Array(width),row=new Int16Array(width),score=0,at=0;
+    for(let i=0;i<song.length;i++){
+      const part=song[i],excluded=skip?.has(i);
+      for(let j=1;j<width;j++){
+        const w=heard[j-1],hit=!excluded && part.word===w.word;
+        const pause=j>1 && w.time-heard[j-2].end>8;
+        const diag=(pause?0:above[j-1])+(hit?(w.strong?3:1):-2);
+        const value=row[j]=Math.max(0,diag,above[j]-2,pause?0:row[j-1]-2);
+        if(trace)trace[i*width+j]=!value?0:value===diag?(hit?(pause?5:1):2):value===above[j]-2?3:4;
+        if(value>score){score=value;at=i*width+j}
+      }
+      const swap=above;above=row;row=swap
+    }
+    const matches=[];
+    while(trace?.[at]){
+      const move=trace[at];
+      if(move===1||move===5)matches.push({i:Math.floor(at/width),j:at%width-1});
+      if(move===5)break;
+      at-=move===3?width:move===4?1:width+1
+    }
+    return {score,matches:matches.reverse()}
+  }
+  // Reject over-budget lists rather than ignoring an unexamined rival.
+  let budget=18000,chars=300000,best=null,second=0;
+  for(let index=0;index<choices.length;index++){
+    const lines=choices[index]?.lines;
+    if(!Array.isArray(lines)||lines.length>4096)return null;
+    const song=[],seen=new Map();
+    for(let line=0;line<lines.length;line++){
+      const text=lines[line];
+      if(typeof text!=="string" || (chars-=text.length)<0)return null;
+      const parts=tokens(text),key=parts.join(" ");
+      if((budget-=parts.length)<0)return null;
+      seen.set(key,(seen.get(key)||0)+1);
+      parts.forEach((word,pos)=>song.push({word,line,pos,key}))
+    }
+    const {score,matches}=align(song);
+    if(score>(best?.score||0)){
+      second=best?.score||0;best={index,score,matches,song,seen}
+    }else second=Math.max(second,score)
+  }
+  if(!best)return null;
+  const {index,score,matches,song,seen}=best,count=matches.length;
+  const distinctive=new Set(matches.filter(m=>heard[m.j].strong).map(m=>heard[m.j].word));
+  const east=matches.filter(m=>heard[m.j].east).length>count/2;
+  if(count<(east?9:6) || count<heard.length*.45 || distinctive.size<(east?7:3) ||
+    matches.every(m=>seen.get(song[m.i].key)>1))return null;
+  // Require two distinct non-overlapping pairs, never just scattered words.
+  const pairs=new Set();let anchor,first,used=-1;
+  for(let k=1;k<count;k++){
+    const a=matches[k-1],b=matches[k],x=heard[a.j],y=heard[b.j];
+    if(b.i-a.i>2 || b.j-a.j>2)continue;
+    first??=a;
+    if(!song[a.i].pos && song[a.i].line===song[b.i].line)anchor??=a;
+    if(used===k-1 || (!x.strong&&!y.strong))continue;
+    const pair=x.word+" "+y.word;
+    if(!pairs.has(pair)){pairs.add(pair);used=k}
+  }
+  if(pairs.size<2)return null;
+  // An equally credible chorus elsewhere gives no reliable time offset.
+  second=Math.max(second,align(song,new Set(matches.map(m=>m.i))).score);
+  if(score-second<=Math.max(5,score*.2))return null;
+  if(anchors)for(const {i,j} of matches){
+    const row=song[i];
+    if(!row.pos && seen.get(row.key)===1)anchors.push({line:row.line,time:heard[j].time})
+  }
+  const start=anchor||first;
+  return {index,count,line:song[start.i].line,time:heard[start.j].time}
+}
+
+// Measuring drift across several sung lines distinguishes an excerpt
+// (constant offset) from a speed change (offset grows with elapsed time).
+function measuredLyrics(base,duration,anchors){
+  const original=base.original();
+  const points=[];
+  for(const {line,time} of anchors){
+    const cue=original?.cues[line];
+    if(!cue || cue.text!==base.lines[line])continue;
+    points.push({source:original.wordCues?.[line]?.[0]?.t??cue.t,time})
+  }
+  if(points.length<2 || points.at(-1).time-points[0].time<2)return null;
+  const median=values=>{
+    const sorted=values.sort((a,b)=>a-b),mid=sorted.length>>1;
+    return (sorted[mid]+sorted[(sorted.length-1)>>1])/2
+  };
+  const delays=points.map(p=>p.source-p.time),offset=median(delays.slice());
+  const spread=median(delays.map(d=>Math.abs(d-offset)));
+  if(base.canScale && points.length>=3){
+    const ratio=duration/base.duration;
+    const scaled=points.map(p=>Math.abs(p.source*ratio-p.time));
+    if(median(scaled)<.42 && scaled.filter(d=>d<.65).length>=points.length*.75 &&
+       (Math.abs(offset)>1 || spread>.55))return base.retime(null)
+  }
+  if(offset<-.35 || offset+duration>base.duration+1 || spread>.5 ||
+     delays.filter(d=>Math.abs(d-offset)<.75).length<points.length*.75)return null;
+  return base.retime(Math.max(0,offset))
 }
 function himeLoudPart(pcm, rate = 16000) {
   // Avoid sending a silent intro. Favour sustained energy over isolated spikes.
@@ -18153,6 +18834,57 @@ function himeLoudPart(pcm, rate = 16000) {
     if (power > best) { start = i; best = power }
   }
   return best > length / 23 * .0001 ? pcm.subarray(start, start + length) : null
+}
+const songSamples=new WeakMap();
+// Compare an independent transcription, never a forced alignment of the
+// candidate itself. Only title/artist queries go to the catalogue.
+async function verifySongChoice(tr,found,signal,report){
+  const blob=files.get(tr.fileId);
+  if(!found?.ambiguous || !blob || tr.duration<3 || project.lightSync || himeSyncHold.has(tr) ||
+     typeof recognizeWords!=="function" || typeof pcmFor!=="function" || signal.aborted ||
+     typeof speechRecognizer!=="function" || exporting || $("voiceDialog").open)return found;
+  const choices=found.choices,lang=tr.lang||"auto";
+  const current=songSamples.get(blob);
+  let sample=current?.lang===lang?current:null;
+  if(!sample){
+    if(songListening || activeSync && activeSync.controller?.signal!==signal)return found;
+    songListening=true;
+    clearTimeout(syncTimer);
+    try{
+      report("Vérification du chant sur cet appareil…");
+      const {speech}=await pcmFor(tr);
+      if(signal.aborted || files.get(tr.fileId)!==blob)return found;
+      const voice=isolatedVocals.get(blob)||speech;
+      const span=Math.min(voice.length,16000*24);
+      const loud=himeLoudPart(voice);
+      if(!loud)return found;
+      const start=Math.min(voice.length-span,Math.max(0,(loud.byteOffset-voice.byteOffset)/4-6*16000));
+      const slice=voice.subarray(start,start+span);
+      const words=await recognizeWords(slice,lang,report,signal);
+      if(signal.aborted || files.get(tr.fileId)!==blob)return found;
+      // Remove non-vocal annotations, silence and repeated hallucinations.
+      const lines=transcribedLines(words,span/16000,slice);
+      sample={lang,complete:span===voice.length,words:lines.flatMap(c=>c.heard.map(w=>[w.text,w.t+start/16000,w.e+start/16000]))};
+      songSamples.set(blob,sample)
+    }catch(error){
+      if(signal.aborted)throw error;
+      return found
+    }finally{
+      songListening=false;
+      nextSync()
+    }
+  }
+  const anchors=[],match=compareSungLyrics(sample.words,choices,anchors);
+  if(!match)return {...found,unverified:true};
+  const base=choices[match.index];
+  if(base.wrongVersion)return found;
+  let pick=base;
+  if(base.retime)pick=measuredLyrics(base,tr.duration,anchors)||base;
+  if(!pick.cues.length && pick.duration>tr.duration+2)return {...found,unverified:true};
+  // Text alone cannot distinguish recordings of the same words. A close
+  // second choice, a cover or a non-unique chorus never passes this gate.
+  const verified={...pick,verified:match.count,notice:match.count+" mots concordent avec le chant. "+(pick.notice||"")};
+  return {...verified,choices:[verified,...choices.filter(c=>c!==base)],ambiguous:false}
 }
 async function himeAudD(tr, token, signal) {
   const {speech} = await pcmFor(tr);
@@ -18243,17 +18975,28 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       if (!match) { report("Aucun titre reconnu par AudD. Utilise le titre et l’artiste."); return {status:"error"} }
     }
     const query = songQuery(tr, match || {title:raw ? tags.title : "",artist:tr.artist || tags.artist,album:tags.album});
-    query.manual=lookupOnly;
+    query.manual=lookupOnly || replace;
+    // A previous catalogue guess is not independent evidence about the
+    // performer. Widen a retry without modifying the project during lookup.
+    if(!batch && !match && tr.lyricsSource?.site==="LRCLIB" && !tr.lyricsSource.verified &&
+       !tr.lyricsSource.trusted && !tr.lyricsSource.synced && !tags.artist &&
+       (!tr.artist || tr.lyricsSource.name?.startsWith(tr.artist+" – ")))query.unknownArtist=true;
     const label = [query.artist,query.title].filter(Boolean).join(" — ");
     if (match && ((!raw && textOverlap(tr.title,query.title)<.7) || (tr.artist && textOverlap(tr.artist,query.artist)<.5))) {
       report("AudD propose « "+label+" ». Les informations actuelles sont conservées. Corrige-les si nécessaire.");
       return {status:"conflict"}
     }
     let found=null,searchError="",reason="missing";
-    if(lookupOnly && !online && (batch || (navigator.onLine && navigator.serviceWorker?.controller))){
+    // Detect locally first. An explicit catalogue search is still available
+    // when the user wants a different version from the file's own text.
+    if(!keep && !token && tags.lyrics && (!lookupOnly || !online || batch)){
+      const local=embeddedLyricChoice(tr,tags);
+      if(local)found={...local,choices:[local]}
+    }
+    if(!found && lookupOnly && !online && (batch || (navigator.onLine && navigator.serviceWorker?.controller))){
       return result("offline","Mode local. Dans Projet puis Utiliser hors connexion, autorise les services en ligne pour cet onglet.")
     }
-    if (!keep && online) {
+    if (!found && !keep && online) {
       if(lookupOnly && (!lyricKey(query.title) || (!query.artist && lyricKey(query.title).length<2))){
         if(!batch && tr===selected())$("searchOptions").open=true;
         return result("error","Renseigne un titre et, si possible, l’artiste.",{reason:"metadata"})
@@ -18272,16 +19015,36 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
       if (changed) return changed;
       if (batch && !onlineLyricsReachable()) return result("offline","Recherche indisponible en mode local ou hors connexion.");
     }
-    if (found && (found.ambiguous || existing)) {
+    if(!batch && found?.ambiguous && !token){
+      found=await verifySongChoice(tr,found,signal,report);
+      const changed=interrupted(tags);
+      if(changed)return changed;
+      if(found.ambiguous && found.choices.every(c=>differentExcerpt(tr,c)) && (found.unverified || !found.choices.some(c=>c.retime))){
+        // Never fit a complete four-minute song into a one-minute clip.
+        // Leave typed lyrics intact and let a blank track use local ASR.
+        himeOffers.delete(tr);
+        if(existing || project.lightSync || !blob){
+          return result("error","Aucune version confirmée pour ces "+timeLabel(tr.duration)+". "+(existing?"Texte conservé.":"Vérifie le titre et l’artiste."),{reason:"excerpt"})
+        }
+        found=null;lookupOnly=false
+      }else if(found.ambiguous){
+        const filtered=found.choices.filter(c=>!differentExcerpt(tr,c));
+        if(filtered.length)found={...filtered[0],choices:filtered,ambiguous:true,unverified:found.unverified}
+      }
+    }
+    const automatic=found?.verified && (tr.cueKind==="transcribed" || tr.lyricsSource?.site==="LRCLIB" &&
+      !tr.lyricsSource.trusted && !tr.lyricsSource.synced && tr.lyrics===tr.cues.map(c=>c.text).join("\n")) &&
+      !tr.manualCues && tr.cueMode!=="manual" && !himeSyncHold.has(tr);
+    if (found && (found.ambiguous || existing && !automatic)) {
       if(match){
         if(raw)tr.title=match.title;
         if(!tr.artist)tr.artist=match.artist;
         dirty();drawMediaList("audio");drawSequence();previewFrame()
       }
       offerLyrics(tr,found.choices);
-      return result("choice",existing?"Tes paroles sont conservées jusqu’à ton choix.":"Vérifie la version trouvée avant de l’utiliser.")
+      return result("choice",found.unverified?"Le chant ne permet pas de trancher. Compare les versions.":existing?"Tes paroles sont conservées jusqu’à ton choix.":"Vérifie la version trouvée avant de l’utiliser.")
     }
-    if (lookupOnly && !found) {
+    if ((lookupOnly || existing && replace) && !found) {
       const wait=himeWaitMessage();
       if (wait) return result("error",wait,{reason:"limited",retryAfterMs:Math.max(1,himeRetryLyrics-Date.now())});
       if(!batch && online && !searchError && tr===selected())$("searchOptions").open=true;
@@ -18294,7 +19057,7 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
     if (!tr.artist && (match?.artist || found?.artist || query.artist)) tr.artist = (match?.artist || found?.artist || query.artist).slice(0,120);
     if (found){
       himeOffers.delete(tr);
-      applyOnlineLyrics(tr,found,true);finish()
+      applyOnlineLyrics(tr,found,true,!batch && replace);finish()
     }
     if (!keep) {
       tr.onlineTried = true;
@@ -18312,15 +19075,22 @@ async function himeDetect(tr = selected(), {token="", replace=false, lookupOnly=
     if (title!==tr.title) drawSequence();
     if (tr===selected()) {
       if (found) tapIndex=0;
+      if(!batch && replace && (found || !existing && queued)){
+        if(found)showLyricMoment(tr);
+        else if(project.settings) {
+          project.settings.lyricsOn=$("lyricsOn").checked=true;
+          refreshLyricPalette(project.settings)
+        }
+      }
       previewFrame()
     }
     const who = (match ? "AudD · " + label + ". " : tags.title && raw ? "Métadonnées du fichier. " : raw ? "Nom du fichier. " : "") + (!keep && !found && himeWaitMessage() ? himeWaitMessage()+" " : "");
-    report(found ? "LRCLIB · "+found.lines.length+(found.lines.length>1?" lignes":" ligne")+
+    report(found ? (found.embedded?"Fichier · ":found.verified?found.verified+" mots reconnus · ":"LRCLIB · ")+found.lines.length+(found.lines.length>1?" lignes":" ligne")+
       (tr.lyricsSource?.words?" · "+tr.lyricsSource.words+" repères de mots":found.scaled?" · vitesse adaptée":found.cues.length?" · avec repères":" · texte seul") :
       who + (keep ? "Texte existant conservé." :
       needsText ? "Aucune parole trouvée. Colle le texte ou désactive le calage léger pour transcrire la voix." :
       !blob ? "Réassocie le son pour transcrire la voix." : "Pas de résultat sûr en ligne. Écoute locale du chant."));
-    return {status:"ok",source:batch?"LRCLIB":match?"AudD":"metadata",lyrics:!!found,queued,message:himeMessages.get(tr)}
+    return {status:"ok",source:found?.embedded?"Fichier":batch?"LRCLIB":match?"AudD":"metadata",lyrics:!!found,queued,message:himeMessages.get(tr)}
   } catch {
     if (signal.aborted && signal.reason!=="timeout") return cancel();
     const reason=signal.reason==="timeout"?"timeout":"invalid";
@@ -18344,6 +19114,17 @@ function himeBindDetection() {
     </details>
     <div id="himeOfferBox" class="ref-box" hidden>
       <label class="field">Version proposée<select id="himeOfferList"></select></label>
+      <details id="himeAdapt" hidden><summary>Ajuster la durée</summary>
+        <label class="field">Durées différentes<select id="himeAdaptMode">
+          <option value="voice">Recaler le texte sur la voix</option>
+          <option id="himeStretch" value="speed">Adapter la vitesse</option>
+          <option id="himeSlice" value="slice">Extrait du morceau</option>
+        </select></label>
+        <label class="field" id="himeStartRow" hidden>Début dans l’original (s)
+          <input type="number" id="himeStartAt" min="0" step="0.01" value="0">
+        </label>
+      </details>
+      <button id="himeAudition" type="button" class="btn small">Voir sur la vidéo</button>
       <div class="two-fields">
         <div id="himeExistingBox"><strong>Ton texte</strong><p id="himeExisting" class="hint" dir="auto"></p></div>
         <div><strong>Proposition</strong><p id="himeSample" class="hint" dir="auto"></p></div>
@@ -18363,18 +19144,46 @@ function himeBindDetection() {
   $("syncStatus").after(tools);
   $("himeOfferList").onchange=e=>{
     const tr=selected(), offer=himeOffers.get(tr);
-    if(offer){offer.index=e.target.selectedIndex;himeDetectionUI(tr)}
+    if(!offer)return;
+    offer.index=e.target.selectedIndex;
+    delete offer.override;delete offer.mode;delete offer.problem;
+    $("himeStartAt").value="0";
+    auditionLyrics(tr,offer)
+  };
+  $("himeAudition").onclick=()=>{
+    const tr=selected(),offer=himeOffers.get(tr);
+    if(offer?.trial){endLyricTrial(tr,offer);himeDetectionUI(tr)}
+    else auditionLyrics(tr,offer)
+  };
+  $("himeAdaptMode").onchange=$("himeStartAt").oninput=()=>{
+    const tr=selected(),offer=himeOffers.get(tr);
+    if(!validLyricOffer(tr,offer))return;
+    const base=offer.choices[offer.index],mode=offer.mode=$("himeAdaptMode").value;
+    delete offer.problem;delete offer.override;
+    if(base.retime && mode!=="voice"){
+      const value=$("himeStartAt").valueAsNumber;
+      const edited=mode==="speed"?base.canScale && base.retime(null):
+        value>=0 && value<=base.duration-tr.duration && base.retime(value);
+      if(!edited?.cues?.length){
+        offer.problem="Aucune parole à cet endroit. Vérifie le début de l’extrait ou choisis le calage sur la voix.";
+        endLyricTrial(tr,offer);himeDetectionUI(tr);return
+      }
+      offer.override=edited
+    }
+    auditionLyrics(tr,offer)
   };
   const useOffer=only=>{
     const tr=selected(), offer=himeOffers.get(tr);
-    if(validLyricOffer(tr,offer) && !himeDetection.has(tr) && commitLyricChoice(tr,offer.choices[offer.index],only)){
+    if(validLyricOffer(tr,offer) && !himeDetection.has(tr) && !offer.problem && !differentExcerpt(tr,offerChoice(offer)) && commitLyricChoice(tr,offerChoice(offer),only)){
       $(only?"lyricsText":"findLyrics").focus({preventScroll:true})
     }
   };
   $("himeApplyText").onclick=()=>useOffer(false);
   $("himeApplyTimes").onclick=()=>useOffer(true);
+  $("trialCommit").onclick=()=>useOffer(false);
+  $("trialCancel").onclick=()=>$("himeAudition").click();
   $("himeDismissOffer").onclick=()=>{
-    const tr=selected(); himeOffers.delete(tr);himeMessages.delete(tr);himeDetectionUI(tr);$("findLyrics").focus({preventScroll:true})
+    const tr=selected(); endLyricTrial(tr,himeOffers.get(tr));himeOffers.delete(tr);himeMessages.delete(tr);himeDetectionUI(tr);$("findLyrics").focus({preventScroll:true})
   };
   $("himePauseSync").onclick=()=>{
     const tr=selected();if(!tr)return;
@@ -18397,18 +19206,19 @@ function himeBindDetection() {
     refreshLyrics();previewFrame();
     if(!himePrevious.has(tr))$(entry.lookup?"findLyrics":"lyricsText").focus({preventScroll:true})
   };
-  $("himeDetect").onclick = () => himeDetect();
+  $("himeDetect").onclick = () => himeDetect(selected(),{replace:true});
   $("himeUndoLookup").onclick=()=>$("himeUndoText").click();
   $("himeListen").onclick = () => {
     const field = $("himeAudDKey"), token = field.value.trim();
     if (!token) { notify("Renseigne ta clé AudD pour cette détection."); field.focus(); return }
     field.value = "";
-    himeDetect(selected(),{token})
+    himeDetect(selected(),{token,replace:true})
   };
   $("himeStopDetect").onclick = () => himeDetection.get(selected())?.abort();
   for (const id of ["trackTitle","trackArtist","lyricsText","language","cueList"])
     $(id).addEventListener("input",()=>{
       const tr=selected(); himeDetection.get(tr)?.abort(); himeMessages.delete(tr);
+      endLyricTrial(tr,himeOffers.get(tr));
       if(id==="trackArtist"||id==="trackTitle")himeOffers.delete(tr);
       himeDetectionUI(tr)
     });
@@ -21794,7 +22604,7 @@ function himePersonalStyle(settings,pace){
   const patch={};
   const keys=[
     "videoOnly","videoTitle","videoArtist","titleFace","artistFace","titleColor","artistColor","titleScale","artistScale",
-    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","karaokeGuide","lyricCase","lyricMotion","lyricIntensity","lyricOutro","fxNegativeTint","fxNegativeAmount","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxLineChosen","fxHighlight","fxNegativeAuto","fxSize","fxPlace","fxFree","capPlace",
+    "layout","font","textSize","motion","filmTitles","lyricsOn","karaokeOn","karaokeGuide","lyricCase","lyricMotion","lyricIntensity","lyricOutro","fxOverlayWord","fxOverlayInk","fxOverlayOpacity","fxNegativeTint","fxNegativeAmount","lyricFace","subjectBehind","subjectAmount","sceneInk","enhanceMode","enhanceAmount","fxAccent","fxInk","fxLine","fxLineOn","fxLineChosen","fxHighlight","fxNegativeAuto","fxSize","fxPlace","fxFree","capPlace",
     "endStyle","endDuration","cutFx","grade","cutPower","calmCuts","pulseMode","pulseAmount","backVeil","backBlur","backGrain","tintColor","tintAmount",
     "templateAccent","templateInk","templateBack","templateBackOpacity","templateAccentStrength","templateInkStrength","winterOrnament","showTemplateMeter","showTemplateProgress","progressStyle","showTemplateTitle","showTemplateArtist","playlistDense","tintEnabled","shakeOn","shakeAmount","shakeSpeed","shakeAngle","shakeBass",
     "discTitleOn","discStyle","discSpeed","discColor","discLabel","glowOn","glowColor","glowPower","barsSync","barsColor","barsSides","barsSize","barsBeat","barsOpacity","barsFade","barsFadeOpacity",
@@ -21810,7 +22620,7 @@ function himePersonalStyle(settings,pace){
   }
   for(const key of ["videoTitle","videoArtist","spinOn","discOn","extraDisc","gradeOnModel","barsOn","barsWave","fxLineChosen","fxHighlight"])if(typeof settings?.[key]==="boolean")patch[key]=settings[key];
   if(patch.fxLineOn && !patch.fxLineChosen)patch.fxLineOn=false;
-  if(settings?.lyricMotion==="negative" && settings.fxNegativeAuto===null)patch.fxNegativeAuto=!settings.fxInk;
+  if(["negative","negativeXL"].includes(settings?.lyricMotion) && settings.fxNegativeAuto===null)patch.fxNegativeAuto=!settings.fxInk;
   if(typeof settings?.theme==="string" && Object.hasOwn(themes,settings.theme))patch.theme=settings.theme;
   return {patch,pace:typeof pace==="string" && himeCutMode({clipMode:pace})===pace?pace:null}
 }
@@ -22137,15 +22947,105 @@ configureOffline();
 // rectangles, including rotations. Exports and gallery previews never collect them.
 var HimeArtSlots=(()=>{
   const layer=$("artSlots"),dialog=$("slotDialog"),gallery=$("slotGallery"),picker=$("slotImageFile");
-  const names={cover:"Pochette",back:"Fond",photo:"Photo principale",detail:"Seconde photo",disc:"Image du disque",discB:"Face B",next:"Vignette suivante"};
+  const names={title:"Titre",artist:"Artiste",lyrics:"Paroles",cover:"Pochette",back:"Arrière-plan",photo:"Photo principale",detail:"Seconde photo",disc:"Image du disque",discB:"Face B",next:"Vignette suivante"};
   let active=null,areas=[],signature="",choice=null,pending=null;
   const field=s=>s==="cover"?"coverId":s==="back"?"backId":null;
   const current=({track,slot})=>field(slot)?track[field(slot)]:track.templateImages?.[slot];
   const title=({track,slot})=>names[slot.split(":").pop()]+" · "+track.title;
   const valid=item=>item&&item.project===project&&project.tracks.includes(item.track);
+  function ensureTrack(item){
+    if(!valid(item)||playing||exporting)return false;
+    if(item.track!==selected()){
+      // Select the owner of the artwork without jumping back to the start.
+      project.selected=item.track.id;tapIndex=0;
+      if(project.settings.songLooks)selectScopes();
+      dirty();updateUI()
+    }
+    return true
+  }
+  function focusField(node,pane){
+    panel(pane);
+    if(pane==="lyrics"){
+      if(node.id!=="openMotions"&&!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("dismiss"));
+      $(node.id==="openMotions"?"lyricsLook":"lyricsWords").click()
+    }
+    for(let parent=node;parent;parent=parent.parentElement)if(parent.tagName==="DETAILS")parent.open=true;
+    node.focus({preventScroll:true});
+    const box=node.closest("label")||node;
+    box.scrollIntoView({block:"center",inline:"nearest"});
+    box.classList.add("found-setting");setTimeout(()=>box.classList.remove("found-setting"),1700)
+  }
+  function focusCue(node,tr,index){
+    const text=tr.cues[index]?.text;
+    if(!text)return;
+    const raw=node.value;
+    // Match the clicked occurrence even when the chorus repeats. Never select
+    // adjacent LRC/VTT timestamps or remove word timing tags on the next key.
+    let remaining=tr.cues.slice(0,index).filter(c=>c.text===text).length;
+    let start=0,end=0;
+    for(const line of raw.split("\n")){
+      const value=line.replace(/\[\d[\d:.,]*\]|<[^>]+>/g,"").trim();
+      if(value===text&&remaining--===0){
+        const at=line.indexOf(text,line.match(/^(?:\s|\[\d[\d:.,]*\]|<[^>]+>)*/)[0].length);
+        if(at>=0){start+=at;end=start+text.length}
+        else {start+=line.match(/^(?:\s|\[\d[\d:.,]*\]|<[^>]+>)*/)[0].length;end=start}
+        break
+      }
+      start+=line.length+1
+    }
+    if(!end)return;
+    node.setSelectionRange(start,end);
+    node.scrollTop=(raw.slice(0,start).split("\n").length-1)*parseFloat(getComputedStyle(node).lineHeight)-node.clientHeight*.35
+  }
+  function editText(item,style){
+    if(!ensureTrack(item))return;
+    const {slot,track,cue}=item,lyrics=slot==="lyrics";
+    if(style){
+      if(lyrics){focusField($("openMotions"),"lyrics");if($("motionPicker").hidden)$("openMotions").click()}
+      else focusField($(slot+"Face"),"style");
+      return
+    }
+    const node=$(lyrics?"lyricsText":slot==="title"?"trackTitle":"trackArtist");
+    focusField(node,"lyrics");
+    if(lyrics)focusCue(node,track,cue);else node.select()
+  }
+  function manageBack(item){
+    if(!ensureTrack(item))return;
+    if(item.track.photoEdit?.enabled)focusField($("photoSlots").querySelector("[aria-current=true]")||$("photoOn"),"clips");
+    else if(himeHasEdit(item.track))panel("clips");
+    else focusField($(motionOf(item.track)?"motionPick":"templateBackOpacity"),"style")
+  }
+  function needsTransparency(item){
+    const s=project.settings;
+    if(s.templateBackOpacity!==100||s.videoOnly)return false;
+    // A fullscreen clip temporarily bypasses the selected player's matte.
+    return item.matte || (fullMedia(item.track)&&["petal-player","sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop","pocket-player","window-player"].includes(s.layout))
+  }
   function assign(item,id,imported=false){
     if(!valid(item))return;
     const {track,slot}=item,key=field(slot);
+    if(slot==="back"&&id){
+      const reveal=needsTransparency(item);
+      if(himeHasEdit(track)||track.photoEdit?.enabled){
+        himeRemember(track);
+        if(track.photoEdit)track.photoEdit.enabled=false;
+        if(himeClips(track).length)track.clipsOn=false;
+        pauseMotion();
+        notify("Montage en pause. Réactive-le dans Montage.")
+      }
+      if(track.motionBg){
+        // Keep the original media and trim. Removing the picture restores
+        // the animation immediately, including after saving and reopening.
+        track.motionBg.photoFirst=true;
+        pauseMotion();
+        notify("Photo affichée. Retire-la pour retrouver le fond animé.")
+      }
+      if(reveal&&track===selected()){
+        project.settings.templateBackOpacity=40;
+        notify("Opacité du fond réglée à 40 % pour révéler l’image.")
+      }
+      $("frameTarget").value="back"
+    }
     if(key)track[key]=id;
     else if(id)(track.templateImages??={})[slot]=id;
     else if(track.templateImages)delete track.templateImages[slot];
@@ -22167,10 +23067,25 @@ var HimeArtSlots=(()=>{
   }
   $("slotUpload").onclick=()=>chooseFile(choice);
   $("slotClear").onclick=()=>{assign(choice,null);dialog.close()};
+  $("slotBackSettings").onclick=()=>{const item=choice;dialog.close();manageBack(item)};
   $("slotClose").onclick=()=>dialog.close();
   dialog.onclose=()=>{if(!dialog.open){choice=null;gallery.replaceChildren()}};
   function open(item){
-    if(!project.images.length&&!current(item))return chooseFile(item);
+    if(!valid(item)||playing||exporting)return;
+    const back=item.slot==="back",tr=item.track;
+    if(back&&!ensureTrack(item))return;
+    const edit=back&&(tr.photoEdit?.enabled||himeHasEdit(tr));
+    const animated=back&&tr.motionBg;
+    if(!project.images.length&&!current(item)&&!back)return chooseFile(item);
+    const settings=$("slotBackSettings"),hint=$("slotBackHint");
+    settings.hidden=!back;
+    settings.textContent=edit?"Modifier le montage":animated?"Modifier le fond animé":"Couleur et opacité du fond";
+    hint.textContent=!back?"":[
+      edit&&"Choisir une image met le montage en pause. Tu peux le réactiver dans Montage.",
+      animated&&(tr.motionBg.photoFirst && tr.backId?"Retire la photo pour retrouver le fond animé.":"Choisir une photo met le fond animé en pause."),
+      needsTransparency(item)&&"Pour révéler l’image, l’opacité du fond passera à 40 %"+(project.tracks.length>1&&!project.settings.songLooks?.layout?" pour toute la playlist.":".")
+    ].filter(Boolean).join(" ");
+    hint.hidden=!hint.textContent;
     choice=item;
     $("slotName").textContent=title(item);
     $("slotClear").hidden=!current(item);
@@ -22190,41 +23105,132 @@ var HimeArtSlots=(()=>{
     dialog.showModal();
     gallery.scrollTop=0
   }
-  function begin(canvas){
+  function begin(canvas,t,seq){
     active=!playing&&!exporting&&!previewScrubbing&&project.tracks.length?canvas:null;
-    areas.length=0
+    areas.length=0;
+    if(!active)return;
+    const frame=atTime(t,seq);
+    if(frame)areas.push({project,track:frame.now.track,slot:"back",backdrop:true,x:0,y:0,w:1,h:1,angle:0})
   }
-  function mark(c,area,track,slot){
+  function mark(c,area,track,slot,cue=null){
     if(!active||c.canvas!==active||!track?.id||!area.w||!area.h)return;
+    // A proposed lyric version is a preview copy, never the asset owner.
+    const real=areas[0]?.track;
+    if(real?.id===track.id&&track!==real){
+      track=real;
+      if(slot==="lyrics")cue=null
+    }
     const {a,b,c:k,d,e,f}=c.getTransform(),{x,y,w,h}=area;
-    areas.push({track,slot,project,
+    areas.push({track,slot,project,cue,
       x:(a*x+k*y+e)/active.width,y:(b*x+d*y+f)/active.height,
       w:Math.hypot(a,b)*w/active.width,h:Math.hypot(k,d)*h/active.height,angle:Math.atan2(b,a)})
   }
-  function hitArea(item){
-    const b=document.createElement("button");
-    b.type="button";b.className="art-slot";b.dataset.artSlot=item.slot;
-    b.setAttribute("aria-label","Changer l’image · "+title(item));
-    b.title="Changer l’image · "+title(item);
-    b.append(icon("image"));
-    if(!current(item)&&!item.track.coverId&&!item.track.backId&&!item.slot.includes(":disc")&&!item.track.motionBg&&!himeHasEdit(item.track))b.classList.add("unfilled");
-    Object.assign(b.style,{left:item.x*100+"%",top:item.y*100+"%",width:item.w*100+"%",height:item.h*100+"%",transform:"rotate("+item.angle+"rad)"});
-    b.onclick=()=>open(item);
+  // Measure only paused artwork, with the same font and transform as the painted text.
+  function text(c,track,role,rows,x,y,step,cue=null,limit=Infinity){
+    if(!active||c.canvas!==active||!track?.id||!rows.length||c.globalAlpha<.025)return;
+    const width=Math.min(limit,Math.max(...rows.map(line=>c.measureText(line).width)));
+    if(!width)return;
+    const left=x-(c.textAlign==="center"?width/2:c.textAlign==="right"?width:0);
+    mark(c,{x:left-step*.19,y:y-step*.5,w:width+step*.38,h:step*rows.length},track,role,cue)
+  }
+  function motion(c,track,t,s,area,stage){
+    if(!active||c.canvas!==active)return;
+    const win=lyricWindow(track,t,s);
+    if(!win?.current?.text||t>=win.until)return;
+    if(!area){
+      const {width:w,height:h}=active,{anchor,mark:pin}=stage||{};
+      const cx=anchor?clamp(anchor.x+(pin.across||0)/100,.14,.86):.5;
+      const cy=anchor?clamp(anchor.y+pin.offset/100,.11,.89):fxCentre(h,s)/h;
+      const width=w*(anchor?.54:.86),height=h*(anchor?.20:.34);
+      area={x:cx*w-width/2,y:cy*h-height/2,w:width,h:height}
+    }
+    mark(c,area,track,"lyrics",win.i)
+  }
+  function place(b,item){
+    Object.assign(b.style,{left:item.x*100+"%",top:item.y*100+"%",width:item.w*100+"%",height:item.h*100+"%",transform:"rotate("+item.angle+"rad)"})
+  }
+  function textTarget(item){
+    const b=document.createElement("button"),lyrics=item.slot==="lyrics";
+    b.type="button";b.className="preview-text";b.dataset.previewTarget=item.slot;
+    b.dataset.label=names[item.slot];
+    const label="Modifier · "+title(item);
+    b.setAttribute("aria-label",label);
+    b.title=label+" · Maj + clic pour "+(lyrics?"les animations":"la police");
+    place(b,item);
+    b.onclick=e=>editText(item,e.shiftKey);
     b.ondragover=e=>{
-      if(dragged?.kind!=="image"&&!e.dataTransfer.types.includes("Files"))return;
+      if(!lyrics||!e.dataTransfer.types.includes("Files"))return;
       e.stopPropagation();e.preventDefault();b.classList.add("drop")
     };
     b.ondragleave=()=>b.classList.remove("drop");
-    b.ondrop=e=>{
+    b.ondrop=async e=>{
       b.classList.remove("drop");
-      if(dragged?.kind==="image"&&project.images.some(img=>img.id===dragged.id)){
-        e.preventDefault();e.stopPropagation();assign(item,dragged.id)
-      }else if(e.dataTransfer.files.length===1&&acceptsFile(e.dataTransfer.files[0],"image")){
-        e.preventDefault();e.stopPropagation();upload(item,e.dataTransfer.files[0])
-      }
+      const list=e.dataTransfer.files;
+      if(!lyrics||list.length!==1||!lyricPattern.test(list[0].name))return;
+      e.stopPropagation();e.preventDefault();
+      if(!ensureTrack(item))return;
+      focusField($("lyricsText"),"lyrics");
+      await importLyricFile(item.track,list[0]);
+      if(item.track===selected()&&!$("himeOfferBox").hidden)focusField($("himeOfferList"),"lyrics")
     };
     return b
   }
+  function hitArea(item){
+    if(["title","artist","lyrics"].includes(item.slot))return textTarget(item);
+    const b=document.createElement("button");
+    b.type="button";
+    if(item.backdrop){
+      b.className="preview-back";b.dataset.previewTarget="back";
+      b.dataset.label=names.back
+    }else{b.className="art-slot";b.dataset.artSlot=item.slot}
+    b.setAttribute("aria-label","Changer l’image · "+title(item));
+    b.title="Changer l’image · "+title(item)+(item.slot==="back"?" · Maj + clic pour les réglages du fond":"");
+    if(!item.backdrop)b.append(icon("image"));
+    if(!current(item)&&!item.track.coverId&&!item.track.backId&&!item.slot.includes(":disc")&&!item.track.motionBg&&!himeHasEdit(item.track))b.classList.add("unfilled");
+    place(b,item);
+    b.onclick=e=>item.slot==="back"&&e.shiftKey?manageBack(item):open(item);
+    art.set(b,item);
+    return b
+  }
+  // Resolve the visible image beneath any overlaid text. Keep the same route
+  // for a library thumbnail and a single file dragged in from the desktop.
+  const art=new WeakMap(),screen=$("screen");
+  let hovered=null;
+  function clearDrop(){
+    if(!hovered)return;
+    hovered.classList.remove("drop");hovered=null;delete layer.dataset.imageDrop
+  }
+  function imageDrop(e){
+    if(exporting||!project.tracks.length||screen.matches(".stage-picking,.framing,.expanded,:fullscreen"))return;
+    const dt=e.dataTransfer,drop=e.type==="drop",local=dragged?.kind==="image"&&!dt.types.includes("Files");
+    if(!local && !(drop?dt.files.length===1&&acceptsFile(dt.files[0],"image"):
+      dt.items.length===1&&dt.items[0].kind==="file"&&dt.items[0].type.startsWith("image/")))return;
+    if(playing){stopPlay();drawPreview(position)}
+    if(layer.hidden)return;
+    const button=document.elementsFromPoint(e.clientX,e.clientY).find(n=>art.has(n))||layer.querySelector(".preview-back");
+    const item=art.get(button);
+    if(!valid(item))return;
+    e.stopPropagation();e.preventDefault();
+    if(!drop){
+      if(button===hovered)return;
+      clearDrop();hovered=button;button.classList.add("drop");
+      const tr=item.track;
+      layer.dataset.imageDrop=item.slot!=="back"?names[item.slot.split(":").pop()]:
+        tr.motionBg?"Fond · met l’animation en pause":
+        himeHasEdit(tr)||tr.photoEdit?.enabled?"Fond · met le montage en pause":"Arrière-plan";
+      return
+    }
+    clearDrop();
+    if(item.slot==="back"&&!ensureTrack(item))return;
+    if(local){
+      const id=dragged.id;dragged=null;
+      if(project.images.some(img=>img.id===id))assign(item,id)
+    }else upload(item,dt.files[0])
+  }
+  screen.addEventListener("dragover",imageDrop,true);
+  screen.addEventListener("drop",imageDrop,true);
+  screen.addEventListener("dragleave",e=>{if(!screen.contains(e.relatedTarget))clearDrop()});
+  document.addEventListener("dragend",clearDrop);
   let lastProject=null;
   function finish(canvas,box){
     active=null;
@@ -22233,14 +23239,17 @@ var HimeArtSlots=(()=>{
       return
     }
     const scale=Math.min(box.width/canvas.width,box.height/canvas.height);
-    const key=JSON.stringify([scale*canvas.width,scale*canvas.height,...areas.map(i=>[i.track.id,i.track.title,i.slot,i.x,i.y,i.w,i.h,i.angle,current(i),i.track.coverId,i.track.backId])]);
+    const key=JSON.stringify([scale*canvas.width,scale*canvas.height,...areas.map(i=>[i.track.id,i.track.title,i.slot,i.cue,i.matte,i.x,i.y,i.w,i.h,i.angle,current(i),i.track.coverId,i.track.backId])]);
     if(lastProject===project&&key===signature)return;
     lastProject=project;signature=key;
     layer.style.width=scale*canvas.width+"px";layer.style.height=scale*canvas.height+"px";
     layer.replaceChildren(...areas.map(hitArea));
     layer.hidden=false
   }
-  return {begin,mark,finish}
+  function matte(c){
+    if(active&&c.canvas===active&&areas[0]?.backdrop)areas[0].matte=true
+  }
+  return {begin,mark,finish,text,motion,matte}
 })();
 
 const studioReady = initialise();
@@ -22385,6 +23394,8 @@ function bindSettingFinder(){
   const lyricKeywords={
     medallion:"bulle initiale ronde diagonale kawaii",
     caustic:"verre cristal glass caustique lumière reflet",
+    negativeXL:"inverser image inversion géant plein écran mot géant négatif xl",
+    overlayWord:"superposition superposé double texte une phrase mot géant derrière noir blanc",
     quill:"pinceau manuscrit écriture encre calligraphie",
     salvo:"rgb frange chromatique quatre lignes zoom décalage tanmraa",
     opal:"verre chrome opale cristal reflets nacre",
@@ -22429,7 +23440,7 @@ function bindSettingFinder(){
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
     if(node===speed){expandSpeed(true);node=$("playbackSpeed")}
     if(node.id==="fxNegativeTint"&&$("fxNegativeMix").hidden){
-      if(project.settings.lyricMotion!=="negative"){
+      if(!["negative","negativeXL"].includes(project.settings.lyricMotion)){
         node=$("openMotions");selector='[data-motion="negative"]';
         notify("Choisis Négatif pour régler sa teinte.")
       }else{

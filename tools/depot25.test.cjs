@@ -22,7 +22,7 @@ function studio(probe=async()=>{}){
     let project=empty(),exporting=false,himePending=false,importing=false,counter=0;
     const uid=()=>String(++counter),trackRecord=()=>({id:uid(),fileId:uid(),lyrics:''});
     const selected=()=>project.tracks.find(t=>t.id===project.selected),selectTrack=id=>project.selected=id;
-    const readMedia=async f=>{await probe(f);return 12};
+    const audioTags=async()=>({}),readMedia=async f=>{await probe(f);return 12};
     const noop=()=>{},queueProjectLyrics=noop,probeExport=noop,dirty=noop,updateUI=noop,rebuildTimeline=noop,tick=noop;
     const parseLyrics=text=>({kind:'timed'}),storeText=(tr,text)=>tr.lyrics=text;
     async function himeAddClips(input){

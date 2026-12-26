@@ -913,13 +913,22 @@ async function loadVoiceRuntime(base) {
 async function voiceModelFile(base,name,length) {
   if(!base)throw Error('Les modèles sont dans le dossier hors connexion.');
   const folder=new URL('voice-model/',base).href,bytes=new Uint8Array(length);
-  const count=Math.ceil(length/8000000);let offset=0;
-  for(let i=0;i<count;i++){
-    const part=await modelBytes(folder+name+(count>1?'.'+i:''));bytes.set(part,offset);offset+=part.length;
-    const what=name==='vocals.onnx'?'Séparation du chant':'Modèle de voix';
-    announce(what+' · '+Math.ceil(offset/1e6)+' / '+Math.ceil(length/1e6)+' Mo',.03+.09*offset/bytes.length)
+  // Two lanes overlap requests without holding the entire model twice.
+  // Chunks may finish in either order; validate each before placing it.
+  const chunk=8000000,count=Math.ceil(length/chunk);
+  const what=name==='vocals.onnx'?'Séparation du chant':'Modèle de voix';
+  let next=0,loaded=0;
+  async function lane(){
+    while(next<count){
+      const i=next++,offset=i*chunk;
+      const part=await modelBytes(folder+name+(count>1?'.'+i:''));
+      if(part.length!==Math.min(chunk,length-offset))throw Error('Le téléchargement du modèle est incomplet. Relance la conversion.');
+      bytes.set(part,offset);loaded+=part.length;
+      announce(what+' · '+Math.ceil(loaded/1e6)+' / '+Math.ceil(length/1e6)+' Mo',.03+.09*loaded/bytes.length)
+    }
   }
-  if(offset!==length)throw Error('Le téléchargement du modèle est incomplet. Relance la conversion.');
+  try{await Promise.all([lane(),lane()])}
+  catch(error){next=count;throw error}
   return bytes
 }
 async function loadModels(base) {
@@ -1264,9 +1273,13 @@ self.onmessage=async({data})=>{
       return
     }
     if(data.engine==='clone-fit'){
-      const tensor=await sourcePrint(data.source);
-      let source;
-      try{source=tensor.data.slice()}finally{tensor.dispose()}
+      // The dry-source print is independent from target, strength and mix.
+      // Only a matching source window in this dialog can supply it.
+      let source=data.sourcePrint;
+      if(!(source instanceof Float32Array && source.length===256 && source.every(Number.isFinite))){
+        const tensor=await sourcePrint(data.source);
+        try{source=tensor.data.slice()}finally{tensor.dispose()}
+      }
       const profile=await calibrateVoice(data.source,source,data.profile,data.strength);
       const transfer=[source.buffer,profile.embedding.buffer];
       if(profile.changed)transfer.push(profile.changed.buffer);
