@@ -4,6 +4,7 @@
 - Hime-Lyrics-Studio.html : CSS, fonts, workers, enhancement and studio inlined.
 - offline-assets.json     : inventory (size + SHA-256) checked by the service worker.
 - sw.js                   : RELEASE pinned to the inventory digest.
+- Markdown guides         : studio and demo links keyed to the same release.
 
 Run from anywhere:  python3 tools/build.py
 """
@@ -13,6 +14,7 @@ import hashlib
 import json
 import pathlib
 import re
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FONTS = sorted((ROOT / "type").glob("*.ttf"))
@@ -25,6 +27,7 @@ WORKERS = [
     ("speechWorker", "speech-worker.js"),
 ]
 PLACEHOLDER = 'const RELEASE = "__MANIFEST_SHA256__";'
+PAGES = "https://himehitmann.github.io/karaoke/"
 
 
 def text(name):
@@ -97,6 +100,12 @@ def manifest(reuse_models=False):
     required = {
         "exemples/Les-heures-bleues.hime": "application/octet-stream",
         "exemples/sons-demo.json": "application/json",
+        "exemples/chant/soprano.wav": "audio/wav",
+        "exemples/chant/alto.wav": "audio/wav",
+        "exemples/chant/CREDITS.md": "text/markdown",
+        "exemples/Afterglow.lrc": "text/plain",
+        "exemples/Styles-Hime.mp4": "video/mp4",
+        "exemples/Styles-Hime-2.mp4": "video/mp4",
         **{"exemples/"+name+".webp": "image/webp" for name in ("pochette","onde","collections")},
         "hub.js": "text/javascript",
         "projects.js": "text/javascript",
@@ -157,10 +166,29 @@ def manifest(reuse_models=False):
     return release
 
 
+def version_studio_links(release):
+    # Keep the guides outside the inventory so their URLs cannot change their own digest.
+    links = re.compile(r"(?<=\]\()" + re.escape(PAGES) + r"[^\s)]*(?=\))")
+
+    def update(match):
+        url = urlsplit(match.group())
+        params = [(k, v) for k, v in parse_qsl(url.query, keep_blank_values=True) if k != "v"]
+        params.append(("v", release[:12]))
+        return url._replace(query=urlencode(params)).geturl()
+
+    for guide in ROOT.glob("*.md"):
+        original = guide.read_text(encoding="utf-8")
+        updated = links.sub(update, original)
+        if updated != original:
+            guide.write_text(updated, encoding="utf-8")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reuse-models", action="store_true",
                         help="Use pinned sizes and hashes for absent, unchanged model binaries only.")
     args = parser.parse_args()
     single_file()
-    print("offline release", manifest(args.reuse_models))
+    release = manifest(args.reuse_models)
+    version_studio_links(release)
+    print("offline release", release)

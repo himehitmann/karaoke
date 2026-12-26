@@ -1,5 +1,5 @@
 # Hime · Lyrics Studio
-[Ouvrir le studio](https://himehitmann.github.io/karaoke/) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant)
+[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=657962d2859e) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=657962d2859e) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=657962d2859e) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=657962d2859e)
 
 ## Studio vocal
 
@@ -19,7 +19,7 @@ Chaque projet s’enregistre automatiquement dans le navigateur, sur cet apparei
 
 À l’arrêt, clique directement sur une photo ou un disque dans l’aperçu. Sélectionne une image déjà importée, importe un fichier ou glisse une vignette de la médiathèque sur le cadre. Dans **Fenêtres roses**, les quatre emplacements sont indépendants. Pendant la lecture et à l’export, les commandes disparaissent. Le fond plein écran reste accessible sous chaque image.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=657962d2859e), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -312,8 +312,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=657962d2859e)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=657962d2859e)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -323,7 +323,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Pour rendre la voix plus grave à tempo constant, clique sur **Voix Deep** sous l’aperçu. Choisis **Deep**, **Velours** ou **Grave intense**. Compare **Écouter l’original** et **Écouter l’effet** sur le même passage, puis applique la transformation. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. Rouvre le bouton de voix puis choisis **Rétablir l’original** pour annuler l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=657962d2859e), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 Dans **Sons → Remplacer la voix**, sélectionne le morceau à transformer, puis **IA sur cet appareil**. Utilise une référence que tu es autorisé à employer, avec une seule personne qui chante dans un registre proche du morceau.
 
@@ -342,6 +342,10 @@ Sur un extrait de 4 ou 8 secondes, le studio peut réutiliser directement l’es
 Le moteur local surveille les notes qui décrochent sur les passages tenus et s’aide de la mélodie d’origine pour les stabiliser. Il laisse les changements d’octave demandés intacts. Sur les passages corrigés, on peut encore reconnaître une partie du timbre initial.
 
 La conversion adapte le timbre de l’interprétation. La ressemblance dépend de la voix, de la mélodie et de la qualité de la référence. Une prise parlée, des chœurs ou un accompagnement très présent peuvent laisser des traces. Si le résultat est peu convaincant, essaie d’abord une autre phrase chantée, sans saturation.
+
+### Le narrateur
+
+**Le narrateur** est une référence vocale intégrée à Hime pour les essais. Tu peux la sélectionner dans **Sons → Remplacer la voix** pour essayer la conversion sans importer de référence.
 
 ## Préparer une publication
 
@@ -370,7 +374,7 @@ Le montage et le rendu sont locaux. La recherche de paroles transmet à LRCLIB l
 
 ## Hors connexion et tests
 
-Ouvre **Projet** puis **Utiliser hors connexion**. Le pack complet occupe environ 152 Mio. Si l’espace manque lors de la première installation, le mode léger conserve le montage et l’export hors connexion avec environ 5 Mio. Si la place est encore trop limitée, le mode **Studio seul** conserve les outils de montage et d’export avec moins de 2 Mio. Dans ce dernier mode, la première ouverture de la démo vidéo et le chargement de la page tout-en-un demandent une connexion. Dans les deux modes allégés, la transcription et la conversion par modèle demandent une connexion pour accéder aux modèles publics ou l’utilisation du ZIP complet. Pour rechercher une mise à jour, utilise **Vérifier le hors connexion** en ligne. Si le studio annonce une mise à jour prête, ferme les onglets du studio après sauvegarde puis rouvre-le. Pour garder aussi les modèles dans le navigateur, libère de l’espace et clique sur **Ajouter les modèles hors connexion**. Si une interruption survient, la première installation peut reprendre les fichiers déjà vérifiés de la même version. Une fois le studio installé en local dans le navigateur, les services distants restent désactivés à l’ouverture. Pour les utiliser avec une connexion, coche **Autoriser les services en ligne dans cet onglet**. Cette autorisation expire au rechargement.
+Ouvre **Projet** puis **Utiliser hors connexion**. Le pack complet occupe environ 166 Mio, exemples inclus. Si l’espace manque lors de la première installation, le mode léger conserve le montage et l’export hors connexion avec environ 11 Mio. Les deux vidéos de styles nécessitent alors une connexion. Si la place est encore trop limitée, le mode **Studio seul** conserve les outils de montage et d’export. Dans ce dernier mode, les exemples de chant, le projet de démonstration et la page tout-en-un demandent aussi une connexion. Dans les deux modes allégés, la transcription et la conversion par modèle demandent une connexion pour accéder aux modèles publics ou l’utilisation du ZIP complet. Pour rechercher une mise à jour, utilise **Vérifier le hors connexion** en ligne. Si le studio annonce une mise à jour prête, ferme les onglets du studio après sauvegarde puis rouvre-le. Pour garder aussi les modèles dans le navigateur, libère de l’espace et clique sur **Ajouter les modèles hors connexion**. Si une interruption survient, la première installation peut reprendre les fichiers déjà vérifiés de la même version. Une fois le studio installé en local dans le navigateur, les services distants restent désactivés à l’ouverture. Pour les utiliser avec une connexion, coche **Autoriser les services en ligne dans cet onglet**. Cette autorisation expire au rechargement.
 
 Pour utiliser un dossier autonome, télécharge et extrais `Hime-hors-ligne.zip`, puis ouvre `Lancer-Hime.cmd` sous Windows ou `Lancer-Hime.command` sous macOS. La page tout-en-un contient l’interface et les workers. Les modèles volumineux restent dans les dossiers du kit.
 
@@ -382,8 +386,7 @@ Pour produire le comparatif de 32 secondes des quatre premiers montages automati
 
 GitHub Pages publie la racine de la branche `claude/great-ride-bo764p`. Pour reproduire cette configuration, ouvre **Settings → Pages**, sélectionne **Deploy from a branch**, la branche concernée et **/ (root)**, puis valide avec **Save**.
 
-Après une modification des sources, lance `python3 tools/build.py` dans une copie complète du dépôt. Le script actualise les liens versionnés dans `index.html`, puis reconstruit `Hime-Lyrics-Studio.html`, `offline-assets.json` et la version de `sw.js`. Publie ces fichiers avec les sources, puis contrôle le déploiement GitHub Pages et le kit hors connexion.
-
+Après une modification des sources, lance `python3 tools/build.py` dans une copie complète du dépôt. Le script actualise les liens versionnés dans `index.html`, puis reconstruit `Hime-Lyrics-Studio.html`, `offline-assets.json` et la version de `sw.js`. Le script met aussi à jour les liens du studio et des essais dans les guides Markdown. Le paramètre `v` reprend les 12 premiers caractères de l’empreinte de la version. Le paramètre `essai` continue de choisir la démonstration. Publie les guides et les fichiers générés avec les sources, puis contrôle le déploiement GitHub Pages et le kit hors connexion.
 
 Pour une copie partielle sans les modèles binaires, `python3 tools/build.py --reuse-models` réutilise les tailles et empreintes des modèles absents. Utilise cette option uniquement si les modèles du dépôt restent ceux de la version de départ. Le mode normal relit tous les fichiers. Le navigateur vérifie chaque téléchargement lors de la préparation hors connexion.
 

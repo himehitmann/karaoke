@@ -5,9 +5,38 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
+const {createHash}=require('node:crypto');
 const root=path.dirname(process.env.HIME_STUDIO||path.join(__dirname,'..','studio.js'));
 const src=fs.readFileSync(path.join(root,'studio.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const base='https://himehitmann.github.io/karaoke/';
+test('Publication · les guides et les quatre raccourcis du README ouvrent la version construite',()=>{
+  const read=name=>fs.readFileSync(path.join(root,name));
+  const sha=data=>createHash('sha256').update(data).digest('hex');
+  const manifest=read('offline-assets.json'), release=sha(manifest);
+  assert.ok(read('sw.js').includes('const RELEASE = "'+release+'";'));
+  const files=new Map(JSON.parse(manifest).files.map(f=>[f.path,f]));
+  for(const name of ['index.html','studio.js','studio.css','exemples/Les-heures-bleues.hime','exemples/sons-demo.json',
+    'exemples/chant/soprano.wav','exemples/chant/alto.wav','exemples/chant/CREDITS.md','exemples/Afterglow.lrc',
+    'exemples/Styles-Hime.mp4','exemples/Styles-Hime-2.mp4']){
+    assert.equal(files.get(name)?.sha256,sha(read(name)),name+' · relancer python3 tools/build.py')
+  }
+  const links=markdown=>[...markdown.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)]
+    .map(([,label,url])=>[label,new URL(url)]);
+  const shortcuts=links(read('README.md').toString().split('\n\n')[0]);
+  assert.deepEqual(shortcuts.map(([label,location])=>{
+    assert.equal(location.origin+location.pathname,base);
+    const suffix=app([part('const himeExample =','function blankProject('),'return storageSuffix'],{location});
+    return [label,suffix]
+  }),[
+    ['Ouvrir le studio',''],['Essayer le glisser-déposer','-practice-atelier'],
+    ['Tester les paroles','-essai'],['Comparer deux voix chantées','-practice-chant']
+  ]);
+  for(const guide of fs.readdirSync(root).filter(name=>name.endsWith('.md'))){
+    for(const [,url] of links(read(guide).toString())){
+      if(url.href.startsWith(base))assert.deepEqual(url.searchParams.getAll('v'),[release.slice(0,12)],guide+' · '+url);
+    }
+  }
+});
 const noop=()=>{};
 function part(a,b){
   const first=src.indexOf(a),last=src.indexOf(b,first+a.length);

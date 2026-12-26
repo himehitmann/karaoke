@@ -75,7 +75,7 @@ Exécuter `HIME_VOICE_REAL=1 node --test tools/{fidelite39,choix39,ab39,paroles3
 
 | Manipulation | Résultat attendu |
 | --- | --- |
-| Dans l’[atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant), choisir Essayer avec l’autre voix, puis Garder cet extrait. Lancer l’écoute du chant seul. | Fidélité renforcée est cochée, la durée proposée est de 4 secondes. Suivre la progression jusqu’au choix du timbre et comparer A et B. |
+| Dans l’[atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=657962d2859e), choisir Essayer avec l’autre voix, puis Garder cet extrait. Lancer l’écoute du chant seul. | Fidélité renforcée est cochée, la durée proposée est de 4 secondes. Suivre la progression jusqu’au choix du timbre et comparer A et B. |
 | Inverser les prises puis comparer à l’oreille avec et sans Fidélité renforcée. Conserver la hauteur initiale et le même gain. | Changer l’option invalide l’ancien rendu. Vérifier le timbre des voyelles, les consonnes et les notes aiguës. Si le premier timbre est conservé, le studio l’indique. |
 | Importer une voix avec une introduction uniforme plus forte que le chant. Isoler la voix, proposer un autre passage puis rétablir la sélection. | La proposition privilégie le chant. La restauration garde la prise isolée et les bornes initiales. |
 | Utiliser un extrait au milieu d’un morceau. Comparer les décalages de −500 et +500 ms sur la même écoute locale puis revenir à zéro. | Le début et la fin conservent le contexte de la prise. La comparaison A/B garde les deux canaux. Un changement de gain seul ne relance pas le calcul du timbre. |
@@ -84,7 +84,7 @@ Exécuter `HIME_VOICE_REAL=1 node --test tools/{fidelite39,choix39,ab39,paroles3
 
 ## Chant, synchro et montage sur sources longues
 
-Lancer `HIME_VOICE_REAL=1 node --test tools/*38.test.cjs tools/voix37.test.cjs tools/rendu32.test.cjs` avec FFmpeg et les modèles embarqués. Le contrôle sur le chant utilise les prises de l’[atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant). Les tests de raccords utilisent un moteur simulé pour pouvoir comparer chaque échantillon. Les mesures de hauteur et de distance entre empreintes ne suffisent pas à juger la ressemblance à l’oreille.
+Lancer `HIME_VOICE_REAL=1 node --test tools/*38.test.cjs tools/voix37.test.cjs tools/rendu32.test.cjs` avec FFmpeg et les modèles embarqués. Le contrôle sur le chant utilise les prises de l’[atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=657962d2859e). Les tests de raccords utilisent un moteur simulé pour pouvoir comparer chaque échantillon. Les mesures de hauteur et de distance entre empreintes ne suffisent pas à juger la ressemblance à l’oreille.
 
 | Manipulation | Résultat attendu |
 | --- | --- |
@@ -98,7 +98,7 @@ Lancer `HIME_VOICE_REAL=1 node --test tools/*38.test.cjs tools/voix37.test.cjs t
 
 ## Couleurs des paroles, voix importées et son au casque
 
-Lancer `node --test tools/couleurs37.test.cjs tools/voix37.test.cjs tools/audio37.test.cjs` avec `@napi-rs/canvas` pour contrôler les pixels. Les essais suivants utilisent la [démo de montage](https://himehitmann.github.io/karaoke/?essai=clip) et [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant). Pour la conversion, choisir **IA sur cet appareil** et une prise autorisée.
+Lancer `node --test tools/couleurs37.test.cjs tools/voix37.test.cjs tools/audio37.test.cjs` avec `@napi-rs/canvas` pour contrôler les pixels. Les essais suivants utilisent la [démo de montage](https://himehitmann.github.io/karaoke/?essai=clip&v=657962d2859e) et [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=657962d2859e). Pour la conversion, choisir **IA sur cet appareil** et une prise autorisée.
 
 ### Palette des paroles
 
@@ -133,7 +133,7 @@ Pour exercer les modèles embarqués avec les prises de soprano et d’alto et F
 
 ## Clips courts et partage
 
-Lancer `node --test tools/*34.test.cjs`. Pour les vérifications dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip) ou une vidéo locale avec son. S’arrêter à la préparation des brouillons. Réserver les essais d’ouverture externe, de partage, de connexion Google et d’envoi aux simulations automatisées. Aucun compte, identifiant OAuth réel ou envoi sur une plateforme n’est nécessaire.
+Lancer `node --test tools/*34.test.cjs`. Pour les vérifications dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip&v=657962d2859e) ou une vidéo locale avec son. S’arrêter à la préparation des brouillons. Réserver les essais d’ouverture externe, de partage, de connexion Google et d’envoi aux simulations automatisées. Aucun compte, identifiant OAuth réel ou envoi sur une plateforme n’est nécessaire.
 
 | Manipulation | Résultat attendu |
 | --- | --- |
@@ -165,7 +165,7 @@ Lancer `node --test tools/*35.test.cjs`. Utiliser les réponses LRCLIB simulées
 
 ## Playlist, traduction et synchronisation
 
-Lancer `node --test tools/*33.test.cjs`. Les adaptateurs LRCLIB, MyMemory et les modèles linguistiques y sont simulés. Pour essayer les commandes dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip).
+Lancer `node --test tools/*33.test.cjs`. Les adaptateurs LRCLIB, MyMemory et les modèles linguistiques y sont simulés. Pour essayer les commandes dans le navigateur, ouvrir la [playlist de démonstration](https://himehitmann.github.io/karaoke/?essai=clip&v=657962d2859e).
 
 | Manipulation | Résultat attendu |
 | --- | --- |
@@ -313,7 +313,7 @@ Deux listes publiques de modèles CapCut, [anime](https://www.capcut.com/templat
 Le [montage AMV commenté](https://amvtutorial.com/tutorials/davinci-editing-beginner) détaille les zooms, le flou avant un raccord et les glissements. Le [guide de sélection des scènes](https://amvtutorial.com/tutorials/scene-selection-principles) décrit les changements de vitesse et les gestes qui tombent sur un accent. Le [retour de l’équipe de Baby Driver](https://blog.frame.io/2017/07/31/baby-driver-workflow/) montre comment caler l’action sur la musique. La courbe Velocity du studio accélère aux bords et ralentit au centre. Sa vitesse moyenne vaut 1 sur chaque plan, ce qui conserve les frontières du montage.
 
 ## Calage au mot près, montage et chant du 23 décembre 2026
-[Essai clip](https://himehitmann.github.io/karaoke/?essai=clip) · [Dépôt de fichiers](https://himehitmann.github.io/karaoke/?essai=atelier) · [Chant réel](https://himehitmann.github.io/karaoke/?essai=chant) · [Journal cumulatif des commandes](recette-commandes.csv)
+[Essai clip](https://himehitmann.github.io/karaoke/?essai=clip&v=657962d2859e) · [Dépôt de fichiers](https://himehitmann.github.io/karaoke/?essai=atelier&v=657962d2859e) · [Chant réel](https://himehitmann.github.io/karaoke/?essai=chant&v=657962d2859e) · [Journal cumulatif des commandes](recette-commandes.csv)
 
 **282 tests réussis, aucun échec ni test ignoré.** La suite inclut deux exports de 32 s avec les 16 styles, un export de 600 s en définition réduite et 36 nouveaux tests. La couverture des commandes dans Chrome est distincte.
 
@@ -339,7 +339,7 @@ Après la mise à jour 9872b0e, les trois corrections à 4,571 s, 5,175 s et 6,1
 
 ## Version précédente du 23 décembre 2026 · Interface et animations
 
-[Studio](https://himehitmann.github.io/karaoke/) · [Démonstration](https://himehitmann.github.io/karaoke/?essai=clip) · [Chant réel](https://himehitmann.github.io/karaoke/?essai=chant) · [Journal cumulatif des commandes](recette-commandes.csv)
+[Studio](https://himehitmann.github.io/karaoke/?v=657962d2859e) · [Démonstration](https://himehitmann.github.io/karaoke/?essai=clip&v=657962d2859e) · [Chant réel](https://himehitmann.github.io/karaoke/?essai=chant&v=657962d2859e) · [Journal cumulatif des commandes](recette-commandes.csv)
 
 **246 tests automatisés réussis, aucun échec ni test ignoré.** La suite complète comprend le parcours de dix minutes, les deux compilations vidéo, les voix isolées, les sous-titres et le rendu des animations. Exécution avec Node et FFmpeg depuis la racine du dépôt.
 
@@ -374,7 +374,7 @@ Le journal est cumulatif. Les lignes datées de versions précédentes décriven
 10. Récupération des 13 médias du modèle par le bouton de réassociation intégré.
 11. Interruption de l’import des deux films avant validation du premier. Les quatre clips existants sont restés intacts.
 
-Les dépôts partent des vrais fichiers de l’[atelier](https://himehitmann.github.io/karaoke/?essai=atelier) avec la souris. Le bouton de [récupération](https://himehitmann.github.io/karaoke/?essai=reprise) utilise la sauvegarde intégrée et le même traitement que la réassociation par fichier. Le téléchargement suivi du sélecteur système n’a pas abouti pendant cet essai. La sélection depuis le disque reste testée par simulation. Aucun jeton utilisateur ni contenu vocal personnel n’a servi aux essais.
+Les dépôts partent des vrais fichiers de l’[atelier](https://himehitmann.github.io/karaoke/?essai=atelier&v=657962d2859e) avec la souris. Le bouton de [récupération](https://himehitmann.github.io/karaoke/?essai=reprise&v=657962d2859e) utilise la sauvegarde intégrée et le même traitement que la réassociation par fichier. Le téléchargement suivi du sélecteur système n’a pas abouti pendant cet essai. La sélection depuis le disque reste testée par simulation. Aucun jeton utilisateur ni contenu vocal personnel n’a servi aux essais.
 
 ### Chant et alignement
 
@@ -395,7 +395,7 @@ Le point de départ est la [révision 5855377](https://github.com/himehitmann/ka
 
 ## Version du 23 décembre 2026
 
-[Studio en ligne](https://himehitmann.github.io/karaoke/) · [Comparaison des huit styles en 32 secondes](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4) · [Détail des commandes](recette-commandes.csv) · [Code testé](https://github.com/himehitmann/karaoke/commit/4b161d8e583724b04410643d0e1f868fc1927010)
+[Studio en ligne](https://himehitmann.github.io/karaoke/?v=657962d2859e) · [Comparaison des huit styles en 32 secondes](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=657962d2859e) · [Détail des commandes](recette-commandes.csv) · [Code testé](https://github.com/himehitmann/karaoke/commit/4b161d8e583724b04410643d0e1f868fc1927010)
 
 La suite complète a exécuté 186 tests, sans échec, annulation ni test ignoré. Les essais interactifs ont porté sur les exemples originaux fournis dans le dépôt. La vidéo comparative a été rendue avec le moteur du studio et encodée par FFmpeg. Les noms des styles et la jauge de comparaison sont des annotations propres à ce fichier.
 
@@ -427,7 +427,7 @@ Les guides de référence sont regroupés dans [ECC](https://github.com/affaan-m
 
 ## Reproduire les vérifications
 
-1. Ouvrir [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip). Les trois pistes instrumentales de 12 secondes font 32 secondes au total après les deux fondus de 2 secondes. L’exemple contient quatre films originaux. Chaque film dure 2,5 secondes. La page normale et chaque exemple utilisent des bases distinctes. Les libellés de l’exemple sont des sous-titres écrits pour les essais.
+1. Ouvrir [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=657962d2859e). Les trois pistes instrumentales de 12 secondes font 32 secondes au total après les deux fondus de 2 secondes. L’exemple contient quatre films originaux. Chaque film dure 2,5 secondes. La page normale et chaque exemple utilisent des bases distinctes. Les libellés de l’exemple sont des sous-titres écrits pour les essais.
 2. Essayer **Clips et rythme**, le plan 2, le verrouillage, la variation et la cadence de deux temps. Le plan verrouillé doit conserver son clip et sa position de 2 à 4 secondes. Rétablir la cadence de quatre temps. Pour comparer à l’original, rouvrir le [fichier témoin inchangé](exemples/Les-heures-bleues.hime) dans la démo, après avoir sauvegardé les retouches utiles.
 3. Choisir **Clip vertical**, puis **Exporter la vidéo** et **Créer la vidéo**. Ce sont les trois actions observées après chargement du projet. Le téléchargement est une quatrième action. Attendre la fin du calage si les lignes ne sont pas prêtes. Le lecteur de fin contrôle des images, les dimensions et la durée. L’écoute du mix reste à faire.
 4. Avec Node 22 ou plus récent, installer localement `@napi-rs/canvas`, FFmpeg avec H.264, AAC et libmp3lame, et ffprobe. Utiliser `HIME_LONG=1 HIME_STYLES=1 node --test tools/*.test.cjs`. Les fichiers d’essai vidéo légers sont dans `render-scratch/`. Pour reconstruire le site complet, exécuter `python3 tools/build.py` depuis une copie complète. Pour régénérer le projet de démonstration, lancer `node tools/demo.cjs` avant la construction.

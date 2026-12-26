@@ -17,6 +17,10 @@ const noop=()=>{};
 function setup(quota={}){
   const assets={'index.html':'<p>Démo</p>','model.bin':'0123456789'};
   if (quota.extra) assets['voice-model/extra.bin']='abcdefghij';
+  if (quota.workshop) {
+    assets['exemples/Styles-Hime.mp4']='clip';
+    assets['exemples/chant/alto.wav']='alto';
+  }
   if (quota.demo) {
     assets['Hime-Lyrics-Studio.html']='studio autonome';
     assets['exemples/Les-heures-bleues.hime']='démo';
@@ -72,6 +76,22 @@ test('Hors ligne · installation puis vérification intégrale du lot',async()=>
   const result=await sw.status(true,noop);
   assert.deepEqual({...result},{state:'ready',release,bytes,total:2});
   assert.equal(await (await read(null,'?essai=1')).text(),'<p>Démo</p>')
+});
+
+test('Liens du studio · les packs allégés ne récupèrent que les exemples exclus, avec vérification',async()=>{
+  for(const slot of ['a','compact','core']){
+    const {sw,calls,read,assets}=setup({workshop:true,extra:true,fail:slot==='compact',demo:true,core:slot==='core'});
+    await sw.populate(noop);
+    assert.equal(await sw.activeSlot(),slot);
+    calls.length=0;
+    assert.equal(await (await read(null,'?essai=chant&v=123')).text(),'<p>Démo</p>');
+    const voice='exemples/chant/alto.wav',video='exemples/Styles-Hime.mp4';
+    assert.equal(await (await read(null,voice)).text(),'alto');
+    assert.equal(await (await read(null,video+'?v=123')).text(),'clip');
+    assert.deepEqual(calls,slot==='core'?[voice,video]:slot==='compact'?[video]:[]);
+    assets[video]='fake';
+    assert.equal((await read(null,video)).status,slot==='a'?200:503);
+  }
 });
 
 test('Hors ligne · une mauvaise empreinte laisse le lot précédent intact',async t=>{

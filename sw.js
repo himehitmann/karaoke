@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "07f914730992e582a2a82aa6755d009c5c048041776fd4c151ddd6709553dabb";
+const RELEASE = "657962d2859ebbdb595196ced6f22647649c820f0224799f3a9d79fbe176ec70";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';
@@ -120,10 +120,15 @@ async function readAsset(cache,url,file,pack) {
 
 const modelFile=path=>path.startsWith('recognition/')||path.startsWith('voice-model/');
 const isLight=slot=>slot==='compact'||slot==='core';
-const optionalAsset=path=>path==='Hime-Lyrics-Studio.html'||path==='exemples/Les-heures-bleues.hime';
+// Use the same selection when installing a smaller pack and fetching its omitted assets.
+function deferredAsset(path,slot) {
+  return modelFile(path) || (path.startsWith('exemples/') && path.endsWith('.mp4'))
+    || (slot==='core' && (path==='Hime-Lyrics-Studio.html' || path==='exemples/Les-heures-bleues.hime'
+      || path.startsWith('exemples/chant/') && path.endsWith('.wav')));
+}
 function contentFor(m,slot) {
   if (!isLight(slot)) return m;
-  const files=m.files.filter(f=>!modelFile(f.path) && !(slot==='core' && optionalAsset(f.path)));
+  const files=m.files.filter(f=>!deferredAsset(f.path,slot));
   return {...m,files,bytes:files.reduce((sum,f)=>sum+f.bytes,0)};
 }
 
@@ -287,7 +292,7 @@ async function cached(request, url) {
   if (!response && isLight(slot)) {
     // When connected, retrieve only the pinned public assets, never user media.
     const path=url.pathname.slice(ROOT.pathname.length);
-    if (modelFile(path) || (slot==='core' && optionalAsset(path))) {
+    if (deferredAsset(path,slot)) {
       const inventory=await caches.match(MANIFEST,{cacheName:FAMILY+slot});
       const m=inventory&&await parseManifest(await inventory.arrayBuffer());
       const file=m?.files.find(f=>f.path===path);
