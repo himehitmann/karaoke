@@ -1,5 +1,5 @@
 # Hime · Lyrics Studio
-[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=4001a6e48b9c) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=4001a6e48b9c) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=4001a6e48b9c) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=4001a6e48b9c)
+[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=a1dd23d0391b) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=a1dd23d0391b) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=a1dd23d0391b) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=a1dd23d0391b)
 
 ## Studio vocal
 
@@ -21,7 +21,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=4001a6e48b9c), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=a1dd23d0391b), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -229,7 +229,9 @@ Dans **Paroles**, choisis **Trouver les paroles**. Le studio lit les information
 
 À l’import, le studio lit les paroles intégrées aux fichiers ID3, M4A, MP4, FLAC, Opus et Vorbis. Si tu ajoutes aussi des sous-titres du même nom, ils ont la priorité. Les repères complets et cohérents restent en place, même hors connexion. Le studio reconnaît aussi les mentions de vitesse telles que « accéléré », « slowed » et « 1.25x ».
 
-Si le titre seul ou plusieurs versions laissent un doute, le studio compare localement jusqu’à 24 secondes de voix aux paroles proposées. Il cherche plusieurs groupes de mots distinctifs et vérifie les départs de phrases pour distinguer un extrait d’un changement de vitesse. Cette écoute utilise le modèle vocal du studio et peut prendre du temps au premier usage. Le calage léger et la recherche groupée de la playlist restent sans écoute automatique. Le chant seul ne permet pas toujours de distinguer deux reprises ou de retrouver une chanson absente du catalogue.
+Le studio écarte les fiches dont les paroles dépassent la durée annoncée et regroupe les rééditions compatibles. Si plusieurs versions restent possibles, il écoute le chant localement. Pour un extrait de 90 secondes ou moins, il commence par le début et examine les passages suivants si nécessaire. Dès que plusieurs phrases permettent de situer l’extrait dans le morceau complet, il garde les paroles du passage et ajuste leurs horaires. Un clic sur **Trouver les paroles** pendant la recherche automatique laisse l’analyse en cours continuer.
+
+Lorsque le chant contredit le nom du fichier, le studio peut vérifier d’autres interprètes du même titre. S’il ne confirme aucune version, il privilégie la transcription locale sur une piste vide. Le nom du fichier peut rester affiché. Il ne garantit pas que le morceau a été identifié. Aucun son ni mot reconnu ne part sur LRCLIB. La première écoute peut prendre du temps. Le calage léger et la recherche groupée de la playlist restent sans écoute automatique.
 
 Si plusieurs versions restent possibles, en choisir une affiche un **essai sur la vidéo**. À l’arrêt, l’aperçu rejoint une phrase si le curseur est dans un silence. Pendant la lecture, le morceau continue sans saut. **Appliquer** confirme le choix et affiche les paroles. **Prendre les repères seuls** conserve tes mots si les lignes correspondent. Tu peux revenir à l’original sans modifier le texte enregistré. Si les durées diffèrent, **Ajuster la durée** permet de préciser un extrait ou une vitesse compatible. Dans **Titre et artiste**, appuie sur Entrée pour relancer la recherche après une correction.
 
@@ -318,8 +320,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=4001a6e48b9c)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=4001a6e48b9c)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=a1dd23d0391b)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=a1dd23d0391b)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -329,7 +331,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Pour rendre la voix plus grave à tempo constant, clique sur **Voix Deep** sous l’aperçu. Choisis **Deep**, **Velours** ou **Grave intense**. Compare **Écouter l’original** et **Écouter l’effet** sur le même passage, puis applique la transformation. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. Rouvre le bouton de voix puis choisis **Rétablir l’original** pour annuler l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=4001a6e48b9c), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=a1dd23d0391b), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 Le panneau **Remplacer la voix** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 
