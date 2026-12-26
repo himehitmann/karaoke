@@ -152,7 +152,7 @@ async function resumeInfo(){
     ?"Stockage local indisponible ou plein. Garde cette fenêtre ouverte pour réutiliser les nouveaux passages."
     :!ui.resume.checked?"Reprise automatique désactivée."
     :count?("Reprise automatique · "+count.toLocaleString("fr-FR")+(count===1?" passage mémorisé":" passages mémorisés")+" dans ce projet.")
-    :"Reprise automatique sur cet appareil · sélectionne un extrait du texte pour l’écouter seul.";
+    :"Reprise automatique sur cet appareil.";
 }
 async function clearResume(){
   passages.clear();
@@ -220,7 +220,8 @@ ui.authorized.onchange=ui.consent.onchange=reflect;
 ui.resume.onchange=()=>ui.resume.checked?resumeInfo():run(clearResume);
 function previewLabel(){
   const range=ui.dubRow.hidden&&ui.text.selectionEnd>ui.text.selectionStart;
-  ui.preview.textContent=range?"Écouter la sélection":"Écouter le début";
+  ui.preview.textContent=!ui.dubRow.hidden?"Écouter la réplique":range?"Écouter la sélection":"Écouter le début";
+  ui.preview.title=ui.dubRow.hidden?"Sélectionne un extrait pour l’écouter seul.":"Place le curseur dans une réplique pour l’écouter seule.";
 }
 ui.text.onselect=ui.text.onselectionchange=ui.text.onkeyup=ui.text.onclick=previewLabel;
 // Chromium can spend tens of seconds inserting a book line by line. Use a
@@ -436,7 +437,13 @@ async function generate(signal,report,preview=false){
   if(location.protocol==="file:")throw Error("Ouvre la version web ou le serveur vocal local pour utiliser la synthèse.");
   if(!ui.permission.hidden&&!ui.authorized.checked)throw Error("Confirme ton autorisation.");
   const draft=Object.fromEntries(fields.map(f=>[f,read(ui[f])]));
-  const subtitle=ui.dubRow.hidden?null:HimeDub.parse(draft.text);
+  // Use the parser's original source lines, including cue IDs, VTT headers
+  // and notes. Keep the preceding dialogue context when previewing a cue.
+  const cursorLine=preview&&!ui.dubRow.hidden?draft.text.slice(0,ui.text.selectionStart).split("\n").length:0;
+  let focus=1;
+  const subtitle=ui.dubRow.hidden?null:HimeDub.parse(draft.text,(number,line)=>{
+    if(line<=cursorLine)focus=number;
+  });
   const timed=subtitle&&draft.timed;
   if(subtitle){
     if(timed && subtitle.some(c=>/\[pause\s+\d+\]/i.test(c.text)))throw Error("Définis les silences avec les temps des sous-titres ou désactive le calage.");
@@ -455,7 +462,7 @@ async function generate(signal,report,preview=false){
     const empty=subtitle.findIndex((c,i)=>!populated.has(i+1));
     if(empty!==-1)throw Error("Réplique "+(empty+1)+" · ajoute le texte à prononcer après le rôle.");
   }
-  if(preview&&!selection)queue=timed?queue.filter(q=>q.chapter===1):[queue.find(q=>q.text)];
+  if(preview&&!selection)queue=subtitle?queue.filter(q=>q.chapter===focus):[queue.find(q=>q.text)];
   const parts=[],cues=[];
   const dry=[],chapters=new Map(),hasRef=queue.some(q=>q.ref);
   if(hasRef&&!ui.authorized.checked)throw Error("Confirme ton autorisation.");
@@ -666,8 +673,8 @@ ui.source.onchange=trackOptions;
 function importCaptions(text){
   const cues=HimeDub.parse(text);
   if(ui.text.value.trim() && !confirm("Remplacer le texte actuel par ces sous-titres ?"))return;
-  ui.text.value=text.trim();ui.timed.checked=true;saveDraft();selectTab("say");
-  status(cues.length+" réplique(s) à doubler. Choisis la voix dans la langue du texte.");
+  ui.text.value=text.trim();ui.text.setSelectionRange(0,0);ui.timed.checked=true;saveDraft();selectTab("say");
+  status(cues.length+(cues.length===1?" réplique":" répliques")+" · place le curseur dans une réplique pour l’écouter seule.");
 }
 ui.fromTrack.onclick=()=>{
   const tr=project.tracks.find(t=>t.id===ui.source.value);

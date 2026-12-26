@@ -55,7 +55,7 @@ globalThis.HimeDub = (() => {
     }).join(" ").replace(/\s+/gu," ").trim();
     return words;
   }
-  function parse(text) {
+  function parse(text, onCue) {
     if(typeof text!=="string"||text.length>1000000) throw Error("Sous-titres attendus, jusqu’à 1 000 000 de caractères.");
     if(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]/.test(text)) throw Error("Enregistre les sous-titres au format texte UTF-8.");
     const lines=text.replace(/^\ufeff/,"").split(/\r\n?|\n/);
@@ -105,6 +105,7 @@ globalThis.HimeDub = (() => {
       if(!/[\p{L}\p{N}]/u.test(phrase))fail(mark.line,"Cette réplique ne contient aucun texte à lire.");
       if(phrase.length>600)fail(mark.line,"Découpe cette réplique en passages de 600 caractères maximum.");
       cues.push({t:t/1000,e:e/1000,text:phrase});
+      if(typeof onCue==="function")onCue(cues.length,first.line);
       previousEnd=e;
     }
     if(!cues.length)throw Error("Aucune réplique trouvée dans ces sous-titres SRT ou VTT.");
