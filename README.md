@@ -45,13 +45,13 @@ Pour un morceau de plus de 20 minutes ou une vidéo source d’au moins 256 Mio,
 
 ## Monter des photos sur une chanson
 
-1. Ajoute le morceau, puis ouvre **Montage → Photos → Montage photo**. La durée suit le son. Le format reste celui choisi au-dessus de l’aperçu.
-2. Choisis **Ajouter des photos** pour importer plusieurs fichiers ou **Utiliser la médiathèque** pour remplir les cases dans l’ordre actuel. Tu peux aussi glisser des fichiers directement sur une case.
-3. Déplace une photo sur une autre pour les échanger. Au clavier, utilise Alt et une flèche horizontale sur une case remplie. Clique sur la croix pour vider une case sans supprimer son fichier. Le montage reprend les photos en boucle.
-4. Essaie les quatre modèles. **Carrousel** commence par des portraits en cercle et passe au plein écran. **Impact** joue sur les zooms et les volets. **Refrain** rappelle la première photo à chaque retour du refrain. **Fondu** privilégie les plans longs. Règle **Intensité du mouvement**, ou active **Coupes douces** dans **Effets**.
-5. Les repères sous les cases permettent de réécouter les retours trouvés. Le studio compare les phrases horodatées, puis cherche des passages musicaux similaires si les paroles ne suffisent pas. Cette estimation peut aussi repérer un motif instrumental. Faute de temps fiables, le studio le signale et utilise une cadence régulière.
+1. Ouvre **Montage → Photos**. Si le projet est vide, clique sur **Ajouter un son**. Le morceau donne la durée et le rythme. Le format reste celui choisi au-dessus de l’aperçu.
+2. Clique sur **Ajouter** pour importer des photos ou sur **Utiliser mes images** pour reprendre celles de la médiathèque. Glisse une photo sur une autre pour les échanger. Au clavier, utilise Alt et une flèche horizontale. La croix libère la case et conserve le fichier. **Compléter** remplit les places libres avec les images inutilisées.
+3. Clique sur une vignette pour la remplacer ou cadrer le sujet. Déplace le cadre sur la photo et ajuste **Zoom**. Tu peux aussi déplacer le cadre avec les flèches du clavier. **Auto** rétablit le cadrage d’origine. Ce choix suit l’image à chaque retour dans le morceau.
+4. Choisis un modèle. **Carrousel** ouvre les portraits en cercle. **Impact** joue sur les zooms et les volets. **Refrain** rappelle la première photo avec un effet d’écho. **Fondu** privilégie les plans longs. Dans **Coupes**, choisis **Espacées**, **Auto** ou **Rapides**. La musique garde sa vitesse. Dans **Transitions**, tu peux imposer des fondus doux ou des coupes nettes.
+5. Les vignettes numérotées sous les réglages suivent la lecture. Clique sur un plan pour le revoir ou utilise les flèches. Les boutons **Refrain** vont au début des retours repérés. Le studio compare les paroles horodatées, puis cherche des passages musicaux similaires si les paroles ne suffisent pas. L’analyse du son peut aussi repérer un motif instrumental.
 
-Désactive **Afficher le montage photo** pour retrouver ton montage vidéo ou ton modèle. Les cases restent enregistrées avec le morceau. Chaque montage peut contenir jusqu’à 32 photos.
+Chaque morceau accepte jusqu’à 32 photos, qui passent en boucle. Utilise les deux flèches en haut du montage photo pour annuler et rétablir les dernières modifications de la session. Désactive **Afficher le montage** pour retrouver la vidéo ou le modèle. Les cases et les cadrages restent enregistrés dans le projet.
 
 ## Créer un montage automatique
 
@@ -101,7 +101,7 @@ Dans **Effets → Transitions et couleurs → Transition entre les plans**, choi
 
 Active **Sans modèle · média et paroles** pour dégager l’image. **Titre du morceau** et **Artiste** restent disponibles séparément dans **Éléments visibles**. Dans **Titre et artiste**, chaque ligne a sa police, sa couleur et sa taille. Changer de modèle réactive la mise en page.
 
-Avec plusieurs titres, tu peux partager la mise en page, le style de paroles et la signature séparément. Chaque panneau a sa propre case de partage, cochée au départ. Décoche-la pour personnaliser un morceau. La recocher applique la version du morceau sélectionné à toute la playlist et remplace les variations précédentes de cette catégorie. Les fichiers, les textes et les repères restent individuels.
+Avec plusieurs titres, tu peux partager la mise en page, le style de paroles et la signature séparément. Chaque panneau a sa propre case de partage, cochée au départ. Décoche-la pour personnaliser un morceau. La recocher applique la version du morceau sélectionné à toute la playlist et remplace les variations précédentes de cette catégorie. Les fichiers, les textes et les repères restent individuels. En cas d’erreur, **Annuler le partage** restaure les variations de cette catégorie pendant la session. L’historique des annulations ne fait pas partie du fichier `.hime`.
 
 Ouvre **Mise en page**. Les flèches permettent d’essayer les 24 compositions sans quitter l’aperçu. **Voir toutes les mises en page** les présente côte à côte. Changer de composition conserve le format et les particules que tu as choisis.
 

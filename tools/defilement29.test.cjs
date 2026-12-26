@@ -128,3 +128,53 @@ test('Lecteur brume · sept lignes défilent autour de la phrase chantée',()=>{
     }
   }
 });
+
+test('Une phrase longue reste lisible jusqu’au dernier mot sur chaque mise en page',()=>{
+  const text='Début '+('chanter ensemble '.repeat(58))+'finale';
+  const words=text.split(' '),track={...tr,duration:25,cues:[{text,t:0,e:25}],
+    wordCues:[words.map((text,i)=>({text,t:i*.2,e:i===words.length-1?25:(i+1)*.2}))]};
+  const missing=[];
+  for(const [layout] of api.studioLayouts){
+    for(const [lyricMotion,karaokeOn,playbackSpeed] of [['still',false,.8],['fade',true,1.25]]){
+      const read=t=>render(track,t,{layout,lyricMotion,karaokeOn,playbackSpeed,karaokeGuide:'word'},640,360)
+        .out.map(row=>row.text).join(' ');
+      const last=read(24),first=read(.01);
+      // Word highlight draws the active part over the base row. A reset
+      // cursor on the second page would leave the last word unhighlighted.
+      const copies=karaokeOn?2:1;
+      if(last.match(/finale/giu)?.length!==copies || first.match(/début/giu)?.length!==copies || /…/.test(first+last))
+        missing.push(layout+' '+lyricMotion)
+    }
+  }
+  assert.deepEqual(missing,[])
+});
+
+test('Le défilement respecte les pauses mesurées même à deux lignes de distance',()=>{
+  const track={...tr,cues:title.map((text,i)=>({text,t:i*2})),
+    wordCues:title.map((text,i)=>text.split(' ').map((text,j)=>({text,t:i*2+j*.4,e:i*2+(j===0?.4:i===1?.7:2)})))};
+  const before=render(track,.9,{layout:'mist-player'}),after=render(track,6.9,{layout:'mist-player'});
+  assert.ok(before.get(title[1]) && after.get(title[2]));
+  assert.equal(before.get(title[2]),undefined);
+  assert.equal(after.get(title[1]),undefined);
+});
+
+test('Une ligne voisine partiellement hors extrait reste masquée avant son tour',()=>{
+  const s={layout:'mist-player',lyricCutStart:1,lyricCutEnd:5};
+  const {get}=render(tr,2.4,s);
+  assert.ok(get(title[1]));
+  assert.equal(get(title[0]),undefined);
+  assert.equal(get(title[2]),undefined);
+});
+
+test('Une traduction dense commence et finit avec le chant mesuré, même après un saut',()=>{
+  const text='Premier dernier',translation='Start '+('follow the rhythm '.repeat(24))+'finish';
+  const track={...tr,cues:[{t:0,e:10,text}],translation:{source:[text],lines:[translation]},
+    wordCues:[[{text:'Premier',t:2,e:3.5},{text:'dernier',t:3.5,e:5}]]};
+  for(const lyricMotion of ['scroll','still','fade']){
+    const s={lyricMotion,karaokeOn:true};
+    const read=t=>render(track,t,s,360,640).out.map(row=>row.text).join(' ');
+    assert.match(read(4.99),/finish/);
+    assert.match(read(2.01),/Start/);
+    assert.doesNotMatch(read(1.9)+' '+read(5.5),/Start|finish|rhythm|follow/);
+  }
+});

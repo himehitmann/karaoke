@@ -110,6 +110,33 @@ async function pixels({vertical}){
   }
   return errors
 }
+// Fixed-height panels must leave the opening and closing words reachable
+// even when the phrase spans multiple screens. Use the real Canvas fonts.
+function longLyrics(){
+  const text="Début "+"chanter ensemble ".repeat(58)+"finale";
+  const words=text.split(" "),tr=Object.assign(trackRecord({name:"Voyage.wav"},25),{
+    lyrics:text,cueKind:"timed",duration:25,cues:[{text,t:0,e:25}],
+    wordCues:[words.map((text,i)=>({text,t:i*.2,e:i===words.length-1?25:(i+1)*.2}))]
+  });
+  project.tracks=[tr];
+  const failures=[],cv=document.createElement("canvas"),c=cv.getContext("2d"),fill=c.fillText;
+  let frames=0,painted=[];
+  c.fillText=function(text,...args){painted.push(text);return fill.call(this,text,...args)};
+  const styles=[["still",false,.8],["fade",true,1.25],["scroll",true,1]];
+  for(const [w,h] of [[640,360],[360,640]]){
+    cv.width=w;cv.height=h;
+    for(const [layout] of studioLayouts)for(const [lyricMotion,karaokeOn,playbackSpeed] of styles){
+      const s={...defaults,lyricsOn:true,filmTitles:false,motion:false,layout,lyricMotion,karaokeOn,playbackSpeed,karaokeGuide:"word"};
+      project.settings=s;
+      const seq=makeTimeline([tr],s);
+      for(const [t,re] of [[24,/finale/iu],[.01,/début/iu]]){
+        frames++;painted=[];renderFrame(cv,t,seq,s);
+        if(!re.test(painted.join(" ")))failures.push({layout,lyricMotion,w,t,rows:painted.slice(-5)})
+      }
+    }
+  }
+  return {frames,failures}
+}
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
   try{
@@ -124,6 +151,9 @@ async function pixels({vertical}){
       console.log(vertical?"Portrait":"Paysage",JSON.stringify(problems));
       if(Object.keys(problems).length)process.exitCode=1
     }
+    const result=await p.evaluate(longLyrics);
+    console.log("Phrases longues ·",result.frames,"images");
+    assert.deepEqual(result.failures,[]);
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

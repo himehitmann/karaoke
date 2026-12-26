@@ -19,10 +19,10 @@
 <link rel="preload" href="./publish.js?v=eb53590e618d" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./photo-plan.js?v=5cd6986be3c8" as="script">
-<link rel="preload" href="./photo-studio.js?v=9bd02a40c80d" as="script">
-<link rel="preload" href="./studio.js?v=2027d601e7af" as="script">
-<link rel="stylesheet" href="./studio.css?v=62b81991cb36">
+<link rel="preload" href="./photo-plan.js?v=87d66dec52b2" as="script">
+<link rel="preload" href="./photo-studio.js?v=cd0fb50284fb" as="script">
+<link rel="preload" href="./studio.js?v=418e23b1bf56" as="script">
+<link rel="stylesheet" href="./studio.css?v=45f399f0965c">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -260,7 +260,7 @@
 <div class="edit-tabs" role="group" aria-label="Réglages du montage">
 <button data-panel="style" title="Mise en page, titre, artiste, barre de progression et fond" aria-pressed="true" aria-controls="panel-style"><i data-i="layout"></i>Mise en page</button>
 <button id="quickLyrics" data-panel="lyrics" title="Texte, karaoké, synchronisation et animation des paroles" aria-pressed="false" aria-controls="panel-lyrics"><i data-i="lyrics"></i>Paroles</button>
-<button id="quickClips" data-panel="clips" title="Découpe des vidéos sur la musique et choix des plans" aria-pressed="false" aria-controls="panel-clips"><i data-i="cut"></i>Montage<span id="clipTotal" hidden></span></button>
+<button id="quickClips" data-panel="clips" title="Montage photo et vidéo au rythme de la musique" aria-pressed="false" aria-controls="panel-clips"><i data-i="cut"></i>Montage<span id="clipTotal" hidden></span></button>
 <button data-panel="framing" title="Zoom, position, netteté et animation des images" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Cadrage</button>
 <button data-panel="looks" title="Fin de la vidéo, particules, filtres et transitions entre les plans" aria-pressed="false" aria-controls="panel-looks"><i data-i="sparkles"></i>Effets</button>
 <button data-panel="signature" title="Texte ou logo, mouvement et durée de la signature" aria-pressed="false" aria-controls="panel-signature"><i data-i="pencil"></i>Signature</button></div>
@@ -383,8 +383,16 @@
 <div id="panel-clips" class="edit-body" hidden>
 <details id="photoBoard">
   <summary><i data-i="image"></i>Montage photo <small id="photoState">4 modèles</small></summary>
-  <p id="photoNeedSong" class="hint">Ajoute un son pour caler les photos sur la musique.</p>
+  <div id="photoNeedSong">
+    <p class="hint">Le son donne le rythme et la durée du montage.</p>
+    <button type="button" class="btn small" id="photoSong"><i data-i="musicPlus"></i>Ajouter un son</button>
+  </div>
   <div id="photoSetup" hidden>
+    <div class="photo-tools" id="photoActions">
+      <label class="switch-label"><input type="checkbox" id="photoOn"><span class="switch"></span>Afficher le montage</label>
+      <button type="button" class="iconbtn" id="photoUndo" aria-label="Annuler la modification photo" title="Annuler"><i data-i="undo"></i></button>
+      <button type="button" class="iconbtn" id="photoRedo" aria-label="Rétablir la modification photo" title="Rétablir"><i data-i="redo"></i></button>
+    </div>
     <div class="photo-modes">
       <button type="button" data-photo-mode="orbit"><i></i>Carrousel</button>
       <button type="button" data-photo-mode="pulse"><i></i>Impact</button>
@@ -392,13 +400,57 @@
       <button type="button" data-photo-mode="slow"><i></i>Fondu</button>
     </div>
     <p class="hint" id="photoInfo"></p>
-    <div class="photo-tools"><button type="button" class="btn small" id="photoAdd">Ajouter des photos</button><button type="button" class="textbtn" id="photoFill">Utiliser la médiathèque</button></div>
+    <div class="photo-tools"><button type="button" class="btn small" id="photoAdd"><i data-i="imagePlus"></i>Ajouter</button><button type="button" class="textbtn" id="photoFill">Utiliser mes images</button></div>
     <input type="file" id="photoFiles" hidden multiple accept="image/*">
     <div id="photoSlots" role="group" aria-label="Ordre des photos"></div>
-    <p class="hint">Clique sur une case ou glisse tes images ici. Glisse une photo sur une autre pour les échanger.</p>
+    <p id="photoHint" class="hint"></p>
+    <section id="photoInspector" hidden aria-labelledby="photoWhich">
+      <div class="photo-tools">
+        <strong id="photoWhich"></strong>
+        <button type="button" class="textbtn" id="photoClose">Terminé</button>
+      </div>
+      <div id="photoCrop">
+        <p id="photoCropHelp" class="hint">Place le cadre sur le sujet à garder à l’écran.</p>
+        <button type="button" id="photoAim" aria-label="Centrer la photo sur ce point" aria-describedby="photoCropHelp" title="Clique, glisse ou utilise les flèches">
+          <img alt="" draggable="false" id="photoSource"><span></span>
+        </button>
+        <div class="photo-tools">
+          <label for="photoZoom">Zoom</label>
+          <input type="range" min="100" max="250" step="1" id="photoZoom">
+          <output for="photoZoom" id="photoZoomOut"></output>
+          <button type="button" class="textbtn" id="photoReset">Auto</button>
+        </div>
+      </div>
+      <div class="photo-tools">
+        <label id="photoReplace">Remplacer</label>
+        <button type="button" id="photoImport" class="textbtn">Importer…</button>
+      </div>
+      <div id="photoChoices" role="group" aria-labelledby="photoReplace"></div>
+    </section>
+    <div id="photoPace" role="group" aria-label="Cadence des coupes">
+      <span>Coupes</span>
+      <button type="button" data-pace="0.67">Espacées</button>
+      <button type="button" data-pace="1">Auto</button>
+      <button type="button" data-pace="1.5">Rapides</button>
+    </div>
+    <label id="photoTransitionRow">Transitions
+      <select id="photoTransition">
+        <option value="auto">Automatiques</option>
+        <option value="soft">Fondus doux</option>
+        <option value="dry">Coupes nettes</option>
+      </select>
+    </label>
     <label class="field">Intensité du mouvement<span class="inline-range"><input type="range" min="0" max="100" step="5" id="photoPower"><output for="photoPower" id="photoPowerOut"></output></span></label>
-    <label class="switch-label"><input type="checkbox" id="photoOn"><span class="switch"></span>Afficher le montage photo</label>
-    <p class="hint" id="photoTiming" role="status"></p><div id="photoReturns"></div>
+    <section id="photoSequence" hidden aria-label="Plans du montage photo">
+      <div class="shot-nav">
+        <button type="button" id="photoPrev" aria-label="Plan photo précédent"><i data-i="prev"></i></button>
+        <strong id="photoNow"></strong>
+        <button type="button" id="photoNext" aria-label="Plan photo suivant"><i data-i="next"></i></button>
+      </div>
+      <div id="photoShots" role="group" aria-label="Aller au plan"></div>
+      <div id="photoReturns"></div>
+    </section>
+    <p class="hint" id="photoTiming" role="status"></p>
   </div>
 </details>
 <section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
@@ -509,6 +561,7 @@
   <button type="button" id="lyricsScene" aria-pressed="false" aria-controls="sceneLyrics">Suivi</button>
 </div>
 <label class="switch-label song-scope" hidden title="Décoche pour personnaliser ce morceau. Recoche pour appliquer ce réglage à toute la playlist."><input type="checkbox" id="shareLyrics" checked data-scope="lyrics"><span class="switch"></span>Même style de paroles pour tous les morceaux</label>
+<button type="button" class="textbtn scope-undo" id="shareLyricsUndo" hidden aria-label="Annuler le partage du style de paroles">Annuler le partage</button>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
 <div class="karaoke-row">
   <label class="switch-label" id="karaokeToggle">
@@ -845,6 +898,7 @@
 </div></details>
 </div>
 <div id="panel-style" class="edit-body"><label class="switch-label song-scope" hidden title="Décoche pour personnaliser ce morceau. Recoche pour appliquer ce réglage à toute la playlist."><input type="checkbox" id="shareLayout" checked data-scope="layout"><span class="switch"></span>Même modèle pour tous les morceaux</label>
+<button type="button" class="textbtn scope-undo" id="shareLayoutUndo" hidden aria-label="Annuler le partage du modèle">Annuler le partage</button>
 <label class="switch-label bare-media"><input id="videoOnly" type="checkbox"><span class="switch"></span>Sans modèle · média et paroles</label>
 <div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement lent</label></div><div class="layout-shortcut"><button id="prevLayout" type="button" aria-label="Modèle précédent">‹</button><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Boule de Noël</option><option value="mist-player">Lecteur flou</option><option value="petal-player">Vinyle rose</option><option value="sky-player">Baladeur bleu</option><option value="sky-deck">Baladeur horizontal</option><option value="cd-mint">CD vert</option><option value="cd-night">CD violet</option><option value="cd-astral">CD en orbite</option><option value="rose-desktop">Fenêtres roses</option></optgroup><option value="pocket-player">Écouteurs</option><option value="reflet-player">Pochette et reflet</option><option value="window-player">Image encadrée</option><option value="diptych">Deux images</option><option value="signal-player">Viseur</option><option value="stream-player">Lecteur audio</option><option value="vinyl-airy">Vinyle clair</option><option value="vinyl-crystal">Vinyle en verre</option><option value="sleeve-player">Pochette et vinyle</option><option value="cinema-disc">Grand vinyle</option><option value="lyric-notebook">Photos et paroles</option><option value="caption-film">Sous-titres</option><option value="vinyl">Vinyle et photo</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label><button id="nextLayout" type="button" aria-label="Modèle suivant">›</button></div>
 <div class="layout-samples" role="group" aria-label="Modèles voisins"><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button></div>
@@ -937,6 +991,7 @@
 <div id="panel-signature" class="edit-body" hidden>
 <div id="signDetails">
 <label class="switch-label song-scope" hidden title="Décoche pour personnaliser ce morceau. Recoche pour appliquer ce réglage à toute la playlist."><input type="checkbox" id="shareSign" checked data-scope="sign"><span class="switch"></span>Même signature pour tous les morceaux</label>
+<button type="button" class="textbtn scope-undo" id="shareSignUndo" hidden aria-label="Annuler le partage de la signature">Annuler le partage</button>
 <div class="heading-setting"><h2>Signature</h2><label class="switch-label"><input id="signOn" type="checkbox" aria-label="Afficher la signature"><span class="switch"></span>Afficher</label></div>
 <div id="signModels" hidden>
 <label for="signPreset" class="sub-label">Mes signatures</label>
@@ -1319,11 +1374,11 @@
 <script src="./publish.js?v=eb53590e618d"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./portrait-models.js?v=c2c43d2e9143"></script>
-<script src="./photo-plan.js?v=5cd6986be3c8"></script>
-<script src="./photo-studio.js?v=9bd02a40c80d"></script>
+<script src="./photo-plan.js?v=87d66dec52b2"></script>
+<script src="./photo-studio.js?v=cd0fb50284fb"></script>
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>
-<script src="./studio.js?v=2027d601e7af"></script>
+<script src="./studio.js?v=418e23b1bf56"></script>
 <script src="./hub.js?v=5a7b5900cc3b"></script>
 </body></html>

@@ -7,12 +7,16 @@ Après `python tools/build.py`, lancer les tests avec Node, `@napi-rs/canvas`, P
 ```sh
 node --test tools/{photo-plan,vertical24,pochette37,chant31,translation23,origine49}.test.cjs
 HIME_OFFLINE=1 HIME_RENDER=1 node tools/photos50.cjs
+HIME_OFFLINE=1 HIME_RENDER=1 node tools/photos51.cjs
+HIME_OFFLINE=1 node tools/scopes51.cjs
 HIME_OFFLINE=1 node tools/playlist50.cjs
 HIME_OFFLINE=1 node tools/credits50.cjs
 HIME_OFFLINE=1 node tools/lyrics-rights.cjs
 HIME_RENDER=1 node tools/portrait50.cjs
 HIME_CPU=1 HIME_RENDER=1 node tools/portrait50.cjs
 ```
+
+Le parcours `photos51.cjs` utilise une souris à 1 440 px et simule le toucher à 390 et 320 px. Il teste la cadence, les fondus, les cases vides, le passage au plan et au refrain, le recadrage avec annulation, le remplacement, les imports multiples et la restauration des pixels après réouverture. Donne à `HIME_CLIP` le chemin d’une vidéo pour tester aussi l’aller-retour entre photos et vidéo sur ordinateur. Le parcours `scopes51.cjs` vérifie les réglages et logos distincts de deux morceaux, la remise en commun et son annulation après sauvegarde.
 
 Le test photo fabrique une piste de treize secondes, avec des attaques à 120 BPM et deux passages au même texte. Il importe quatre images du dépôt, les échange depuis les cases et la médiathèque, rouvre le projet, puis décode chaque export pour comparer les plans et le final au rendu de l’éditeur. Pour conserver les MP4 et le projet, indique un dossier existant avec `HIME_DEMO`. Le test du planificateur contrôle aussi les répétitions sans texte, les changements de vitesse et les sources courtes.
 

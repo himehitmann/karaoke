@@ -95,3 +95,76 @@ test("Photos · le vrai détecteur lit les 42 temps avec 230 ms de décalage, le
     for(const c of plan.cuts.slice(1))assert.ok(beatMap.beats.some(b=>b.t===c.t))
   }
 });
+test("Cadence · ralentir ou accélérer les coupes, sans déplacer les attaques ni modifier la musique",()=>{
+  for(const mode of modes){
+    const make=cadence=>build({...tr,photoEdit:{cadence}},mode,5);
+    const slow=make(.67),normal=make(1),quick=make(1.5);
+    assert.deepEqual(normal,build(tr,mode,5));
+    assert.deepEqual(normal,make("invalide"));
+    assert.deepEqual(slow,make(.1));
+    assert.deepEqual(quick,make(4));
+    assert.ok(slow.cuts.length<normal.cuts.length && normal.cuts.length<quick.cuts.length);
+    for(const plan of [slow,normal,quick]){
+      valid(plan,tr.duration,5);
+      assert.ok(plan.cuts.every(c=>map.beats.some(b=>b.t===c.t)))
+    }
+  }
+});
+test("Refrains consécutifs · conserver les débuts de chaque groupe de lignes courtes",()=>{
+  const cues=["Sous","la lune","SOUS !","La lune…","Sous","la lune"].map((text,i)=>({text,t:i*2,e:i*2+2}));
+  const plan=build({...tr,cues},"echo",4);
+  valid(plan,40,4);
+  assert.deepEqual(plan.choruses.map(h=>h.t),[0,4,8]);
+  for(const h of plan.choruses){
+    assert.deepEqual(plan.cuts.filter(c=>c.t>=h.t && c.t<h.end).map(c=>c.slot),[0,1,2,3])
+  }
+});
+test("Deux phrases isolées trop proches ne doivent pas effacer l’image du retour en lecture rapide",()=>{
+  const cues=[["Oh la lune",0],["A",2],["Sur la route",4],["B",6],["Oh la lune",12],
+    ["Sur la route",14],["C",16]].map(([text,t])=>({text,t,e:t+1.6}));
+  for(const count of [2,3,4]){
+    const plan=build({duration:20,cues,playbackSpeed:2},"echo",count);
+    valid(plan,20,count);
+    assert.deepEqual(plan.choruses.map(h=>h.t),[0,12]);
+    assert.equal(plan.cuts.find(c=>c.t===12)?.slot,0)
+  }
+});
+test("Une entrée de voix proche du départ conserve la séquence de photos dès le premier refrain",()=>{
+  const cues=[["Sous les étoiles",.15],["Le ciel s’allume",2.3],["Au loin",5],
+    ["Sous les étoiles",7],["Le ciel s’allume",9.1]].map(([text,t])=>({text,t}));
+  const beats=map.beats.map(b=>({...b,energy:b.t<4?.1:.9,drop:false}));
+  const plan=build({duration:13,beatMap:{...map,beats},cues},"echo",4);
+  const sequence=t=>plan.cuts.filter(c=>c.t>=t&&c.t<t+4).map(c=>[c.t-t,c.slot,c.chorus]);
+  assert.deepEqual(sequence(0),sequence(7));
+  assert.equal(sequence(0).length,4);
+  assert.equal(plan.cuts[0].impact,.95)
+});
+test("Refrain · rejeter un mot isolé, des syllabes identiques et les simples variations de volume",()=>{
+  for(const word of ["Wonderful","la la la la","oooohhhh"]){
+    const cues=[word,"Partir",word].map((text,i)=>({text,t:i*5}));
+    assert.equal(build({...tr,cues},"echo",4).source,"beats")
+  }
+  const spectrum=Uint8Array.from({length:40*6*30},(_,i)=>(Math.floor(i/180)%4)*8*(1+i%6));
+  const plan=build({...tr,curve:{spectrum,bands:6,fps:30}},"echo",4);
+  assert.deepEqual(plan.choruses,[]);
+  assert.equal(plan.source,"beats")
+});
+test("Enregistrement sans texte · identifier trois passages au même timbre",()=>{
+  const spectrum=new Uint8Array(60*6*30);
+  for(const start of [4,24,44]){
+    for(let i=0;i<8*30;i++)spectrum[(start*30+i)*6+Math.floor(i/30)%6]=220
+  }
+  const plan=build({duration:60,curve:{spectrum,bands:6,fps:30}},"echo",4);
+  assert.equal(plan.source,"audio");
+  assert.deepEqual(plan.choruses.map(h=>h.t),[4,24,44])
+});
+test("Dernières secondes · tenir la dernière photo pendant les silences et éviter les microplans en accéléré",()=>{
+  const beats=map.beats.filter(b=>b.t<6||b.t>20&&b.t<30);
+  for(const mode of modes)for(const playbackSpeed of [.75,1,1.25,1.75,2]){
+    const plan=build({...tr,playbackSpeed,beatMap:{...map,beats},photoEdit:{cadence:1.5}},mode,4);
+    valid(plan,40,4);
+    assert.ok(plan.cuts.every(c=>beats.some(b=>b.t===c.t)));
+    assert.ok(plan.cuts.every(c=>c.duration/playbackSpeed>=.58));
+    assert.ok(plan.cuts.at(-1).duration>10)
+  }
+});

@@ -176,4 +176,5 @@ async function main(){
     console.log("OK · Partage rétabli et sauvegardé sans écraser les paroles")
   }finally{await browser.close()}
 }
-main().catch(e=>{console.error(e);process.exitCode=1});
+module.exports={load,restore,song};
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});

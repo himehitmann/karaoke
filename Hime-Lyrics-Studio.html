@@ -1846,6 +1846,7 @@ body .topbar{background:var(--panel)}
 .credit-type input[type=color]{height:36px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--soft);cursor:pointer}
 .bare-media,.song-scope{display:flex;padding:9px 0;line-height:1.35;font-size:13px}
 .song-scope{color:var(--lav);border-bottom:1px solid var(--line)}
+.song-scope + .scope-undo{display:block;margin-left:auto;min-height:32px;font-size:13px}
 #photoBoard{background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:0 12px;margin:6px 0 12px}
 #photoBoard[open]{padding-bottom:10px}
 #photoBoard summary,.photo-tools,#photoReturns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1873,6 +1874,56 @@ body .topbar{background:var(--panel)}
 .photo-cell small{left:3px;bottom:3px}
 .photo-remove{top:2px;right:2px;font-size:15px;min-width:24px;min-height:24px}
 .photo-cell [draggable=true]{touch-action:none;user-select:none}
+
+/* Photo sequence and subject framing in the same inspector */
+#photoSetup{grid-template-columns:minmax(0,1fr)}
+#photoActions{gap:4px}
+#photoActions .switch-label{margin-right:auto;font-size:13px}
+#photoActions .iconbtn{width:32px;height:32px}
+#photoSetup button:disabled{opacity:.42;cursor:default}
+#photoSetup button:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
+#photoSetup .textbtn{min-height:30px;font-size:12px}
+#photoSlots{max-height:232px;overflow:auto;scrollbar-width:thin;padding:2px;margin:-2px}
+#photoSlots button[aria-current=true],#photoSlots button[aria-expanded=true]{outline:2px solid var(--lav)}
+#photoSlots button[aria-expanded=true] small,#photoSlots button[aria-current=true] small{background:var(--primary);color:var(--on-primary,#fff)}
+#photoSlots .photo-remove:hover{background:#832444}
+#photoTransitionRow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600}
+#photoTransition{width:62%;font-weight:500;min-height:32px;font-size:12px}
+#photoPace{display:grid;align-items:center;grid-template-columns:auto 1fr .8fr 1fr;font-size:12px;gap:3px}
+#photoPace span{font-weight:600;margin-right:4px}
+#photoPace button{border:1px solid var(--line);border-radius:7px;min-height:32px;color:var(--ink);background:var(--panel);padding:3px}
+#photoPace button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg);border-color:var(--lav);font-weight:650}
+#photoInspector,#photoSequence{border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--panel);font-size:13px;scroll-margin-block:50px 12px}
+#photoSequence .shot-nav{gap:4px}
+#photoNow{font-size:12px;line-height:1.4;text-align:center;font-variant-numeric:tabular-nums}
+#photoInspector input{min-width:40px;width:40px;flex:1}
+#photoZoomOut{font-size:12px;font-variant-numeric:tabular-nums}
+#photoAim{display:block;width:fit-content;max-width:100%;margin:7px auto;position:relative;padding:0;border:0;border-radius:4px;overflow:hidden;touch-action:none;cursor:crosshair;background:none}
+#photoSource{display:block;max-height:142px;max-width:100%;user-select:none;pointer-events:none}
+#photoAim span{position:absolute;border:1.5px solid white;box-shadow:0 0 0 250px #060e236e,inset 0 0 1px 1px #23284e44;pointer-events:none}
+#photoShots,#photoChoices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}
+#photoChoices{max-height:114px;overflow:auto;scrollbar-width:thin}
+#photoChoices:empty{display:none}
+#photoShots button,#photoChoices button{position:relative;display:grid;overflow:hidden;border-radius:6px;aspect-ratio:1.05;width:100%;background:var(--soft);border:none;cursor:pointer;padding:0}
+#photoShots button:not([aria-pressed=true]):not(:hover){opacity:.7}
+#photoShots button[aria-pressed=true],#photoShots button:hover,#photoChoices button:hover{outline:2px solid var(--lav)}
+#photoShots img,#photoChoices img{width:100%;height:100%;position:absolute;object-fit:cover}
+#photoShots span{position:absolute;inset:auto 0 0;padding:7px 4px 3px;text-align:left;background:linear-gradient(transparent,#03061cbb);color:white;font-weight:650;font-size:11px}
+#photoReturns{gap:0 12px;margin:6px 0 -3px}
+@media (max-width:620px){
+  #photoSlots{max-height:212px}
+  /* Keep the middle of even a 55px thumbnail fully tappable. */
+  .photo-cell>button:first-child{aspect-ratio:1.1}
+  .photo-cell:has(.photo-remove){padding-bottom:30px}
+  .photo-cell:has(.photo-remove)>button:first-child{overflow:visible}
+  .photo-cell:has(.photo-remove) img{border-radius:7px}
+  .photo-cell:has(.photo-remove) small{bottom:-27px;left:1px;color:var(--ink);background:none}
+  #photoSetup .photo-remove{min-height:30px;min-width:31px;top:auto;bottom:0;right:0;color:var(--muted);background:none;font-size:19px}
+  #photoSetup .photo-remove:active{color:#c33351}
+  #photoSource{max-height:112px}
+  #photoCropHelp{font-size:12px}
+  #photoInspector{scroll-margin-block:46px 8px}
+}
 
 /* barlow-condensed-LICENSE.txt
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
@@ -2887,7 +2938,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div class="edit-tabs" role="group" aria-label="Réglages du montage">
 <button data-panel="style" title="Mise en page, titre, artiste, barre de progression et fond" aria-pressed="true" aria-controls="panel-style"><i data-i="layout"></i>Mise en page</button>
 <button id="quickLyrics" data-panel="lyrics" title="Texte, karaoké, synchronisation et animation des paroles" aria-pressed="false" aria-controls="panel-lyrics"><i data-i="lyrics"></i>Paroles</button>
-<button id="quickClips" data-panel="clips" title="Découpe des vidéos sur la musique et choix des plans" aria-pressed="false" aria-controls="panel-clips"><i data-i="cut"></i>Montage<span id="clipTotal" hidden></span></button>
+<button id="quickClips" data-panel="clips" title="Montage photo et vidéo au rythme de la musique" aria-pressed="false" aria-controls="panel-clips"><i data-i="cut"></i>Montage<span id="clipTotal" hidden></span></button>
 <button data-panel="framing" title="Zoom, position, netteté et animation des images" aria-pressed="false" aria-controls="panel-framing"><i data-i="frame"></i>Cadrage</button>
 <button data-panel="looks" title="Fin de la vidéo, particules, filtres et transitions entre les plans" aria-pressed="false" aria-controls="panel-looks"><i data-i="sparkles"></i>Effets</button>
 <button data-panel="signature" title="Texte ou logo, mouvement et durée de la signature" aria-pressed="false" aria-controls="panel-signature"><i data-i="pencil"></i>Signature</button></div>
@@ -3010,8 +3061,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div id="panel-clips" class="edit-body" hidden>
 <details id="photoBoard">
   <summary><i data-i="image"></i>Montage photo <small id="photoState">4 modèles</small></summary>
-  <p id="photoNeedSong" class="hint">Ajoute un son pour caler les photos sur la musique.</p>
+  <div id="photoNeedSong">
+    <p class="hint">Le son donne le rythme et la durée du montage.</p>
+    <button type="button" class="btn small" id="photoSong"><i data-i="musicPlus"></i>Ajouter un son</button>
+  </div>
   <div id="photoSetup" hidden>
+    <div class="photo-tools" id="photoActions">
+      <label class="switch-label"><input type="checkbox" id="photoOn"><span class="switch"></span>Afficher le montage</label>
+      <button type="button" class="iconbtn" id="photoUndo" aria-label="Annuler la modification photo" title="Annuler"><i data-i="undo"></i></button>
+      <button type="button" class="iconbtn" id="photoRedo" aria-label="Rétablir la modification photo" title="Rétablir"><i data-i="redo"></i></button>
+    </div>
     <div class="photo-modes">
       <button type="button" data-photo-mode="orbit"><i></i>Carrousel</button>
       <button type="button" data-photo-mode="pulse"><i></i>Impact</button>
@@ -3019,13 +3078,57 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <button type="button" data-photo-mode="slow"><i></i>Fondu</button>
     </div>
     <p class="hint" id="photoInfo"></p>
-    <div class="photo-tools"><button type="button" class="btn small" id="photoAdd">Ajouter des photos</button><button type="button" class="textbtn" id="photoFill">Utiliser la médiathèque</button></div>
+    <div class="photo-tools"><button type="button" class="btn small" id="photoAdd"><i data-i="imagePlus"></i>Ajouter</button><button type="button" class="textbtn" id="photoFill">Utiliser mes images</button></div>
     <input type="file" id="photoFiles" hidden multiple accept="image/*">
     <div id="photoSlots" role="group" aria-label="Ordre des photos"></div>
-    <p class="hint">Clique sur une case ou glisse tes images ici. Glisse une photo sur une autre pour les échanger.</p>
+    <p id="photoHint" class="hint"></p>
+    <section id="photoInspector" hidden aria-labelledby="photoWhich">
+      <div class="photo-tools">
+        <strong id="photoWhich"></strong>
+        <button type="button" class="textbtn" id="photoClose">Terminé</button>
+      </div>
+      <div id="photoCrop">
+        <p id="photoCropHelp" class="hint">Place le cadre sur le sujet à garder à l’écran.</p>
+        <button type="button" id="photoAim" aria-label="Centrer la photo sur ce point" aria-describedby="photoCropHelp" title="Clique, glisse ou utilise les flèches">
+          <img alt="" draggable="false" id="photoSource"><span></span>
+        </button>
+        <div class="photo-tools">
+          <label for="photoZoom">Zoom</label>
+          <input type="range" min="100" max="250" step="1" id="photoZoom">
+          <output for="photoZoom" id="photoZoomOut"></output>
+          <button type="button" class="textbtn" id="photoReset">Auto</button>
+        </div>
+      </div>
+      <div class="photo-tools">
+        <label id="photoReplace">Remplacer</label>
+        <button type="button" id="photoImport" class="textbtn">Importer…</button>
+      </div>
+      <div id="photoChoices" role="group" aria-labelledby="photoReplace"></div>
+    </section>
+    <div id="photoPace" role="group" aria-label="Cadence des coupes">
+      <span>Coupes</span>
+      <button type="button" data-pace="0.67">Espacées</button>
+      <button type="button" data-pace="1">Auto</button>
+      <button type="button" data-pace="1.5">Rapides</button>
+    </div>
+    <label id="photoTransitionRow">Transitions
+      <select id="photoTransition">
+        <option value="auto">Automatiques</option>
+        <option value="soft">Fondus doux</option>
+        <option value="dry">Coupes nettes</option>
+      </select>
+    </label>
     <label class="field">Intensité du mouvement<span class="inline-range"><input type="range" min="0" max="100" step="5" id="photoPower"><output for="photoPower" id="photoPowerOut"></output></span></label>
-    <label class="switch-label"><input type="checkbox" id="photoOn"><span class="switch"></span>Afficher le montage photo</label>
-    <p class="hint" id="photoTiming" role="status"></p><div id="photoReturns"></div>
+    <section id="photoSequence" hidden aria-label="Plans du montage photo">
+      <div class="shot-nav">
+        <button type="button" id="photoPrev" aria-label="Plan photo précédent"><i data-i="prev"></i></button>
+        <strong id="photoNow"></strong>
+        <button type="button" id="photoNext" aria-label="Plan photo suivant"><i data-i="next"></i></button>
+      </div>
+      <div id="photoShots" role="group" aria-label="Aller au plan"></div>
+      <div id="photoReturns"></div>
+    </section>
+    <p class="hint" id="photoTiming" role="status"></p>
   </div>
 </details>
 <section class="card" id="cutPanel" hidden aria-labelledby="cutHeading">
@@ -3136,6 +3239,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <button type="button" id="lyricsScene" aria-pressed="false" aria-controls="sceneLyrics">Suivi</button>
 </div>
 <label class="switch-label song-scope" hidden title="Décoche pour personnaliser ce morceau. Recoche pour appliquer ce réglage à toute la playlist."><input type="checkbox" id="shareLyrics" checked data-scope="lyrics"><span class="switch"></span>Même style de paroles pour tous les morceaux</label>
+<button type="button" class="textbtn scope-undo" id="shareLyricsUndo" hidden aria-label="Annuler le partage du style de paroles">Annuler le partage</button>
 <div class="setting heading-setting"><div><p id="lyricSelection" class="hint">Sélectionne un morceau dans la médiathèque.</p></div><label class="switch-label"><input type="checkbox" id="lyricsOn" checked><span class="switch"></span>Afficher</label></div>
 <div class="karaoke-row">
   <label class="switch-label" id="karaokeToggle">
@@ -3472,6 +3576,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </div></details>
 </div>
 <div id="panel-style" class="edit-body"><label class="switch-label song-scope" hidden title="Décoche pour personnaliser ce morceau. Recoche pour appliquer ce réglage à toute la playlist."><input type="checkbox" id="shareLayout" checked data-scope="layout"><span class="switch"></span>Même modèle pour tous les morceaux</label>
+<button type="button" class="textbtn scope-undo" id="shareLayoutUndo" hidden aria-label="Annuler le partage du modèle">Annuler le partage</button>
 <label class="switch-label bare-media"><input id="videoOnly" type="checkbox"><span class="switch"></span>Sans modèle · média et paroles</label>
 <div class="setting heading-setting"><h2>Mise en page</h2><label class="switch-label" ><input id="motion" type="checkbox"><span class="switch"></span>Mouvement lent</label></div><div class="layout-shortcut"><button id="prevLayout" type="button" aria-label="Modèle précédent">‹</button><label class="field"><select id="layout" aria-label="Composition"><optgroup label="Lecteurs et playlists"><option value="winter-player">Boule de Noël</option><option value="mist-player">Lecteur flou</option><option value="petal-player">Vinyle rose</option><option value="sky-player">Baladeur bleu</option><option value="sky-deck">Baladeur horizontal</option><option value="cd-mint">CD vert</option><option value="cd-night">CD violet</option><option value="cd-astral">CD en orbite</option><option value="rose-desktop">Fenêtres roses</option></optgroup><option value="pocket-player">Écouteurs</option><option value="reflet-player">Pochette et reflet</option><option value="window-player">Image encadrée</option><option value="diptych">Deux images</option><option value="signal-player">Viseur</option><option value="stream-player">Lecteur audio</option><option value="vinyl-airy">Vinyle clair</option><option value="vinyl-crystal">Vinyle en verre</option><option value="sleeve-player">Pochette et vinyle</option><option value="cinema-disc">Grand vinyle</option><option value="lyric-notebook">Photos et paroles</option><option value="caption-film">Sous-titres</option><option value="vinyl">Vinyle et photo</option><option value="full">Plein écran</option><option value="type">Texte centré</option></select></label><button id="nextLayout" type="button" aria-label="Modèle suivant">›</button></div>
 <div class="layout-samples" role="group" aria-label="Modèles voisins"><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button><button type="button"><canvas width="192" height="108" aria-hidden="true"></canvas><span></span></button></div>
@@ -3564,6 +3669,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div id="panel-signature" class="edit-body" hidden>
 <div id="signDetails">
 <label class="switch-label song-scope" hidden title="Décoche pour personnaliser ce morceau. Recoche pour appliquer ce réglage à toute la playlist."><input type="checkbox" id="shareSign" checked data-scope="sign"><span class="switch"></span>Même signature pour tous les morceaux</label>
+<button type="button" class="textbtn scope-undo" id="shareSignUndo" hidden aria-label="Annuler le partage de la signature">Annuler le partage</button>
 <div class="heading-setting"><h2>Signature</h2><label class="switch-label"><input id="signOn" type="checkbox" aria-label="Afficher la signature"><span class="switch"></span>Afficher</label></div>
 <div id="signModels" hidden>
 <label for="signPreset" class="sub-label">Mes signatures</label>
@@ -11363,25 +11469,56 @@ const HimePhotoPlan=(()=>{
   const marks=(list,duration)=>Array.isArray(list)?list.filter(x=>x && Number.isFinite(x.t) && x.t>=0 && x.t<duration).sort((a,b)=>a.t-b.t):[];
 
   function lyricReturns(lines,duration,period){
-    const first=new Map(), repeated=new Set();
-    for(const [i,l] of lines.entries()){
-      const key=l.text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"");
-      if(key.length<6 && !/[\p{Script=Han}\p{Script=Hangul}\p{Script=Katakana}\p{Script=Hiragana}]{3}/u.test(key))continue;
-      const prev=first.get(key);
-      if(prev==null)first.set(key,i);
-      else if(i-prev>1 && l.t-lines[prev].t>=Math.max(4,8*period)){
-        repeated.add(prev);repeated.add(i)
+    const gap=Math.max(4,8*period),pairs=new Map(),singles=new Map();
+    const tokens=lines.map(l=>l.text.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]);
+    const keys=tokens.map(words=>words.join(""));
+    const linked=i=>lines[i+1] && lines[i+1].t>lines[i].t &&
+      lines[i+1].t-Math.min(lines[i].e||Infinity,lines[i].t+gap)<=1;
+    function add(map,key,i){
+      if(!map.has(key))map.set(key,[]);
+      map.get(key).push(i)
+    }
+    for(const [i,key] of keys.entries()){
+      if(!key)continue;
+      // Two short lines in the same order are stronger evidence than a
+      // single long word. Keep the line break in the signature.
+      if(linked(i)&&keys[i+1]&&keys[i+1]!==key&&key.length+keys[i+1].length>=5)
+        add(pairs,key+"\n"+keys[i+1],i);
+      if((key.length>=6&&new Set(tokens[i]).size>1)||
+        /[\p{Script=Han}\p{Script=Hangul}\p{Script=Katakana}\p{Script=Hiragana}]{4}/u.test(key))
+        add(singles,key,i)
+    }
+    const parts=[],used=new Set(),nearby=new Set();
+    function reserve(start,size){
+      for(let i=start;i<start+size;i++)used.add(i);
+      // Separate anchors, even when two distinct phrases repeat near one
+      // another. Otherwise the second reset can erase the first photo.
+      for(let i=start-1;i>=0&&lines[start].t-lines[i].t<gap;i--)nearby.add(i);
+      for(let i=start+1;i<lines.length&&lines[i].t-lines[start].t<gap;i++)nearby.add(i);
+      const last=start+size-1,l=lines[last];
+      parts.push({t:lines[start].t,end:Math.min(duration,lines[last+1]?.t??duration,
+        l.e>l.t?l.e:l.t+gap)})
+    }
+    function match(positions,min){
+      if(positions.length<2)return;
+      const start=positions.find(i=>!used.has(i)&&!nearby.has(i));
+      if(start==null)return;
+      let size=0;
+      for(const i of positions){
+        if(i-start<2||used.has(i)||nearby.has(i)||lines[i].t-lines[start].t<gap)continue;
+        // Never extend a phrase into its own next occurrence (ABAB).
+        let n=0;
+        while(n<(size||16)&&start+n<i&&keys[start+n]&&keys[start+n]===keys[i+n]&&
+          !used.has(i+n)&&(size||!used.has(start+n))&&
+          (!n||linked(start+n-1)&&linked(i+n-1)))n++;
+        if(n<min)continue;
+        if(!size){size=n;reserve(start,n)}
+        reserve(i,n)
       }
     }
-    const parts=[];
-    for(const [i,l] of lines.entries()){
-      if(!repeated.has(i))continue;
-      const end=Math.min(duration,lines[i+1]?.t??duration,
-        l.e>l.t ? l.e : l.t+Math.max(3,8*period));
-      if(repeated.has(i-1) && parts.length && l.t-parts.at(-1).end<1)parts.at(-1).end=end;
-      else if(end>l.t)parts.push({t:l.t,end})
-    }
-    return parts.length>=2?parts:[]
+    for(const positions of pairs.values())match(positions,2);
+    if(!parts.length)for(const positions of singles.values())match(positions,1);
+    return parts.sort((a,b)=>a.t-b.t)
   }
 
   // A probable refrain, not a vocal transcription. Compare short sequences
@@ -11399,21 +11536,29 @@ const HimePhotoPlan=(()=>{
       if(t+span>Math.min(duration,frames/fps)+1e-6)break;
       const v=new Float32Array(48);
       let energy=0;
+      const levels=new Float32Array(8);
       for(let j=0;j<8;j++){
         const start=Math.floor(fps*(t+j*span/8)),end=Math.floor(fps*(t+(j+1)*span/8));
         for(let k=start;k<end;k+=2)for(let band=0;band<bands;band++)
           v[j*6+Math.floor(band*6/bands)]+=spectrum[k*bands+band]/Math.ceil((end-start)/2);
-        for(let k=0;k<6;k++)energy+=v[j*6+k]
+        for(let k=0;k<6;k++)levels[j]+=v[j*6+k];
+        energy+=levels[j]
       }
+      if(energy<bands*8*12)continue;
       peak=Math.max(peak,energy);
+      // Subtract the average spectral shape at each slice's own level.
+      // A repeated volume envelope alone must never pass for a refrain.
       let norm=0;
       for(let k=0;k<6;k++){
         let mean=0;
-        for(let j=k;j<v.length;j+=6)mean+=v[j]/8;
-        for(let j=k;j<v.length;j+=6){v[j]-=mean;norm+=v[j]*v[j]}
+        for(let j=k;j<v.length;j+=6)mean+=v[j]/energy;
+        for(let j=0;j<8;j++){
+          const index=j*6+k;
+          v[index]-=mean*levels[j];norm+=v[index]*v[index]
+        }
       }
       norm=Math.sqrt(norm);
-      if(energy<bands*8*12||norm<.012*energy)continue;
+      if(norm<.012*energy)continue;
       for(let j=0;j<v.length;j++)v[j]/=norm;
       parts.push({v,t,energy})
     }
@@ -11431,7 +11576,18 @@ const HimePhotoPlan=(()=>{
         if(dot>.9 && score>best){best=score;pair=[a,b]}
       }
     }
-    return pair?pair.map(({t})=>({t,end:Math.min(duration,t+span)})):[]
+    if(!pair)return [];
+    // Include later returns of the same motif, not only its strongest pair.
+    const matches=[];
+    for(const p of eligible){
+      let dot=0;
+      for(let k=0;k<p.v.length;k++)dot+=p.v[k]*pair[0].v[k];
+      if(dot>.9)matches.push({p,score:dot*p.energy})
+    }
+    for(const {p} of matches.sort((a,b)=>b.score-a.score)){
+      if(pair.every(a=>Math.abs(a.t-p.t)>=1.5*span))pair.push(p)
+    }
+    return pair.sort((a,b)=>a.t-b.t).map(({t})=>({t,end:Math.min(duration,t+span)}))
   }
 
   function build(track,mode,count){
@@ -11441,6 +11597,7 @@ const HimePhotoPlan=(()=>{
     const map=track.beatMap||track.map;
     const period=map?.bpm>0?clip(60/map.bpm,.28,1):.5;
     const speed=clip(Number(track.playbackSpeed)||1,.5,2);
+    const cadence=clip(Number(track.photoEdit?.cadence)||1,.67,1.5);
     const beats=marks(map?.beats,duration);
     const lines=["draft","silent"].includes(track.cueKind)?[]:
       marks(track.cues,duration).filter(l=>!l.estimated && typeof l.text==="string" && l.text.trim());
@@ -11454,8 +11611,12 @@ const HimePhotoPlan=(()=>{
     const pattern=mode==="pulse"?[2,2,4,2,4]:mode==="slow"?[8,12,8]:mode==="echo"?[6,4,4,6]:[4,4,4,6];
     for(let t=0;t<duration && cuts.length<100000;){
       while(ci<choruses.length && choruses[ci].end<=t+1e-6)ci++;
-      const part=choruses[ci],chorus=!!part && t>=part.t-1e-6;
-      if(mode==="echo" && chorus && t===part.t){
+      const part=choruses[ci];
+      // When the hook starts on the pickup, the opening shot already
+      // covers it. Give it the same rhythm as every later occurrence.
+      const returnStart=!!part&&(t===part.t||t===0&&part.t<minimum);
+      const chorus=returnStart||!!part&&t>=part.t-1e-6;
+      if(mode==="echo" && returnStart){
         phase=0;slot=0;
         // Reserve the first shot for the hook at each return. With just two
         // images, hold the preceding shot instead of cutting twice to slot 0.
@@ -11470,22 +11631,26 @@ const HimePhotoPlan=(()=>{
       while(bi<beats.length && beats[bi].t<t-.14)bi++;
       while(li<lines.length && lines[li].t<t+minimum)li++;
       const hit=beats[bi]?.t<=t+.14?beats[bi]:null;
-      const impact=Math.max(impacts(hit),t===part?.t ? .95 : 0);
+      const impact=Math.max(impacts(hit),returnStart ? .95 : 0);
       cuts.push({t,slot,impact,chorus,duration:duration-t});
       if(duration-t<2*minimum)break;
       const intro=mode==="orbit" && cuts.length<=Math.min(count,4);
       const n=intro?2:chorus && mode==="echo"?2:pattern[phase%pattern.length];
-      const aim=t+clip(period*n*(hit?.energy<.25?1.4:1),minimum,8);
-      let next=null,best=-Infinity;
+      const quiet=hit?.energy<.25&&!(chorus&&mode==="echo");
+      const aim=t+clip(period*n*(quiet?1.4:1)/cadence,minimum,8/cadence);
+      let next=null,best=-Infinity,later=null;
       for(let i=bi;i<beats.length;i++){
         const beat=beats[i];
         if(beat.t<t+minimum)continue;
-        if(beat.t>duration-minimum || beat.t>aim+period*1.25)break;
+        if(beat.t>duration-minimum)break;
+        if(beat.t>aim+period*1.25){later=beat.t;break}
         const score=(beat.drop?4:0)+impacts(beat)-Math.abs(aim-beat.t)/period;
         if(score>best && (score>=-1 || beat.drop)){next=beat.t;best=score}
       }
       if(next==null && lines[li]?.t<=aim+period*2)next=lines[li].t;
-      if(next==null)next=aim;
+      // On a sparse beat map, wait for the next attack or sung line.
+      // A regular fallback would keep cutting through a silent tail.
+      if(next==null)next=beats.length?Math.min(later??Infinity,lines[li]?.t??Infinity):aim;
       const anchor=choruses[ci+(chorus?1:0)]?.t;
       if(anchor>=t+minimum && anchor<next+minimum)next=anchor;
       if(next>duration-minimum)break;
@@ -11513,19 +11678,35 @@ const HimePhotos=(()=>{
   function clean(raw,ids){
     if(!Array.isArray(raw?.slots)||!Object.hasOwn(styles,raw.mode))return;
     const slots=raw.slots.slice(0,limit).map(id=>ids.has(id)?id:null);
-    return {slots,mode:raw.mode,enabled:raw.enabled===true&&slots.some(Boolean),
+    const focus=Object.fromEntries(slots.filter(id=>id&&Object.hasOwn(raw.focus||{},id)&&raw.focus[id]?.zoom).map(id=>{
+      const f=raw.focus[id];
+      return [id,{x:clamp(finite(f.x,.5),0,1),y:clamp(finite(f.y,.5),0,1),zoom:clamp(finite(f.zoom,1),1,2.5)}]
+    }));
+    const cadence=[.67,1.5].includes(raw.cadence)?raw.cadence:1;
+    const transition=["dry","soft"].includes(raw.transition)?raw.transition:"auto";
+    return {slots,mode:raw.mode,cadence,focus,transition,enabled:raw.enabled===true&&slots.some(Boolean),
       power:clamp(finite(raw.power,75),0,100)}
+  }
+  // Cue editors can change a time without replacing the array. Compare only
+  // on a lyric edit, never while rendering or seeking through the project.
+  const signature=tr=>JSON.stringify(tr.cues?.map(c=>[c.t,c.e,c.text,c.estimated]));
+  function checkCues(tr){
+    const old=cache.get(tr);
+    if(!old||old.signature===signature(tr)&&old.kind===tr.cueKind)return;
+    cache.delete(tr);
+    if(selected()===tr)refresh()
   }
   function plan(tr,s){
     const edit=tr.photoEdit,entry=rhythmFor(tr),map=himeGrid(tr,entry?.map),curve=entry?.curve;
-    const key=[edit,edit.mode,edit.slots,tr.duration,tr.cues,tr.cueKind,map,curve,s.playbackSpeed];
+    const key=[edit.cadence,edit.mode,edit.slots,tr.duration,tr.cues,tr.cueKind,map,curve,s.playbackSpeed];
     const current=cache.get(tr);
     if(current&&key.every((v,i)=>current.key[i]===v))return current;
-    const ids=edit.slots.filter(Boolean);
+    const positions=edit.slots.flatMap((id,i)=>id?[i]:[]);
+    const ids=positions.map(i=>edit.slots[i]);
     for(const id of ids)getImage(id);
     const data=HimePhotoPlan.build({...tr,beatMap:map,curve,playbackSpeed:s.playbackSpeed},edit.mode,ids.length);
     data.cuts.forEach((cut,index)=>cut.index=index);
-    const value={...data,ids,key,map};
+    const value={...data,ids,positions,key,map,signature:signature(tr),kind:tr.cueKind};
     cache.set(tr,value);
     return value
   }
@@ -11536,12 +11717,21 @@ const HimePhotos=(()=>{
     if(!cut)return;
     const accent=mode==="pulse"&&cut.index>0&&cut.index%2===0;
     const auto=accent?"raster":"none";
-    const cutFx=s.cutFx==="none"||s.cutFx==="adaptive"?auto:s.cutFx;
+    const useModel=!tr.photoEdit.transition||tr.photoEdit.transition==="auto";
+    const cutFx=!useModel?"none":s.cutFx==="none"||s.cutFx==="adaptive"?auto:s.cutFx;
     const cutPower=cutFx===auto?Math.min(power,s.cutPower):s.cutPower;
     himeCutDraw(c,w,h,tr,t,{...s,cutFx,cutPower,photoCut:cut},()=>picture(c,w,h,tr,t,s,cut,data))
   }
+  // Coordinates follow the image in source space across formats and repeats.
+  // Never pan past an edge, even during a bass hit or a circular reveal.
+  function crop(iw,ih,w,h,f,zoom=1){
+    const p=imagePlacement(iw,ih,w,h,defaultFrame,zoom*f.zoom);
+    const anchor=(size,screen,point)=>size<=screen?.5:clamp((size*point-screen/2)/(size-screen),0,1);
+    return {pan:anchor(p.width,w,f.x),tilt:anchor(p.height,h,f.y),width:w/p.width,height:h/p.height}
+  }
   function picture(c,w,h,tr,t,s,cut,{ids,map,cuts}){
-    const {mode,power}=tr.photoEdit;
+    const {mode,power,transition}=tr.photoEdit;
+    const soft=transition==="soft",dry=transition==="dry";
     const u=Math.min(w,h),age=Math.max(0,t-cut.t),x=clamp(age/cut.duration,0,1);
     const index=cut.index,side=index%2?1:-1;
     const strength=power/100*(s.calmCuts?.16:1);
@@ -11554,15 +11744,26 @@ const HimePhotos=(()=>{
     }
     const now=photo(pick(cut.slot));
     const orbit=mode==="orbit"&&index<Math.min(ids.length,4),willOpen=orbit&&index===Math.min(ids.length,4)-1&&cuts[index+1];
-    const intro=orbit?ease(age/Math.min(.32,cut.duration*.46)):1;
+    const intro=orbit&&!dry?ease(age/Math.min(.32,cut.duration*.46)):1;
     const open=willOpen?ease(1-(cut.duration-age)/Math.min(.42,cut.duration*.5)):0;
-    const blend=index?ease(age/Math.min(cut.duration*.42,s.calmCuts?.43:mode==="slow"?.72:mode==="echo"?.26:.15)):1;
+    const blend=index&&!dry?ease(age/Math.min(cut.duration*.42,soft?.62:s.calmCuts?.43:mode==="slow"?.72:mode==="echo"?.26:.15)):1;
     const hit=(1-ease(age/Math.min(.4,cut.duration*.6)))*(.06+.16*cut.impact);
     const shake=backgroundShake(tr,t,s,w,h),margin=shake?.margin||0;
     c.save();
     if(shake)c.translate(shake.x,shake.y);
-    const draw=(img,z=1,pan=.5)=>coverDraw(c,img,-margin,-margin,w+2*margin,h+2*margin,defaultFrame,pan,.5,z,img);
-    c.fillStyle="#10111d";c.fillRect(-margin,-margin,w+2*margin,h+2*margin);
+    function place(img,id,x,y,width,height,z,pan){
+      if(!canDraw(img))return;
+      const f=tr.photoEdit.focus?.[id];
+      let tilt=.5;
+      if(f?.zoom){
+        ({pan,tilt}=crop(img.naturalWidth||img.width,img.naturalHeight||img.height,width,height,f,z));
+        z*=f.zoom
+      }
+      coverDraw(c,img,x,y,width,height,defaultFrame,pan,tilt,z,img)
+    }
+    const draw=(img,z=1,pan=.5,slot=cut.slot)=>place(img,pick(slot),-margin,-margin,w+2*margin,h+2*margin,z,pan);
+    const matte="#10111d";
+    c.fillStyle=matte;c.fillRect(-margin,-margin,w+2*margin,h+2*margin);
     if(orbit){
       const hues=["#f673cb","#767fff","#ffd181","#ff676d"];
       const prior=cuts[index-1],hue=prior?mixHex(hues[prior.slot%4],hues[cut.slot%4],intro):hues[0];
@@ -11570,66 +11771,151 @@ const HimePhotos=(()=>{
       bg.addColorStop(0,hue);bg.addColorStop(.64,"#1b1529");bg.addColorStop(1,"#07070f");
       c.fillStyle=bg;c.fillRect(-margin,-margin,w+2*margin,h+2*margin);
       if(prior&&intro<1){
-        c.save();c.globalAlpha*=.16*(1-intro);draw(photo(pick(prior.slot)),1.12);c.restore()
+        c.save();c.globalAlpha*=.16*(1-intro);draw(photo(pick(prior.slot)),1.12,.5,prior.slot);c.restore()
       }
       c.save();c.globalAlpha*=.16*(prior?intro:1);draw(now,1.12);c.restore();
-      const distance=u*.67,offset=index&&!s.calmCuts&&strength?(1-intro)*distance:0;
+      const distance=u*.67,slide=index&&!s.calmCuts&&!soft&&strength;
+      const offset=slide?(1-intro)*distance:0;
       const radius=u*(.285+strength*(.032*pulse+.028*Math.sin(Math.PI*x)));
       for(const delta of ids.length===1?[0]:[-1,1,0]){
-        const cx=w/2+offset+delta*distance,cy=h*.47;
+        const cx=w/2+offset+delta*distance,cy=h*(.47+.03*open);
         const weight=!offset ? (delta?0:1) : delta===-1?1-intro:delta===0?intro:0;
         const r=radius*(.63+.37*weight)*(1-(index?0:.32*(1-intro)))+(delta?0:open*Math.hypot(w,h)*.52);
         if(cx+r<0||cx-r>w)continue;
         c.save();c.globalAlpha*=(.52+.48*weight)*(delta?1-open:1);
         c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);
-        c.shadowBlur=u*.047;c.shadowColor=hue;c.fillStyle=hue;c.fill();
+        c.shadowBlur=u*.047;c.shadowColor=hue;c.fillStyle=open?mixHex(hue,matte,open):hue;c.fill();
         c.shadowBlur=0;c.clip();
         const img=delta?photo(pick(cut.slot+delta)):now;
-        coverDraw(c,img,cx-r,cy-r,r*2,r*2,defaultFrame,.5,.5,1.04+strength*.06*x,img);
+        if(!slide&&prior&&intro<1){
+          const last=pick(prior.slot+delta);
+          c.save();c.globalAlpha*=1-ease((intro-.84)/.16);
+          place(photo(last),last,cx-r,cy-r,r*2,r*2,1.04+strength*.06,.5);
+          c.restore();c.globalAlpha*=intro
+        }
+        // The circular mask grows beyond the frame. Stop enlarging each
+        // image axis at the screen edge so the next shot starts at this crop.
+        const reveal=!delta&&open>0;
+        const dw=reveal?Math.min(r*2,w+2*margin):r*2;
+        const dh=reveal?Math.min(r*2,h+2*margin):r*2;
+        const z=1+(.04+strength*.06*x)*(1-open);
+        place(img,pick(cut.slot+delta),cx-dw/2,Math.min(cy-dh/2,h+margin-dh),dw,dh,z,.5);
+        c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);
         c.strokeStyle="#ffffff99";c.lineWidth=u*.006;c.stroke();
         c.restore()
       }
     }else{
-      const slow=mode==="slow",out=cuts[index-1],prev=out?photo(pick(out.slot)):null;
-      const push=slow?.035:cut.chorus?.16:.105;
+      const slow=mode==="slow",out=cuts[index-1];
+      const echo=mode==="echo",push=slow?.035:echo?(cut.chorus?.13:.06):.105;
+      const wipe=mode==="pulse"&&!soft&&!s.calmCuts;
       const z=1+strength*((side===1?ease(x):1-ease(x))*push+(slow?.013:.055)*pulse+(slow?0:hit));
-      if(blend<1)draw(prev,1+strength*(.04+blend*.085));
+      // Start the dissolve at the actual end pose of the outgoing shot.
+      if(blend<1){
+        const prevPush=slow?.035:echo?(out.chorus?.13:.06):.105;
+        const endZoom=side===-1?prevPush:0;
+        const drift=echo||mode==="pulse"&&!s.calmCuts?0:-side*.09*strength;
+        const fromOrbit=mode==="orbit"&&index===Math.min(ids.length,4);
+        const zoom=fromOrbit?.018*blend:endZoom+(slow?.013:.055)*pulse+.018*blend;
+        // Release the outgoing layer through transparent parts of a PNG
+        // before the dissolve finishes, rather than dropping it in one frame.
+        c.save();if(!wipe)c.globalAlpha*=1-ease((blend-.84)/.16);
+        draw(photo(pick(out.slot)),1+strength*zoom,fromOrbit?.5:.5+drift,out.slot);
+        c.restore()
+      }
       c.save();
-      if(blend<1&&mode==="pulse"&&!s.calmCuts){
+      if(blend<1&&wipe){
         const edge=(w+h*.19)*blend;
         c.beginPath();c.moveTo(0,0);c.lineTo(edge,0);c.lineTo(edge-h*.19,h);c.lineTo(0,h);c.clip();
-        draw(now,z,.5+side*.12*(1-x));
+        c.fillStyle=matte;c.fillRect(-margin,-margin,w+2*margin,h+2*margin);
+        draw(now,z,.5+side*.12*strength*(1-x));
+        c.beginPath();c.moveTo(edge,0);c.lineTo(edge-h*.19,h);
         c.strokeStyle="#d3e4ff99";c.lineWidth=u*.005;c.stroke()
       }else{
         c.globalAlpha*=blend;
-        draw(now,z,.5+side*.18*(x-.5))
+        draw(now,z,echo?.5:.5+side*strength*(mode==="pulse"&&!s.calmCuts?.12*(1-x):.18*(x-.5)));
+        // A pair of delayed, expanding crops echoes the first photo on each
+        // hook. Key both masks to the song clock so an export can seek freely.
+        if(echo&&cut.chorus&&cut.slot===0&&!s.calmCuts&&strength){
+          for(const delay of [0,.16]){
+            const a=(x-delay)/.84;
+            if(a<=0||a>=1)continue;
+            const reveal=ease(a),opacity=Math.sin(Math.PI*a)*strength;
+            const inset=.18*(1-reveal);
+            c.save();
+            c.beginPath();c.rect(w*inset,h*inset,w*(1-2*inset),h*(1-2*inset));
+            c.clip();c.globalAlpha*=opacity;
+            draw(now,z+.175*(1-reveal)*strength);
+            c.strokeStyle="#fff9";c.lineWidth=u*.004;
+            c.strokeRect(w*inset,h*inset,w*(1-2*inset),h*(1-2*inset));c.restore()
+          }
+        }
       }
       c.restore()
     }
     c.restore();
   }
 
-  let focusSlot=0,owner=null,listKey="",pending,slotDrag;
+  // Only edits are snapshotted. The media stay in the shared library.
+  const history=new WeakMap(),waiting=new WeakMap();
+  let owner=null,listKey="",pending,slotDrag,index=-1,rail=null;
+  function stack(tr){
+    if(!history.has(tr))history.set(tr,{past:[],future:[]});
+    return history.get(tr)
+  }
+  function actions(tr){
+    const {past,future}=stack(tr);
+    $("photoActions").hidden=!tr.photoEdit?.slots.some(Boolean)&&!past.length&&!future.length;
+    $("photoUndo").disabled=!past.length;
+    $("photoRedo").disabled=!future.length
+  }
+  function remember(tr){
+    const {past,future}=stack(tr);
+    past.push(tr.photoEdit);
+    if(past.length>25)past.shift();
+    future.length=0;actions(tr)
+  }
+  function finish(tr){
+    index=-1;slotDrag=null;
+    pauseMotion();dirty();updateSettings();previewFrame()
+  }
+  function restore(from,to){
+    const tr=selected();
+    if(!tr||exporting)return;
+    const h=stack(tr);if(!h[from].length)return;
+    h[to].push(tr.photoEdit);
+    tr.photoEdit=clean(h[from].pop(),new Set(project.images.map(item=>item.id)));
+    finish(tr)
+  }
   function change(tr,patch){
-    if(tr!==selected()||!tr||exporting)return;
-    tr.photoEdit={power:75,mode:"orbit",slots:[],...tr.photoEdit,...patch};
-    if(!tr.photoEdit.slots.some(Boolean))tr.photoEdit.enabled=false;
-    cache.delete(tr);pauseMotion();dirty();updateSettings();previewFrame()
+    if(!tr||tr!==selected()||exporting)return;
+    const next={power:75,mode:"orbit",slots:[],cadence:1,transition:"auto",...tr.photoEdit,...patch};
+    next.enabled=!!next.enabled&&next.slots.some(Boolean);
+    if(patch.slots&&next.focus){
+      next.focus=Object.fromEntries(Object.entries(next.focus).filter(([id])=>next.slots.includes(id)))
+    }
+    if(JSON.stringify(next)===JSON.stringify(tr.photoEdit))return;
+    remember(tr);tr.photoEdit=next;finish(tr)
+  }
+  // With a batch, replace only the chosen slot. Fill holes before appending
+  // so importing after a removal never wipes out the neighbouring photos.
+  function destinations(slots,at){
+    const order=at==null?[]:[at];
+    for(let i=0;i<limit;i++)if(i!==at&&!slots[i])order.push(i);
+    return order
   }
   function put(tr,at,ids){
     if(!ids.length||tr!==selected())return;
-    const slots=[...tr.photoEdit?.slots||[]];
-    for(let n=0;n<ids.length&&n+at<limit;n++)slots[at+n]=ids[n];
-    focusSlot=Math.min(limit-1,at+ids.length);
+    const slots=[...tr.photoEdit?.slots||[]],order=destinations(slots,at);
+    for(let i=0;i<Math.min(ids.length,order.length);i++)slots[order[i]]=ids[i];
     change(tr,{enabled:true,slots:Array.from(slots,x=>x||null)})
   }
   async function load(tr,at,files){
     if(!tr||tr!==selected()||importing||exporting)return;
     const list=[...files].filter(f=>acceptsFile(f,"image"));
     if(!list.length){notify("Choisis un fichier image.");return}
-    const room=limit-at;
+    const room=destinations(tr.photoEdit?.slots||[],at).length;
     const added=[];
-    await importBatch(list.slice(0,room),"image","cover",null,id=>added.push(id),true);
+    if(room)await importBatch(list.slice(0,room),"image","cover",null,id=>added.push(id),true);
     if(tr===selected())put(tr,at,added);
     if(list.length>room)notify("Le montage accepte jusqu’à 32 photos.")
   }
@@ -11637,40 +11923,221 @@ const HimePhotos=(()=>{
     pending={tr:selected(),i};
     $("photoFiles").value="";$("photoFiles").click()
   }
+  function thumb(id){
+    const img=new Image();img.alt="";img.draggable=false;
+    if(id&&files.has(id))img.src=assetURL(id);
+    return img
+  }
+
+  // At most five thumbnails are mounted, even for an hour-long track.
+  function jump(cut){
+    if(!rail||!cut||exporting||rail.tr!==selected())return;
+    const {mode,transition}=rail.tr.photoEdit;
+    const offset=playing?0:Math.min(cut.duration*.45,mode==="slow"||transition==="soft"?.73:.44);
+    seekTo(rail.part.start+cut.t+offset,false)
+  }
+  function follow(){
+    if(!rail||$("panel-clips").hidden||!$("photoBoard").open||rail.tr!==selected()||!enabled(rail.tr))return;
+    const {part,data}=rail,{cuts,ids,positions}=data;
+    const cut=himeFindCut(cuts,position-part.start);
+    if(!cut||rail.cut===cut)return;
+    rail.cut=cut;
+    const i=cut.index,at=positions[cut.slot],n=cuts.length;
+    const time=t=>timeLabel(t/rail.speed)+","+Math.floor(t/rail.speed*10)%10;
+    $("photoNow").textContent="Plan "+(i+1)+" / "+n+" · "+time(cut.t)+(cut.chorus?" · Refrain":"");
+    $("photoPrev").disabled=i===0;$("photoNext").disabled=i===n-1;
+    const slots=$("photoSlots");
+    slots.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    slots.querySelector('[data-slot="'+at+'"]')?.setAttribute("aria-current","true");
+    const start=Math.min(Math.max(0,n-5),Math.floor(i/5)*5);
+    const list=$("photoShots");
+    if(start!==rail.start){
+      rail.start=start;
+      list.replaceChildren();
+      for(const item of cuts.slice(start,start+5)){
+        const button=el("button");button.type="button";
+        button.title="Plan "+(item.index+1)+" à "+time(item.t)+" · Photo "+(positions[item.slot]+1);
+        button.setAttribute("aria-label",button.title);
+        button.append(thumb(ids[item.slot]),el("span","",String(item.index+1)));
+        button.onclick=()=>jump(item);
+        list.append(button)
+      }
+    }
+    for(const [j,node] of Array.from(list.children).entries())node.setAttribute("aria-pressed",String(j+start===i))
+  }
+  function sequence(tr){
+    const active=enabled(tr),part=active&&lineup.parts.find(p=>p.track===tr);
+    const data=part&&plan(tr,project.settings),status=$("photoTiming");
+    const running=!!data?.cuts?.length;
+    $("photoSequence").hidden=!running;
+    if(!running){
+      if(rail){
+        rail=null;scheduleEnergy();
+        $("photoSlots").querySelector("[aria-current]")?.removeAttribute("aria-current");
+        $("photoShots").replaceChildren();$("photoReturns").replaceChildren()
+      }
+      status.textContent=tr?.photoEdit?.slots.some(Boolean)?"Montage en pause. Tes photos sont conservées.":"";
+      return
+    }
+    const {source,choruses}=data,entry=rhythmFor(tr);
+    if(entry&&!entry.curve&&!entry.error){
+      status.textContent="Analyse du rythme…";
+      if(entry.ready&&waiting.get(tr)!==entry){
+        waiting.set(tr,entry);entry.ready.then(()=>{if(tr===selected())refresh()})
+      }
+    }else{
+      status.textContent={lyrics:"Refrains repérés dans les paroles",audio:"Refrains probables d’après le son",beats:"Coupes sur le rythme",lines:"Coupes sur les paroles",regular:"Tempo non détecté, cadence régulière"}[source]
+    }
+    if(rail?.data!==data||rail.part!==part||rail.speed!==lineup.speed){
+      rail={data,part,tr,speed:lineup.speed||1};
+      const nav=$("photoReturns");nav.replaceChildren();
+      for(const section of choruses.slice(0,8)){
+        const stamp=el("button","textbtn","Refrain "+timeLabel(section.t/rail.speed));
+        stamp.type="button";stamp.onclick=()=>seekTo(part.start+section.t,false);nav.append(stamp)
+      }
+      scheduleEnergy()
+    }
+    follow()
+  }
+
+  function currentPhoto(){return owner?.photoEdit?.slots[index]}
+  function updateCrop(){
+    const img=$("photoSource"),id=currentPhoto(),f=owner?.photoEdit?.focus?.[id];
+    $("photoReset").disabled=!f;
+    $("photoZoom").value=Math.round((f?.zoom||1)*100);
+    $("photoZoomOut").value=$("photoZoom").value+" %";
+    if(!img.naturalWidth||!id)return;
+    const [w,h]=dimensions(project.settings);
+    const {pan,tilt,width,height}=crop(img.naturalWidth,img.naturalHeight,w,h,f||{x:.5,y:.5,zoom:1});
+    Object.assign($("photoAim").lastElementChild.style,{
+      left:100*(1-width)*pan+"%",top:100*(1-height)*tilt+"%",width:100*width+"%",height:100*height+"%"
+    })
+  }
+  function inspect(i){
+    const tr=owner;
+    index=i===index?-1:i;
+    inspector(tr);
+    if(index===-1)return;
+    if(!playing&&rail?.tr===tr&&rail.cut&&rail.data.positions[rail.cut.slot]!==i){
+      const cut=rail.data.cuts.find(c=>rail.data.positions[c.slot]===i);
+      if(cut)jump(cut)
+    }
+    $("photoInspector").scrollIntoView({block:"nearest"})
+  }
+  function inspector(tr){
+    const box=$("photoInspector");
+    box.hidden=index<0||!tr;
+    for(const b of $("photoSlots").querySelectorAll("[data-slot]")){
+      b.setAttribute("aria-expanded",String(+b.dataset.slot===index))
+    }
+    if(box.hidden){$("photoChoices").replaceChildren();$("photoSource").removeAttribute("src");return}
+    const id=currentPhoto(),img=$("photoSource");
+    $("photoWhich").textContent="Photo "+(index+1);
+    $("photoReplace").textContent=id?"Remplacer":"Choisir une image";
+    $("photoCrop").hidden=!id||!files.has(id);
+    if(id&&files.has(id)&&img.src!==assetURL(id))img.src=assetURL(id);
+    updateCrop();
+    const list=$("photoChoices");list.replaceChildren();
+    for(const item of project.images){
+      if(item.id===id||!files.has(item.id))continue;
+      const button=el("button");button.type="button";button.title=item.name;
+      button.setAttribute("aria-label",item.name);
+      const pic=thumb(item.id);pic.loading="lazy";button.append(pic);
+      button.onclick=()=>put(tr,index,[item.id]);
+      list.append(button)
+    }
+  }
+  function focus(patch,first){
+    const tr=owner,id=currentPhoto();
+    if(!id||exporting||tr!==selected())return;
+    if(first)remember(tr);
+    const focus={...tr.photoEdit.focus};
+    if(patch)focus[id]={x:.5,y:.5,zoom:1,...focus[id],...patch};
+    else delete focus[id];
+    tr.photoEdit={...tr.photoEdit,focus};
+    updateCrop();dirty();previewFrame()
+  }
+  function bindCrop(){
+    const area=$("photoAim"),zoom=$("photoZoom");
+    $("photoSource").onload=updateCrop;
+    $("photoClose").onclick=()=>{
+      const i=index;index=-1;inspector(owner);
+      $("photoSlots").querySelector('[data-slot="'+i+'"]')?.focus({preventScroll:true})
+    };
+    $("photoInspector").onkeydown=e=>{
+      if(e.key==="Escape"){e.stopPropagation();$("photoClose").click()}
+    };
+    $("photoImport").onclick=()=>choose(index);
+    $("photoReset").onclick=()=>focus(null,true);
+    let moving=false;
+    zoom.oninput=()=>{focus({zoom:zoom.valueAsNumber/100},!moving);moving=true};
+    zoom.onchange=zoom.onblur=()=>{moving=false};
+    function aim(e,first){
+      const box=area.getBoundingClientRect();
+      focus({x:clamp((e.clientX-box.left)/box.width,0,1),y:clamp((e.clientY-box.top)/box.height,0,1)},first)
+    }
+    area.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      area.setPointerCapture(e.pointerId);aim(e,true)
+    };
+    area.onpointermove=e=>{if(area.hasPointerCapture(e.pointerId))aim(e,false)};
+    area.onkeydown=e=>{
+      const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+      if(!d)return;
+      e.stopPropagation();e.preventDefault();
+      const f=owner.photoEdit?.focus?.[currentPhoto()],step=e.shiftKey?.1:.025;
+      focus({x:clamp((f?.x??.5)+step*d[0],0,1),y:clamp((f?.y??.5)+step*d[1],0,1)},!e.repeat)
+    }
+  }
   function refresh(){
     if($("panel-clips").hidden)return;
     const tr=selected(),edit=tr?.photoEdit,active=enabled(tr);
     if(owner!==tr){
-      owner=tr;focusSlot=0;listKey="";
-      $("photoBoard").open=!!edit
+      const justAdded=!owner&&tr&&$("photoBoard").open;
+      owner=tr;index=-1;listKey="";slotDrag=null;
+      $("photoBoard").open=!!edit?.enabled||!!(tr&&project.images.length&&!tr.clips?.length)||!!justAdded
     }
+    const slots=edit?.slots||[],mode=edit?.mode||"orbit",filled=slots.filter(Boolean).length;
     $("photoSetup").hidden=!tr;$("photoNeedSong").hidden=!!tr;
-    $("photoState").textContent=active?edit.slots.filter(Boolean).length+(edit.slots.filter(Boolean).length===1?" image":" images"):"4 modèles";
-    if(!tr)return;
-    const slots=edit?.slots||[],mode=edit?.mode||"orbit";
+    $("photoState").textContent=active?filled+(filled===1?" image":" images"):filled?"En pause":"4 modèles";
+    if(!tr){sequence(tr);inspector(tr);$("photoSlots").replaceChildren();return}
+    actions(tr);
     $("photoOn").checked=!!active;
-    $("photoOn").disabled=!slots.some(Boolean);
+    $("photoOn").disabled=!filled;
     $("photoInfo").textContent=styles[mode];
+    $("photoHint").textContent=filled?"Clique pour cadrer ou remplacer. Glisse pour échanger.":"Glisse tes photos ici ou clique sur une case.";
     $("photoPower").value=edit?.power??75;
+    $("photoPace").hidden=$("photoTransitionRow").hidden=$("photoPower").closest("label").hidden=!active;
+    $("photoTransition").value=edit?.transition||"auto";
+    $("photoPower").disabled=!active;
     $("photoPowerOut").value=$("photoPower").value+" %";
     for(const node of document.querySelectorAll("[data-photo-mode]"))node.setAttribute("aria-pressed",String(node.dataset.photoMode===mode));
-    $("photoFill").disabled=!project.images.length;
-    const key=JSON.stringify([tr.id,slots,focusSlot,slots.map(id=>files.has(id))]);
+    for(const node of $("photoPace").querySelectorAll("[data-pace]")){
+      node.setAttribute("aria-pressed",String(+node.dataset.pace===(edit?.cadence||1)));
+      node.disabled=!active
+    }
+    $("photoFill").textContent=filled?"Compléter":"Utiliser mes images";
+    $("photoFill").hidden=filled===limit||!project.images.some(item=>!slots.includes(item.id));
+    $("photoAdd").hidden=filled===limit;
+    $("photoAdd").parentNode.hidden=filled===limit;
+    const key=JSON.stringify([tr.id,slots,slots.map(id=>files.has(id))]);
     if(key!==listKey){
-      listKey=key;
+      listKey=key;index=-1;
+      if(rail){rail.cut=null;rail.start=null}
       const grid=$("photoSlots");grid.replaceChildren();
-      const n=Math.min(limit,Math.max(4,slots.length+1,focusSlot+1));
+      const n=Math.min(limit,Math.max(4,slots.length));
       for(let i=0;i<n;i++){
         const id=slots[i],cell=el("div","photo-cell"),button=el("button","",id?"":"+");
         button.type="button";button.dataset.slot=i;button.draggable=!!id;
-        button.setAttribute("aria-label","Photo "+(i+1)+(id?" · remplacer":" · ajouter"));
+        button.setAttribute("aria-label","Photo "+(i+1)+(id?" · cadrer ou remplacer":" · ajouter"));
         if(id&&files.has(id)){
-          const img=new Image();img.src=assetURL(id);img.alt="";img.draggable=false;button.append(img)
+          button.append(thumb(id))
         }
         button.append(el("small","",String(i+1)));
-        button.onclick=()=>choose(i);
+        button.setAttribute("aria-controls","photoInspector");
+        button.onclick=()=>id||project.images.length?inspect(i):choose(i);
         function exchange(start,end){
-          if(start===end||end<0||end>=n)return;
+          if(start===end||end<0||end>=n||!slots[start])return;
           const copy=[...slots];[copy[start],copy[end]]=[copy[end],copy[start]];
           change(tr,{slots:Array.from(copy,x=>x||null),enabled:true})
         }
@@ -11696,7 +12163,7 @@ const HimePhotos=(()=>{
             if(target&&target!==button)exchange(i,Number(target.dataset.slot))
           }
         }
-        button.ondragstart=e=>{slotDrag=i;e.dataTransfer.setData("application/x-hime-photo",String(i));e.dataTransfer.effectAllowed="move"};
+        button.ondragstart=e=>{if(!id){e.preventDefault();return}slotDrag=i;e.dataTransfer.setData("application/x-hime-photo",String(i));e.dataTransfer.effectAllowed="move"};
         button.ondragend=()=>{slotDrag=null};
         button.ondragover=e=>{
           if(slotDrag==null&&!himeFileDrop(e.dataTransfer)&&dragged?.kind!=="image")return;
@@ -11714,28 +12181,14 @@ const HimePhotos=(()=>{
         if(id){
           const remove=el("button","photo-remove","×");remove.type="button";
           remove.setAttribute("aria-label","Retirer la photo "+(i+1));
-          remove.onclick=()=>{const copy=[...slots];copy[i]=null;focusSlot=i;change(tr,{slots:copy})};
+          remove.onclick=()=>{const copy=[...slots];copy[i]=null;change(tr,{slots:copy})};
           cell.append(remove)
         }
         grid.append(cell)
       }
     }
-    const status=$("photoTiming");
-    if(!active){status.textContent=slots.some(Boolean)?"Montage en pause. Tes cases sont conservées.":"";$("photoReturns").replaceChildren();return}
-    const {source,cuts,choruses}=plan(tr,project.settings),entry=rhythmFor(tr);
-    if(entry&&!entry.curve&&!entry.error){
-      status.textContent="Analyse du rythme…";
-      if(entry.ready&&!entry.photoNotice){entry.photoNotice=true;entry.ready.then(()=>{if(selected()===tr)refresh()})}
-    }else{
-      const note={lyrics:"refrains d’après les paroles",audio:"refrains probables d’après le son",beats:"coupes sur le rythme",lines:"coupes sur les paroles",regular:"tempo non détecté, cadence régulière"}[source];
-      status.textContent=cuts.length+(cuts.length===1?" plan":" plans")+" · "+note
-    }
-    const nav=$("photoReturns");nav.replaceChildren();
-    for(const section of choruses.slice(0,8)){
-      const part=lineup.parts.find(p=>p.track.id===tr.id);if(!part)continue;
-      const stamp=el("button","textbtn","Refrain "+timeLabel(section.t/lineup.speed));
-      stamp.onclick=()=>seekTo(part.start+section.t,false);nav.append(stamp)
-    }
+
+    inspector(tr);sequence(tr)
   }
   function bind(){
     for(const b of document.querySelectorAll("[data-photo-mode]"))b.onclick=()=>{
@@ -11743,22 +12196,37 @@ const HimePhotos=(()=>{
       const slots=old?.some(Boolean)?old:project.images.slice(0,limit).map(v=>v.id);
       change(tr,{enabled:true,mode:b.dataset.photoMode,slots})
     };
-    $("photoAdd").onclick=()=>{
-      const slots=selected()?.photoEdit?.slots||[],gap=slots.findIndex(id=>!id);
-      if(gap<0&&slots.length>=limit){notify("Clique sur une case pour remplacer sa photo.");return}
-      choose(gap<0?slots.length:gap)
-    };
+    for(const b of $("photoPace").querySelectorAll("[data-pace]"))b.onclick=()=>change(selected(),{cadence:+b.dataset.pace});
+    $("photoSong").onclick=()=>$("audioFiles").click();
+    $("photoTransition").onchange=e=>change(selected(),{transition:e.target.value});
+    $("photoAdd").onclick=()=>choose(null);
     $("photoFiles").onchange=e=>{if(pending)load(pending.tr,pending.i,e.target.files)};
-    $("photoFill").onclick=()=>change(selected(),{enabled:true,slots:project.images.slice(0,limit).map(v=>v.id)});
+    $("photoFill").onclick=()=>{
+      const tr=selected(),slots=tr?.photoEdit?.slots||[];
+      const ids=project.images.map(v=>v.id).filter(id=>!slots.includes(id));
+      put(tr,null,ids)
+    };
     $("photoOn").onchange=e=>change(selected(),{enabled:e.target.checked});
+    $("photoUndo").onclick=()=>restore("past","future");
+    $("photoRedo").onclick=()=>restore("future","past");
+    $("photoPrev").onclick=()=>jump(rail?.data.cuts[rail.cut.index-1]);
+    $("photoNext").onclick=()=>jump(rail?.data.cuts[rail.cut.index+1]);
+    let adjusting=false;
     $("photoPower").oninput=e=>{
-      const tr=selected();if(!tr)return;
-      tr.photoEdit??={mode:"orbit",slots:[],enabled:false};tr.photoEdit.power=e.target.valueAsNumber;
+      const tr=selected();if(!enabled(tr)||exporting)return;
+      if(!adjusting)remember(tr);
+      adjusting=true;
+      tr.photoEdit={...tr.photoEdit,power:e.target.valueAsNumber};
       $("photoPowerOut").value=e.target.value+" %";dirty();previewFrame()
     };
-    $("photoBoard").ontoggle=()=>{if($("photoBoard").open)refresh()}
+    $("photoPower").onchange=$("photoPower").onblur=()=>{adjusting=false};
+    $("photoBoard").ontoggle=()=>{if($("photoBoard").open)refresh()};
+    bindCrop()
   }
-  return {bind,refresh,clean,plan,paint,enabled}
+  function markers(){
+    if(rail&&rail.tr===selected()&&enabled(rail.tr))return {tr:rail.tr,part:rail.part,cuts:rail.data.cuts}
+  }
+  return {bind,refresh,clean,plan,paint,enabled,follow,checkCues,markers}
 })();
 </script>
 <script>// Stereo headphone effects, computed after playback rate changes and fades.
@@ -12072,6 +12540,8 @@ function el(tag, cls, txt) {
   return e
 }
 const paths = {
+  undo:'M9 5 3 11l6 6M4 11h10a7 7 0 0 1 7 7',
+  redo:'m15 5 6 6-6 6M20 11H10a7 7 0 0 0-7 7',
   folder: 'M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   folderOpen: 'M3 17V6a1 1 0 0 1 1-1h5l2 3h7v3 M3 19l3-8h16l-3 8Z',
   drive: 'M3 14l3-9h12l3 9v5H3z M3 14h18 M16 17h1',
@@ -12186,6 +12656,7 @@ const defaults = {
   videoOnly:false,videoTitle:false,videoArtist:false,
   titleFace:"auto",artistFace:"auto",titleColor:"",artistColor:"",titleScale:100,artistScale:100,
   format: "wide", showTemplateTitle:true,showTemplateArtist:true,playlistDense:false,extraDisc:false,discOn:true, spinOn:true, independentSpin:true, pulseMode:"off", pulseAmount:4, capPlace:"auto",
+  tintEnabled:true,subBottom:null,subRight:null,
   customW: 1920,
   customH: 1080,
   layout: "sleeve-player",
@@ -12265,20 +12736,27 @@ function cleanScopes(s,tracks){
         raw.signImageName=String(raw.signImageName||"").slice(0,255);
         if(typeof raw.signImageId!=="string")raw.signImageId=null
       }
-      return scopePick(normalize({settings:raw,tracks:[]}).settings,key)
+      // Separate looks were introduced after the legacy motion/spin migration.
+      return scopePick(normalize({settings:{...raw,independentSpin:true},tracks:[]}).settings,key)
     };
-    const rows=part.rows.filter(r=>ids.has(r?.id)).slice(0,tracks.length).map(r=>({id:r.id,values:clean(r.values)}));
+    const seen=new Set([part.id]),rows=[];
+    for(const row of part.rows){
+      if(!ids.has(row?.id)||seen.has(row.id))continue;
+      seen.add(row.id);
+      rows.push({id:row.id,values:clean(row.values)})
+    }
     (s.songLooks??={})[key]={id:part.id,base:clean(part.base),rows}
   }
 }
-function selectScopes(){
+function selectScopes(prune=false){
   const s=project.settings;
   if(!s.songLooks)return false;
   const ids=new Set(project.tracks.map(t=>t.id));
   let changed=false;
   for(const [key,group] of Object.entries(s.songLooks)){
-    if(group.id===project.selected)continue;
+    if(!prune&&group.id===project.selected)continue;
     group.rows=group.rows.filter(row=>row.id!==group.id&&ids.has(row.id));
+    if(group.id===project.selected)continue;
     if(ids.has(group.id))group.rows.push({id:group.id,values:scopePick(s,key)});
     const index=group.rows.findIndex(row=>row.id===project.selected);
     Object.assign(s,index>=0?group.rows.splice(index,1)[0].values:group.base);
@@ -12287,15 +12765,53 @@ function selectScopes(){
   }
   return changed
 }
+// One reversible merge per group in this editor session. Keep the actual logo
+// files here because autosave removes unused blobs from the project database.
+const scopeUndo=new WeakMap();
+const scopeUndoButton={layout:"shareLayoutUndo",lyrics:"shareLyricsUndo",sign:"shareSignUndo"};
 function scopeToggle(key,shared){
   const s=project.settings;
   if(shared){
-    if(s.songLooks)delete s.songLooks[key];
-    if(!Object.keys(s.songLooks||{}).length)delete s.songLooks
+    const group=s.songLooks?.[key];
+    if(!group)return;
+    const logos=new Map();
+    if(key==="sign")for(const {signImageId:id} of scopeImages(s)){
+      if(files.has(id))logos.set(id,files.get(id))
+    }
+    if(!scopeUndo.has(project))scopeUndo.set(project,new Map());
+    scopeUndo.get(project).set(key,{group,logos});
+    delete s.songLooks[key];
+    if(!Object.keys(s.songLooks).length)delete s.songLooks;
+    if(key==="sign")releaseUnusedMedia()
   }else{
+    scopeUndo.get(project)?.delete(key);
     (s.songLooks??={})[key]={id:project.selected,base:scopePick(s,key),rows:[]}
   }
   dirty();updateSettings();previewFrame()
+}
+function undoScopeShare(key){
+  const saved=scopeUndo.get(project)?.get(key),s=project.settings;
+  if(!saved||s.songLooks?.[key])return;
+  scopeUndo.get(project).delete(key);
+  (s.songLooks??={})[key]=saved.group;
+  selectScopes(true);
+  for(const [id,file] of saved.logos){
+    if(!files.has(id)){files.set(id,file);dirtyBlobs.add(id)}
+  }
+  if(key==="sign")releaseUnusedMedia();
+  dirty();updateSettings();previewFrame()
+}
+function removeTrackScopes(){
+  const s=project.settings;
+  if(project.tracks.length<2)scopeUndo.delete(project);
+  if(!s.songLooks)return;
+  if(!project.tracks.length){delete s.songLooks;return}
+  selectScopes(true);
+  // Once all remaining tracks have their own values, a deleted track's
+  // original logo must no longer be retained as the fallback for new songs.
+  for(const [key,group] of Object.entries(s.songLooks)){
+    if(group.rows.length===project.tracks.length-1)group.base=scopePick(s,key)
+  }
 }
 const himeExample = new URLSearchParams(location.search || "").get("essai");
 const studioDemo = himeExample==="1",clipExample=himeExample==="clip";
@@ -14351,6 +14867,17 @@ var drawMusicTemplate = (() => {
     const text = clean(content);
     if (!text || !(area.w > 0 && area.h > 0)) return 0;
     const run = typeset(c, text, area, opt), align = opt.align || "left";
+    // A long title can end in an ellipsis. A sung line needs all its words,
+    // without modifying the cached layout used by other frames.
+    const win=opt.lyricWindow;
+    let rows=run.rows,cursor={n:0};
+    if(run.overflow && win){
+      c.font=run.font;
+      const full=wrapped(c,text,Math.max(0,area.w-run.size*.14),Infinity);
+      const words=opt.karaoke?.words||karaokeTimes(opt.track,win.i,win.current.t,win.end);
+      const page=lyricPage(full,run.rows.length,words,win);
+      rows=page.lines;cursor=page.cursor
+    }
     const x = align === "right" ? area.x + area.w - run.size * .07 :
       align === "center" ? area.x + area.w / 2 : area.x + run.size * .07;
     const y = area.y + (opt.centerY ? (area.h - run.height) / 2 : 0) + (opt.offsetY || 0);
@@ -14361,12 +14888,11 @@ var drawMusicTemplate = (() => {
     }
     c.font = run.font; c.textAlign = align; c.textBaseline = "middle"; c.fillStyle = opt.color;
     if (opt.glow) { c.shadowColor = opt.glow; c.shadowBlur = run.size * .32; }
-    for (let i = 0; i < run.rows.length; i++) c.fillText(run.rows[i], x, y + (i + .5) * run.step);
+    for (let i = 0; i < rows.length; i++) c.fillText(rows[i], x, y + (i + .5) * run.step);
     const k = opt.karaoke;
     if (k && typeof karaokeReach === "function") {
-      const cursor = {n: 0};
-      for (let i = 0; i < run.rows.length; i++) {
-        const row = run.rows[i], reach = karaokeReach(c, row, k.words, cursor, k.t,k.guide);
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i], reach = karaokeReach(c, row, k.words, cursor, k.t,k.guide);
         if (!reach) continue;
         karaokePaint(c,row,x,y+(i+.5)*run.step,run.size,reach,k.color);
       }
@@ -14993,7 +15519,7 @@ var drawMusicTemplate = (() => {
     else {
       const opt={size, min: size * .63, lines: book || d.tall ? 4 : 3, leading: 1.18, family: d.family,
         style: d.type === "serif" ? "italic 400" : "400", ...studioFace(d.s.lyricFace), color: hex(d.s.fxInk)||p.ink, centerY: true, offsetY: cue.shift * size * .32,
-        karaoke: lyricKaraoke(d, cue, p.lightInk ? p.accent : p.mark)};
+        ...lyricOptions(d, cue, p.lightInk ? p.accent : p.mark)};
       if(!translatedText(c,d,field,opt))write(c,cue.text,field,opt)
     }
     c.restore();
@@ -15017,9 +15543,11 @@ var drawMusicTemplate = (() => {
     return true
   }
 
-  function lyricKaraoke(d, cue, color) {
-    if (!d.s.karaokeOn || !cue || typeof karaokeTimes !== "function" || !Number.isInteger(cue.index)) return null;
-    return {words: karaokeTimes(d.track, cue.index, cue.start, cue.end), t: d.t, guide:d.s.karaokeGuide,color:hex(d.s.fxAccent)||color};
+  function lyricOptions(d, cue, color) {
+    const karaoke=d.s.karaokeOn && typeof karaokeTimes==="function" && Number.isInteger(cue.index)
+      ? {words:karaokeTimes(d.track,cue.index,cue.start,cue.end),t:d.t,guide:d.s.karaokeGuide,color:hex(d.s.fxAccent)||color}
+      : null;
+    return {track:d.track,lyricWindow:cue.win,karaoke}
   }
 
   // A feather immediately under the type keeps the owner's photograph visible.
@@ -15241,7 +15769,7 @@ var drawMusicTemplate = (() => {
       const leading=1.26, captions=himeCaptionLines(d.track,cue.index).length;
       const fitted=captions?Math.min(size,area.h/(2*leading+.92*captions)):size;
       const style={...face,size:fitted,min:fitted*.52,leading,lines:4,align:"center",centerY:true,color,
-        karaoke:lyricKaraoke(d,cue,accent)};
+        ...lyricOptions(d,cue,accent)};
       c.save();c.globalAlpha*=cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
       if(!translatedText(c,d,area,style))write(c,cue.text,area,style);
       c.restore()
@@ -15566,9 +16094,9 @@ var drawMusicTemplate = (() => {
     let used = 0;
     if (cue && cue.alpha > 0) {
       c.save(); c.globalAlpha *= cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
-      const karaoke = lyricKaraoke(d, cue, d.ui.ink);
-      const opt={size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", ...studioFace(d.s.lyricFace), color: hex(d.s.fxInk)||(karaoke ? dim : d.ui.ink),
-        glow: karaoke ? null : alpha(d.ui.ink, .25), karaoke};
+      const timing=lyricOptions(d,cue,d.ui.ink);
+      const opt={size, min: size * .6, lines: 3, leading: 1.14, family, style: "700", ...studioFace(d.s.lyricFace), color: hex(d.s.fxInk)||(timing.karaoke ? dim : d.ui.ink),
+        glow: timing.karaoke ? null : alpha(d.ui.ink, .25), ...timing};
       if(translatedText(c,d,area,opt)){c.restore();return}
       used = write(c, cue.text, box(area.x, area.y + cue.shift * size * .3, area.w, area.h * (next ? .68 : 1)),opt);
       c.restore();
@@ -15715,7 +16243,7 @@ var drawMusicTemplate = (() => {
       c.save();c.globalAlpha*=cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
       const type={...opt,...studioFace(s.lyricFace),color:hex(s.fxInk)||ink,centerY:true,
         glow:alpha(hex(s.fxInk)||ink,.22),lines:6,min:px*.65,leading:1.42,
-        karaoke:lyricKaraoke(d,cue,opt.sung)};
+        ...lyricOptions(d,cue,opt.sung)};
       if(!translatedText(c,d,area,type))write(c,cue.text,area,type);
       c.restore()
     }
@@ -16368,7 +16896,7 @@ var drawMusicTemplate = (() => {
     if (cue && cue.alpha > 0) {
       c.save(); c.globalAlpha *= cue.alpha;if(cue.win?.leaving)lyricDeparture(c,cue.win,area.x,area.y,area.w,area.h);
       const opt={size, min: size * .6, lines: 3, leading: 1.16, family: d.family, style, ...studioFace(d.s.lyricFace), align: "center", color: ink, glow: halo,
-        karaoke: lyricKaraoke(d, cue, sung)};
+        ...lyricOptions(d, cue, sung)};
       if(translatedText(c,d,area,opt)){c.restore();return}
       const run = typeset(c, cue.text, box(0, 0, area.w, area.h * .7),opt);
       const y = area.y + (area.h * .62 - run.height) / 2;
@@ -17075,7 +17603,7 @@ function lyricWindow(track, t, settings) {
   const before=cues[i-1],after=cues[i+1];
   // Never redistribute words when an export stops partway through a cue.
   const measured=release(i);
-  const end=Math.min(cue.e??(automatic?measured:null)??duration,after?.t??duration);
+  const end=Math.min(cue.e??(automatic?measured:null)??duration,after?.t??Infinity);
   const marks=timings(i);
   let finish=Math.min(end,measured??Infinity);
   let resume=after?.text?onset(i+1):Infinity;
@@ -17087,7 +17615,7 @@ function lyricWindow(track, t, settings) {
       finish=here.e;resume=next.t
     }
   }
-  const clipped=cue.text && stop<end;
+  const clipped=cue.text && (stop<end || marks?.at(-1)?.t>=stop);
   const words=clipped ? marks||karaokeTimes(track,i,cue.t,end) : null;
   const skipped=words?.findIndex(w=>w.t>=stop)??-1;
   if(skipped===0)return null;
@@ -17100,8 +17628,17 @@ function lyricWindow(track, t, settings) {
   const tail=direct?0:clamp((finish-start)*.16,.11,.21);
   const until=Math.min(stop,after?.t??Infinity,finish+tail);
   const seconds=Math.max(.001,until-start);
-  const previousVisible=!!before?.text && Math.min(before.e??Infinity,release(i-1)??Infinity)+lyricTail>=start;
-  const nextVisible=!!after?.text && resume<stop && resume-finish<=lyricTail && resume>=after.t;
+  // Every neighbour, including the faint outer rows of the scroller, must
+  // be connected by actual singing and fit entirely inside the excerpt.
+  const neighbor=index=>{
+    const line=cues[index];
+    if(!line?.text || line.t>=stop || onset(index)<(settings?.lyricCutStart??0))return false;
+    if(Math.min(line.e??Infinity,cues[index+1]?.t??Infinity,release(index)??Infinity,duration)>stop)return false;
+    const k=index<i?index:index-1;
+    return onset(k+1)-Math.min(cues[k].e??cues[k+1].t,release(k)??Infinity)<=lyricTail
+  };
+  const previousVisible=neighbor(i-1);
+  const nextVisible=resume<stop && resume-finish<=lyricTail && resume>=after?.t && neighbor(i+1);
   let exit=direct||t<=finish?1:smoothStep((until-t)/Math.max(.001,until-finish));
   // Skip empty timestamp markers. A clipped verse is the final verse of
   // that excerpt, even if the source song continues for several minutes.
@@ -17129,6 +17666,7 @@ function lyricWindow(track, t, settings) {
     return text===line?.text?line:{...line,text}
   };
   return {i,current:display(shown),before:display(before),after:display(after),end,until,view:t,
+    clippedText:shown===cue?undefined:shown.text,neighbor,vocalStart:start,vocalEnd:Math.min(end,measured??Infinity),
     seconds,enter:0,previousVisible,nextVisible,progress:1,exit,outro,leaving,stop}
 }
 
@@ -17318,6 +17856,22 @@ function scrollLineStarts(rows,words){
   scrollOffsets.set(rows,{words,starts});
   return starts
 }
+// Source-clock pages shared by film captions and fixed-height lyric panels.
+// A word split over two pages keeps its fractional karaoke cursor and timing.
+function lyricPage(rows,capacity,words,win){
+  if(rows.length<=capacity)return {lines:rows,cursor:{n:0,part:0}};
+  const starts=scrollLineStarts(rows,words);
+  let page=0,limit=Math.ceil(rows.length/capacity);
+  while(page+1<limit){
+    const mid=(page+limit)>>>1,j=mid*capacity;
+    const {n,part}=starts[j],w=words[n];
+    const turn=w?w.t+(part?(w.e-w.t)*part/Math.max(1,sungTokens(w.text||"").join("").length):0)
+      :win.current.t+(win.end-win.current.t)*j/rows.length;
+    if(turn<=win.view)page=mid;else limit=mid
+  }
+  const first=page*capacity;
+  return {lines:rows.slice(first,first+capacity),cursor:{...starts[first]}}
+}
 // Reserve the same rows throughout a track, even for untranslated verses.
 // himeCaptionLines has already validated each track against the ordered cues.
 function scrollLanguages(tr){
@@ -17330,9 +17884,7 @@ function scrollLanguages(tr){
 // its source or borrow the next cue's text when the focus changes.
 function translatedScroll(c,tr,t,s,win,area,opt,subtitles){
   const {i,current}=win,cues=tr.cues;
-  const linked=k=>!!cues[k]?.text && !!cues[k+1]?.text &&
-    (cues[k].e==null || cues[k+1].t-cues[k].e<=lyricLead+lyricTail);
-  const past=win.previousVisible && linked(i-1),future=win.nextVisible && linked(i);
+  const past=win.previousVisible,future=win.nextVisible;
   const count=scrollLanguages(tr);
   if(!count)return false;
   const groups=[{index:i,lines:subtitles}];
@@ -17436,9 +17988,7 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
   }
   // Silence and explicit empty lines are hard boundaries. Do not fetch
   // context from beyond a rest or let it linger during an instrumental.
-  const linked=k=>!!cues[k]?.text && !!cues[k+1]?.text &&
-    (cues[k].e==null || cues[k+1].t-cues[k].e<=lyricLead+lyricTail);
-  const past=win.previousVisible && linked(i-1),future=win.nextVisible && linked(i);
+  const past=win.previousVisible,future=win.nextVisible;
   const enter=past?1:win.progress,exit=future?1:win.exit;
   const leading=startAt(r),trailing=startAt(r+1);
   // A short line gets its own (shorter) transition. Use the same point on
@@ -17463,8 +18013,7 @@ function drawLyricScroll(c,tr,t,s,win,area,opt){
   for(const dir of [-1,1]){
     if(!(dir<0?past:future))continue;
     let offset=dir<0?r+1:rows.length-r;
-    for(let k=i+dir;offset<=range && linked(dir<0?k:k-1);k+=dir){
-      if(cues[k].t>=win.stop)break;
+    for(let k=i+dir;offset<=range && (k===i+dir || win.neighbor(k));k+=dir){
       const near=rowsAt(k);
       for(let j=0;j<near.length && offset<=range;j++,offset++)
         visible.push({text:near[dir<0?near.length-1-j:j],offset:dir*offset})
@@ -17519,12 +18068,14 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
     c.beginPath(); c.rect(left ? x-4 : x-maxWidth/2-4,top-2,maxWidth+8,bottom-top+2); c.clip()
   }
   c.fillStyle = lyricInk;
-  const rows = cue => cue?.text ? wrapped(c,cue.text,maxWidth,maxLines) : [];
+  const rows=wrapped(c,current.text,maxWidth,Infinity);
+  const words=s.karaokeOn || rows.length>maxLines ? karaokeTimes(track,i,current.t,end) : null;
+  const {lines:active,cursor}=lyricPage(rows,maxLines,words,win);
   const paint = (lines, y, scale, opacity, cueNumber = -1) => {
     if (!lines.length || opacity <= 0) return;
     c.save(); c.globalAlpha *= opacity; c.translate(x,y); c.scale(scale,scale);
     const karaoke=!!s.karaokeOn&&cueNumber===i;
-    const words=karaoke ? karaokeTimes(track,i,current.t,end) : null, cursor={n:0}, sung=karaoke ? karaokeColor(s) : "";
+    const sung=karaoke ? karaokeColor(s) : "";
     for (let j=0;j<lines.length;j++) {
       const line=lines[j],baseline=j*size*1.17;
       if(!karaoke){c.fillText(line,0,baseline);continue}
@@ -17535,7 +18086,6 @@ function drawLyrics(c, track, t, s, family, x, top, maxWidth, bottom, left) {
     }
     c.restore()
   };
-  const active = rows(current);
   lyricDeparture(c,win,left?x:x-maxWidth/2,top,maxWidth,bottom-top);
   const alpha=win.progress*win.exit;
   paint(active,top,1,alpha,i);
@@ -17800,20 +18350,21 @@ function fxFrequency(track) {
   return map
 }
 const fxCjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-function fxWords(track, i, t0, t1) {
+function fxWords(track, i, t0, t1, clippedText) {
   let lines = fxLines.get(track);
   if (!lines) { lines = new Map(); fxLines.set(track, lines) }
   const cue = track.cues[i], timed = Array.isArray(track.wordCues?.[i]) ? track.wordCues[i] : null;
+  const source=clippedText??cue.text;
   const id = cue.text + "|" + t0 + "|" + t1;
   const hit = lines.get(i);
   // The vocal pass can shorten a release or move a later word in place
   // after the first preview. Effects must use the same timings as the wipe.
-  if (hit?.id === id && hit.title===track.title && hit.timed===timed && hit.cues===track.cues &&
+  if (hit?.id === id && hit.clippedText===clippedText && hit.title===track.title && hit.timed===timed && hit.cues===track.cues &&
       (!timed || (hit.bounds.length===timed.length*2 &&
         timed.every((w,j)=>hit.bounds[2*j]===w?.t && hit.bounds[2*j+1]===w?.e)))) return hit.words;
   const times = karaokeTimes(track, i, t0, t1), words = [];
   let n = 0, prefix = "";
-  for (const raw of String(cue.text || "").split(/\s+/).filter(Boolean)) {
+  for (const raw of String(source || "").split(/\s+/).filter(Boolean)) {
     // A detached exclamation mark must never borrow the following word's time.
     if(!raw.match(karaokeWord) && /^[\p{P}]+$/u.test(raw)){
       if(words.length && !/^[«“(\[]/u.test(raw))words.at(-1).text+=" "+raw;
@@ -17843,14 +18394,16 @@ function fxWords(track, i, t0, t1) {
   const forced=track.lyricKeys?.[i];
   if(forced && forced.text===cue.text)words.forEach((word,index)=>{word.key=index===forced.index});
   const bounds=timed?.flatMap(w=>[w?.t,w?.e]);
-  lines.set(i, {id, words, title:track.title, timed, bounds, cues:track.cues});
+  lines.set(i, {id, clippedText, words, title:track.title, timed, bounds, cues:track.cues});
   return words
 }
 function fxState(track, t, settings) {
   // The animation and the karaoke wipe share the same exact vocal window.
   const win = lyricWindow(track, t, settings);
   if (!win || !win.current?.text || t >= win.until) return null;
-  let words = fxWords(track, win.i, win.current.t, win.end);
+  // One visual word can group several timed syllables, e.g. Japanese.
+  // Clip before grouping, while keeping the original source timings.
+  let words = fxWords(track, win.i, win.current.t, win.end, win.clippedText);
   if(win.stop<win.end)words=words.filter(word=>word.t<win.stop);
   if (!words.length) return null;
   const captions=typeof himeCaptionLines==="function"?himeCaptionLines(track,win.i):[];
@@ -21205,6 +21758,7 @@ function refreshVisualEditor() {
   for(const node of document.querySelectorAll("[data-scope]")){
     node.checked=!s.songLooks?.[node.dataset.scope];
     node.closest("label").hidden=project.tracks.length<2;
+    $(scopeUndoButton[node.dataset.scope]).hidden=!node.checked||project.tracks.length<2||!scopeUndo.get(project)?.has(node.dataset.scope);
   }
   $("progressField").hidden=bare;
   if(bare){
@@ -21268,7 +21822,13 @@ function liveVisualInput(id,s){
 }
 function bindVisualEditor() {
   if(typeof HimePhotos!=="undefined")HimePhotos.bind();
-  for(const node of document.querySelectorAll("[data-scope]"))node.onchange=()=>scopeToggle(node.dataset.scope,node.checked);
+  for(const node of document.querySelectorAll("[data-scope]")){
+    node.onchange=()=>scopeToggle(node.dataset.scope,node.checked);
+    $(scopeUndoButton[node.dataset.scope]).onclick=()=>{
+      undoScopeShare(node.dataset.scope);
+      node.focus({preventScroll:true})
+    }
+  }
   $("clipBare").onchange=()=>{
     $("videoOnly").checked=$("clipBare").checked;$("videoOnly").dispatchEvent(new Event("change"))
   };
@@ -21732,7 +22292,8 @@ function removeItem(kind, id) {
       stopPlay();
       cancelSync(id);
       project.tracks = project.tracks.filter(x => x.id !== id);
-      if (project.selected === id) project.selected = project.tracks[Math.min(index, project.tracks.length - 1)]?.id || null
+      if (project.selected === id) project.selected = project.tracks[Math.min(index, project.tracks.length - 1)]?.id || null;
+      removeTrackScopes()
     } else {
       project.images = project.images.filter(x => x.id !== id);
       for (const tr of project.tracks) {
@@ -21740,7 +22301,8 @@ function removeItem(kind, id) {
         if (tr.backId === id) tr.backId = null;
         if(tr.photoEdit){
           tr.photoEdit.slots=tr.photoEdit.slots.map(v=>v===id?null:v);
-          if(!tr.photoEdit.slots.some(Boolean))tr.photoEdit.enabled=false
+          if(!tr.photoEdit.slots.some(Boolean))tr.photoEdit.enabled=false;
+          if(tr.photoEdit.focus)delete tr.photoEdit.focus[id]
         }
         for(const [key,value] of Object.entries(tr.templateImages||{})){
           if(value===id)delete tr.templateImages[key]
@@ -22985,6 +23547,7 @@ function statusFor(track) {
 
 function refreshLyrics() {
   const tr = selected();
+  if(tr?.photoEdit?.enabled&&typeof HimePhotos!=="undefined")HimePhotos.checkCues(tr);
   if(typeof HimeStage!=="undefined")HimeStage.refresh();
   if(!$("motionPicker").hidden)$("motionPicker").dispatchEvent(new Event("sourcechange"));
   $("lightSync").checked=project.lightSync===true;
@@ -28762,6 +29325,7 @@ function panel(name) {
   showMedia(false);
   $("cutPanel").hidden=name!=="clips";
   if(name!=="clips" && himeRail){himeRail.job?.abort();himeRail=null;scheduleEnergy()}
+  else if(typeof HimePhotos!=="undefined"&&HimePhotos.markers())scheduleEnergy();
   $("inspectorScroll").scrollTop=0;
   for (const b of document.querySelectorAll("[data-panel]")) {
     const yes = b.dataset.panel === name;
@@ -31962,10 +32526,11 @@ function himeTranslationDraw(c,track,i,s,x,y,maxW,px,opt={}){
     // Page a dense translation with its own verse, never across a silence.
     // wrapped() caches the fit so seeking does not change the page breaks.
     if(natural>maxW*1.72 && Number.isFinite(opt.t)){
-      const cue=track.cues[i],end=opt.win?.end??Math.min(cue.e??Infinity,track.cues[i+1]?.t??Infinity,track.duration??Infinity);
-      if(end>cue.t+1.25 && Number.isFinite(end)){
+      const cue=track.cues[i],start=opt.win?.vocalStart??cue.t;
+      const end=opt.win?.vocalEnd??opt.win?.end??Math.min(cue.e??Infinity,track.cues[i+1]?.t??Infinity,track.duration??Infinity);
+      if(end>start+1.25 && Number.isFinite(end)){
         const pages=wrapped(c,text,maxW,Infinity);
-        const progress=Math.max(0,Math.min(1,(opt.t-cue.t)/(end-cue.t)));
+        const progress=Math.max(0,Math.min(1,(opt.t-start)/(end-start)));
         text=pages[Math.min(pages.length-1,Math.floor(progress*pages.length))]||text
       }
     }
@@ -31982,20 +32547,7 @@ function himeCaptionPage(c,tr,win,t,s,w,h,px) {
   const x=w*(1.06-right/100)*.5,width=w*(.91-right/100);
   const words=karaokeTimes(tr,win.i,win.current.t,win.end);
   const all=wrapped(c,win.current.text,width,Infinity,true);
-  let page=0,skip=0,part=0;
-  while(page+2<all.length){
-    const cursor={n:skip,part};
-    karaokeReach(null,all[page],words,cursor,Infinity);
-    karaokeReach(null,all[page+1],words,cursor,Infinity);
-    const word=words[cursor.n],last=words[cursor.n-1];
-    let turn=word?.t ?? win.current.t+(win.end-win.current.t)*(page+2)/all.length;
-    if(cursor.part && word?.text){
-      turn+=(word.e-word.t)*cursor.part/Math.max(1,sungTokens(word.text).join("").length)
-    }else turn-=Math.min(.045,Math.max(0,turn-(last?.e??turn)));
-    if(t<turn)break;
-    skip=cursor.n;part=cursor.part;page+=2
-  }
-  const lines=all.slice(page,page+2);
+  const {lines,cursor:{n:skip,part}}=lyricPage(all,2,words,win);
   const fractions={high:.32,middle:.51,low:1-bottom/100-Math.max(vertical?.033:.05,px*.52/h)};
   const pos=Object.hasOwn(fractions,s.capPlace)?fractions[s.capPlace]:fractions.low;
   // Reserve the secondary row inside the same safe area as the lead text.
@@ -32196,8 +32748,8 @@ function himeAutoUI(tr,clips,can){
   const speed=project.settings.playbackSpeed||1;
   const tempo=map?.bpm?" · "+String(Math.round(map.bpm*speed*10)/10).replace(".",",")+" BPM":"";
   $("activeEdit").hidden=!n;
-  $("activeLabel").textContent=himeAutoJob?"Création du montage…":ready?label:"Vidéos à réassocier";
-  $("activeSummary").textContent=himeAutoJob?"Détection des scènes et des temps forts":!ready?"Choisis les originaux dans Projet.":plain?"Vidéo dans l’ordre"+tempo:
+  $("activeLabel").textContent=himeAutoJob?"Création du montage…":tr?.photoEdit?.enabled?"Montage photo":ready?label:"Vidéos à réassocier";
+  $("activeSummary").textContent=himeAutoJob?"Détection des scènes et des temps forts":tr?.photoEdit?.enabled?"Active les clips pour revenir à la vidéo. Tes photos restent enregistrées.":!ready?"Choisis les originaux dans Projet.":plain?"Vidéo dans l’ordre"+tempo:
     enabled?parts.length+(parts.length===1?" plan":" plans")+tempo+" · "+(tr.duration/speed/Math.max(1,parts.length)).toFixed(1).replace(".",",")+" s en moyenne":"Le fond du morceau est visible.";
   $("continuousClip").hidden=plain||!n||!enabled;
   $("continuousClip").disabled=himePending||!ready;
@@ -32229,7 +32781,7 @@ function himeRefresh(){
   const info=dims.join(" × ")+" px · "+s.fps+" i/s";
   if($("quickInfo").textContent!==info)$("quickInfo").textContent=info;
   himeControl("clipTotal").hidden=!clips.length;$("clipTotal").textContent=clips.length;
-  himeControl("cutHeading").textContent="Montage automatique";
+  himeControl("cutHeading").textContent="Montage vidéo";
   himeAutoUI(tr,clips,can);
   himeVideoLibrary(tr);
   const view=himeRecordView(s);
@@ -32393,6 +32945,7 @@ async function himeShotPictures(cells,signal){
   }
 }
 function himeShotClock(){
+  if(typeof HimePhotos!=="undefined")HimePhotos.follow();
   const rail=himeRail;
   if(!rail)return;
   const {tr,part,cuts}=rail;
@@ -32481,7 +33034,7 @@ const himeHistory=new WeakMap(),himeCursor=new WeakMap();
 let himeTempoTrack=null,himeTaps=[],himeClipImport=null;
 function himeRemember(tr){
   const clips=himeClips(tr),stack=himeHistory.get(tr)||[];
-  stack.push({state:{...himeEditState(tr),musicFull:tr.musicFull,musicFx:tr.musicFx,clips,clipsOn:tr.clipsOn,clipMode:himeCutMode(tr)},media:clips.map(c=>[c.id,files.get(c.id)])});
+  stack.push({hadPhotos:!!tr.photoEdit?.enabled,state:{...himeEditState(tr),musicFull:tr.musicFull,musicFx:tr.musicFx,clips,clipsOn:tr.clipsOn,clipMode:himeCutMode(tr)},media:clips.map(c=>[c.id,files.get(c.id)])});
   if(stack.length>15)stack.shift();
   himeHistory.set(tr,stack);
   return stack.at(-1)
@@ -32542,6 +33095,7 @@ function himeEditBindings(){
     const edit=himeHistory.get(tr)?.pop();if(!edit)return;
     for(const [id,file] of edit.media)if(file&&!files.has(id)){files.set(id,file);dirtyBlobs.add(id)}
     Object.assign(tr,edit.state);himeTempoTrack=null;
+    if(edit.hadPhotos&&tr.photoEdit?.slots.some(Boolean))tr.photoEdit.enabled=true;
     if(edit.look)restorePresentation(project.settings,edit.look);
     pauseMotion();releaseUnusedMedia();dirty();updateUI()
   });
@@ -33223,7 +33777,9 @@ async function himeAddClips(input,inspect=false){
       himeRemember(tr);
       for(const clip of staged){files.set(clip.id,clip.file);delete clip.file;dirtyBlobs.add(clip.id)}
       tr.clips=himeClips(tr).concat(staged);tr.clipsOn=true;
-      if(tr.photoEdit)tr.photoEdit.enabled=false;
+      // During automatic analysis, keep the current photos on screen until
+      // the new edit is ready. Cancelling or undoing it keeps the album intact.
+      if(tr.photoEdit&&!autoStart)tr.photoEdit.enabled=false;
       himeClipImport=null;$("cancelClips").hidden=true;
       if(inspect)tr.clipMode="flow";
       else if(tr.clips.length===1)tr.clipMode="continuous";
@@ -34020,7 +34576,7 @@ function himeStudioUI(){
   nativeFile("clipFiles",himeAddClips);
   himeControl("repairFiles").accept+=",video/*,.mov,.mkv";
   const refresh=()=>{dirty();himeRefresh();previewFrame()};
-  himeControl("useClips").onchange=()=>{const tr=selected();if(tr){himeRemember(tr);tr.clipsOn=$("useClips").checked;if(tr.clipsOn&&tr.photoEdit)tr.photoEdit.enabled=false;pauseMotion();refresh();refreshMotionBox();if(tr.clipsOn)himeScan(tr)}};
+  himeControl("useClips").onchange=()=>{const tr=selected();if(tr){himeRemember(tr);tr.clipsOn=$("useClips").checked;if(tr.clipsOn&&tr.photoEdit)tr.photoEdit.enabled=false;pauseMotion();dirty();updateSettings();previewFrame();refreshMotionBox();if(tr.clipsOn)himeScan(tr)}};
   himeControl("clipMode").onchange=()=>{
     const tr=selected();if(!tr)return;
     himeRemember(tr);tr.clipMode=$("clipMode").value;
@@ -34214,7 +34770,7 @@ function bindSettingFinder(){
     ["fxInk","Couleur des paroles","texte mots soulignement trait"],
     ["portraitBox","Animer un portrait","visage yeux clignement cheveux bouche photo dessin détecter image animer"],
     ["compositionList","Galerie des modèles","template lecteur playlist apparence cd mise en page disposition"],
-    ["photoBoard","Montage photo automatique","cases images photos refrain carrousel impact zoom rythme diaporama glisser"],
+    ["photoBoard","Montage photo automatique","cases images photos refrain carrousel impact zoom rythme diaporama glisser durée plans cadence coupes rapides espacées cadrer recentrer sujet"],
     ["videoOnly","Sans modèle · vidéo et paroles","fond seul retirer disque désactiver cacher mise en page clips"],
     ["titleFace","Police du titre","typographie chanson"],
     ["artistFace","Police de l’artiste","typographie chanteur"],
@@ -34553,11 +35109,12 @@ function bindInspectorSections(){
     const bottom=scroll.getBoundingClientRect().bottom;
     const atEnd=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<2;
     let active=nav.firstElementChild;
+    if(active.getAttribute("aria-controls")==="photoBoard"&&!$("photoBoard").open)active=active.nextElementSibling;
     if(scroll.scrollTop>1){
       for(const button of nav.children){
         if(!button.offsetWidth)continue;
         const target=$(button.getAttribute("aria-controls")),rect=target.getBoundingClientRect();
-        if(rect.top<=top)active=button;
+        if(rect.top<=top&&(target.id!=="photoBoard"||target.open))active=button;
         if(atEnd&&rect.bottom>top&&rect.top<bottom-5&&button.getAttribute("aria-pressed")==="true"){
           active=button;break
         }
@@ -34569,6 +35126,7 @@ function bindInspectorSections(){
     }
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
+  $("photoBoard").addEventListener("toggle",schedule);
   scroll.addEventListener("scroll",schedule,{passive:true});
   for(const button of document.querySelectorAll("[data-panel]"))button.addEventListener("click",schedule)
 }
@@ -34640,14 +35198,15 @@ var scheduleEnergy=(()=>{
         const h=Math.min(76,4+Math.round(value*94));
         ctx.fillRect(j*8,40-h/2,5,h)
       });
-      if(himeRail && !$("cutPanel").hidden){
-        const {cuts,part,tr}=himeRail;
+      const marks=(typeof HimePhotos!=="undefined"&&HimePhotos.markers())||himeRail;
+      if(marks && !$("cutPanel").hidden){
+        const {cuts,part,tr}=marks;
         let last=-Infinity;
         for(const cut of cuts){
           const x=Math.round((part.start+cut.t)*canvas.width/lineup.duration);
           if(!cut.t||x-last<7)continue;
           last=x;
-          const fx=tr.clipMode==="musical"&&himeMusicalFx(tr,cut,project.settings);
+          const fx=tr.photoEdit?.enabled?cut.chorus:tr.clipMode==="musical"&&himeMusicalFx(tr,cut,project.settings);
           ctx.fillStyle=dark?"#191d30":"#ffffff";ctx.fillRect(x-3,0,7,80);
           ctx.fillStyle=fx&&fx!=="none"?(dark?"#82f5e6":"#008779"):(dark?"#eeeeff":"#2c365d");
           ctx.fillRect(x-1,4,2,72);ctx.fillRect(x-4,2,8,7)

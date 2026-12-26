@@ -273,3 +273,27 @@ test('Fin du chant · un extrait au milieu de la phrase garde son débit et les 
     assert.equal(hashes.size,4,lyricMotion)
   }
 });
+
+test('Une coupe dans un groupe de caractères ne conserve que les syllabes chantées',()=>{
+  const tr=song('星空の歌');
+  tr.wordCues=[[...'星空の歌'].map((text,i)=>({text,t:i*.5,e:(i+1)*.5}))];
+  for(const [end,expected] of [[.9,'星空'],[2.5,'星空の歌'],[.45,'星'],[2.5,'星空の歌']]){
+    const {words,win}=api.fxState(tr,.2,{...opts,lyricCutEnd:end});
+    assert.equal(win.current.text,expected);
+    assert.equal(words.map(w=>w.text).join(''),expected);
+    assert.equal(words.at(-1).e,expected.length*.5)
+  }
+});
+
+test('Le dernier vers est tronqué à la fin du son même sans repère vide après lui',()=>{
+  const tr=song('Au petit matin',[0,.48,1.12,2.5]);
+  tr.duration=1;
+  tr.cues.length=1;
+  for(const end of [2.5,undefined]){
+    tr.cues[0].e=end;
+    const state=api.fxState(tr,.85,opts);
+    assert.equal(state.win.current.text,'Au petit');
+    assert.equal(state.words.map(w=>w.text).join(' '),'Au petit');
+    assert.equal(state.words.at(-1).t,.48)
+  }
+});

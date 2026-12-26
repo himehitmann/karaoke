@@ -89,7 +89,8 @@ async function verifyExport(p,mode){
   assert.ok(result.length>=4&&Math.max(...result)<10);
   await p.click("#closeExport")
 }
-(async()=>{
+module.exports={load,verifyExport};
+if(require.main===module)(async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||"/usr/bin/chromium"});
   try{
     const p=await browser.newPage({viewport:{width:1440,height:910},reducedMotion:"reduce",serviceWorkers:"block"});
@@ -139,6 +140,24 @@ async function verifyExport(p,mode){
       console.log(mode,info.source,info.returns,info.cuts);
       assert.ok(info.changed&&info.same&&info.cuts>1);
       assert.equal(info.source,"lyrics");assert.ok(info.returns>=2);
+      if(mode==="orbit"){
+        const diff=await p.evaluate(()=>{
+          const tr=selected(),s=project.settings,plan=HimePhotos.plan(tr,s);
+          const cut=plan.cuts[Math.min(4,plan.ids.length)];
+          const cv=document.createElement("canvas");cv.width=225;cv.height=400;
+          const ctx=cv.getContext("2d",{willReadFrequently:true});
+          const read=t=>{
+            HimePhotos.paint(ctx,cv.width,cv.height,tr,t,s);
+            return ctx.getImageData(0,0,cv.width,cv.height).data
+          };
+          const a=read(cut.t-.001),b=read(cut.t);
+          let error=0;
+          for(let i=1;i<a.length;i+=4)error+=Math.abs(a[i]-b[i]);
+          return error/(cv.width*cv.height)
+        });
+        console.log("Raccord du carrousel",diff);
+        assert.ok(diff<2,"Le portrait doit garder son cadrage au raccord plein écran")
+      }
       if(process.env.HIME_CAPTURE){
         await p.evaluate(()=>seekTo(.64));
         await p.screenshot({path:path.join(process.env.HIME_CAPTURE,mode+".jpg")})

@@ -7,25 +7,56 @@ const HimePhotoPlan=(()=>{
   const marks=(list,duration)=>Array.isArray(list)?list.filter(x=>x && Number.isFinite(x.t) && x.t>=0 && x.t<duration).sort((a,b)=>a.t-b.t):[];
 
   function lyricReturns(lines,duration,period){
-    const first=new Map(), repeated=new Set();
-    for(const [i,l] of lines.entries()){
-      const key=l.text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"");
-      if(key.length<6 && !/[\p{Script=Han}\p{Script=Hangul}\p{Script=Katakana}\p{Script=Hiragana}]{3}/u.test(key))continue;
-      const prev=first.get(key);
-      if(prev==null)first.set(key,i);
-      else if(i-prev>1 && l.t-lines[prev].t>=Math.max(4,8*period)){
-        repeated.add(prev);repeated.add(i)
+    const gap=Math.max(4,8*period),pairs=new Map(),singles=new Map();
+    const tokens=lines.map(l=>l.text.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]);
+    const keys=tokens.map(words=>words.join(""));
+    const linked=i=>lines[i+1] && lines[i+1].t>lines[i].t &&
+      lines[i+1].t-Math.min(lines[i].e||Infinity,lines[i].t+gap)<=1;
+    function add(map,key,i){
+      if(!map.has(key))map.set(key,[]);
+      map.get(key).push(i)
+    }
+    for(const [i,key] of keys.entries()){
+      if(!key)continue;
+      // Two short lines in the same order are stronger evidence than a
+      // single long word. Keep the line break in the signature.
+      if(linked(i)&&keys[i+1]&&keys[i+1]!==key&&key.length+keys[i+1].length>=5)
+        add(pairs,key+"\n"+keys[i+1],i);
+      if((key.length>=6&&new Set(tokens[i]).size>1)||
+        /[\p{Script=Han}\p{Script=Hangul}\p{Script=Katakana}\p{Script=Hiragana}]{4}/u.test(key))
+        add(singles,key,i)
+    }
+    const parts=[],used=new Set(),nearby=new Set();
+    function reserve(start,size){
+      for(let i=start;i<start+size;i++)used.add(i);
+      // Separate anchors, even when two distinct phrases repeat near one
+      // another. Otherwise the second reset can erase the first photo.
+      for(let i=start-1;i>=0&&lines[start].t-lines[i].t<gap;i--)nearby.add(i);
+      for(let i=start+1;i<lines.length&&lines[i].t-lines[start].t<gap;i++)nearby.add(i);
+      const last=start+size-1,l=lines[last];
+      parts.push({t:lines[start].t,end:Math.min(duration,lines[last+1]?.t??duration,
+        l.e>l.t?l.e:l.t+gap)})
+    }
+    function match(positions,min){
+      if(positions.length<2)return;
+      const start=positions.find(i=>!used.has(i)&&!nearby.has(i));
+      if(start==null)return;
+      let size=0;
+      for(const i of positions){
+        if(i-start<2||used.has(i)||nearby.has(i)||lines[i].t-lines[start].t<gap)continue;
+        // Never extend a phrase into its own next occurrence (ABAB).
+        let n=0;
+        while(n<(size||16)&&start+n<i&&keys[start+n]&&keys[start+n]===keys[i+n]&&
+          !used.has(i+n)&&(size||!used.has(start+n))&&
+          (!n||linked(start+n-1)&&linked(i+n-1)))n++;
+        if(n<min)continue;
+        if(!size){size=n;reserve(start,n)}
+        reserve(i,n)
       }
     }
-    const parts=[];
-    for(const [i,l] of lines.entries()){
-      if(!repeated.has(i))continue;
-      const end=Math.min(duration,lines[i+1]?.t??duration,
-        l.e>l.t ? l.e : l.t+Math.max(3,8*period));
-      if(repeated.has(i-1) && parts.length && l.t-parts.at(-1).end<1)parts.at(-1).end=end;
-      else if(end>l.t)parts.push({t:l.t,end})
-    }
-    return parts.length>=2?parts:[]
+    for(const positions of pairs.values())match(positions,2);
+    if(!parts.length)for(const positions of singles.values())match(positions,1);
+    return parts.sort((a,b)=>a.t-b.t)
   }
 
   // A probable refrain, not a vocal transcription. Compare short sequences
@@ -43,21 +74,29 @@ const HimePhotoPlan=(()=>{
       if(t+span>Math.min(duration,frames/fps)+1e-6)break;
       const v=new Float32Array(48);
       let energy=0;
+      const levels=new Float32Array(8);
       for(let j=0;j<8;j++){
         const start=Math.floor(fps*(t+j*span/8)),end=Math.floor(fps*(t+(j+1)*span/8));
         for(let k=start;k<end;k+=2)for(let band=0;band<bands;band++)
           v[j*6+Math.floor(band*6/bands)]+=spectrum[k*bands+band]/Math.ceil((end-start)/2);
-        for(let k=0;k<6;k++)energy+=v[j*6+k]
+        for(let k=0;k<6;k++)levels[j]+=v[j*6+k];
+        energy+=levels[j]
       }
+      if(energy<bands*8*12)continue;
       peak=Math.max(peak,energy);
+      // Subtract the average spectral shape at each slice's own level.
+      // A repeated volume envelope alone must never pass for a refrain.
       let norm=0;
       for(let k=0;k<6;k++){
         let mean=0;
-        for(let j=k;j<v.length;j+=6)mean+=v[j]/8;
-        for(let j=k;j<v.length;j+=6){v[j]-=mean;norm+=v[j]*v[j]}
+        for(let j=k;j<v.length;j+=6)mean+=v[j]/energy;
+        for(let j=0;j<8;j++){
+          const index=j*6+k;
+          v[index]-=mean*levels[j];norm+=v[index]*v[index]
+        }
       }
       norm=Math.sqrt(norm);
-      if(energy<bands*8*12||norm<.012*energy)continue;
+      if(norm<.012*energy)continue;
       for(let j=0;j<v.length;j++)v[j]/=norm;
       parts.push({v,t,energy})
     }
@@ -75,7 +114,18 @@ const HimePhotoPlan=(()=>{
         if(dot>.9 && score>best){best=score;pair=[a,b]}
       }
     }
-    return pair?pair.map(({t})=>({t,end:Math.min(duration,t+span)})):[]
+    if(!pair)return [];
+    // Include later returns of the same motif, not only its strongest pair.
+    const matches=[];
+    for(const p of eligible){
+      let dot=0;
+      for(let k=0;k<p.v.length;k++)dot+=p.v[k]*pair[0].v[k];
+      if(dot>.9)matches.push({p,score:dot*p.energy})
+    }
+    for(const {p} of matches.sort((a,b)=>b.score-a.score)){
+      if(pair.every(a=>Math.abs(a.t-p.t)>=1.5*span))pair.push(p)
+    }
+    return pair.sort((a,b)=>a.t-b.t).map(({t})=>({t,end:Math.min(duration,t+span)}))
   }
 
   function build(track,mode,count){
@@ -85,6 +135,7 @@ const HimePhotoPlan=(()=>{
     const map=track.beatMap||track.map;
     const period=map?.bpm>0?clip(60/map.bpm,.28,1):.5;
     const speed=clip(Number(track.playbackSpeed)||1,.5,2);
+    const cadence=clip(Number(track.photoEdit?.cadence)||1,.67,1.5);
     const beats=marks(map?.beats,duration);
     const lines=["draft","silent"].includes(track.cueKind)?[]:
       marks(track.cues,duration).filter(l=>!l.estimated && typeof l.text==="string" && l.text.trim());
@@ -98,8 +149,12 @@ const HimePhotoPlan=(()=>{
     const pattern=mode==="pulse"?[2,2,4,2,4]:mode==="slow"?[8,12,8]:mode==="echo"?[6,4,4,6]:[4,4,4,6];
     for(let t=0;t<duration && cuts.length<100000;){
       while(ci<choruses.length && choruses[ci].end<=t+1e-6)ci++;
-      const part=choruses[ci],chorus=!!part && t>=part.t-1e-6;
-      if(mode==="echo" && chorus && t===part.t){
+      const part=choruses[ci];
+      // When the hook starts on the pickup, the opening shot already
+      // covers it. Give it the same rhythm as every later occurrence.
+      const returnStart=!!part&&(t===part.t||t===0&&part.t<minimum);
+      const chorus=returnStart||!!part&&t>=part.t-1e-6;
+      if(mode==="echo" && returnStart){
         phase=0;slot=0;
         // Reserve the first shot for the hook at each return. With just two
         // images, hold the preceding shot instead of cutting twice to slot 0.
@@ -114,22 +169,26 @@ const HimePhotoPlan=(()=>{
       while(bi<beats.length && beats[bi].t<t-.14)bi++;
       while(li<lines.length && lines[li].t<t+minimum)li++;
       const hit=beats[bi]?.t<=t+.14?beats[bi]:null;
-      const impact=Math.max(impacts(hit),t===part?.t ? .95 : 0);
+      const impact=Math.max(impacts(hit),returnStart ? .95 : 0);
       cuts.push({t,slot,impact,chorus,duration:duration-t});
       if(duration-t<2*minimum)break;
       const intro=mode==="orbit" && cuts.length<=Math.min(count,4);
       const n=intro?2:chorus && mode==="echo"?2:pattern[phase%pattern.length];
-      const aim=t+clip(period*n*(hit?.energy<.25?1.4:1),minimum,8);
-      let next=null,best=-Infinity;
+      const quiet=hit?.energy<.25&&!(chorus&&mode==="echo");
+      const aim=t+clip(period*n*(quiet?1.4:1)/cadence,minimum,8/cadence);
+      let next=null,best=-Infinity,later=null;
       for(let i=bi;i<beats.length;i++){
         const beat=beats[i];
         if(beat.t<t+minimum)continue;
-        if(beat.t>duration-minimum || beat.t>aim+period*1.25)break;
+        if(beat.t>duration-minimum)break;
+        if(beat.t>aim+period*1.25){later=beat.t;break}
         const score=(beat.drop?4:0)+impacts(beat)-Math.abs(aim-beat.t)/period;
         if(score>best && (score>=-1 || beat.drop)){next=beat.t;best=score}
       }
       if(next==null && lines[li]?.t<=aim+period*2)next=lines[li].t;
-      if(next==null)next=aim;
+      // On a sparse beat map, wait for the next attack or sung line.
+      // A regular fallback would keep cutting through a silent tail.
+      if(next==null)next=beats.length?Math.min(later??Infinity,lines[li]?.t??Infinity):aim;
       const anchor=choruses[ci+(chorus?1:0)]?.t;
       if(anchor>=t+minimum && anchor<next+minimum)next=anchor;
       if(next>duration-minimum)break;
