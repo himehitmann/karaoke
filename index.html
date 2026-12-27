@@ -9,20 +9,20 @@
 <link rel="preload" href="./enhancement.js?v=b6dfb83baa93" as="script">
 <link rel="preload" href="./tracking.js?v=c7a7137571ca" as="script">
 <link rel="preload" href="./foreground.js?v=a2a546cc35ff" as="script">
-<link rel="preload" href="./follow.js?v=2dd0e2835f54" as="script">
+<link rel="preload" href="./follow.js?v=e24af264aa84" as="script">
 <link rel="preload" href="./staging.js?v=53a312d85cf1" as="script">
 <link rel="preload" href="./translation.js?v=ee293a024830" as="script">
 <link rel="preload" href="./playlist-lyrics.js?v=8989b00273e9" as="script">
 <link rel="preload" href="./highlights.js?v=0a152e08af6f" as="script">
 <link rel="preload" href="./shorts.js?v=f8ae2c3371f1" as="script">
 <link rel="preload" href="./youtube-upload.js?v=89677953e86a" as="script">
-<link rel="preload" href="./publish.js?v=eb53590e618d" as="script">
+<link rel="preload" href="./publish.js?v=a1107ef688ae" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
 <link rel="preload" href="./photo-plan.js?v=87d66dec52b2" as="script">
 <link rel="preload" href="./photo-studio.js?v=cd0fb50284fb" as="script">
-<link rel="preload" href="./studio.js?v=88f5b7e8be12" as="script">
-<link rel="stylesheet" href="./studio.css?v=4e8afd2e1e98">
+<link rel="preload" href="./studio.js?v=93ce79a940e9" as="script">
+<link rel="stylesheet" href="./studio.css?v=b5a90f068018">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -151,8 +151,28 @@
 <section id="videosPane" aria-labelledby="videosTitle">
   <div class="media-section" id="videoDrop">
     <i data-i="video"></i><h3 id="videosTitle">Vidéos</h3><span id="videoCount" class="counter">0</span>
+    <button type="button" id="openVideoLink" aria-label="Lien vidéo" aria-controls="videoLinkForm" aria-expanded="false" title="Importer ou télécharger une vidéo depuis un lien">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>Lien<span>vidéo</span>
+    </button>
     <button class="iconbtn add-media" id="pickVideo" title="Ajouter une vidéo" aria-label="Ajouter une vidéo" aria-describedby="videoHelp"><i data-i="add"></i></button>
   </div>
+  <form id="videoLinkForm" aria-label="Vidéo depuis un lien" novalidate hidden>
+    <input id="videoLink" type="url" aria-label="Lien HTTPS de la vidéo" aria-describedby="videoLinkHint" placeholder="YouTube, TikTok, MP4…" autocomplete="off" spellcheck="false" maxlength="4096">
+    <div id="videoLinkActions">
+      <button type="submit" class="btn small accent" id="videoLinkImport">Importer</button>
+      <button type="button" class="btn small" id="videoLinkSave">Télécharger</button>
+    </div>
+    <div id="videoLinkBusy" hidden>
+      <progress aria-label="Récupération de la vidéo" id="videoLinkProgress"></progress>
+      <button class="textbtn" type="button" id="videoLinkCancel">Annuler</button>
+    </div>
+    <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
+    <p class="hint" id="videoLinkStatus" role="status"></p>
+    <div id="videoLinkGuide" hidden>
+      <a href="https://github.com/himehitmann/karaoke/blob/HEAD/LIENS-VIDEO.md" target="_blank" rel="noopener noreferrer">Installer Hime local</a>
+      <a id="openLocalVideo" href="http://127.0.0.1:48192/" target="_blank" rel="noopener noreferrer">Ouvrir dans Hime local</a>
+    </div>
+  </form>
   <small id="videoHelp" hidden></small>
   <label class="field image-target" id="videoTargetRow">Morceau<select id="videoTarget" aria-label="Morceau pour la vidéo"></select></label>
   <div id="videoSources"></div>
@@ -956,7 +976,7 @@
 <label class="field">Taille du texte<span class="inline-range"><input id="titleScale" aria-label="Taille · Titre" type="range" min="65" max="130" step="5"><output id="titleScaleValue" for="titleScale"></output></span></label></div><div class="credit-type"><label class="field">Artiste<select id="artistFace" aria-label="Police · Artiste"><option value="auto">Du modèle</option><option value="manrope">Manrope</option><option value="bebas">Bebas Neue</option><option value="bodoni">Bodoni Moda</option><option value="caveat">Caveat</option><option value="barlow">Barlow</option><option value="sans">DM Sans</option><option value="serif">Instrument Serif</option><option value="mono">IBM Plex Mono</option></select></label>
 <label class="field">Couleur<input type="color" id="artistColor" aria-label="Couleur · Artiste"></label>
 <label class="field">Taille du texte<span class="inline-range"><input id="artistScale" aria-label="Taille · Artiste" type="range" min="65" max="130" step="5"><output id="artistScaleValue" for="artistScale"></output></span></label></div><button type="button" class="textbtn" id="resetCredits">Reprendre la typographie du modèle</button><div class="two-fields"><label class="field" >Typographie<select id="font"><option value="serif">Éditoriale · Serif</option><option value="sans">Minimaliste · Sans serif</option><option value="mono">Studio · Monospace</option></select></label><label class="field" >Taille des paroles<span class="inline-range"><input id="textSize" type="range" min="65" max="150" step="5"><output id="textSizeValue" for="textSize"></output></span></label></div><div id="templateDetails"><div class="two-fields"><label class="field" >Artiste par défaut<input id="templateArtist" type="text" maxlength="120" placeholder="Si le morceau n’en indique pas"></label><label class="field" >Texte secondaire<input id="templateTagline" type="text" maxlength="120" placeholder="Facultatif"></label></div><div class="toolrow"><label class="switch-label" id="meterField"><input id="showTemplateMeter" type="checkbox"><span class="switch"></span>Spectre audio</label></div></div></div></details>
-<details class="fold"><summary><span class="fold-title">Pochette et fond<small>Pochette, fond animé, flou, grain et voile</small></span></summary><div class="fold-body"><div class="toolrow"><button id="coverCurrent" class="btn small"><i data-i="imagePlus"></i>Pochette du morceau</button><button id="backCurrent" class="btn small"><i data-i="image"></i>Fond du morceau</button><button id="clearArt" class="textbtn">Retirer ses images</button></div><div id="motionBox" class="motion-box"><h3 class="sub-label">Vidéo ou GIF en fond</h3><div class="toolrow"><button id="motionPick" class="btn small" type="button"><i data-i="image"></i>Choisir une vidéo ou un GIF</button><button id="motionAll" class="textbtn" type="button" hidden>Utiliser pour tous les morceaux</button><button id="motionClear" class="textbtn" type="button" hidden>Retirer le fond animé</button></div><p id="motionName" class="hint" role="status"></p><div id="motionTrim" hidden><div class="two-fields"><label class="field">Début de l’extrait<span class="inline-range"><input id="motionStart" type="range" min="0" max="10" step="0.05"><output id="motionStartValue" for="motionStart"></output></span></label><label class="field">Fin de l’extrait<span class="inline-range"><input id="motionEnd" type="range" min="0" max="10" step="0.05"><output id="motionEndValue" for="motionEnd"></output></span></label></div><label class="field">Durée<select id="motionMode"><option value="loop">Extrait en boucle sur tout le morceau</option><option value="stretch">Extrait étiré sur toute la durée du morceau</option></select></label></div><input id="motionFile" type="file" accept="video/*,image/gif,image/webp,image/apng,.gif,.mp4,.webm,.mov,.m4v,.mkv" hidden></div><h3 class="sub-label">Texture</h3><div class="three-fields"><label class="field" >Flou du fond<span class="inline-range"><input id="backBlur" type="range" min="0" max="28" step="1"><output id="backBlurValue" for="backBlur"></output></span></label><label class="field" >Grain argentique<span class="inline-range"><input id="backGrain" type="range" min="0" max="100" step="1"><output id="backGrainValue" for="backGrain"></output></span></label><label class="field" >Voile de couleur<span class="inline-range"><input id="backVeil" type="range" min="0" max="100" step="1"><output id="backVeilValue" for="backVeil"></output></span></label></div></div></details>
+<details class="fold"><summary><span class="fold-title">Pochette et fond<small>Pochette, fond animé, flou, grain et voile</small></span></summary><div class="fold-body"><div class="toolrow"><button id="coverCurrent" class="btn small"><i data-i="imagePlus"></i>Pochette du morceau</button><button id="backCurrent" class="btn small"><i data-i="image"></i>Fond du morceau</button><button id="clearArt" class="textbtn">Retirer ses images</button></div><div id="motionBox" class="motion-box"><h3 class="sub-label">Vidéo ou GIF en fond</h3><div class="toolrow"><button id="motionPick" class="btn small" type="button"><i data-i="image"></i>Choisir une vidéo ou un GIF</button><button id="motionCrop" type="button" class="btn small" hidden><i data-i="frame"></i>Recadrer la vidéo</button><button id="motionAll" class="textbtn" type="button" hidden>Utiliser pour tous les morceaux</button><button id="motionClear" class="textbtn" type="button" hidden>Retirer le fond animé</button></div><p id="motionName" class="hint" role="status"></p><div id="motionTrim" hidden><div class="two-fields"><label class="field">Début de l’extrait<span class="inline-range"><input id="motionStart" type="range" min="0" max="10" step="0.05"><output id="motionStartValue" for="motionStart"></output></span></label><label class="field">Fin de l’extrait<span class="inline-range"><input id="motionEnd" type="range" min="0" max="10" step="0.05"><output id="motionEndValue" for="motionEnd"></output></span></label></div><label class="field">Durée<select id="motionMode"><option value="loop">Extrait en boucle sur tout le morceau</option><option value="stretch">Extrait étiré sur toute la durée du morceau</option></select></label></div><input id="motionFile" type="file" accept="video/*,image/gif,image/webp,image/apng,.gif,.mp4,.webm,.mov,.m4v,.mkv" hidden></div><h3 class="sub-label">Texture</h3><div class="three-fields"><label class="field" >Flou du fond<span class="inline-range"><input id="backBlur" type="range" min="0" max="28" step="1"><output id="backBlurValue" for="backBlur"></output></span></label><label class="field" >Grain argentique<span class="inline-range"><input id="backGrain" type="range" min="0" max="100" step="1"><output id="backGrainValue" for="backGrain"></output></span></label><label class="field" >Voile de couleur<span class="inline-range"><input id="backVeil" type="range" min="0" max="100" step="1"><output id="backVeilValue" for="backVeil"></output></span></label></div></div></details>
 <details class="fold" id="cinemaBars">
   <summary><span class="fold-title">Bandes cinéma<small id="barsState">Droites ou ondulées sur la musique</small></span></summary>
   <div class="fold-body">
@@ -1008,6 +1028,17 @@
 <label class="switch-label song-scope" hidden title="Décoche pour personnaliser ce morceau. Recoche pour appliquer ce réglage à toute la playlist."><input type="checkbox" id="shareSign" checked data-scope="sign"><span class="switch"></span>Même signature pour tous les morceaux</label>
 <button type="button" class="textbtn scope-undo" id="shareSignUndo" hidden aria-label="Annuler le partage de la signature">Annuler le partage</button>
 <div class="heading-setting"><h2>Signature</h2><label class="switch-label"><input id="signOn" type="checkbox" aria-label="Afficher la signature"><span class="switch"></span>Afficher</label></div>
+<div class="sign-quick">
+  <div id="directInfo" hidden><span id="directSize"></span><button type="button" class="textbtn" id="directCrop">Recadrer</button><button type="button" class="textbtn" id="directHD">Améliorer en HD</button></div>
+  <div class="sign-choices" role="group" aria-label="Placement rapide de la signature">
+    <button id="signAcross" type="button" aria-pressed="false"><i data-i="pencil"></i>Sur la vidéo</button>
+    <button id="signCard" type="button" aria-pressed="false"><i data-i="sparkles"></i>Final sur noir</button>
+  </div>
+  <div id="cardControls" hidden>
+    <div class="card-timing"><label for="cardSeconds">Durée</label><select id="cardSeconds"></select><button type="button" id="cardPlay" class="textbtn"><i data-i="play"></i>Lire la fin</button></div>
+    <p class="hint" id="cardStatus" role="status"></p>
+  </div>
+</div>
 <div id="signModels" hidden>
 <label for="signPreset" class="sub-label">Mes signatures</label>
 <div class="preset-row">
@@ -1035,6 +1066,7 @@
   <option value="intro">Au début</option>
   <option value="outro">À la fin</option>
   <option value="finish">Pendant le fondu final</option>
+  <option value="card">Final sur noir · centré</option>
   <option value="both">Début et fin</option>
   <option value="joins">Entre les morceaux</option>
   <option value="accents">Aux moments forts</option>
@@ -1235,6 +1267,49 @@
 <div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
 </div>
 </div></div></dialog>
+<dialog id="videoCropDialog" aria-labelledby="videoCropTitle"><div class="dialog-body">
+  <div class="dialog-head"><h2 id="videoCropTitle">Recadrer la vidéo</h2><button class="iconbtn" id="closeVideoCrop" aria-label="Fermer le recadrage"><i data-i="close"></i></button></div>
+  <div class="crop-panes">
+    <section>
+      <h3>Zone à garder <output id="cropPixels"></output></h3>
+      <div class="crop-stage">
+        <div id="cropBounds">
+          <video id="cropVideo" muted playsinline preload="auto"></video>
+          <div id="cropRect" aria-hidden="true">
+            <i data-edge="left"></i><i data-edge="right"></i><i data-edge="top"></i><i data-edge="bottom"></i>
+            <i data-edge="top left"></i><i data-edge="top right"></i><i data-edge="bottom left"></i><i data-edge="bottom right"></i>
+          </div>
+        </div>
+      </div>
+      <label class="inline-range"><input id="cropTime" type="range" min="0" max="1" step="0.01" value="0" aria-label="Image à recadrer"><output for="cropTime" id="cropClock"></output></label>
+      <p class="hint">Glisse les bords du cadre ou indique le pourcentage à retirer.</p>
+      <div class="crop-edges">
+        <label class="field">Gauche<input type="number" id="cropLeft" min="0" max="95" step="0.1"></label>
+        <label class="field">Droite<input type="number" id="cropRight" min="0" max="95" step="0.1"></label>
+        <label class="field">Haut<input type="number" id="cropTop" min="0" max="95" step="0.1"></label>
+        <label class="field">Bas<input type="number" id="cropBottom" min="0" max="95" step="0.1"></label>
+      </div>
+    </section>
+    <section>
+      <h3>Position dans la vidéo <output id="cropDimensions"></output></h3>
+      <div class="crop-stage"><canvas id="cropResult" aria-label="Aperçu du recadrage, déplaçable avec la souris ou les réglages de position"></canvas></div>
+      <label class="switch-label" id="cropFormatRow"><input type="checkbox" id="cropFormat"><span class="switch"></span>Adapter le format au cadre</label>
+      <div class="crop-sizing">
+        <button class="btn small" id="centerVideoCrop" type="button">Recentrer</button>
+        <label class="field">Ajustement<select id="cropFit"><option value="contain">Tout afficher</option><option value="cover">Remplir</option></select></label>
+        <label class="field">Taille<span class="inline-range"><input type="range" id="cropZoom" min="10" max="400" value="100"><output for="cropZoom" id="cropZoomValue"></output></span></label>
+        <label class="field">Horizontal<span class="inline-range"><input type="range" id="cropX" min="-100" max="100" value="0"><output for="cropX" id="cropXValue"></output></span></label>
+        <label class="field">Vertical<span class="inline-range"><input type="range" id="cropY" min="-100" max="100" value="0"><output for="cropY" id="cropYValue"></output></span></label>
+      </div>
+    </section>
+  </div>
+  <p class="hint" id="cropStatus" role="status"></p>
+  <div class="dialog-actions">
+    <button class="textbtn" id="resetVideoCrop">Réinitialiser</button>
+    <button class="btn" id="cancelVideoCrop">Annuler</button>
+    <button class="btn accent" id="saveVideoCrop">Appliquer</button>
+  </div>
+</div></dialog>
 <dialog id="trimClip" aria-labelledby="trimClipTitle"><div class="dialog-body">
   <div class="dialog-head"><h2 id="trimClipTitle">Découper le clip</h2><button class="iconbtn" id="closeTrimClip" aria-label="Fermer le découpage"><i data-i="close"></i></button></div>
   <p class="hint" id="trimName"></p>
@@ -1334,10 +1409,10 @@
     <div class="dialog-head"><h2 id="publishTitle">Préparer la publication</h2><button class="iconbtn" id="publishClose" aria-label="Fermer la publication"><i data-i="close"></i></button></div>
     <p id="publishFile" class="hint"></p>
     <div class="publish-tabs" role="group" aria-label="Plateforme de publication">
-      <button id="publishYT" aria-pressed="true">YouTube</button><button id="publishTik" aria-pressed="false">TikTok</button><button id="publishIG" aria-pressed="false">Instagram</button>
+      <button id="publishYT" aria-pressed="true">YouTube</button><button id="publishRed" aria-pressed="false">RedNote</button><button id="publishTik" aria-pressed="false">TikTok</button><button id="publishIG" aria-pressed="false">Instagram</button>
     </div>
     <div class="short-line"><label for="publishName">Titre</label><button class="textbtn" id="publishCopyName">Copier le titre</button></div>
-    <input id="publishName" class="full" dir="auto" autocomplete="off">
+    <input id="publishName" class="fullinput" dir="auto" autocomplete="off">
     <div class="short-line"><label for="publishText">Description et hashtags</label><button class="textbtn" id="publishCopyText">Copier la description</button></div>
     <textarea id="publishText" rows="5" spellcheck="true" dir="auto"></textarea>
     <div class="short-line"><span id="publishCount" class="hint"></span><button class="textbtn" id="publishSave">Enregistrer le texte</button></div>
@@ -1380,6 +1455,12 @@
 <label class="switch-label" id="skipWaitRow" hidden><input type="checkbox" id="skipWait"><span class="switch"></span>Exporter avec les repères actuels sans attendre le calage</label>
 <section id="checkResult" hidden><p id="checkStatus" role="status" class="hint"></p><video controls playsinline preload="metadata" id="checkVideo" hidden aria-label="Relire la vidéo exportée"></video></section><div id="exportProgress" hidden><progress id="progressBar" max="1" value="0"></progress><p id="progressText" role="status"></p></div>
 <div class="dialog-actions"><button id="shortNext" type="button" class="textbtn" hidden>Autre extrait</button><button class="btn" id="cancelExport" hidden>Annuler l’export</button><button class="btn accent" id="startExport"><i data-i="download"></i>Créer la vidéo</button><button id="openPublish" class="btn accent" hidden>Publier ou partager</button><a id="videoDownload" class="btn" download hidden><i data-i="download"></i>Télécharger la vidéo</a></div>
+<div id="publishQuick" role="group" aria-label="Partage rapide" hidden>
+  <strong>Partage rapide</strong>
+  <button class="btn small tint" id="quickRed" aria-describedby="quickHint">RedNote</button>
+  <button class="btn small tint" id="quickTik" aria-describedby="quickHint">TikTok</button>
+  <p id="quickHint" class="hint"></p>
+</div>
 </div></dialog>
 <input id="slotImageFile" type="file" accept="image/*" hidden>
 <dialog id="slotDialog" aria-labelledby="slotName"><div class="dialog-body">
@@ -1411,14 +1492,14 @@
 <script src="./enhancement.js?v=b6dfb83baa93"></script>
 <script src="./tracking.js?v=c7a7137571ca"></script>
 <script src="./foreground.js?v=a2a546cc35ff"></script>
-<script src="./follow.js?v=2dd0e2835f54"></script>
+<script src="./follow.js?v=e24af264aa84"></script>
 <script src="./staging.js?v=53a312d85cf1"></script>
 <script src="./translation.js?v=ee293a024830"></script>
 <script src="./playlist-lyrics.js?v=8989b00273e9"></script>
 <script src="./highlights.js?v=0a152e08af6f"></script>
 <script src="./shorts.js?v=f8ae2c3371f1"></script>
 <script src="./youtube-upload.js?v=89677953e86a"></script>
-<script src="./publish.js?v=eb53590e618d"></script>
+<script src="./publish.js?v=a1107ef688ae"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./portrait-models.js?v=c2c43d2e9143"></script>
 <script src="./photo-plan.js?v=87d66dec52b2"></script>
@@ -1426,10 +1507,12 @@
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>
-<script src="./studio.js?v=88f5b7e8be12"></script>
+<script src="./video-final.js?v=4570df817d0f"></script>
+<script src="./studio.js?v=93ce79a940e9"></script>
 <script src="./read-document.js?v=c5def8fff697"></script>
 <script src="./narration-cache.js?v=e93149aac81e"></script>
 <script src="./dub-timeline.js?v=29b299383cfa"></script>
 <script src="./narration.js?v=bc8e976dd596"></script>
-<script src="./hub.js?v=5a7b5900cc3b"></script>
+<script src="./hub.js?v=f4d62b8ef20c"></script>
+<script src="./video-link.js?v=8b3db09effa3"></script>
 </body></html>

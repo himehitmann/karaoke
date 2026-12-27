@@ -3,6 +3,7 @@
 const HimePublish=(()=>{
   const sites={
     youtube:{name:"YouTube",id:"publishYT",url:"https://www.youtube.com/upload"},
+    rednote:{name:"RedNote",id:"publishRed",url:"https://creator.xiaohongshu.com/publish/publish"},
     tiktok:{name:"TikTok",id:"publishTik",url:"https://www.tiktok.com/tiktokstudio/upload"},
     instagram:{name:"Instagram",id:"publishIG",url:"https://www.instagram.com/"}
   };
@@ -27,20 +28,23 @@ const HimePublish=(()=>{
   function compose(data,platform){
     const {seq,range,settings}=data,parts=seq.parts,first=parts[0]?.track;
     const one=parts.length===1;
-    const song=[clean(first?.artist),clean(first?.title)].filter(Boolean).join(" — ");
-    const name=one&&song?(range||!clean(data.title)||/^ma playlist$/i.test(clean(data.title))?song:clean(data.title)):clean(data.title);
-    const title=trim(clean(range?.hook)||(name||song||"Ma vidéo")+(range?" · Extrait":""),100);
+    const trackTitle=first?.directVideo?clean(first.title||first.clips?.[0]?.name).replace(/\.(mp4|mov|webm|m4v|mkv|avi)$/i,""):clean(first?.title);
+    const song=[clean(first?.artist),trackTitle].filter(Boolean).join(" — ");
+    const projectName=clean(data.title);
+    const name=one&&song&&(range||!projectName||/^(ma playlist|projet \d+)$/i.test(projectName))?song:projectName;
+    const title=trim(clean(range?.hook)||(name||song||"Ma vidéo")+(range?" · Extrait":""),platform==="rednote"?20:100);
     const vertical=["tall","square","portrait"].includes(settings.format);
     const short=vertical&&(seq.outputDuration??seq.duration)<=180;
     const captions=settings.lyricsOn&&parts.some(p=>p.track.cues?.some(c=>c.text));
+    const social=platform==="rednote"||platform==="tiktok";
     const tags=[platform==="youtube"&&short?"#Shorts":platform==="instagram"?"#Reels":"",
-      captions?(settings.karaokeOn?"#Karaoke":"#Lyrics"):""].filter(Boolean).join(" ");
+      captions?(settings.karaokeOn?"#Karaoke":"#Lyrics"):social?(one?"#MontageVideo":"#Playlist"):""].filter(Boolean).join(" ");
     let text;
     if(custom&&custom.key===signature(seq)&&platform==="youtube")text=custom.text;
     else if(one)text=first.musicCredit?himeDescription(seq,"short","").text:song;
     else text=himeDescription(seq,platform==="youtube"?"youtube":"short","").text;
     const append=tags.split(" ").filter(tag=>tag&&!text.toLowerCase().includes(tag.toLowerCase())).join(" ");
-    const body=fit(text,platform==="youtube"?5000-bytes(append)-2:1800);
+    const body=platform==="rednote"?trim(text,1000-[...append].length-2):fit(text,platform==="youtube"?5000-bytes(append)-2:1800);
     return {title,description:[body,append].filter(Boolean).join("\n\n")}
   }
   function read(){
@@ -48,13 +52,18 @@ const HimePublish=(()=>{
   }
   function caption(){
     const {title,description}=read();
-    return description.startsWith(title)?description:[title,description].filter(Boolean).join("\n\n")
+    const combined=[title,description].filter(Boolean).join("\n\n");
+    // A clipped RedNote title is already present in the full clip name.
+    // Its separate title field also leaves all 1,000 characters for credits.
+    if(description.startsWith(title.replace(/…$/,""))||site==="rednote"&&[...combined].length>1000)return description;
+    return combined
   }
   function update(){
-    const {title,description}=read(),youtube=site==="youtube";
-    const note=[...title].length+(youtube?" / 100":"")+" caractères · "+(youtube?bytes(description)+" / 5 000 octets":[...description].length+" caractères");
-    $("publishCount").textContent=note;
-    const problem=youtube?HimeYouTube.validate({title,description,privacy:$("ytPrivacy").value}):"";
+    const {title,description}=read(),youtube=site==="youtube",red=site==="rednote";
+    const nameSize=[...title].length,bodySize=[...description].length;
+    $("publishCount").textContent=red?"Titre "+nameSize+"/20 · Description "+bodySize+"/1 000":
+      nameSize+(youtube?" / 100":"")+" caractères · "+(youtube?bytes(description)+" / 5 000 octets":bodySize+" caractères");
+    const problem=youtube?HimeYouTube.validate({title,description,privacy:$("ytPrivacy").value}):red&&(nameSize>20||bodySize>1000);
     $("publishCount").dataset.invalid=String(!!problem);
     $("publishGo").disabled=!title||!!job;
     $("ytSend").textContent=({public:"Publier sur YouTube",unlisted:"Envoyer en non répertorié",private:"Envoyer en privé"})[$("ytPrivacy").value];
@@ -66,23 +75,27 @@ const HimePublish=(()=>{
     $("ytStop").hidden=$("ytProgress").hidden=!job;
     $("ytStop").textContent=job?.send?"Annuler l’envoi":"Annuler la connexion";
     for(const id of ["ytClient","ytPrivacy","ytAudience","ytSynthetic","ytForget","publishName","publishText",
-        "publishYT","publishTik","publishIG","publishClose","publishShare","publishCopyName","publishCopyText","publishSave"])
+        ...Object.values(sites).map(item=>item.id),"publishClose","publishShare","publishCopyName","publishCopyText","publishSave"])
       $(id).disabled=!!job
   }
   function switchSite(key){
     if(job||!output)return;
     if(drafts[site])drafts[site]=read();
-    action++;$("publishManual").hidden=true;site=key;
+    action++;$("publishManual").hidden=$("publishLink").hidden=true;site=key;
     for(const [k,item] of Object.entries(sites))$(item.id).setAttribute("aria-pressed",String(k===site));
     const draft=drafts[site]??=compose(output,site);
     $("publishName").value=draft.title;$("publishText").value=draft.description;
     $("publishGo").textContent="Copier et ouvrir "+sites[site].name;
-    $("publishHint").textContent=(site==="youtube"?
-      "La description sera copiée. Sur YouTube, sélectionne la vidéo téléchargée puis colle le texte. Le titre se copie séparément.":
-      "Le titre et la légende seront copiés. Sur "+sites[site].name+", sélectionne ta vidéo puis colle le texte.")+
-      " Rien n’est publié automatiquement.";
+    handoffHint();
     $("ytResult").hidden=!uploaded||site!=="youtube";
     message("");update()
+  }
+  function handoffHint(){
+    const save=(site==="rednote"||site==="tiktok")&&needsDownload()?"Le fichier sera téléchargé. ":"";
+    $("publishHint").textContent=save+(site==="youtube"?
+      "Sélectionne la vidéo sur YouTube et colle la description. Le titre se copie séparément.":
+      site==="rednote"?"Dans RedNote (Xiaohongshu), choisis la vidéo, colle la légende et confirme. Le titre se copie aussi séparément.":
+      "Sur "+sites[site].name+", choisis la vidéo, colle le texte et confirme la publication.");
   }
   async function copy(text,id){
     const stamp=++action;
@@ -106,6 +119,7 @@ const HimePublish=(()=>{
     // Start the clipboard operation and navigation within the same click.
     // No title, file path, description or credential is put into a URL.
     if(text)copy(text,"publishText");
+    if((site==="rednote"||site==="tiktok")&&needsDownload())$("videoDownload").click();
     try{window.open(sites[site].url,"_blank","noopener,noreferrer")}
     catch{message("Autorise l’ouverture de la plateforme dans un nouvel onglet.")}
     $("publishLink").href=sites[site].url;
@@ -176,7 +190,7 @@ const HimePublish=(()=>{
   function reset(){
     action++;$("publishManual").hidden=true;$("publishManual").value="";
     stop();job=null;output=null;drafts={};site="youtube";uploaded=false;
-    $("openPublish").hidden=$("shortNext").hidden=true;
+    $("publishQuick").hidden=$("openPublish").hidden=$("shortNext").hidden=true;
     $("ytResult").hidden=$("publishLink").hidden=true;
     $("ytResult").removeAttribute("href");
     $("publishDirect").open=false;
@@ -193,7 +207,29 @@ const HimePublish=(()=>{
       }catch{}
     }
     $("shortNext").hidden=!data.range;
-    $("openPublish").hidden=false
+    $("publishQuick").hidden=$("openPublish").hidden=false;
+    quickHint()
+  }
+  function needsDownload(){
+    return output&&!output.downloaded&&!$("videoDownload").hidden&&$("videoDownload").href
+  }
+  function quickHint(){
+    $("quickHint").textContent=output.share?
+      "Choisis l’application dans le menu de partage pour lui transmettre la vidéo et sa légende.":
+      (needsDownload()?"Télécharge la vidéo, copie":"Copie")+" la légende et ouvre l’éditeur. Tu y choisis ton fichier et confirmes la publication."
+  }
+  function openPanel(key){
+    if(!output||job)return;
+    $("checkVideo").pause();
+    $("publishFile").textContent=output.filename+(output.file?" · "+prettySize(output.file.size):" · Fichier enregistré sur ton appareil");
+    $("ytOrigin").textContent=location.origin;
+    switchSite(key);$("publishDialog").showModal()
+  }
+  function quick(key){
+    if(!output||job)return;
+    openPanel(key);
+    if(!read().title){$("publishName").focus();return}
+    return output.share?share():handoff()
   }
   function bind(){
     // Reuse a hand-written description only for the timeline it belongs to.
@@ -201,14 +237,11 @@ const HimePublish=(()=>{
       const seq=himeExportSequence(typeof himeCreditsRange==="function"?himeCreditsRange():null);
       if(seq)custom={key:signature(seq),text:$("creditsText").value}
     });
-    $("openPublish").onclick=()=>{
-      if(!output)return;
-      $("checkVideo").pause();
-      $("publishFile").textContent=output.filename+(output.file?" · "+prettySize(output.file.size):" · Fichier enregistré sur ton appareil");
-      $("ytOrigin").textContent=location.origin;
-      switchSite(site);$("publishDialog").showModal()
-    };
-    for(const [key,item] of Object.entries(sites))$(item.id).onclick=()=>{switchSite(key);$("publishLink").hidden=true};
+    $("videoDownload").addEventListener("click",()=>{if(output){output.downloaded=true;quickHint();handoffHint()}});
+    $("quickRed").onclick=()=>quick("rednote");
+    $("quickTik").onclick=()=>quick("tiktok");
+    $("openPublish").onclick=()=>openPanel(site);
+    for(const [key,item] of Object.entries(sites))$(item.id).onclick=()=>switchSite(key);
     $("publishName").oninput=$("publishText").oninput=$("ytPrivacy").onchange=update;
     $("publishGo").onclick=handoff;
     $("publishCopyName").onclick=()=>copy(read().title,"publishName");

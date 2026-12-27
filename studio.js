@@ -394,7 +394,8 @@ function makeTimeline(tracks=project.tracks, settings=project.settings) {
     return {track, start, end: cursor, fade, index: i}
   });
   const speed=playbackFactor(settings),duration=Math.max(0,cursor);
-  return {parts,duration,speed,outputDuration:duration/speed}
+  const seq={parts,duration,speed,outputDuration:duration/speed};
+  return typeof HimeFinal==="undefined"?seq:HimeFinal.extend(seq,tracks,settings)
 }
 
 function atTime(t, seq=lineup) {
@@ -964,7 +965,7 @@ function normalize(p) {
       id:t.particleVideo.id,name:String(t.particleVideo.name||"Particules.mp4").slice(0,255),kind:"video",
       start:0,end:null,mode:"loop",opacity:clamp(finite(t.particleVideo.opacity,70),0,100)
     }:null,
-    clips:himeClips(t).filter(v=>v && typeof v.id==="string" && Number.isFinite(v.duration) && v.duration>=.12).map(v=>({id:v.id,kind:"video",name:String(v.name||"Vidéo").slice(0,255),duration:v.duration,...himeWindow(v),...himeSceneState(v)})),
+    clips:himeClips(t).filter(v=>v && typeof v.id==="string" && Number.isFinite(v.duration) && v.duration>=.12).map(v=>({id:v.id,kind:"video",name:String(v.name||"Vidéo").slice(0,255),duration:v.duration,...himeWindow(v),...himeSceneState(v),...videoCropState(v)})),
     ...himeEditState(t),
     musicFx:["soft","dry","style"].includes(t.musicFx)?t.musicFx:"auto",musicFull:t.musicFull!==false,
     clipMode:himeCutMode(t),clipsOn:t.clipsOn!==false,
@@ -1005,7 +1006,7 @@ function cleanSignature(s) {
   if (!["still","float","breathe","beat","gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","focusStar","rimlight","holo","hearts"].includes(s.signMotion)) s.signMotion = "still";
   if(!["off","wave","sway","pulse","flag"].includes(s.signDrift))s.signDrift="off";
   s.signEvery=clamp(finite(s.signEvery,30),5,120);
-  if(!["all","intro","outro","both","finish","joins","repeat","accents"].includes(s.signWindow))s.signWindow="all";
+  if(!["all","intro","outro","both","finish","card","joins","repeat","accents"].includes(s.signWindow))s.signWindow="all";
   if(!["fade","rise","zoom"].includes(s.signEdge))s.signEdge="fade";
   s.signSpan=[1,2,3,4,5,6,8,10,15,20,30].includes(+s.signSpan)?+s.signSpan:5;
   s.signPeriod=clamp(finite(s.signPeriod,5),2,12);s.signOnce=s.signOnce===true;
@@ -1013,6 +1014,16 @@ function cleanSignature(s) {
   s.signSize = clamp(finite(s.signSize,100),50,200);
   s.signX = clamp(finite(s.signX,85),0,100);
   s.signY = clamp(finite(s.signY,90),0,100)
+}
+// Source bounds are fractions of the decoded picture, independent of the
+// export size, preview resolution, and any intermediate sharpening surface.
+function videoCropState(clip){
+  const c=clip?.videoCrop;
+  if(!c||typeof c!=="object"||clip.kind!=="video")return {};
+  const left=clamp(finite(c.left),0,95),top=clamp(finite(c.top),0,95);
+  return {videoCrop:{left,top,right:clamp(finite(c.right),0,95-left),bottom:clamp(finite(c.bottom),0,95-top),
+    fit:c.fit==="cover"?"cover":"contain",zoom:clamp(finite(c.zoom,100),10,400),
+    x:clamp(finite(c.x),-100,100),y:clamp(finite(c.y),-100,100)}}
 }
 const magic = "HIMEPK02";
 
@@ -1453,6 +1464,7 @@ function measureRhythm(pcm, rate) {
 const rhythmFiles=new WeakMap();
 let rhythmQueue=Promise.resolve(), rhythmWorkerURL;
 function rhythmFor(track) {
+  if(track?.silentVideo&&!track.voice)return null;
   const file=track?.fileId && files.get(playbackFileId(track));
   if(!file) return null;
   let entry=rhythmFiles.get(file);
@@ -1723,7 +1735,7 @@ function motionOf(track) {
 function cleanMotion(m) {
   if (!m || typeof m.id !== "string" || !["video","gif"].includes(m.kind)) return null;
   const start = Math.max(0, finite(m.start)), end = Number.isFinite(Number(m.end)) && Number(m.end) > start ? Number(m.end) : null;
-  return {...(m.photoFirst===true?{photoFirst:true}:{}),id: m.id, kind: m.kind, name: String(m.name || "").slice(0, 200), start, end, mode: m.mode === "stretch" ? "stretch" : "loop"}
+  return {...videoCropState(m),...(m.photoFirst===true?{photoFirst:true}:{}),id: m.id, kind: m.kind, name: String(m.name || "").slice(0, 200), start, end, mode: m.mode === "stretch" ? "stretch" : "loop"}
 }
 async function decodeAnimation(file,entry) {
   if (typeof ImageDecoder !== "function") throw new Error("decoder");
@@ -1882,8 +1894,7 @@ function motionClock(m, e, local, songDuration) {
   return a + ((local % len) + len) % len
 }
 // The picture to draw for this track at this local time, or null while it loads.
-function motionFrame(track, local, overlay=null) {
-  const m = overlay || himeSource(track,local);
+function motionFrame(track, local, overlay=null, m=overlay||himeSource(track,local)) {
   if (!m) return null;
   // Overlays have a continuous song clock, even across cuts of the same file.
   const e = overlay ? motionDecoder(m,m) : motionEntry(m,track,local);
@@ -2025,6 +2036,7 @@ function primeMotionJoin(track,join){
 }
 // Offline export: put every visible video exactly on the frame's time before drawing it.
 async function syncMotion(t, seq, settings=project.settings) {
+  if(seq.card && t>=seq.card.start)return;
   const a = atTime(t, seq);
   if (!a) return;
   routeMotionLayers(a,t);
@@ -2094,8 +2106,10 @@ function rememberMotionFrame(cache,video){
   surface.getContext("2d").drawImage(video,0,0,w,h);
   cache.live=video;cache.time=video.currentTime
 }
-function backgroundVideo(track,t,join=null,other=null){
-  const live=motionFrame(track,t);
+function backgroundVideo(track,t,join=null,other=null,placement={}){
+  const source=himeSource(track,t);
+  const live=motionFrame(track,t,null,source);
+  placement.videoCrop=source?.videoCrop;
   if(exporting&&motionExact)return live;
   const edit=himeHasEdit(track);
   const group=edit?track.clips:track?.motionBg;
@@ -2109,18 +2123,21 @@ function backgroundVideo(track,t,join=null,other=null){
   }else if(cache && cache!==heldBackgrounds.at(-1))heldBackgrounds.reverse();
   if(upcoming){
     const first=cache.first??={surface:document.createElement("canvas")};
-    first.at=join.at;rememberMotionFrame(first,other)
+    first.at=join.at;first.videoCrop=join.source.videoCrop;rememberMotionFrame(first,other)
   }
   if(!ready){
     // The incoming shot may have been visible for several frames before the
     // beat. Never jump back to 100% outgoing while its active decoder seeks.
     const first=cache?.first;
-    if(first && t>=first.at && track.clipMode==="musical" && himeFindCut(himePlan(track),t)?.t===first.at)return first.surface;
+    if(first && t>=first.at && track.clipMode==="musical" && himeFindCut(himePlan(track),t)?.t===first.at){
+      placement.videoCrop=first.videoCrop;return first.surface
+    }
+    if(cache?.live)placement.videoCrop=cache.videoCrop;
     return cache?.live?cache.surface:null
   }
   if(!live.videoWidth || !live.videoHeight)return live;
   if(cache.first && t>=cache.first.at)cache.first.at=Infinity;
-  rememberMotionFrame(cache,live);
+  cache.videoCrop=placement.videoCrop;rememberMotionFrame(cache,live);
   return live
 }
 function portraitImage(img,tr,id,t,s){
@@ -2175,7 +2192,9 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
     if(!other)held.missedAt=join.at;
     if(held.missedAt===join.at)other=null
   }
-  const live=backgroundVideo(track,t,join,other)||other;
+  const placement={};
+  const live=backgroundVideo(track,t,join,other,placement)||other;
+  if(live&&live===other)placement.videoCrop=join.source.videoCrop;
   if(!live && (himeHasEdit(track)||track?.motionBg && !(track.backId && track.motionBg.photoFirst))){
     ctx.save();ctx.fillStyle="#101015";ctx.fillRect(0,0,w,h);ctx.restore();return
   }
@@ -2185,13 +2204,14 @@ function drawMovingBackground(ctx,bg,track,w,h,t,s,frame,canvas) {
   ctx.save();
   if(shake)ctx.translate(shake.x,shake.y);
   const pan=drift?.5+.10*Math.sin(clock/19):.5,tilt=drift?.5+.065*Math.sin(clock/23):.5;
-  const scale=zoom*himeZoom(track,t,s);
-  const paint=(image,source)=>coverDraw(ctx,image,-margin,-margin,w+2*margin,h+2*margin,frame,pan,tilt,scale,source);
+  const beatZoom=himeZoom(track,t,s);
+  const paint=(image,source,crop)=>coverDraw(ctx,image,-margin,-margin,w+2*margin,h+2*margin,
+    frame,pan,tilt,crop?beatZoom:zoom*beatZoom,source,crop||null);
   const neighbour=other && other!==live && (s.backBlur?liveBlur(other,s.backBlur,joinSurface??=document.createElement("canvas")):other);
   himeCutDraw(ctx,w,h,track,t,s,()=>{
-    paint(img,live||bg);
+    paint(img,live||bg,placement.videoCrop);
     if(neighbour){
-      ctx.save();ctx.globalAlpha*=join.opacity;paint(neighbour,other);ctx.restore()
+      ctx.save();ctx.globalAlpha*=join.opacity;paint(neighbour,other,join.source.videoCrop);ctx.restore()
     }
   });
   ctx.restore();
@@ -2481,7 +2501,8 @@ var drawMusicTemplate = (() => {
     const showMeter = s.showTemplateMeter !== false;
     const video=!placeholder && typeof backgroundVideo==="function" && (track?.motionBg && !(track.backId && track.motionBg.photoFirst)||himeHasEdit(track));
     const still=id=>track?.portrait?.enabled?portraitImage(userImage(id),track,id,t,s):userImage(id);
-    const back=video?backgroundVideo(track,t):still(track?.backId);
+    const backFrame=typeof frameFor==="function"?frameFor(track,"back"):{...track?.backFrame};
+    const back=video?backgroundVideo(track,t,null,null,backFrame):still(track?.backId);
     // These players can hide the entire backdrop behind a solid colour.
     // Use the sole still as the artwork when no sleeve was supplied.
     const mirror=!video&&!track?.coverId&&back&&["sky-player","sky-deck","cd-mint","cd-night","cd-astral","rose-desktop"].includes(s.layout);
@@ -2492,7 +2513,7 @@ var drawMusicTemplate = (() => {
       artist: s.showTemplateArtist===false?"":clean(track?.artist) || clean(s.templateArtist),
       tagline: clean(s.templateTagline), palette: palette(s), seed: trackSeed(track),
       cover: mirror?back:still(track?.coverId), frame: typeof frameFor === "function" ? frameFor(track, mirror?"back":"cover") : track?.coverFrame || {},
-      back, backFrame: typeof frameFor === "function" ? frameFor(track, "back") : track?.backFrame || {},
+      back, backFrame,
       lyric: activeLyric(track, t, s, placeholder), showMeter, showProgress: s.showTemplateProgress !== false,
       bins: showMeter && track && !placeholder ? readSpectrum(track, t) : null,
       angle: s.spinOn===false ? 0 : (Math.max(0, t) * clampTo(number(s.discSpeed, 30), 0, 100) * .016) % tau,
@@ -4905,9 +4926,15 @@ function imagePlacement(iw, ih, w, h, frame, zoom=1) {
   return {width, height, travelX:Math.max(w,Math.abs(w-width))/2, travelY:Math.max(h,Math.abs(h-height))/2}
 }
 
-function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1, backSource=null) {
+function videoCropRect(c,iw,ih){
+  return {x:iw*c.left/100,y:ih*c.top/100,width:iw*(100-c.left-c.right)/100,height:ih*(100-c.top-c.bottom)/100}
+}
+function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1, backSource=null,crop=frame.videoCrop) {
   if (!canDraw(img)) return;
-  const p = imagePlacement(img.naturalWidth || img.videoWidth || img.width, img.naturalHeight || img.videoHeight || img.height, w, h, frame, zoom);
+  const iw=img.naturalWidth||img.videoWidth||img.width,ih=img.naturalHeight||img.videoHeight||img.height;
+  const rect=crop?videoCropRect(crop,iw,ih):null;
+  if(crop){frame=crop;pan=tilt=.5}
+  const p=imagePlacement(rect?.width||iw,rect?.height||ih,w,h,frame,zoom);
   c.save();
   c.beginPath(); c.rect(x,y,w,h); c.clip();
   const dx=x+(w-p.width)*pan+p.travelX*frame.x/100, dy=y+(h-p.height)*tilt+p.travelY*frame.y/100;
@@ -4927,10 +4954,20 @@ function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom
         pass.label+=pass.s.enhanceMode==="auto"?" · Essaie Relief pour accentuer les détails.":" · Traitement indisponible."
       }
       pass.compared=!!(pass.zoom&&surface!==img&&!pass.realtime&&
-        HimeEnhance.compare(pass.zoom,img,surface,(x+w/2-dx)/p.width,(y+h/2-dy)/p.height))
+        HimeEnhance.compare(pass.zoom,img,surface,
+          ((rect?.x||0)+(x+w/2-dx)/p.width*(rect?.width||iw))/iw,
+          ((rect?.y||0)+(y+h/2-dy)/p.height*(rect?.height||ih))/ih))
     }
   }
-  c.drawImage(surface,dx,dy,p.width,p.height);
+  if(crop){
+    const src=videoCropRect(crop,surface.videoWidth||surface.naturalWidth||surface.width,surface.videoHeight||surface.naturalHeight||surface.height);
+    // Fill only the matte. Painting black under the whole incoming picture
+    // would dim the previous shot twice during a crossfade.
+    if(dx>x||dy>y||dx+p.width<x+w||dy+p.height<y+h){
+      c.beginPath();c.rect(x,y,w,h);c.rect(dx,dy,p.width,p.height);c.fillStyle="#000";c.fill("evenodd")
+    }
+    c.drawImage(surface,src.x,src.y,src.width,src.height,dx,dy,p.width,p.height)
+  }else c.drawImage(surface,dx,dy,p.width,p.height);
   if(paintTint) colorFilter(c,Math.max(x,dx),Math.max(y,dy),Math.min(x+w,dx+p.width)-Math.max(x,dx),Math.min(y+h,dy+p.height)-Math.max(y,dy));
   c.restore()
 }
@@ -7998,11 +8035,15 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   }
   const shared=s;
   s=songAppearance(s,a.now.track);
+  if(seq.card && t>=seq.card.start){
+    HimeFinal.draw(c,canvas,s,seq,a.now.track,t);
+    return
+  }
   // The end window belongs to the exported timeline, including excerpts.
   // Source time still drives the song and the frames underneath.
   const speed=seq.speed||1, length=seq.outputDuration??seq.duration/speed;
   const clock=t/speed,endDuration=Math.min(length,s.endDuration||2);
-  const ending=s.endStyle&&s.endStyle!=="off"&&endDuration>0 ?
+  const ending=!seq.card&&s.endStyle&&s.endStyle!=="off"&&endDuration>0 ?
     Math.max(0,Math.min(1,1-(length-clock)/endDuration)):0;
   const close=ending>0 && s.endStyle==="sleeve";
   const nativePocket=close && s.discOn!==false && !s.videoOnly &&
@@ -8096,6 +8137,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
 }
 
 function timedSignature(s,seq,part,clock,t){
+  if(s.signWindow==="card")return {...s,signOn:false};
   if(s.signOn && s.signWindow && s.signWindow!=="all"){
     const window=signatureWindow(s,seq,part,clock);
     if(!window)s={...s,signOn:false};
@@ -10310,6 +10352,9 @@ class AudioTransport {
   set(t, run, force=false) {
     if (this.destroyed) return;
     if(this.space)this.space.update(HimeSpatial.seconds(this.seq,t),this.spaceOptions,force);
+    if(this.seq.card && t>=this.seq.parts.at(-1).end){
+      this.pause();return
+    }
     const a = atTime(t, this.seq);
     if (!a) return;
     const wanted = a.prev ? [[a.prev, Math.cos(a.blend * Math.PI / 2)], [a.now, Math.sin(a.blend * Math.PI / 2)]] : [[a.now, 1]];
@@ -10319,6 +10364,9 @@ class AudioTransport {
       let slot = this.slots.find(s => s.id === p.track.id) || this.slots.find(s => !used.has(s) && !activeIds.has(s.id));
       if (!slot) continue;
       used.add(slot);
+      if(p.track.silentVideo&&!p.track.voice){
+        slot.audio.pause();slot.wanted=false;slot.gain.gain.value=0;continue
+      }
       this.load(slot, p);
       const local = clamp(t - p.start, 0, Math.max(0, p.track.duration - .001)), audio = slot.audio;
       const speed=this.seq.speed||1;
@@ -10434,6 +10482,7 @@ function rebuildTimeline(keep=true) {
 }
 
 function paintSeek() {
+  if(lineup.card)highlightSequence();
   if(typeof himeShotClock==="function")himeShotClock();
   if(typeof paintWordCursor==='function')paintWordCursor();
   const seek = $("seek"), end = lineup.duration || 1;
@@ -10610,7 +10659,7 @@ function jumpTrack(delta) {
 
 function highlightSequence() {
   for (const e of $("sequence").children){
-    const current=String(e.dataset.id===project.selected);
+    const current=String(lineup.card&&position>=lineup.card.start?e.classList.contains("signature-segment"):e.dataset.id===project.selected);
     if(e.getAttribute("aria-current")!==current)e.setAttribute("aria-current",current)
   }
 }
@@ -16006,7 +16055,7 @@ function himeExportSequence(range,settings=project.settings,copy=false){
     // Keep an edited soundtrack and all captions. Bypass automatic picture
     // cuts and trims for a continuous excerpt of the source video.
     track={...source,photoEdit:undefined,clips:[],clipsOn:false,motionBg:{kind:"video",id:clip.id,name:clip.name,
-      start:0,end:null,mode:"loop",original:true}}
+      start:0,end:null,mode:"loop",original:true,...(clip.videoCrop?{videoCrop:clip.videoCrop}:{})}}
   }
   const duration=Math.min(end,source.duration)-start,speed=playbackFactor(settings);
   const part={track:copy?deepCopy(track):track,start:-start||0,end:duration,fade:0,index:0};
@@ -16119,6 +16168,9 @@ async function probeExport() {
   exportPlan = null;
   $("startExport").disabled = true;
   const settings = exportSettings(), custom = settings.format === "custom";
+  if(!exportRange && typeof HimeFinal!=="undefined" && HimeFinal.pending()){
+    $("exportInfo").textContent="Vérification des dernières images…";return
+  }
   const range=exportRange,seq=range?himeExportSequence(range,settings):lineup;
   if(!seq){$("exportInfo").textContent="Cet extrait a changé. Sélectionne à nouveau le passage.";return}
   const tracks=range?project.tracks.filter(t=>t.id===range.trackId):project.tracks;
@@ -16126,7 +16178,7 @@ async function probeExport() {
   $("exportCustom").hidden = !custom;
   $("resolution").disabled = custom;
   const scope=range ? "Extrait · "+himeStamp(range.start)+" – "+himeStamp(range.end) :
-    project.title+" · "+tracks.length+" morceau"+(tracks.length>1?"x":"");
+    project.title+" · "+(tracks.length===1&&tracks[0].directVideo?"1 vidéo":tracks.length+" morceau"+(tracks.length>1?"x":""));
   $("exportSummary").textContent = scope+" · "+timeLabel(duration)+(seq.speed!==1?" · "+$("speedValue").textContent:"");
   if (!tracks.length) {
     $("exportInfo").textContent = "Ajoute au moins un morceau, ou essaie la démo, pour créer une vidéo.";
@@ -16249,6 +16301,7 @@ function mixer(seq) {
     for (const id of buffers.keys()) if (!ids.has(id)) buffers.delete(id);
     const stereo = new Float32Array(count * 2);
     for (const p of overlaps) {
+      if(p.track.silentVideo&&!p.track.voice)continue;
       const id = playbackFileId(p.track);
       if (!buffers.has(id)) buffers.set(id, await decodeBlob(files.get(id), rate));
       const b = buffers.get(id), l = b.getChannelData(0), r = b.getChannelData(Math.min(1, b.numberOfChannels - 1));
@@ -17156,6 +17209,7 @@ function refreshMotionBox() {
   const tr = selected(), m = motionOf(tr);
   refreshParticleVideo(tr);
   $("motionPick").disabled = !tr;
+  $("motionCrop").hidden=himeHasEdit(tr)||m?.kind!=="video";
   if(himeHasEdit(tr)){$("motionName").textContent="Montage de clips actif. Gère les vidéos dans Montage.";$("motionClear").hidden=$("motionAll").hidden=$("motionTrim").hidden=true;return}
   $("motionClear").hidden = $("motionAll").hidden = $("motionTrim").hidden = !m;
   if(tr?.motionBg?.photoFirst && tr.backId){
@@ -17202,6 +17256,7 @@ for (const id of ["motionStart", "motionEnd"]) $(id).addEventListener("input", (
   dirty(); refreshMotionBox(); previewFrame();
 });
 $("motionMode").onchange = () => { const m = motionOf(selected()); if (m) { m.mode = $("motionMode").value; dirty(); previewFrame() } };
+$("motionCrop").onclick=()=>openVideoCrop(selected(),motionOf(selected()));
 $("motionClear").onclick = () => { const tr = selected(); if (tr) { tr.motionBg = null; dirty(); refreshMotionBox(); previewFrame() } };
 $("motionAll").onclick = () => {
   const m = motionOf(selected());
@@ -17328,6 +17383,10 @@ function changePlaybackSpeed(value,commit=true){
     updatePosition();showPlaybackSpeed();dirty();previewFrame()
   }
   if(commit){
+    if(lineup.card && typeof HimeFinal!=="undefined"){
+      position=Math.min(position,lineup.duration);
+      $("seek").max=String(lineup.duration);HimeFinal.refresh()
+    }
     drawSequence();drawMediaList("audio");
     if(typeof himeRefresh==="function" && !$("cutPanel").hidden)himeRefresh()
   }
@@ -17496,7 +17555,7 @@ $("watchEnding").onclick=()=>{
   if(exporting||startingPlay)return;
   if(wordLoop)endWordLoop();
   const s=project.settings,span=Math.max(s.endStyle==="off"?0:s.endDuration,
-    s.signOn&&["outro","both","finish"].includes(s.signWindow)?s.signSpan:0);
+    s.signOn&&["outro","both","finish","card"].includes(s.signWindow)?s.signSpan:0);
   seekTo(Math.max(0,lineup.duration-(span+1)*(lineup.speed||1)));
   if(!playing)playPlaylist()
 };
@@ -17506,7 +17565,8 @@ function refreshEnding(s){
   $("endDurationRow").hidden=!final;
   $("endDurationValue").value=s.endDuration.toLocaleString("fr-FR")+" s";
   $("signEdges").hidden=s.signWindow==="all";
-  $("signSpanRow").hidden=sync;
+  $("signSpanRow").hidden=sync||s.signWindow==="card";
+  if(typeof HimeFinal!=="undefined")HimeFinal.refresh();
   $("signEveryRow").hidden=s.signWindow!=="repeat";
   $("signEveryValue").value=s.signEvery+" s";
   $("goEndStyle").hidden=s.signWindow!=="finish";
@@ -17609,7 +17669,7 @@ function liveMontageInput(id,s){
       $(id==="signAlpha"?"alphaValue":"signSizeValue").value=value+" %";break;
     case "signPeriod":$("signPeriodValue").value=value+" s";break;
     case "endDuration": case "signEvery":refreshEnding(s);break;
-    case "signText":$("signOn").checked=s.signOn;break;
+    case "signText":$("signOn").checked=s.signOn;if(s.signWindow==="card")refreshEnding(s);break;
     case "signX": case "signY": case "signColor":
     case "particleCustom": case "barsColor":break;
     case "barsSize":$("barsSizeValue").value=(value/2).toLocaleString("fr-FR")+" % par côté";break;
@@ -18429,6 +18489,13 @@ function drawSequence() {
     b.onclick = () => selectTrack(p.track.id);
     frag.append(b)
   }
+  if(lineup.card){
+    const end=el("button","signature-segment","Signature");
+    end.title="Voir le final sur noir · "+lineup.card.duration+" s";
+    end.style.flexGrow=String(Math.max(.25,lineup.card.duration/lineup.outputDuration*lineup.parts.length));
+    end.onclick=()=>{panel("signature");seekTo(lineup.card.start+lineup.speed*lineup.card.duration*.5)};
+    frag.append(end)
+  }
   $("sequence").replaceChildren(frag);
   if(typeof scheduleEnergy==="function")scheduleEnergy();
   highlightSequence()
@@ -18447,7 +18514,7 @@ function updateUI() {
   target.value = project.selected || "";
   target.disabled = !n;
   $("projectTitle").textContent = project.title;
-  $("totalTracks").textContent = n + (n > 1 ? " morceaux" : " morceau");
+  $("totalTracks").textContent = n===1&&selected()?.directVideo?"1 vidéo":n + (n > 1 ? " morceaux" : " morceau");
   $("totalDuration").textContent = timeLabel(lineup.outputDuration??lineup.duration);
   showPlaybackSpeed();
   const voice=selected()?.voice;
@@ -21360,6 +21427,7 @@ function himeAutoUI(tr,clips,can){
   if(typeof himeShowRail==="function")himeShowRail(tr,parts)
 }
 function himeRefresh(){
+  if(typeof HimeFinal!=="undefined"&&lineup.card)HimeFinal.refresh();
   if(typeof HimePhotos!=="undefined")HimePhotos.refresh();
   const tr=selected(),s=project.settings,clips=himeClips(tr);
   const can=!!tr && files.has(playbackFileId(tr));
@@ -21416,7 +21484,7 @@ function himeRefresh(){
     trim.type="button";trim.disabled=himePending||!files.has(clip.id);
     trim.setAttribute("aria-label","Découper "+clip.name);
     trim.onclick=()=>himeTrimOpen(tr,clip);
-    name.title=clip.name;row.append(name,trim);
+    name.title=clip.name;row.append(name,trim,videoCropButton(tr,clip,true));
     for(const [label,symbol,delta] of [["Monter","↑",-1],["Descendre","↓",1],["Retirer","×",0]]){
       if(delta && clips.length===1)continue;
       const b=el("button","",symbol);b.type="button";b.setAttribute("aria-label",label+" "+clip.name);
@@ -21480,7 +21548,9 @@ function himeVideoLibrary(tr){
     }
     card.append(name,el("small","",file?timeLabel(end-start)+" · Découper":"Vidéo à réassocier"));
     card.onclick=()=>{if(tr===selected()&&!exporting&&!himePending)himeTrimOpen(tr,clip)};
-    root.append(card)
+    const group=el("div","video-card"),actions=el("div","video-card-actions");
+    actions.append(videoCropButton(tr,clip),HimeFinal.action(tr,clip));
+    group.append(card,actions);root.append(group)
   }
   if(!himePending)himeShotPictures(cells,job.signal).catch(()=>{})
 }
@@ -21684,6 +21754,10 @@ function himeEditBindings(){
     Object.assign(tr,edit.state);himeTempoTrack=null;
     if(edit.hadPhotos&&tr.photoEdit?.slots.some(Boolean))tr.photoEdit.enabled=true;
     if(edit.look)restorePresentation(project.settings,edit.look);
+    if(edit.cropSize&&project.settings.format==="custom"){
+      const {format,customW,customH,applied}=edit.cropSize;
+      if(applied.every((n,i)=>n===dimensions()[i]))Object.assign(project.settings,{format,customW,customH})
+    }
     pauseMotion();releaseUnusedMedia();dirty();updateUI()
   });
   $("tapBpm").onclick=act(()=>{
@@ -21726,7 +21800,7 @@ async function himeProbeClip(file,signal,inspect){
       signal.addEventListener("abort",cancel,{once:true});
       try{v.src=url}catch{cancel()}
     });
-    const duration=v.duration,result={ready,duration,hasPicture:v.videoWidth>0 && v.videoHeight>0};
+    const duration=v.duration,result={ready,duration,width:v.videoWidth,height:v.videoHeight,hasPicture:v.videoWidth>0 && v.videoHeight>0};
     // The first decoded frame is already available. Keep this decoder open
     // until the optional scan completes instead of reopening the same file.
     if(ready && inspect && !signal.aborted && Number.isFinite(duration) && duration>=.12){
@@ -22170,6 +22244,155 @@ async function himeInspectClips(auto=null){
     }
   }
 }
+function videoCropButton(tr,clip,compact=false){
+  const button=el("button",(compact?"":"btn small ")+"video-crop-btn"+(clip.videoCrop?" has-crop":""));
+  button.type="button";button.disabled=!!himePending||!files.has(clip.id);
+  button.title="Recadrer et redimensionner "+clip.name;button.setAttribute("aria-label",button.title);
+  button.append(icon("frame"));if(!compact)button.append("Recadrer");
+  button.onclick=()=>openVideoCrop(tr,clip);
+  return button
+}
+function openVideoCrop(tr,clip){
+  if(!tr||!clip||tr!==selected()||himePending||exporting||!files.has(clip.id))return;
+  const background=tr.motionBg===clip;
+  if(!background&&!tr.clips?.includes(clip))return;
+  stopPlay();
+  const dialog=$("videoCropDialog"),video=$("cropVideo"),bounds=$("cropBounds"),box=$("cropRect");
+  const result=$("cropResult"),ctx=result.getContext("2d"),time=$("cropTime"),fit=$("cropFit");
+  const save=$("saveVideoCrop"),adapt=$("cropFormat"),status=$("cropStatus"),s=project.settings;
+  const edges=["left","right","top","bottom"],opposite={left:"right",right:"left",top:"bottom",bottom:"top"};
+  const field=key=>$("crop"+key[0].toUpperCase()+key.slice(1));
+  const blank={left:0,right:0,top:0,bottom:0,zoom:100,x:0,y:0,fit:"contain"};
+  const crop={...blank,...clip.videoCrop};
+  const sourceSize=()=>videoCropRect(crop,video.videoWidth,video.videoHeight);
+  function croppedSize(){
+    const {width,height}=sourceSize();
+    return dimensions(HimeFinal.dimensionsFor(width,height))
+  }
+  const outputSize=()=>adapt.checked?croppedSize():dimensions(s);
+  // A playlist has one shared canvas. Only a sole source may resize it here.
+  const single=!background&&tr.clips.length===1&&project.tracks.length===1&&himeHasEdit(tr);
+  $("cropFormatRow").hidden=!single;
+  adapt.checked=false;save.disabled=true;status.textContent="Chargement de la vidéo…";
+  const events=new AbortController();
+  const on=(node,event,callback)=>node.addEventListener(event,callback,{signal:events.signal});
+  function paint(){
+    if(video.readyState<2||video.seeking||!video.videoWidth)return;
+    const [w,h]=outputSize(),k=Math.min(1,960/Math.max(w,h));
+    const W=Math.round(w*k),H=Math.round(h*k);
+    if(result.width!==W||result.height!==H){result.width=W;result.height=H}
+    result.style.setProperty("--ar",w/h);
+    ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+    coverDraw(ctx,video,0,0,W,H,defaultFrame,.5,.5,1,video,crop)
+  }
+  function refresh(){
+    fit.value=crop.fit;
+    fit.closest("label").hidden=adapt.checked;
+    $("centerVideoCrop").hidden=!adapt.checked;
+    for(const key of edges){
+      box.style[key]=crop[key]+"%";
+      const input=field(key);input.max=(95-crop[opposite[key]]).toFixed(1);
+      if(input!==document.activeElement||input.valueAsNumber>+input.max)input.value=crop[key]
+    }
+    for(const key of ["x","y","zoom"]){
+      const input=field(key);input.value=crop[key];$(input.id+"Value").value=crop[key]+" %"
+    }
+    if(!video.videoWidth)return;
+    const rect=sourceSize();
+    $("cropPixels").value=Math.round(rect.width)+" × "+Math.round(rect.height)+" px";
+    $("cropDimensions").value=outputSize().join(" × ")+" px";
+    paint()
+  }
+  const tenth=n=>Math.round(n*10)/10;
+  const edge=(key,value)=>{crop[key]=tenth(clamp(value,0,95-crop[opposite[key]]))};
+  for(const key of edges){
+    const input=field(key);
+    on(input,"input",()=>{if(Number.isFinite(input.valueAsNumber)){edge(key,input.valueAsNumber);refresh()}});
+    on(input,"change",()=>{input.value=crop[key]})
+  }
+  for(const key of ["x","y","zoom"])on(field(key),"input",()=>{crop[key]=field(key).valueAsNumber;refresh()});
+  on(fit,"change",()=>{crop.fit=fit.value;refresh()});
+  on(adapt,"change",refresh);
+  // Snapshot the initial rectangle so crossing an edge and moving back is reversible.
+  function drag(node,move){
+    let start=null;
+    on(node,"pointerdown",e=>{
+      if(!e.isPrimary||e.button!==0||save.disabled)return;
+      e.preventDefault();node.setPointerCapture(e.pointerId);
+      start={id:e.pointerId,x:e.clientX,y:e.clientY,edge:e.target.dataset.edge,crop:{...crop}}
+    });
+    on(node,"pointermove",e=>{
+      if(start?.id!==e.pointerId||!node.hasPointerCapture(e.pointerId))return;
+      move(start.crop,e.clientX-start.x,e.clientY-start.y,start.edge);
+      refresh()
+    });
+    on(node,"lostpointercapture",()=>{start=null})
+  }
+  drag(box,(c,dx,dy,handle)=>{
+    const r=bounds.getBoundingClientRect(),x=100*dx/r.width,y=100*dy/r.height;
+    if(handle){
+      for(const key of handle.split(" "))edge(key,c[key]+({left:x,right:-x,top:y,bottom:-y})[key])
+    }else{
+      const tx=clamp(x,-c.left,c.right),ty=clamp(y,-c.top,c.bottom);
+      crop.left=tenth(c.left+tx);crop.right=tenth(c.right-tx);
+      crop.top=tenth(c.top+ty);crop.bottom=tenth(c.bottom-ty)
+    }
+  });
+  drag(result,(c,dx,dy)=>{
+    const r=result.getBoundingClientRect(),rect=sourceSize();
+    const p=imagePlacement(rect.width,rect.height,r.width,r.height,c);
+    crop.x=clamp(Math.round(c.x+dx*100/p.travelX),-100,100);
+    crop.y=clamp(Math.round(c.y+dy*100/p.travelY),-100,100)
+  });
+  function seek(){
+    $("cropClock").value=timeLabel(time.valueAsNumber);
+    if(video.readyState>=1)video.currentTime=time.valueAsNumber
+  }
+  on(time,"input",seek);
+  on(video,"loadedmetadata",()=>{
+    if(!video.videoWidth||!Number.isFinite(video.duration)){status.textContent="Durée ou image indisponible.";return}
+    const start=clip.start||0,end=Math.min(clip.end||video.duration,video.duration);
+    const local=position-(lineup.parts.find(p=>p.track===tr)?.start||0);
+    const current=himeSource(tr,local),at=current?.id===clip.id?current.sourceTime:null;
+    time.min=start;time.max=Math.max(start,end-.01);time.value=clamp(at??start,start,+time.max);
+    bounds.style.setProperty("--ar",video.videoWidth/video.videoHeight);
+    adapt.checked=single&&!!tr.directVideo&&croppedSize().every((n,i)=>n===dimensions(s)[i]);
+    refresh();seek()
+  });
+  function ready(){
+    if(!video.videoWidth||video.readyState<2||!Number.isFinite(video.duration))return;
+    status.textContent="";save.disabled=false;paint()
+  }
+  on(video,"loadeddata",ready);on(video,"seeked",ready);
+  on(video,"error",()=>{save.disabled=true;status.textContent="Impossible de lire la vidéo sur cet appareil."});
+  on($("resetVideoCrop"),"click",()=>{Object.assign(crop,blank);refresh()});
+  on($("centerVideoCrop"),"click",()=>{crop.x=crop.y=0;refresh()});
+  on(save,"click",()=>{
+    if(tr!==selected()||exporting||himePending)return;
+    const updated={...clip,videoCrop:{...crop}};
+    if(tr.directVideo&&Object.keys(blank).every(key=>crop[key]===blank[key])&&
+       croppedSize().every((n,i)=>n===outputSize()[i]))delete updated.videoCrop;
+    if(background&&tr.motionBg===clip){
+      tr.motionBg=updated;dirty();refreshMotionBox();previewFrame()
+    }else if(!background&&tr.clips.includes(clip)){
+      const edit=himeRemember(tr);
+      if(adapt.checked){
+        const [customW,customH]=outputSize();
+        edit.cropSize={format:s.format,customW:s.customW,customH:s.customH,applied:[customW,customH]};
+        Object.assign(s,{format:"custom",customW,customH})
+      }
+      tr.clips=tr.clips.map(c=>c===clip?updated:c);
+      pauseMotion();dirty();updateSettings();previewFrame()
+    }
+    dialog.close()
+  });
+  for(const id of ["closeVideoCrop","cancelVideoCrop"])on($(id),"click",()=>dialog.close());
+  on(dialog,"close",()=>{
+    events.abort();video.removeAttribute("src");video.load();
+    ctx.clearRect(0,0,result.width,result.height)
+  });
+  video.src=assetURL(clip.id);dialog.showModal()
+}
 function himeTrimOpen(tr,clip){
   if(tr!==selected()||!tr.clips.includes(clip)||!files.has(clip.id))return;
   stopPlay();
@@ -22296,17 +22519,20 @@ async function himeMixedDrop(items){
   }
   if(!clips.length&&!songs.length&&!images.length)notify("Dépose des sons, des images, des vidéos ou des paroles.")
 }
-async function himeAddClips(input,inspect=false){
+async function himeAddClips(input,inspect=false,source=null){
   if(himePending || exporting)return;
   const owner=project,initial=selected();
   // Only a first import starts a new edit. Adding another file must never
   // replace a saved rhythm, a manual cut or the user's locked selections.
-  const autoStart=!inspect && !initial?.clips?.length && $("autoStart").checked && himeAutoOptions();
+  // A single video dropped on an empty editor is already a finished cut.
+  // Importing through Montage explicitly opts into its musical workflow.
+  const direct=!initial&&!inspect&&(source || ($("cutPanel").hidden && input.length===1));
+  const autoStart=!direct && !inspect && !initial?.clips?.length && $("autoStart").checked && himeAutoOptions();
   let tr=initial,runAuto=false;
   const stale=()=>signal.aborted || project!==owner || selected()!==initial || (initial && !owner.tracks.includes(initial));
   himeClipImport=new AbortController();
   const {signal}=himeClipImport;
-  himePending=true;stopPlay();himePanel();
+  himePending=true;stopPlay();if(!direct)himePanel();
   const staged=[],rejected=[];
   try{
     if(typeof input==="function")input=await input(signal);
@@ -22340,8 +22566,10 @@ async function himeAddClips(input,inspect=false){
     if(stale())return;
     for(const [index,e] of results.entries()){
       const file=filesIn[index];
-      if(!e.ready||!Number.isFinite(e.duration)||e.duration<.12){rejected.push(file.name);continue}
+      if(!e.ready||e.width===0||e.height===0||!Number.isFinite(e.duration)||e.duration<.12){rejected.push(file.name);continue}
       const item={kind:"video",name:file.name,id:uid(),duration:e.duration,file};
+      if(e.width&&e.height){item.width=e.width;item.height=e.height}
+      if(source?.videoCrop)item.videoCrop=source.videoCrop;
       if(e.scenes){item.scenes=e.scenes;item.sceneVersion=3}
       staged.push(item)
     }
@@ -22355,10 +22583,14 @@ async function himeAddClips(input,inspect=false){
         if(first.duration>1200||first.file.size>=256*1024*1024)duration=first.duration;
         else try{duration=(await decodeBlob(first.file,12000)).duration}catch{}
         if(stale())return;
-        if(!(duration>0)){
+        if(!(duration>0)&&!(first.width&&first.height)){
           notify("Aucune piste audio lisible dans la première vidéo. Dépose un son avec tes vidéos.");return
         }
-        tr=trackRecord(first.file,duration);
+        tr=trackRecord(first.file,direct||!duration?first.duration:duration);
+        if(!duration){
+          tr.silentVideo=true;tr.autoLyricsOff=true;
+          notify("Vidéo sans son lisible. L’export sera muet.")
+        }
         tr.fileId=first.id;owner.tracks.push(tr);owner.selected=tr.id
       }
       himeRemember(tr);
@@ -22374,12 +22606,14 @@ async function himeAddClips(input,inspect=false){
       if(!initial){
         if(await matchLyricFiles([]))$("importStatus").textContent="Paroles associées à la vidéo.";
         if(project!==owner || !owner.tracks.includes(tr))return;
+        if(direct)HimeFinal.direct(tr,staged[0],owner.settings);
         rebuildTimeline(false);
-        if(typeof himeStreamSource!=="function"||!himeStreamSource(tr))queueLyricSync(tr)
+        if(!direct&&!tr.silentVideo&&(typeof himeStreamSource!=="function"||!himeStreamSource(tr)))queueLyricSync(tr)
       }
       dirty();updateUI();
-      if(autoStart)runAuto=true;
-      else await himeScan(tr)
+      if(direct)panel("signature");
+      else if(autoStart&&!tr.silentVideo)runAuto=true;
+      else if(!tr.silentVideo)await himeScan(tr)
     }
   }catch(error){
     if(!signal.aborted)notify("Import vidéo interrompu. Vérifie le format et la disponibilité des fichiers.")
@@ -23522,6 +23756,7 @@ var HimeArtSlots=(()=>{
   return {begin,mark,finish,text,motion,matte}
 })();
 
+HimeFinal.bind();
 const studioReady = initialise();
 cleanOldExports();
 
@@ -23618,6 +23853,7 @@ function bindSettingFinder(){
     ["signStyle","Rendu de la signature","négatif inverse verre transparent halo logo"],
     ["signMotion","Animation de la signature","logo mouvement focus étoilé final croix netteté étoile orbite comète ailes lame épée i liseré nacré balayage lumineux contours encart SF science-fiction hologramme cœurs coeurs relief"],
     ["signDrift","Mouvement de la signature","ondulation souffle balancement logo drapeau"],
+    ["signCard","Signature centrée sur noir","ajouter secondes final outro générique fin"],
     ["signWindow","Présence de la signature","début fondu fin apparition disparition intro outro durée moments forts intervalles régulièrement entre les morceaux"],
     ["signText","Texte de la signature","pseudo nom watermark"],
     ["signPos","Position de la signature","logo coin pochette"],

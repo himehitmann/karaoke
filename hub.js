@@ -168,6 +168,19 @@
     await installProject(payload);enter();
     if(payload.legacy)notify("Projet importé. Ajoute les sons d’origine pour les réassocier.")
   }
+  // Opening one source from a montage is non-destructive. Flush and keep the
+  // current project, then reuse the file and its crop in a separate project.
+  window.himeOpenVideoFile=async(file,clip=null)=>{
+    if(busy())throw Error("Attends la fin du traitement en cours.");
+    preparing=true;
+    try{
+      const preset=clip&&project.settings.signOn?await signaturePreset(project.settings,files).catch(()=>null):null;
+      if(hasMedia()||!hub.hidden)await create();
+      await himeAddClips([file],false,clip||{});
+      if(!selected()?.directVideo)throw Error("Cette vidéo est illisible dans ce navigateur.");
+      if(preset)await loadSignaturePreset(preset,project)
+    }finally{preparing=false}
+  };
   window.importHimeProject=file=>run(()=>importProject(file));
   window.addEventListener("focus",()=>{if(!hub.hidden&&!preparing)refreshHistory()});
   document.addEventListener("keydown",event=>{
@@ -197,7 +210,7 @@
     $("workspace").inert=false;
     await himeMixedDrop(list);
     if(selected()?.clips?.length){
-      if(compactStudio.matches)panel("clips")
+      if(compactStudio.matches&&!selected().directVideo)panel("clips")
     }else if(selected()?.lyrics)panel("lyrics")
   }
   nativeFile("emptyImport",list=>run(()=>importFiles(list)));

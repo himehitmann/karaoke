@@ -1077,7 +1077,7 @@ main{flex:1 1 0;min-height:0;display:flex}
 #shortStatus,#publishStatus{color:var(--lav);font-size:.83rem;overflow-wrap:anywhere}
 #shortStatus:empty,#publishStatus:empty{display:none}
 #publishFile{margin-top:-6px}
-.publish-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:var(--soft);padding:4px;border-radius:11px;margin:12px 0}
+.publish-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:var(--soft);padding:4px;border-radius:11px;margin:12px 0}
 .publish-tabs button{font-size:.85rem;line-height:1.15;padding:6px 3px;border:0;border-radius:8px;min-height:37px;font-weight:600;background:transparent;color:var(--muted)}
 .publish-tabs button[aria-pressed=true]{color:var(--lav);background:var(--accent-bg)}
 #publishText{resize:vertical;min-height:86px;max-height:33vh;display:block}
@@ -1088,6 +1088,13 @@ main{flex:1 1 0;min-height:0;display:flex}
 #publishDirect .fold-body{padding:12px}
 #ytProgress{width:100%;accent-color:var(--lav)}
 #exportDialog .dialog-actions{flex-wrap:wrap}
+#publishQuick{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:.87rem}
+#quickHint{grid-column:1/-1;margin:0;font-size:.81rem;line-height:1.45}
+@media(max-width:425px){
+  .publish-tabs,#publishQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #publishQuick strong{grid-column:1/-1}
+  #publishQuick .btn,.publish-tabs button{min-height:40px}
+}
 @media(max-width:680px){
   #shortWorkspace{grid-template-columns:minmax(0,1fr);gap:12px}
   .short-frame{height:clamp(165px,32dvh,350px)}
@@ -2095,3 +2102,84 @@ body .topbar{background:var(--panel)}
 #trialActions[hidden],#himeAdapt[hidden],#himeStartRow[hidden] {display:none}
 #himeAdapt .field {gap:5px;margin-bottom:8px}
 #himeAudition {width:100%;margin-bottom:6px}
+
+/* Per-clip crop. The source rectangle and the result share a single decoder. */
+.video-card{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
+.video-card-actions{display:flex;flex-wrap:wrap;gap:4px}
+.video-card-actions>.btn{flex:1;min-width:0;gap:4px;padding-inline:5px}
+#clipRows .video-crop-btn{display:grid;place-items:center}
+.video-crop-btn.has-crop{color:var(--lav);background:var(--accent-bg)}
+#videoCropDialog{width:min(94vw,920px);max-height:94dvh}
+#videoCropDialog .dialog-body{padding:18px}
+#videoCropDialog .dialog-actions{position:sticky;bottom:0;background:var(--panel);margin:8px 0 -18px;padding:12px 0;z-index:2}
+#resetVideoCrop{margin-right:auto}
+.crop-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.crop-panes h3{display:flex;align-items:center;justify-content:space-between;font-size:.92rem;margin:6px 0 9px;gap:4px}
+.crop-panes h3 output{font-size:.77rem;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.crop-stage{--stage-height:clamp(170px,35dvh,350px);overflow:hidden;isolation:isolate;background:#10131c;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);height:var(--stage-height);padding:14px;border-radius:10px}
+#cropBounds,#cropResult{position:relative;display:block;width:min(100%,calc((var(--stage-height) - 28px) * var(--ar,1)));aspect-ratio:var(--ar,1);touch-action:none;user-select:none;cursor:move}
+#cropResult{outline:1px solid #fff4}
+#cropVideo{display:block;width:100%;height:100%;pointer-events:none}
+#cropRect{position:absolute;inset:0;outline:2px solid white;box-shadow:0 0 0 1px #0007 inset,0 0 0 2000px #0009;touch-action:none}
+#cropRect:before{content:"";position:absolute;inset:0;background:linear-gradient(to right,transparent 33%,#fffa 33% calc(33% + 1px),transparent calc(33% + 1px) 67%,#fffa 67% calc(67% + 1px),transparent calc(67% + 1px)),linear-gradient(transparent 33%,#fffa 33% calc(33% + 1px),transparent calc(33% + 1px) 67%,#fffa 67% calc(67% + 1px),transparent calc(67% + 1px));pointer-events:none}
+#cropRect i{position:absolute;display:grid;place-items:center;top:50%;left:50%;min-width:24px;min-height:24px;transform:translate(-50%,-50%);cursor:nwse-resize}
+#cropRect i:after{content:"";background:white;border-radius:3px;box-shadow:0 1px 3px #000a;width:11px;height:11px}
+#cropRect i[data-edge~="left"]{left:0}
+#cropRect i[data-edge~="right"]{left:100%}
+#cropRect i[data-edge~="top"]{top:0}
+#cropRect i[data-edge~="bottom"]{top:100%}
+#cropRect i:is([data-edge="top right"],[data-edge="bottom left"]){cursor:nesw-resize}
+#cropRect i:is([data-edge="left"],[data-edge="right"]){height:100%;cursor:ew-resize}
+#cropRect i:is([data-edge="left"],[data-edge="right"]):after{width:7px;height:22px}
+#cropRect i:is([data-edge="top"],[data-edge="bottom"]){width:100%;cursor:ns-resize}
+#cropRect i:is([data-edge="top"],[data-edge="bottom"]):after{width:22px;height:7px}
+.crop-panes section>.inline-range,#cropFormatRow{margin-top:8px;min-height:30px}
+.crop-panes .hint{margin:8px 0}
+.crop-edges,.crop-sizing{display:grid;gap:8px 12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.crop-sizing{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px}
+.crop-panes .field{margin:0;min-width:0}
+.crop-panes input,.crop-panes select,.crop-panes .inline-range{width:100%;min-width:0}
+.crop-panes .inline-range output{min-width:42px}
+#cropFormatRow input{width:auto}
+#cropStatus:empty{display:none}
+#centerVideoCrop{align-self:end;height:36px}
+@media(max-width:720px){
+  .crop-panes{grid-template-columns:minmax(0,1fr);gap:8px}
+  .crop-stage{--stage-height:clamp(160px,24dvh,230px)}
+  #videoCropDialog .dialog-body{padding:12px}
+  #videoCropDialog .dialog-actions{margin-bottom:-12px;gap:6px}
+  #videoCropDialog .dialog-actions .btn{padding-inline:9px}
+}
+
+/* Signature shortcuts share the same controls on small and large screens. */
+.sign-quick{display:grid;gap:8px;margin:6px 0 14px}
+.sign-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;border-radius:10px;background:var(--soft)}
+.sign-choices button{min-height:38px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:650;font-size:12px;border:1px solid transparent;border-radius:7px}
+.sign-choices button[aria-pressed=true]{color:var(--ink);background:var(--accent-bg);border-color:var(--lav)}
+.sign-choices svg,.card-timing svg{width:15px;height:15px}
+#directInfo,.card-timing{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;font-size:12px;gap:6px;color:var(--muted)}
+.card-timing select{width:auto;min-width:72px;margin-right:auto}
+#cardStatus{margin:5px 0 0}
+
+/* Import par lien, dans la section Vidéos. */
+#videoDrop{container-type:inline-size}
+#openVideoLink{display:inline-flex;align-items:center;gap:5px;background:none;border:0;border-radius:8px;color:var(--lav);font-size:13px;font-weight:600;min-height:36px;padding:4px 7px;white-space:nowrap}
+#openVideoLink:is(:hover,:focus-visible,[aria-expanded=true]){background:var(--accent-bg)}
+#videoLinkForm{margin:6px 0 10px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--soft)}
+#videoLinkForm [hidden]{display:none!important}
+#videoLink{width:100%;min-width:0;border-radius:8px;padding:9px 10px;font:inherit;font-size:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+#videoLinkActions,#videoLinkBusy,#videoLinkGuide{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+#videoLinkActions .btn{min-height:36px;flex:auto;padding-inline:8px}
+#videoLinkProgress{flex:1;min-width:0;height:6px;accent-color:var(--primary)}
+#videoLinkForm p{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
+#videoLinkForm p:empty{display:none}
+#videoLinkStatus{font-weight:550;color:var(--ink)}
+#videoLinkGuide a{font-size:13px;color:var(--lav);text-underline-offset:3px}
+#homeHub #videoLinkForm{margin:0 auto 18px;max-width:520px;background:var(--panel)}
+#homeHub #videoLinkActions{flex-wrap:nowrap}
+#homeHub #videoLinkImport{background:var(--primary);color:var(--on-primary)}
+#homeHub #videoLinkSave{background:var(--soft);color:var(--ink)}
+#homeHub #videoLinkActions .btn{font-size:14px;font-weight:650;min-height:40px}
+@container (max-width:245px){#openVideoLink{padding-inline:1px}#openVideoLink svg{display:none}}
+@container (max-width:213px){#openVideoLink span{display:none}}
+@media(min-width:1040px){#directCrop{display:none}}

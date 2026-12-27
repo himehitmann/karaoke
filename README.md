@@ -1,5 +1,20 @@
 # Hime · Lyrics Studio
-[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=a1dd23d0391b) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=a1dd23d0391b) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=a1dd23d0391b) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=a1dd23d0391b)
+[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=c9f55e182650) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=c9f55e182650) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=c9f55e182650) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=c9f55e182650)
+
+## Recadrer ou signer une vidéo déjà montée
+
+Dépose une vidéo seule sur l’accueil ou importe-la dans un projet vide. Elle s’ouvre dans **Signature** avec son cadrage et son audio, sans lecteur ni coupe automatique. Tu peux aussi exporter une vidéo muette. Pour créer un montage rythmé dès l’import, ouvre **Montage** avant d’ajouter la vidéo.
+
+- **Médiathèque → Vidéos → Recadrer**. Glisse les bords ou les coins, ou règle chaque côté en pourcentage. Déplace l’image dans l’aperçu et règle le zoom. **Adapter le format au cadre** donne à la sortie les dimensions de ta sélection. Pour plusieurs plans, chaque clip conserve son propre cadrage dans le format commun.
+- **Sur la vidéo**. Entre ton nom ou importe un logo, puis règle la position et l’animation. Depuis un montage existant, **Signer** sous une vidéo ouvre sa source dans un projet séparé, avec son propre son. Le montage reste dans l’historique.
+- **Final sur noir**. La signature apparaît au centre pendant la durée choisie. Sur une vidéo seule et entière, le studio examine les dernières images et réutilise le noir détecté. S’il trouve une seconde noire pour un final de trois secondes, il ajoute seulement deux secondes silencieuses. Le son reste intact sur la seconde déjà présente. Sur un montage, une playlist ou en cas de doute sur la lecture de la source, il ajoute le final entier. **Lire la fin** permet de vérifier le raccord.
+- **Améliorer en HD** agrandit les petites vidéos en gardant les proportions. **Cadrage → Netteté et agrandissement** permet d’ajuster le traitement. Les dimensions de sortie sont paires, de 64 à 4 096 px par côté. Le rendu réencode la vidéo. Un agrandissement ne récupère pas les détails absents du fichier.
+
+## Importer un lien et partager le résultat
+
+Dans **Médiathèque → Vidéos → Lien vidéo**, colle le lien et choisis **Importer** ou **Télécharger**. Les liens directs HTTPS fonctionnent sur le site quand l’hébergeur l’autorise. Pour YouTube et TikTok, suis le [guide Hime local](LIENS-VIDEO.md). La qualité disponible dépend de la plateforme et de la source.
+
+Après l’export, **Partage rapide → RedNote** ou **TikTok** propose le fichier à l’application sur les appareils compatibles. Sur ordinateur, le studio prépare la légende, télécharge la vidéo si nécessaire et ouvre la page de publication. Sélectionne le fichier et confirme sur la plateforme. Pour modifier le texte avant le partage ou publier via YouTube, passe par **Publier ou partager**.
 
 ## Studio vocal
 
@@ -21,7 +36,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=a1dd23d0391b), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=c9f55e182650), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -35,7 +50,7 @@ Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour a
 
 1. **Ajoute tes sons.** Sur mobile, passe de **Médias** à **Réglages** avec le même bouton. Dépose tes fichiers dans **Sons** et déplace les morceaux par leur numéro. Pour préparer un clip en une fois, dépose le son, le LRC du même nom, une image et tes plans ensemble sur la vidéo ou sur une zone libre du studio. Pour les pochettes, utilise **Images → Associer dans l’ordre**.
 2. **Choisis le format.** Choisis **Paysage · 16:9**, **Vertical · 9:16** ou un autre format au-dessus de l’aperçu. Les morceaux s’enchaînent automatiquement. Le karaoké s’active dans **Paroles**. Dans **Effets**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
-3. **Monte ta vidéo.** Dans **Médiathèque → Vidéos**, dépose une vidéo. **Musical** crée le premier montage sur la musique du morceau sélectionné. Si le projet est vide, le studio peut prendre le son de la vidéo. Pour une vidéo muette, ajoute d’abord la musique ou dépose les deux fichiers ensemble sur l’aperçu.
+3. **Monte ta vidéo.** Dans **Médiathèque → Vidéos**, dépose une vidéo. **Musical** crée le premier montage sur la musique du morceau sélectionné. Pour monter une vidéo muette sur de la musique, ajoute d’abord le son ou dépose les deux fichiers ensemble sur l’aperçu.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
 5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Télécharger une copie .hime**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
 
@@ -320,8 +335,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=a1dd23d0391b)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=a1dd23d0391b)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=c9f55e182650)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=c9f55e182650)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -331,7 +346,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Pour rendre la voix plus grave à tempo constant, clique sur **Voix Deep** sous l’aperçu. Choisis **Deep**, **Velours** ou **Grave intense**. Compare **Écouter l’original** et **Écouter l’effet** sur le même passage, puis applique la transformation. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. Rouvre le bouton de voix puis choisis **Rétablir l’original** pour annuler l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=a1dd23d0391b), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=c9f55e182650), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 Le panneau **Remplacer la voix** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 

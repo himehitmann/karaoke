@@ -77,9 +77,9 @@ test("Aucune publication implicite, le rendu fournit un titre et des chapitres Y
   assert.equal(p.$("ytPrivacy").value,"private");
   for(const a of [p.windows,p.copied,p.shares,p.prepared,p.uploads,p.downloads])assert.equal(a.length,0)
 });
-test("Les brouillons YouTube, TikTok et Instagram restent distincts et survivent à la fermeture",()=>{
+test("Les brouillons YouTube, RedNote, TikTok et Instagram restent distincts et survivent à la fermeture",()=>{
   const p=panel();p.open();
-  const tabs=["publishYT","publishTik","publishIG"];
+  const tabs=["publishYT","publishRed","publishTik","publishIG"];
   for(const [i,id] of tabs.entries()){
     p.click(id);p.set("publishName","Titre "+i);p.set("publishText","Description "+i);
     assert.equal(p.$("publishDirect").hidden,i!==0)
@@ -102,7 +102,7 @@ test("La copie reste disponible si le navigateur bloque la fenêtre",async()=>{
 });
 test("L’ouverture de chaque plateforme ne transmet ni fichier ni texte dans le lien",async()=>{
   const p=panel();p.open();
-  for(const [id,domain] of [["publishYT","youtube.com"],["publishTik","tiktok.com"],["publishIG","instagram.com"]]){
+  for(const [id,domain] of [["publishYT","youtube.com"],["publishRed","xiaohongshu.com"],["publishTik","tiktok.com"],["publishIG","instagram.com"]]){
     p.click(id);p.set("publishName","TitreSecret");p.set("publishText","ParolesSecretes");
     await p.click("publishGo");await tick();
     const item=p.windows.at(-1),url=new URL(item.url);
@@ -231,7 +231,7 @@ test("Les commandes sont verrouillées pendant l’envoi, l’arrêt et la coupu
     })});
     p.open();await p.setup();const task=p.click("ytSend");
     assert.equal(p.$("ytProgress").value,.45);assert.ok(!p.$("ytStop").hidden);
-    for(const id of ["publishClose","publishTik","publishIG","publishText","ytSend","publishShare","publishGo"])
+    for(const id of ["publishClose","publishRed","publishTik","publishIG","publishText","ytSend","publishShare","publishGo"])
       assert.equal(p.$(id).disabled,true,id);
     let cancelBlocked=false;
     p.$("publishDialog").oncancel({preventDefault(){cancelBlocked=true}});assert.ok(cancelBlocked);
@@ -260,8 +260,8 @@ test("La fermeture de l’export invalide aussi une réponse tardive de YouTube"
   assert.ok(p.$("ytResult").hidden);assert.equal(p.$("ytPrivacy").value,"private");
   assert.doesNotMatch(p.$("publishStatus").textContent,/Ancien résultat|envoyée/)
 });
-test("TikTok et Instagram proposent une sélection manuelle du titre avec la légende si la copie échoue",async()=>{
-  for(const tab of ["publishTik","publishIG"]){
+test("RedNote, TikTok et Instagram proposent une sélection manuelle du titre avec la légende si la copie échoue",async()=>{
+  for(const tab of ["publishRed","publishTik","publishIG"]){
     const p=panel({noCopy:true,blocked:true});p.open();p.click(tab);
     p.set("publishName","Titre personnel");p.set("publishText","Légende personnelle");
     p.click("publishGo");await tick();
@@ -320,4 +320,41 @@ test("Un morceau ou une playlist · crédits publics, statut de la licence priv�
     assert.ok(!text.includes("license"));
     assert.equal(p.uploads.length,0)
   }
+});
+test("RedNote · une vidéo signée reprend le nom du clip et conserve le texte long dans la légende",()=>{
+  const p=panel(),result=exported({title:"Projet 2"});
+  result.seq.parts.length=1;
+  const title="新しい世界 🌙 — La nuit des étoiles en hiver";
+  result.seq.parts[0].track={directVideo:true,title:title+".mov"};
+  p.open(result);p.click("publishRed");
+  assert.equal([...p.$("publishName").value].length,20);
+  assert.ok(p.$("publishText").value.startsWith(title));
+  assert.match(p.$("publishText").value,/#MontageVideo/);
+  assert.doesNotMatch(p.$("publishText").value,/\.mov|Projet 2|#Lyrics/);
+  assert.equal(p.$("publishCount").dataset.invalid,"false");
+  p.set("publishName",title);assert.equal(p.$("publishCount").dataset.invalid,"true");
+  p.click("publishTik");assert.equal(p.$("publishName").value,title)
+});
+test("Un clic rapide partage le rendu réel et le dernier brouillon, sans ouvrir de page",async()=>{
+  for(const [id,tab] of [["quickRed","publishRed"],["quickTik","publishTik"]]){
+    const p=panel(),data=p.open();
+    p.click(tab);p.set("publishName","Titre personnel");p.set("publishText","La voix du vent");
+    p.click("publishYT");p.click("publishClose");await p.click(id);
+    assert.equal(p.shares.length,1);assert.equal(p.windows.length+p.copied.length+p.uploads.length,0);
+    assert.equal(p.shares[0].title,"Titre personnel");assert.match(p.shares[0].text,/La voix du vent/);
+    assert.equal(await p.shares[0].files[0].text(),await data.file.text());
+    p.api.reset();assert.equal(p.$("publishQuick").hidden,true);
+    await p.click(id);assert.equal(p.shares.length,1)
+  }
+});
+test("Un fichier sur disque sans Web Share utilise la page créateur et la légende du bon export",async()=>{
+  const p=panel();
+  for(const [id,url] of [["quickRed","https://creator.xiaohongshu.com/publish/publish"],["quickTik","https://www.tiktok.com/tiktokstudio/upload"]]){
+    p.api.ready(exported({file:null,title:id}));
+    await p.click(id);await tick();
+    assert.equal(p.windows.at(-1).url,url);assert.ok(p.copied.at(-1).startsWith(id));
+    assert.ok(p.$("publishDialog").open&&p.$("publishDirect").hidden);
+    p.click("publishClose")
+  }
+  assert.equal(p.shares.length+p.uploads.length+p.downloads.length,0)
 });

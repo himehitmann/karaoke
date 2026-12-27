@@ -36,15 +36,17 @@ const HimeFollow=(()=>{
   // Match drawMovingBackground's back-frame fit, focal point, camera
   // motion, shake and transition geometry. Omit text, grain and grading.
   function compositor(track){
-    const s={...project.settings,grade:"raw"},frame=frameFor(track,"back");
+    const s={...project.settings,grade:"raw"},backFrame=frameFor(track,"back");
     const [w,h]=dimensions(s),k=200/max(w,h);
     const canvas=document.createElement("canvas");
     const W=canvas.width=max(7,round(w*k)),H=canvas.height=max(7,round(h*k));
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
     if(!ctx)throw Error("Lecture des images indisponible.");
-    return (img,t)=>{
+    return (img,t,crop)=>{
       const iw=img.videoWidth||img.displayWidth||img.width,ih=img.videoHeight||img.displayHeight||img.height;
-      const drift=s.motion && frame.fit!=="contain",clock=max(0,t);
+      const frame=crop||backFrame;
+      const rect=crop?videoCropRect(crop,iw,ih):null;
+      const drift=!crop && s.motion && frame.fit!=="contain",clock=max(0,t);
       const zoom=(drift?1.045+.032*Math.sin(clock/15):1)*himeZoom(track,t,s);
       let margin=0,sx=0,sy=0;
       if(s.shakeOn && s.shakeAmount>0){
@@ -54,7 +56,7 @@ const HimeFollow=(()=>{
         sx=amount*Math.cos(angle)*wave;sy=amount*Math.sin(angle)*wave;margin=amount*2
       }
       const width=w+2*margin,height=h+2*margin;
-      const p=imagePlacement(iw,ih,width,height,frame,zoom);
+      const p=imagePlacement(rect?.width||iw,rect?.height||ih,width,height,frame,zoom);
       const x=-margin+(width-p.width)*(drift?.5+.10*Math.sin(clock/19):.5)+p.travelX*frame.x/100;
       const y=-margin+(height-p.height)*(drift?.5+.065*Math.sin(clock/23):.5)+p.travelY*frame.y/100;
       ctx.clearRect(0,0,W,H);ctx.save();
@@ -63,7 +65,9 @@ const HimeFollow=(()=>{
         ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="medium";
         const paint=()=>{
           ctx.save();ctx.beginPath();ctx.rect(-margin,-margin,width,height);ctx.clip();
-          ctx.drawImage(img,x,y,p.width,p.height);ctx.restore()
+          if(rect)ctx.drawImage(img,rect.x,rect.y,rect.width,rect.height,x,y,p.width,p.height);
+          else ctx.drawImage(img,x,y,p.width,p.height);
+          ctx.restore()
         };
         if(s.calmCuts || !s.cutPower || s.cutFx==="none")paint();
         else himeCutDraw(ctx,w,h,track,t,s,paint)
@@ -246,7 +250,7 @@ const HimeFollow=(()=>{
     await report(0);
     const read=source.kind==="gif"?gifFrames:videoFrames;
     await read(file,ordered,async(item,image)=>{
-      check(signal);item.frame=compose(image,item.local);
+      check(signal);item.frame=compose(image,item.local,item.source.videoCrop);
       await report(.8*(++done/n))
     },signal);
     check(signal);

@@ -1,16 +1,17 @@
-"""Optional, loopback-only Hime audio and document service. No upload directory."""
+"""Optional, loopback-only Hime audio, video and document service."""
 import argparse
 import hashlib
 import io
 import json
 from pathlib import Path
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import urllib.request
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, quote
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT / "tools"))
 import vocal_score
 import dub_video
+import video_link
 sys.path.insert(0, str(ROOT / "kit"))
 from lancer import Handler, Server, HOST, port_number
 
@@ -129,7 +131,7 @@ def capabilities():
     codecs = subprocess.check_output([ffmpeg, "-hide_banner", "-encoders"], timeout=8).decode() if ffmpeg else ""
     world = bool(ffmpeg and vocal_score.available())
     return {"service":"hime-voice-1", "score":vocal_score.EFFECTS if world else {},
-            "videoDub":dub_video.available(), "midi":vocal_score.SCORE_EFFECTS if world else {}, "formats":[k for k, v in CODECS.items() if v[0] in codecs.split()],
+            "videoLink":video_link.available(), "videoDub":dub_video.available(), "midi":vocal_score.SCORE_EFFECTS if world else {}, "formats":[k for k, v in CODECS.items() if v[0] in codecs.split()],
             "pdf": importlib.util.find_spec("pypdf") is not None, "docx":True}
 
 
@@ -182,6 +184,24 @@ class VoiceHandler(Handler):
             return self.reply(403)
         self.answer(json.dumps(self.server.info).encode(), "application/json")
 
+    def send_video(self, body):
+        # The client closes its connection when cancelling an in-progress request.
+        def cancelled():
+            return bool(select.select([self.connection], [], [], 0)[0])
+
+        with tempfile.TemporaryDirectory(prefix="hime-link-") as directory:
+            codecs = self.headers.get("X-Hime-Edit")
+            video, title = video_link.download(body, Path(directory), cancelled,
+                                               codecs=codecs.split(",") if codecs else None)
+            with video.open("rb") as stream:
+                self.reply(200, video.stat().st_size, {
+                    "Content-Type": video_link.MIME[video.suffix],
+                    "Cross-Origin-Resource-Policy": "same-origin",
+                    "X-Hime-Title": quote(title, safe=""),
+                    "X-Hime-Converted": "h264" if video.name == "edit.mp4" else "none",
+                })
+                shutil.copyfileobj(stream, self.wfile, length=256 * 1024)
+
     def do_POST(self):
         host = f"{HOST}:{self.server.server_port}"
         if (self.headers.get("Host") != host or self.headers.get("Origin") != "http://"+host
@@ -189,14 +209,15 @@ class VoiceHandler(Handler):
             return self.reply(403)
         target = urlsplit(self.path)
         if target.path not in ("/voice-api/document", "/voice-api/encode", "/voice-api/speak",
-                               "/voice-api/midi", "/voice-api/score", "/voice-api/dub"):
+                               "/voice-api/midi", "/voice-api/score", "/voice-api/dub", "/voice-api/video"):
             return self.reply(404)
         doc = target.path.endswith("document")
         speak = target.path.endswith("speak")
         midi = target.path.endswith("midi")
         score = target.path.endswith("score")
         dub = target.path.endswith("dub")
-        limit = {"/voice-api/speak":8192, "/voice-api/document":MAX_DOC,
+        limit = {"/voice-api/video": video_link.MAX_URL,
+                 "/voice-api/speak":8192, "/voice-api/document":MAX_DOC,
                  "/voice-api/midi":vocal_score.MAX_MIDI_BYTES,
                  "/voice-api/score":MAX_SCORE+vocal_score.MAX_MIDI_BYTES+4,
                  "/voice-api/dub":dub_video.MAX_VIDEO+dub_video.MAX_WAV+4}.get(target.path,MAX_AUDIO)
@@ -222,6 +243,8 @@ class VoiceHandler(Handler):
             body = self.rfile.read(int(size))
             if len(body) != int(size):
                 return self.reply(400)
+            if target.path == "/voice-api/video":
+                return self.send_video(body)
             if speak:
                 if not self.server.info["native"]:
                     return self.reply(503)
@@ -284,6 +307,7 @@ def make_server(port, where):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--open",action="store_true",help="Open the local editor after binding to the loopback port")
     parser.add_argument("--install",action="store_true")
     parser.add_argument("--models",type=Path,default=Path.home()/".hime"/"speech")
     parser.add_argument("--port",type=port_number,default=48192)
@@ -302,4 +326,10 @@ if __name__ == "__main__":
             install(args.models)
         with make_server(args.port,args.models) as server:
             print(f"Hime · http://{HOST}:{server.server_port}/ · {server.info['models']} fichiers vocaux vérifiés",flush=True)
+            if args.open:
+                import webbrowser
+                try:
+                    webbrowser.open(f"http://{HOST}:{server.server_port}/")
+                except (OSError, webbrowser.Error):
+                    pass
             server.serve_forever()
