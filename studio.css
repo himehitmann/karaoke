@@ -1976,7 +1976,8 @@ body .topbar{background:var(--panel)}
 .photo-modes button{font-size:clamp(10px,.8vw,12px);padding:3px 1px 5px;text-align:center;line-height:1.6}
 .photo-modes button[aria-pressed=true],.photo-cell>button.over{box-shadow:0 0 0 1px var(--lav);border-color:var(--lav);background:var(--accent-bg);color:var(--lav)}
 .photo-modes i{display:block;height:38px;border-radius:6px;margin:0 2px 3px}
-.photo-modes{grid-template-columns:repeat(5,minmax(0,1fr))}
+.photo-modes{grid-template-columns:1.32fr 1fr 1fr 1fr 1fr;gap:4px}
+.photo-modes button{min-width:0;letter-spacing:-.02em}
 [data-photo-mode=portrait] i{background:radial-gradient(ellipse at 50% 40%,#070f20 0 17%,transparent 19%),radial-gradient(ellipse at 50% 96%,#09101a 20%,transparent 23%),linear-gradient(120deg,#0d162a 16%,#cbe6e5 33%,#75949d 50%,#90ada6 71%,#1d3344 72%)}
 [data-photo-mode=orbit] i{background:radial-gradient(circle,#241142 9%,#4a246b 27%,#fdcafe 29%,#b967de 33%,transparent 59%),linear-gradient(#dbacef,#12132b)}
 [data-photo-mode=pulse] i{background:repeating-linear-gradient(124deg,#ffdfac,#ff9994 21%,#502d74 23%,#372468 28%,#ff7552 40%)}

@@ -10,7 +10,7 @@ Le site web lit directement les fichiers vidéo HTTPS quand leur hébergeur acce
 
 ## TikTok et YouTube dans le navigateur
 
-Le [studio privé](https://hime-liens-video.saslor-2204.chatgpt.site/?v=02f757aeec21) est réservé au propriétaire du site. Connecte-toi au même compte ChatGPT si nécessaire. Colle le lien et clique sur **Importer** ou **Télécharger**. Le site GitHub Pages ouvre ce studio dans un nouvel onglet. Si ton navigateur sépare les onglets, le lien est prérempli et tu peux relancer l’action. Les historiques sont séparés par site. Une copie **.hime** permet de passer de l’un à l’autre.
+Le [studio privé](https://hime-liens-video.saslor-2204.chatgpt.site/?v=7a95e8a6a8bb) est réservé au propriétaire du site. Connecte-toi au même compte ChatGPT si nécessaire. Colle le lien et clique sur **Importer** ou **Télécharger**. Le site GitHub Pages ouvre ce studio dans un nouvel onglet. Si ton navigateur sépare les onglets, le lien est prérempli et tu peux relancer l’action. Les historiques sont séparés par site. Une copie **.hime** permet de passer de l’un à l’autre.
 
 Le service lit uniquement une page vidéo publique et ses fichiers disponibles. Il supprime les paramètres de partage et utilise sa propre session anonyme pour lire les médias de la page. Il ne récupère aucun compte TikTok ou YouTube et ne conserve pas les vidéos. Si la plateforme bloque le service, exige une connexion ou ne propose aucun fichier directement exploitable, récupère ta vidéo depuis ton compte sur la plateforme, puis dépose le fichier dans Hime.
 
