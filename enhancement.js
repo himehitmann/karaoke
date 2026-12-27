@@ -279,10 +279,13 @@ const HimeEnhance=(()=>{
       if(p.dynamic)return frame;
       // Stills a gallery might revisit share a small pixel budget, independent
       // of the number of files imported or the length of an animated GIF.
+      if(old?.canvas){stills.delete(old);stillPixels-=old.pixels;old.canvas=null}
       const cache={canvas:copy(frame,make(),p.width,p.height),pixels:p.width*p.height,key:p.key};
       p.entry.cached=cache;
       stills.add(cache);stillPixels+=cache.pixels;
-      while(stills.size>1 && (stills.size>4 || stillPixels>10000000)){
+      // An export may need both sides of a high-resolution dissolve. Evicting
+      // either would repeatedly reprocess both images on every single frame.
+      while(stills.size>(live?1:2) && (stills.size>4 || stillPixels>10000000)){
         const oldest=stills.values().next().value;
         stills.delete(oldest);stillPixels-=oldest.pixels;oldest.canvas=null
       }

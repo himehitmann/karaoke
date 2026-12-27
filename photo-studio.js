@@ -26,7 +26,7 @@ const HimePhotos=(()=>{
     const transition=allowed?raw.transition:"auto";
     const cuts=HimePhotoPlan.referenceCuts(raw.cuts);
     const timing=cuts?{cuts,intro:clamp(finite(raw.intro),0,30),outro:clamp(finite(raw.outro),0,30)}:{};
-    return {slots,mode:raw.mode,cadence,focus,transition,...timing,enabled:raw.enabled===true&&slots.some(Boolean),
+    return {slots,mode:raw.mode,cadence,focus,transition,...timing,...(raw.waitForLight===true?{waitForLight:true}:{}),enabled:raw.enabled===true&&slots.some(Boolean),
       power:clamp(finite(raw.power,75),0,100)}
   }
   // Cue editors can change a time without replacing the array. Compare only
@@ -93,6 +93,16 @@ const HimePhotos=(()=>{
     [[0,1.54,.21,-.032,5],[.12,1.42,-.036,-.006,.6],[.23,1.37,-.087,.006,0],[.62,1.4,-.014,.016,-2],[1,1.49,.082,.038,-6]],
     [[0,1.40,-.12,.025,-6],[.24,1.29,.012,-.01,.3],[.55,1.26,.018,-.017,2.5],[1,1.14,0,0,2]]
   ];
+  // Match the gaze through the shutter and the dissolve. The lateral
+  // move has a second kick before the next shot catches it at speed.
+  const noirPaths={
+    1:[[0,...paths[0].at(-1).slice(1)],[.42,1.30,.065,.028,1.6],[1,1.52,.012,.02,-2]],
+    5:[[0,1.45,-.166,.01,-3],[.29,1.35,.025,.005,.9],[1,1.31,0,0,-4.8]],
+    6:[[0,1.4,0,0,6.6],[.72,1.19,.018,-.015,.4],[1,1.11,.03,-.02,-1]],
+    7:[[0,1.20,.045,-.02,-2],[.29,1.23,.052,-.014,-.4],[.44,1.38,.03,.008,1.1],
+       [.72,1.41,.016,.02,1.6],[.88,1.45,-.047,.023,2],[1,1.58,-.26,.026,3.8]],
+    9:[[0,1.4,.001,.043,-4],[.27,1.29,.032,.006,.2],[.55,1.26,.014,-.017,2.5],[1,1.14,0,0,2]]
+  };
   // Shape-preserving Hermite interpolation. Zero velocity at a reversal
   // prevents overshoot, but a push or whip can cross a key at full speed.
   function pathValue(keys,x,k=1){
@@ -110,10 +120,10 @@ const HimePhotos=(()=>{
   }
   // Blur in motion space. Each pass doubles the sample count without
   // turning a face into a strip of 18 pixels. Work on a bounded surface.
-  function streak(ctx,w,h,horizontal,amount){
+  function streak(ctx,w,h,horizontal,amount,native=false){
     if(amount<.025)return;
     const strip=streak.strip??=document.createElement("canvas");
-    const scale=Math.min(1,448/Math.max(w,h));
+    const scale=native?Math.min(ctx.canvas.width/w,ctx.canvas.height/h,1440/Math.max(w,h)):Math.min(1,448/Math.max(w,h));
     const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale));
     if(strip.width!==W||strip.height!==H){strip.width=W;strip.height=H}
     const p=strip.getContext("2d");
@@ -172,46 +182,66 @@ const HimePhotos=(()=>{
     }
     c.restore()
   }
-  // Relative lighting, preserving colour and specular highlights. Never
-  // force a fixed histogram on different photos or insert black frames.
+  // Light follows the eye line. A cut is not an exposure reset: only the
+  // opening and the ending can fade the entire shot to black.
   function chiaroscuro(c,w,h,stage,x,amount){
-    const lift=stage===8||stage===9;
-    const shade=[0,.09,.12,0,.23,0,.33,.13,.025,.02][stage];
-    const startLight=[.04,.19,.63,.1,.1,.12,1,.16,.17,.55][stage];
-    const attack=1-(1-startLight)*(1-clamp(x/.31,0,1))**3;
-    const release=stage===5?1:1-.32*ease((x-.24)/.76)-.53*ease((x-.86)/.17);
+    const wide=stage===8||stage===9;
+    const portrait=stage===0||stage===3;
+    const sweep=stage===0?.37+.20*ease(x/.72):stage===1?.57-.16*ease(x):.61-.20*ease(x/.69);
+    const falloff=portrait||stage===1 ? .51 : wide ? .27 : .36;
+    const end=[.16,.06,.12,.27,.25,.06,.12,.08,.23,.18][stage];
+    const peak=stage===0?.20:.30;
+    const gain=1-(stage===5||stage===6?0:.16)*(1-ease(x/peak))-end*ease((x-peak)/(1-peak));
     c.save();
-    c.globalCompositeOperation=lift?"screen":"multiply";
-    c.globalAlpha*=amount*(lift?1:stage===5?.49:.76);
-    c.drawImage(c.canvas,0,0,w,h);
-    if(lift){
-      // A restrained backlight on the two wide shots. Protect blacks
-      // at the edges instead of raising the black floor across the shot.
-      c.translate(w*.44,h*.38);c.scale(w*.75,h*.81);
-      const light=c.createRadialGradient(0,0,0,0,0,1);
-      const peak=stage===8?.35:.23;
-      light.addColorStop(0,"rgba(218,231,236,"+peak+")");light.addColorStop(1,"rgba(192,216,232,0)");
-      c.globalAlpha*=1-.76*ease((x-.29)/.58);
-      c.fillStyle=light;c.fillRect(-1,-1,2,2)
-    }
-    c.restore();
-    c.save();
+    // Bell-shaped travelling key with soft shoulder and stable black levels.
     c.globalAlpha*=amount;
-    const light=attack*release;
-    if(stage===0||stage===3){
-      // A slanted band of light travels over the portrait. Reduce the
-      // surrounding exposure without painting a white veil over the ink.
-      const offset=stage===0?.73-.24*ease(x/.78):.28+.38*ease(x);
-      const key=c.createLinearGradient(w*(offset-.48),h*.17,w*(offset+.48),h*.55);
-      const stop=(k,gain)=>key.addColorStop(k,"rgba(0,0,0,"+(1-gain*light)+")");
-      stop(0,.15);stop(.31,.28);stop(.49,1);stop(.62,.95);stop(.78,.28);stop(1,.17);
-      c.fillStyle=key
-    }else{
-      c.globalAlpha*=1-(1-shade)*light;
-      c.fillStyle="#000"
+    const key=c.createLinearGradient(w*(sweep-.57),h*.17,w*(sweep+.57),h*.55);
+    for(const [p,v] of [[0,1],[.22,.72],[.39,.12],[.50,0],[.64,.12],[.84,.77],[1,1]]){
+      key.addColorStop(p,"rgba(0,0,0,"+(1-gain*(1-v*falloff))+")")
     }
-    c.fillRect(0,0,w,h);
+    c.fillStyle=key;c.fillRect(0,0,w,h);
+    // Keep detail in the eyes even as a pale sky crosses the frame.
+    const shade=c.createRadialGradient(w*.49,h*.4,.16*Math.min(w,h),w*.49,h*.4,.68*Math.max(w,h));
+    shade.addColorStop(0,"#05071500");shade.addColorStop(.68,"#02061525");
+    shade.addColorStop(1,"#00030bc0");
+    c.fillStyle=shade;c.fillRect(0,0,w,h);
+    if(stage===8 && x>.79){
+      // Prepare the iris from the edges in. Keep its centre lit across
+      // the cut instead of flashing from a bright sky to a tiny circle.
+      const q=ease((x-.79)/.21);
+      c.save();c.translate(w/2,h/2);c.scale(w/2,h/2);
+      const r=1.48-1.22*q;
+      const iris=c.createRadialGradient(0,0,r*.65,0,0,r+.18);
+      iris.addColorStop(0,"#0000");iris.addColorStop(1,"#000");
+      c.fillStyle=iris;c.fillRect(-1,-1,2,2);
+      c.restore()
+    }
+    if(stage===4){
+      c.globalCompositeOperation="saturation";
+      c.globalAlpha*=.25+.48*ease(x);
+      c.fillStyle="#aaa";c.fillRect(0,0,w,h)
+    }
     c.restore()
+  }
+
+  // A caption can span the whole shutter, or leave with it. Never delay
+  // the song clock or replay a word that ended under the mask.
+  function lyricVisibility(tr,t,s){
+    const edit=tr?.photoEdit;
+    if(!edit?.enabled||!edit.waitForLight||!edit.power||edit.transition!=="noir"||s.calmCuts)return 1;
+    const data=plan(tr,s),cuts=data.cuts,shot=himeFindCut(cuts,t+(data.source==="reference"?5e-7:0));
+    if(!shot)return 1;
+    const age=t-shot.t-(shot.intro||0);
+    const span=Math.max(.001,shot.duration-(shot.intro||0)-(shot.outro||0));
+    const x=clamp(age/span,0,1);
+    const fade=Math.min(shot.intro?ease(age/.14):1,shot.outro?ease((span-age)/.18):1);
+    switch(shot.index%10){
+      case 1:return fade*(1-ease((x-.10)/.36));
+      case 2:return fade*ease((x-.50)/.35);
+      case 8:return fade*ease((.97-x)/.16);
+      case 9:return fade*ease((x-.35)/.23);
+      default:return fade
+    }
   }
 
   function portraitShots(c,w,h,tr,t,s,cut,cuts,photo,pick,strength){
@@ -220,8 +250,8 @@ const HimePhotos=(()=>{
     const effects=!soft&&transition!=="dry"&&strength>0;
     const noir=effects&&transition==="noir",opacity=ease(strength/.8);
     const intro=cuts[0].intro||0,outro=cuts.at(-1).outro||0;
-    const fade=noir?(t<intro-5e-7||t>=tr.duration-outro-5e-7?0:1):
-      Math.min(intro?ease((t-intro+.016)/.158):1,outro?ease((tr.duration-outro-t)/.18):1);
+    const fade=Math.min(intro?ease((t-intro+(noir?0:.016))/(noir?.115:.158)):1,
+      outro?ease((tr.duration-outro-t)/.18):1);
     if(!fade){c.save();c.fillStyle="#000";c.fillRect(0,0,w,h);c.restore();return}
     const shake=backgroundShake(tr,t,s,w,h),margin=shake?.margin||0;
     const W=w+2*margin,H=h+2*margin;
@@ -232,7 +262,7 @@ const HimePhotos=(()=>{
       if(!a||!b||transition==="dry")return 0;
       const limit=Math.min(duration(a),duration(b));
       if(soft)return Math.min(limit*.36,.27);
-      if(b.index%10===6)return Math.min(limit*.44,.175);
+      if(b.index%10===6)return Math.min(limit*.44,noir?.105:.175);
       return noir?0:Math.min(limit*.18,.052)
     }
     function expose(ctx,shot){
@@ -246,20 +276,11 @@ const HimePhotos=(()=>{
       // Keep moving on both sides of a dissolve, including random seeks.
       const lead=mix(cuts[shot.index-1],shot),tail=mix(shot,cuts[shot.index+1]);
       const phase=clamp((age+lead)/(span+lead+tail),0,1);
-      const path=paths[stage];
+      const path=(noir&&noirPaths[stage])||paths[stage];
       // Explicit shot times already encode the beats. Keep identical
       // movement when the same phrase returns on a different signal peak.
       const hit=cuts[0].intro!=null?0:shot.impact*(1-ease(x/.27));
-      const scale=1+strength*(pathValue(path,phase)-1+.045*hit);
-      const drift=strength*pathValue(path,phase,2),rise=strength*pathValue(path,phase,3);
-      const angle=strength*pathValue(path,phase,4)*Math.PI/180;
-      // The path specifies total magnification. Rotation consumes existing
-      // headroom first, avoiding an extra unintended zoom on every roll.
-      const cos=Math.cos(angle),sin=Math.abs(Math.sin(angle));
-      const dw=W*cos+H*sin,dh=H*cos+W*sin;
       const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
-      const zoom=f.zoom*Math.max(1,scale*Math.max(W/iw,H/ih)/Math.max(dw/iw,dh/ih));
-      const p=imagePlacement(iw,ih,dw,dh,defaultFrame,zoom);
       // Constrain the resting aim before applying motion. Reserve room in
       // both directions even when the eye line is close to an image edge.
       const shared=stage===5||stage===6;
@@ -273,9 +294,31 @@ const HimePhotos=(()=>{
         return base-available*Math.tanh(delta/(travel*available||1))
       };
       const eyeLine=.5-strength*(shared?.247:.15);
-      const pan=align(p.width,dw,f.x,.5,w*drift),tilt=align(p.height,dh,f.y,eyeLine,h*rise);
-      ctx.translate(w/2+(shake?.x||0),h/2+(shake?.y||0));ctx.rotate(angle);
-      coverDraw(ctx,img,-dw/2,-dh/2,dw,dh,defaultFrame,pan,tilt,zoom,img);
+      // Integrate the camera trajectory at native resolution. Fast pans
+      // need more samples than a held close-up. The taps are symmetric,
+      // so motion blur never shifts the timing or pushes the face aside.
+      function draw(q,alpha){
+        const scale=1+strength*(pathValue(path,q)-1+.045*hit);
+        const drift=strength*pathValue(path,q,2),rise=strength*pathValue(path,q,3);
+        const angle=strength*pathValue(path,q,4)*Math.PI/180;
+        const cos=Math.cos(angle),sin=Math.abs(Math.sin(angle));
+        const dw=W*cos+H*sin,dh=H*cos+W*sin;
+        const zoom=f.zoom*Math.max(1,scale*Math.max(W/iw,H/ih)/Math.max(dw/iw,dh/ih));
+        const p=imagePlacement(iw,ih,dw,dh,defaultFrame,zoom);
+        const pan=align(p.width,dw,f.x,.5,w*drift),tilt=align(p.height,dh,f.y,eyeLine,h*rise);
+        ctx.save();
+        ctx.globalAlpha*=alpha;
+        ctx.translate(w/2+(shake?.x||0),h/2+(shake?.y||0));ctx.rotate(angle);
+        coverDraw(ctx,img,-dw/2,-dh/2,dw,dh,defaultFrame,pan,tilt,zoom,img,undefined,maxZoom);
+        ctx.restore()
+      }
+      const maxZoom=f.zoom*Math.max(...path.map(k=>k[1]));
+      const shutter=Math.min(.09,.009/(span+lead+tail));
+      const delta=k=>Math.abs(pathValue(path,phase+shutter,k)-pathValue(path,phase-shutter,k));
+      const travel=noir?strength*(.5*delta(1)+delta(2)+delta(3)+.009*delta(4)):0;
+      const taps=travel<.014?1:Math.min(11,Math.ceil(travel*120));
+      if(taps===1)draw(phase,1);
+      else for(let j=0;j<taps;j++)draw(clamp(phase+shutter*(2*j/(taps-1)-1),0,1),1/(j+1));
       ctx.restore();
       // Compensate a particularly dark or bright photo before the transition.
       // Screen and multiply retain highlight and shadow detail at the limits.
@@ -286,11 +329,17 @@ const HimePhotos=(()=>{
         ctx.drawImage(ctx.canvas,0,0,w,h);
         ctx.restore()
       }
-      if(effects){
+      if(noir){
+        if(stage===7||stage===8){
+          const d=stage===7?span-age:age;
+          streak(ctx,w,h,true,(1-ease(d/Math.min(.128,span*.25)))*strength,true)
+        }
+        chiaroscuro(ctx,w,h,stage,x,opacity)
+      }
+      else if(effects){
         const head=1-ease(age/Math.min(.174,span*.4)),end=1-ease((span-age)/Math.min(.145,span*.35));
         const blur=Math.max(stage===6?0:head,stage===7||stage===0?end:0);
         streak(ctx,w,h,[1,2,5,7,8,9].includes(stage),blur*strength);
-        if(noir)chiaroscuro(ctx,w,h,stage,x,opacity)
       }
     }
     let from=cut,to=cut,blend=1;
@@ -301,10 +350,22 @@ const HimePhotos=(()=>{
     expose(c,blend>=1?to:from);
     if(blend>0&&blend<1){
       const layer=portraitShots.layer??=document.createElement("canvas");
-      if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
-      expose(layer.getContext("2d"),to);
-      c.save();c.globalAlpha*=blend;
-      c.drawImage(layer,0,0);c.restore()
+      const W=c.canvas.width,H=c.canvas.height;
+      if(layer.width!==W||layer.height!==H){layer.width=W;layer.height=H}
+      const pen=layer.getContext("2d");
+      pen.setTransform(W/w,0,0,H/h,0,0);
+      expose(pen,to);
+      if(noir){
+        // A feathered travelling dissolve passes the eye line on the beat.
+        // The chin and the hand are never doubled for the entire fade.
+        const edge=-.4+1.8*blend**1.45;
+        const feather=pen.createLinearGradient(w*.5,h*(edge-.29),w*.5,h*(edge+.29));
+        feather.addColorStop(0,"#000");feather.addColorStop(1,"#0000");
+        pen.save();pen.globalCompositeOperation="destination-in";
+        pen.fillStyle=feather;pen.fillRect(0,0,w,h);pen.restore()
+      }
+      c.save();if(!noir)c.globalAlpha*=blend;
+      c.drawImage(layer,0,0,w,h);c.restore()
     }
     if(effects){
       const stage=cut.index%10,age=t-start(cut);
@@ -728,13 +789,15 @@ const HimePhotos=(()=>{
     $("photoOn").disabled=!filled;
     $("photoInfo").textContent=edit?.transition==="noir"?
       project.settings.calmCuts?"Coupes douces remplace les volets et l’iris par des fondus.":
-        "Clair-obscur assombrit les portraits et fait revenir la lumière sur les plans larges. Place le repère sur les yeux.":
+        "Place le repère sur les yeux. La lumière suit le regard pendant les zooms.":
       styles[mode];
     $("photoHint").textContent=filled?"Clique pour cadrer ou remplacer. Glisse pour échanger.":"Glisse tes photos ici ou clique sur une case.";
     $("photoPower").value=edit?.power??75;
     $("photoPace").hidden=$("photoTransitionRow").hidden=$("photoPower").closest("label").hidden=!active;
     $("photoNoir").hidden=mode!=="portrait";
     $("photoTransition").value=edit?.transition||"auto";
+    $("photoLyricRow").hidden=!active||edit.transition!=="noir"||project.settings.calmCuts;
+    $("photoKeepLyrics").checked=!edit?.waitForLight;
     $("photoPower").disabled=!active;
     $("photoPowerOut").value=$("photoPower").value+" %";
     for(const node of document.querySelectorAll("[data-photo-mode]"))node.setAttribute("aria-pressed",String(node.dataset.photoMode===mode));
@@ -825,6 +888,7 @@ const HimePhotos=(()=>{
     for(const b of $("photoPace").querySelectorAll("[data-pace]"))b.onclick=()=>change(selected(),{cadence:+b.dataset.pace,cuts:undefined});
     $("photoSong").onclick=()=>$("audioFiles").click();
     $("photoTransition").onchange=e=>change(selected(),{transition:e.target.value});
+    $("photoKeepLyrics").onchange=e=>change(selected(),{waitForLight:!e.target.checked});
     $("photoAdd").onclick=()=>choose(null);
     $("photoFiles").onchange=e=>{if(pending)load(pending.tr,pending.i,e.target.files)};
     $("photoFill").onclick=()=>{
@@ -852,5 +916,5 @@ const HimePhotos=(()=>{
   function markers(){
     if(rail&&rail.tr===selected()&&enabled(rail.tr))return {tr:rail.tr,part:rail.part,cuts:rail.data.cuts}
   }
-  return {bind,refresh,clean,plan,paint,enabled,follow,checkCues,markers,portrait}
+  return {bind,refresh,clean,plan,paint,lyricVisibility,enabled,follow,checkCues,markers,portrait}
 })();

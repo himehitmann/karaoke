@@ -4929,7 +4929,7 @@ function imagePlacement(iw, ih, w, h, frame, zoom=1) {
 function videoCropRect(c,iw,ih){
   return {x:iw*c.left/100,y:ih*c.top/100,width:iw*(100-c.left-c.right)/100,height:ih*(100-c.top-c.bottom)/100}
 }
-function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1, backSource=null,crop=frame.videoCrop) {
+function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1, backSource=null,crop=frame.videoCrop,photoZoom=0) {
   if (!canDraw(img)) return;
   const iw=img.naturalWidth||img.videoWidth||img.width,ih=img.naturalHeight||img.videoHeight||img.height;
   const rect=crop?videoCropRect(crop,iw,ih):null;
@@ -4944,12 +4944,22 @@ function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom
   const source=backSource||img;
   if(typeof mediaPass!=="undefined" && mediaPass && source!==defaultArt){
     const pass=mediaPass,soft=backSource && pass.s.backBlur>0;
+    let {long,workLong}=pass;
+    // The entire still is processed before cropping. Size it for the tightest
+    // shot, consistently across frames so the cached image survives a zoom.
+    // Use the physical canvas ratio: scene coordinates may be scaled or rotated.
+    if(photoZoom>0 && img.naturalWidth && !crop){
+      const {width:W,height:H}=c.canvas;
+      const ratio=Math.max(W/iw,H/ih)*Math.max(iw,ih)/Math.max(W,H)*photoZoom;
+      long=Math.ceil(long*ratio);
+      workLong=Math.ceil(workLong*ratio)
+    }
     // Do not sharpen intentionally blurred backgrounds or measure their reduced scratch surface.
-    if(pass.apply && !soft)surface=HimeEnhance.enhance(img,pass.s,pass.long,pass.live,pass.workLong,pass.realtime);
+    if(pass.apply && !soft)surface=HimeEnhance.enhance(img,pass.s,long,pass.live,workLong,pass.realtime);
     const role=backSource?"back":"cover";
     if(pass.report && (!pass.label || (role===pass.target&&pass.role!==role))){
       pass.role=role;pass.blurred=!!soft;
-      pass.label=(backSource?"Fond · ":"Pochette · ")+HimeEnhance.describe(source,soft||compareSource?null:pass.s,pass.long)+(soft?" · Flou conservé":"");
+      pass.label=(backSource?"Fond · ":"Pochette · ")+HimeEnhance.describe(source,soft||compareSource?null:pass.s,long)+(soft?" · Flou conservé":"");
       if(pass.apply && !soft && img===surface){
         pass.label+=pass.s.enhanceMode==="auto"?" · Essaie Relief pour accentuer les détails.":" · Traitement indisponible."
       }
@@ -6413,6 +6423,8 @@ function fxLettering(c,width,height,u,fx,s,col,beat,active,place){
     for(const [index,it] of row.items.entries()){
       const {word,text,w}=it,live=words[active]===word;
       const duration=Math.max(.001,word.e-word.t),dt=t-word.t;
+      const onFilm=glass&&fx.track?.photoEdit?.enabled&&fx.track.photoEdit.transition==="noir";
+      if(onFilm && dt<0 && !col.guide && !s.karaokeOn)continue;
       const p=calm?1:clamp(dt/duration,0,1);
       const entry=calm?1:clamp((dt+.032)/Math.min(.26,duration*.67),0,1);
       const color=live?col.key:col.ink,dark=fxTone(color)<128;
@@ -6444,14 +6456,16 @@ function fxLettering(c,width,height,u,fx,s,col,beat,active,place){
         const swell=1+Math.min(.08,px*.12/Math.max(w,1))*(1-focus+pulse*.26);
         c.translate(w*.5,px*.15*(1-focus));c.scale(swell,swell);c.translate(-w*.5,0);
         c.globalAlpha=alpha*(.70+.30*focus);
-        c.lineWidth=px*.071;c.strokeStyle=edge+"cd";c.strokeText(text,0,0);
+        c.lineWidth=px*.071;c.strokeStyle=edge+"cd";
+        if(onFilm){c.shadowColor=edge+"e6";c.shadowBlur=px*.16;c.shadowOffsetY=px*.038}
+        c.strokeText(text,0,0);c.shadowOffsetY=0;
         // A transparent band through the bowl of each glyph, with a bright
         // upper facet and a moving reflection along its lower edge.
         const body=c.createLinearGradient(0,-px*.54,0,px*.46);
         const shine=dark?"#fffae5":"#ffffff",water=dark?"#38265b":"#83dbff";
         for(const [at,tone] of [[0,shine],[.16,color],[.39,color],[.45,shine],[.47,color+"88"],[.68,color+"bc"],[.86,color],[1,water]])
           body.addColorStop(at,tone);
-        c.shadowColor=color;c.shadowBlur=px*(.052+(1-focus)*.27+pulse*(.16+.1*beat));
+        c.shadowColor=color;c.shadowBlur=px*(.052+(1-focus)*.27+pulse*(.16+.1*beat))*(onFilm?.45:1);
         c.fillStyle=body;c.fillText(text,0,0);
         c.shadowBlur=0;c.lineWidth=px*.012;c.strokeStyle=color;c.strokeText(text,0,0);
         if(pulse>0){
@@ -7007,8 +7021,14 @@ function fxDisplayType(c,w,h,u,fx,s,col,inverseBrush){
   }
   c.save();
   put(back,1-zoom*.07,0);
+  const shutter=track.photoEdit?.enabled&&track.photoEdit.transition==="noir";
   if(over){
     c.globalAlpha*=clamp(finite(s.fxOverlayOpacity,100)/100,0,1);
+    if(shutter){
+      c.lineJoin="round";c.lineWidth=edge+px*.028;
+      c.strokeStyle=fxTone(s.fxOverlayInk||"#000000")<128?"#ecf6ff96":"#060713bf";
+      c.strokeText(headline,0,0)
+    }
     c.fillStyle=c.strokeStyle=s.fxOverlayInk||"#000000";
     c.lineJoin="miter";c.miterLimit=2;c.lineWidth=edge;c.strokeText(headline,0,0);
     c.fillText(headline,0,0)
@@ -7019,6 +7039,11 @@ function fxDisplayType(c,w,h,u,fx,s,col,inverseBrush){
       else{c.globalCompositeOperation="difference";c.fillStyle="#ffffff"}
     }else c.fillStyle=col.ink;
     c.fillText(headline,0,0);c.restore();
+    if(shutter && col.invert){
+      // Inverting a mid-grey pixel gives nearly the same grey. A fine
+      // keyline separates the type without filling the live negative.
+      c.strokeStyle="#070917da";c.lineWidth=px*.022;c.strokeText(headline,0,0)
+    }
     if(col.invert && s.fxNegativeAmount>0){
       c.save();c.globalAlpha*=s.fxNegativeAmount/100;
       c.fillStyle=s.fxNegativeTint;c.fillText(headline,0,0);c.restore()
@@ -7032,6 +7057,10 @@ function fxDisplayType(c,w,h,u,fx,s,col,inverseBrush){
   if(front){
     c.save();put(front,1,entering*front.height*.27);
     c.fillStyle=col.custom?col.ink:"#ffffff";
+    if(shutter){
+      c.strokeStyle=fxTone(c.fillStyle)<128?"#fffceeac":"#030616d1";
+      c.lineWidth=px*.043;c.strokeText(phrase,0,0)
+    }
     c.shadowColor="#140d18bc";c.shadowBlur=front.height*.11;c.shadowOffsetY=front.height*.056;
     c.fillText(phrase,0,0);c.shadowColor="transparent";
     if(col.guide || col.singing)fxGuideMark(c,col.guide?col:{...col,guide:"word"},group,t,phrase,0,0,px);
@@ -7044,6 +7073,10 @@ function drawLyricFx(c, canvas, track, t, s, beat = 0, inverseBrush=null, slot=n
   if (!track?.cues?.length) return;
   const fx = fxState(track,t,s);
   if (!fx) return;
+  if(!slot && track.photoEdit?.waitForLight && typeof HimePhotos!=="undefined"){
+    fx.alpha*=HimePhotos.lyricVisibility(track,t,s);
+    if(!fx.alpha)return
+  }
   if(s.lyricCase==="upper"||s.lyricCase==="lower"){
     fx.words=fx.words.map(word=>({...word,text:lyricDisplay(word.text,s)}))
   }
@@ -9286,6 +9319,8 @@ function drawFilmForeground(c,w,h,tr,t,s,placeholder) {
     const ink=s.fxInk||s.templateInk||"#fff9f1";
     const win=lyricWindow(tr,t,s),cue=win?.current;
     if(cue?.text && t<win.until) {
+      if(tr.photoEdit?.waitForLight && typeof HimePhotos!=="undefined")
+        win.exit*=HimePhotos.lyricVisibility(tr,t,s);
       const vertical=h>w*1.1,{bottom,right}=himeBounds(s,vertical),limit=h*(1-bottom/100);
       // Keep the baseline stable across pages, including two translated rows.
       const gap=limit-h*(s.filmTitles===false?.10:.236);

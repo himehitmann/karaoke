@@ -41,7 +41,7 @@ test("Portrait · deux cycles de dix photos, calage à l’image près et ordre 
 
 test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",{
   skip:!process.env.HIME_BROWSER&&!process.env.HIME_RENDER
-},async()=>{
+},async t=>{
   const {chromium}=require("playwright");
   const {load,verifyExport}=require("./photos50.cjs");
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||"/usr/bin/chromium"});
@@ -147,6 +147,64 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
       assert.deepEqual(shape,{slit:true,border:true,iris:true,calm:true,repeat:true});
     await p.click('[data-panel="clips"]');
     if(!await p.isVisible("#photoSetup"))await p.click("#photoBoard summary");
+    await t.test("Clair-obscur · paroles sur les volets et l’iris, réouverture et fondus doux",async()=>{
+      const option="#photoKeepLyrics",row="#photoLyricRow";
+      const measure=()=>p.evaluate(async()=>{
+        await loadSelectedFaces({...project.settings,lyricMotion:"caustic"});
+        // Keep one line sounding through both effects without replacing the
+        // project's actual lyrics or the settings used in the export test.
+        const tr={...selected(),cues:[{text:"Lumière du soir",t:0,e:10}],
+          wordCues:[[{text:"Lumière",t:0,e:3},{text:"du",t:3,e:5},{text:"soir",t:5,e:10}]]};
+        const cv=document.createElement("canvas"),ctx=cv.getContext("2d",{willReadFrequently:true});
+        cv.width=cv.height=256;
+        const seq=makeTimeline([tr]),out=[];
+        function pixels(n,s,lyricsOn){
+          renderFrame(cv,n/60,seq,{...s,lyricsOn});
+          return ctx.getImageData(0,0,cv.width,cv.height).data
+        }
+        for(const lyricMotion of ["caustic","negativeXL","overlayWord"]){
+          for(const calmCuts of [false,true]){
+            const s={...project.settings,lyricMotion,calmCuts};
+            for(const n of [70,94,95,129,367,381,389,418]){
+              const a=pixels(n,s,false),b=pixels(n,s,true);
+              let changed=0;
+              for(let i=0;i<a.length;i+=4)
+                if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)changed++;
+              out.push({lyricMotion,calmCuts,n,changed})
+            }
+          }
+        }
+        return out
+      });
+      assert.ok(await p.isVisible(row)&&await p.isChecked(option));
+      const kept=await measure();
+      for(const sample of kept)assert.ok(sample.changed>100,JSON.stringify(sample));
+      await p.click(row);
+      assert.equal(await p.isChecked(option),false);
+      await p.evaluate(async()=>{
+        await installProject(await readProject(projectBlob()));
+        await prepareAssets(lineup);await rhythmFor(selected()).ready
+      });
+      await p.click('[data-panel="clips"]');
+      if(!await p.isVisible("#photoSetup"))await p.click("#photoBoard summary");
+      assert.ok(await p.isVisible(row)&&!await p.isChecked(option));
+      assert.equal(await p.evaluate(()=>selected().photoEdit.waitForLight),true);
+      const masked=await measure();
+      for(const [i,sample] of masked.entries()){
+        const hide=!sample.calmCuts&&[94,95,381,389].includes(sample.n);
+        assert.equal(sample.changed,hide?0:kept[i].changed,JSON.stringify(sample))
+      }
+      await p.selectOption("#photoTransition","soft");
+      assert.ok(await p.isHidden(row));
+      const soft=await measure();
+      for(const sample of soft)assert.ok(sample.changed>100,JSON.stringify(sample));
+      await p.selectOption("#photoTransition","noir");
+      await p.click(row);
+      assert.ok(await p.isChecked(option));
+      await p.selectOption("#photoTransition","soft");
+      assert.deepEqual(await measure(),soft);
+      await p.selectOption("#photoTransition","noir")
+    });
     await p.click('[data-photo-mode="slow"]');
     assert.equal(await p.inputValue("#photoTransition"),"auto");
     assert.ok(await p.evaluate(()=>$("photoNoir").hidden));

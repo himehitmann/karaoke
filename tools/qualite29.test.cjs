@@ -98,6 +98,43 @@ paint('Qualité · stockage borné des images fixes, recalcul lors du changement
   }
   assert.notEqual(api.enhance(source,settings('detail'),96),frame)
 });
+paint('Portrait · la correction préserve la largeur utile et reste stable pendant le zoom',async()=>{
+  const studio=fs.readFileSync(path.join(__dirname,'..','studio.js'),'utf8');
+  const code=studio.slice(studio.indexOf('function imagePlacement('),studio.indexOf('function sleeveRect('));
+  const api=make(),pass={apply:true,long:108,workLong:108,live:false};
+  const photo=await canvas.loadImage(image(108,192,x=>x%8<4?45:219).toBuffer('image/png'));
+  const draw=Function('HimeEnhance','mediaPass',`
+    const defaultFrame={fit:'cover',zoom:100,x:0,y:0},defaultArt={},canDraw=Boolean,paintTint=null;
+    ${code}
+    return coverDraw
+  `)(api,pass);
+  const canvasOut=canvas.createCanvas(108,108),c=canvasOut.getContext('2d');
+  c.scale(1.5,1.5);
+  let processed;
+  const enhance=api.enhance;
+  api.enhance=(...args)=>processed=enhance(...args);
+  const place=(zoom,peak)=>draw(c,photo,0,0,72,72,undefined,.5,.5,zoom,photo,undefined,peak);
+  for(const mode of ['auto','anime','detail','clean']){
+    pass.s=settings(mode);
+    place(1,1.5);
+    const first=processed;
+    assert.deepEqual([first.width,first.height],[162,288],mode);
+    place(1.5,1.5);
+    assert.equal(processed,first,mode)
+  }
+  // An ordinary cover still uses the original long-edge target.
+  place(1);
+  assert.deepEqual([processed.width,processed.height],[61,108])
+});
+paint('Export · les deux photos du fondu restent disponibles au-delà de dix mégapixels cumulés',async()=>{
+  const api=make(),s=settings('anime');
+  const still=async value=>canvas.loadImage(image(12,12,()=>value).toBuffer('image/png'));
+  const a=await still(40),b=await still(160);
+  const first=api.enhance(a,s,2240),second=api.enhance(b,s,2240);
+  assert.equal(first.width,2240);assert.equal(second.width,2240);
+  assert.equal(api.enhance(a,s,2240),first);
+  assert.equal(api.enhance(b,s,2240),second)
+});
 paint('Les GIF partagent le diagnostic et la surface, la définition de travail respecte le mode léger',()=>{
   const api=make(),owner={};
   const a=image(300,225,()=>65),b=image(300,225,()=>167);
