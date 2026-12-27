@@ -108,6 +108,50 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
     assert.equal(await p.evaluate(()=>selected().photoEdit.cuts),undefined);
     await p.click("#photoUndo");
     assert.equal(await p.evaluate(()=>selected().photoEdit.cuts.length),20);
+    await p.selectOption("#photoTransition","noir");
+    const checks=await p.evaluate(async()=>{
+      await installProject(await readProject(projectBlob()));
+      await prepareAssets(lineup);
+      const tr=selected(),s=project.settings;
+      const saved=tr.photoEdit.transition;
+      const cv=document.createElement("canvas"),ctx=cv.getContext("2d",{willReadFrequently:true});
+      const timings=[0,80,95,117,179,230,257,280,315,381,430];
+      const cuts=timings.map(f=>Number((f/60).toFixed(6)));
+      HimePhotos.portrait(tr,{slots:tr.photoEdit.slots,cuts,intro:28/60,transition:saved,power:90});
+      await prepareAssets(lineup);
+      const read=(n,calm=false)=>{
+        HimePhotos.paint(ctx,cv.width,cv.height,tr,n/60,{...s,calmCuts:calm});
+        const data=ctx.getImageData(0,0,cv.width,cv.height).data;
+        return (u,v)=>{
+          const at=4*(Math.floor(u*cv.width)+cv.width*Math.floor(v*cv.height));
+          return Math.max(...data.slice(at,at+3))
+        }
+      };
+      return {saved,shapes:[[200,200],[180,320],[320,180]].map(([w,h])=>{
+        cv.width=w;cv.height=h;
+        const a=read(94),b=read(95),edge=read(203),tail=read(228);
+        const iris=read(381),wide=read(389),calm=read(381,true);
+        const first=read(384)(.5,.5);
+        read(157);
+        return {
+          slit:a(.5,.4)>0&&a(.2,.5)===0&&b(.2,.5)===0&&b(.32,.76)>0&&b(.68,.76)===0,
+          border:edge(.06,.5)>155&&edge(.94,.5)>155&&tail(.06,.5)<140,
+          iris:iris(.5,.5)>0&&iris(.8,.5)===0&&wide(.8,.5)>0&&wide(.05,.05)===0,
+          calm:calm(.8,.5)>0,
+          repeat:first===read(384)(.5,.5)
+        }
+      })}
+    });
+    assert.equal(checks.saved,"noir");
+    for(const shape of checks.shapes)
+      assert.deepEqual(shape,{slit:true,border:true,iris:true,calm:true,repeat:true});
+    await p.click('[data-panel="clips"]');
+    if(!await p.isVisible("#photoSetup"))await p.click("#photoBoard summary");
+    await p.click('[data-photo-mode="slow"]');
+    assert.equal(await p.inputValue("#photoTransition"),"auto");
+    assert.ok(await p.evaluate(()=>$("photoNoir").hidden));
+    await p.click("#photoUndo");
+    assert.equal(await p.inputValue("#photoTransition"),"noir");
     if(process.env.HIME_RENDER)await verifyExport(p,"portrait");
     assert.deepEqual(errors,[])
   }finally{await browser.close()}

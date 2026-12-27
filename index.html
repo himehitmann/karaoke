@@ -20,9 +20,9 @@
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
 <link rel="preload" href="./photo-plan.js?v=cd08edce3823" as="script">
-<link rel="preload" href="./photo-studio.js?v=17b9dc954e90" as="script">
+<link rel="preload" href="./photo-studio.js?v=ccd94cffd409" as="script">
 <link rel="preload" href="./studio.js?v=93ce79a940e9" as="script">
-<link rel="stylesheet" href="./studio.css?v=ba2c83f20da5">
+<link rel="stylesheet" href="./studio.css?v=843d2645e4ce">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -444,6 +444,11 @@
           <output for="photoZoom" id="photoZoomOut"></output>
           <button type="button" class="textbtn" id="photoReset">Auto</button>
         </div>
+        <div class="photo-tools" id="photoLightRow" hidden>
+          <label for="photoLight">Lumière</label>
+          <input type="range" min="-100" max="100" step="1" id="photoLight">
+          <output for="photoLight" id="photoLightOut"></output>
+        </div>
       </div>
       <div class="photo-tools">
         <label id="photoReplace">Remplacer</label>
@@ -460,6 +465,7 @@
     <label id="photoTransitionRow">Transitions
       <select id="photoTransition">
         <option value="auto">Automatiques</option>
+        <option id="photoNoir" value="noir" hidden>Clair-obscur · volets et iris</option>
         <option value="soft">Fondus doux</option>
         <option value="dry">Coupes nettes</option>
       </select>
@@ -1501,7 +1507,7 @@
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./portrait-models.js?v=c2c43d2e9143"></script>
 <script src="./photo-plan.js?v=cd08edce3823"></script>
-<script src="./photo-studio.js?v=17b9dc954e90"></script>
+<script src="./photo-studio.js?v=ccd94cffd409"></script>
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>

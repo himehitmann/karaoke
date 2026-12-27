@@ -2013,10 +2013,13 @@ body .topbar{background:var(--panel)}
 #photoSequence .shot-nav{gap:4px}
 #photoNow{font-size:12px;line-height:1.4;text-align:center;font-variant-numeric:tabular-nums}
 #photoInspector input{min-width:40px;width:40px;flex:1}
-#photoZoomOut{font-size:12px;font-variant-numeric:tabular-nums}
+#photoZoomOut,#photoLightOut{font-size:12px;font-variant-numeric:tabular-nums}
 #photoAim{display:block;width:fit-content;max-width:100%;margin:7px auto;position:relative;padding:0;border:0;border-radius:4px;overflow:hidden;touch-action:none;cursor:crosshair;background:none}
 #photoSource{display:block;max-height:142px;max-width:100%;user-select:none;pointer-events:none}
 #photoAim span{position:absolute;border:1.5px solid white;box-shadow:0 0 0 250px #060e236e,inset 0 0 1px 1px #23284e44;pointer-events:none}
+#photoAim[data-aim]::after{content:"";position:absolute;left:var(--aim-x);top:var(--aim-y);transform:translate(-50%,-50%);pointer-events:none;width:15px;height:15px;border-radius:50%;border:1.5px solid white;background:radial-gradient(circle,#fff 1.5px,#12172bbb 2px 2.5px,transparent 3px);box-shadow:0 0 0 1px #12172bcc,inset 0 0 0 1px #12172b99}
+#photoAim[data-aim=auto]::after{border-style:dashed;opacity:.85}
+#photoAim[data-aim]:active::after{box-shadow:0 0 0 1px #12172bcc,0 0 0 4px #bde8ff55,inset 0 0 0 1px #12172b99}
 #photoShots,#photoChoices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}
 #photoChoices{max-height:114px;overflow:auto;scrollbar-width:thin}
 #photoChoices:empty{display:none}
