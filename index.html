@@ -19,10 +19,10 @@
 <link rel="preload" href="./publish.js?v=a1107ef688ae" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./photo-plan.js?v=87d66dec52b2" as="script">
-<link rel="preload" href="./photo-studio.js?v=cd0fb50284fb" as="script">
+<link rel="preload" href="./photo-plan.js?v=cd08edce3823" as="script">
+<link rel="preload" href="./photo-studio.js?v=17b9dc954e90" as="script">
 <link rel="preload" href="./studio.js?v=93ce79a940e9" as="script">
-<link rel="stylesheet" href="./studio.css?v=b5a90f068018">
+<link rel="stylesheet" href="./studio.css?v=1e5be702d2ff">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -41,6 +41,7 @@
         <div class="hub-actions">
           <button type="button" id="startProject"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Commencer un projet</button>
         </div>
+        <div id="homeVideo"></div>
       </div>
       <div class="hub-art" aria-hidden="true">
         <svg class="orbit-lines" viewBox="0 0 640 360" fill="none">
@@ -157,7 +158,7 @@
     <button class="iconbtn add-media" id="pickVideo" title="Ajouter une vidéo" aria-label="Ajouter une vidéo" aria-describedby="videoHelp"><i data-i="add"></i></button>
   </div>
   <form id="videoLinkForm" aria-label="Vidéo depuis un lien" novalidate hidden>
-    <input id="videoLink" type="url" aria-label="Lien HTTPS de la vidéo" aria-describedby="videoLinkHint" placeholder="YouTube, TikTok, MP4…" autocomplete="off" spellcheck="false" maxlength="4096">
+    <input id="videoLink" type="url" aria-label="Lien HTTPS de la vidéo" aria-describedby="videoLinkHint" placeholder="Colle un lien TikTok, YouTube ou MP4…" autocomplete="off" spellcheck="false" maxlength="4096">
     <div id="videoLinkActions">
       <button type="submit" class="btn small accent" id="videoLinkImport">Importer</button>
       <button type="button" class="btn small" id="videoLinkSave">Télécharger</button>
@@ -168,10 +169,6 @@
     </div>
     <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
     <p class="hint" id="videoLinkStatus" role="status"></p>
-    <div id="videoLinkGuide" hidden>
-      <a href="https://github.com/himehitmann/karaoke/blob/HEAD/LIENS-VIDEO.md" target="_blank" rel="noopener noreferrer">Installer Hime local</a>
-      <a id="openLocalVideo" href="http://127.0.0.1:48192/" target="_blank" rel="noopener noreferrer">Ouvrir dans Hime local</a>
-    </div>
   </form>
   <small id="videoHelp" hidden></small>
   <label class="field image-target" id="videoTargetRow">Morceau<select id="videoTarget" aria-label="Morceau pour la vidéo"></select></label>
@@ -408,7 +405,7 @@
 </section></div>
 <div id="panel-clips" class="edit-body" hidden>
 <details id="photoBoard">
-  <summary><i data-i="image"></i>Montage photo <small id="photoState">4 modèles</small></summary>
+  <summary><i data-i="image"></i>Montage photo <small id="photoState">5 modèles</small></summary>
   <div id="photoNeedSong">
     <p class="hint">Le son donne le rythme et la durée du montage.</p>
     <button type="button" class="btn small" id="photoSong"><i data-i="musicPlus"></i>Ajouter un son</button>
@@ -424,6 +421,7 @@
       <button type="button" data-photo-mode="pulse"><i></i>Impact</button>
       <button type="button" data-photo-mode="echo"><i></i>Refrain</button>
       <button type="button" data-photo-mode="slow"><i></i>Fondu</button>
+      <button type="button" data-photo-mode="portrait"><i></i>Portrait</button>
     </div>
     <p class="hint" id="photoInfo"></p>
     <div class="photo-tools"><button type="button" class="btn small" id="photoAdd"><i data-i="imagePlus"></i>Ajouter</button><button type="button" class="textbtn" id="photoFill">Utiliser mes images</button></div>
@@ -1502,8 +1500,8 @@
 <script src="./publish.js?v=a1107ef688ae"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./portrait-models.js?v=c2c43d2e9143"></script>
-<script src="./photo-plan.js?v=87d66dec52b2"></script>
-<script src="./photo-studio.js?v=cd0fb50284fb"></script>
+<script src="./photo-plan.js?v=cd08edce3823"></script>
+<script src="./photo-studio.js?v=17b9dc954e90"></script>
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>
@@ -1514,5 +1512,6 @@
 <script src="./dub-timeline.js?v=29b299383cfa"></script>
 <script src="./narration.js?v=bc8e976dd596"></script>
 <script src="./hub.js?v=f4d62b8ef20c"></script>
-<script src="./video-link.js?v=8b3db09effa3"></script>
+<script src="./video-compat.js?v=a06668ad3456"></script>
+<script src="./video-link.js?v=ef61fce8b18a"></script>
 </body></html>

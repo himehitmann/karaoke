@@ -6,20 +6,24 @@ const HimePhotos=(()=>{
     orbit:"Portraits en cercle, puis passage en plein écran sur le rythme.",
     pulse:"Coupes courtes, zoom à l’impact et volets obliques.",
     echo:"Le même enchaînement revient à chaque refrain repéré.",
-    slow:"Plans longs, mouvement léger et fondus entre tes photos."
+    slow:"Plans longs, mouvement léger et fondus entre tes photos.",
+    portrait:"Gros plans, ralentis et volets sur les temps forts. Clique sur une photo pour viser les yeux."
   };
   const cache=new WeakMap(),limit=32;
   const enabled=tr=>tr?.photoEdit?.enabled&&tr.photoEdit.slots.some(Boolean);
+  const defaultAim=mode=>({x:.5,y:mode==="portrait" ? .38 : .5,zoom:1});
   function clean(raw,ids){
     if(!Array.isArray(raw?.slots)||!Object.hasOwn(styles,raw.mode))return;
     const slots=raw.slots.slice(0,limit).map(id=>ids.has(id)?id:null);
-    const focus=Object.fromEntries(slots.filter(id=>id&&Object.hasOwn(raw.focus||{},id)&&raw.focus[id]?.zoom).map(id=>{
+    const focus=Object.fromEntries(slots.filter(id=>id&&Object.hasOwn(raw.focus||{},id)&&raw.focus[id]&&typeof raw.focus[id]==="object").map(id=>{
       const f=raw.focus[id];
-      return [id,{x:clamp(finite(f.x,.5),0,1),y:clamp(finite(f.y,.5),0,1),zoom:clamp(finite(f.zoom,1),1,2.5)}]
+      return [id,{x:clamp(finite(f.x,.5),0,1),y:clamp(finite(f.y,defaultAim(raw.mode).y),0,1),zoom:clamp(finite(f.zoom,1),1,2.5)}]
     }));
     const cadence=[.67,1.5].includes(raw.cadence)?raw.cadence:1;
     const transition=["dry","soft"].includes(raw.transition)?raw.transition:"auto";
-    return {slots,mode:raw.mode,cadence,focus,transition,enabled:raw.enabled===true&&slots.some(Boolean),
+    const cuts=HimePhotoPlan.referenceCuts(raw.cuts);
+    const timing=cuts?{cuts,intro:clamp(finite(raw.intro),0,30),outro:clamp(finite(raw.outro),0,30)}:{};
+    return {slots,mode:raw.mode,cadence,focus,transition,...timing,enabled:raw.enabled===true&&slots.some(Boolean),
       power:clamp(finite(raw.power,75),0,100)}
   }
   // Cue editors can change a time without replacing the array. Compare only
@@ -33,7 +37,7 @@ const HimePhotos=(()=>{
   }
   function plan(tr,s){
     const edit=tr.photoEdit,entry=rhythmFor(tr),map=himeGrid(tr,entry?.map),curve=entry?.curve;
-    const key=[edit.cadence,edit.mode,edit.slots,tr.duration,tr.cues,tr.cueKind,map,curve,s.playbackSpeed];
+    const key=[edit.cadence,edit.mode,edit.slots,edit.cuts,edit.intro,edit.outro,tr.duration,tr.cues,tr.cueKind,map,curve,s.playbackSpeed];
     const current=cache.get(tr);
     if(current&&key.every((v,i)=>current.key[i]===v))return current;
     const positions=edit.slots.flatMap((id,i)=>id?[i]:[]);
@@ -41,6 +45,10 @@ const HimePhotos=(()=>{
     for(const id of ids)getImage(id);
     const data=HimePhotoPlan.build({...tr,beatMap:map,curve,playbackSpeed:s.playbackSpeed},edit.mode,ids.length);
     data.cuts.forEach((cut,index)=>cut.index=index);
+    if(data.source==="reference"){
+      data.cuts[0].intro=Math.min(edit.intro||0,data.cuts[0].duration*.78);
+      data.cuts.at(-1).outro=Math.min(edit.outro||0,data.cuts.at(-1).duration*.82)
+    }
     const value={...data,ids,positions,key,map,signature:signature(tr),kind:tr.cueKind};
     cache.set(tr,value);
     return value
@@ -64,19 +72,131 @@ const HimePhotos=(()=>{
     const anchor=(size,screen,point)=>size<=screen?.5:clamp((size*point-screen/2)/(size-screen),0,1);
     return {pan:anchor(p.width,w,f.x),tilt:anchor(p.height,h,f.y),width:w/p.width,height:h/p.height}
   }
+
+  // Shutter effects sit below lyrics and signatures. Reduce along one
+  // axis and smooth at reconstruction, avoiding a full-size filter pass.
+  function shutter(ctx,w,h,stage,x,age,tail,strength){
+    const head=1-ease(age/.17),release=1-ease(tail/.13);
+    const horizontal=[5,7,8].includes(stage);
+    const smear=Math.max(stage===6?0:head,stage===7||stage===0?release:0)*strength;
+    if(smear>.015){
+      const strip=shutter.strip??=document.createElement("canvas");
+      const width=horizontal?18:192,height=horizontal?192:18;
+      if(strip.width!==width){strip.width=width;strip.height=height}
+      const p=strip.getContext("2d");
+      p.imageSmoothingQuality="high";
+      p.drawImage(ctx.canvas,0,0,width,height);
+      ctx.save();
+      ctx.globalAlpha*=smear;
+      ctx.drawImage(strip,0,0,w,h);
+      ctx.restore()
+    }
+    ctx.save();
+    ctx.globalAlpha*=strength;
+    if(stage===1||stage===2){
+      const k=ease(stage===1?x:1-x*1.52);
+      const r=Math.hypot(w,h)/2,gap=r*(1-.91*k);
+      ctx.translate(w/2,h/2);ctx.rotate((stage===1?1:-1)*k*.96);
+      ctx.fillStyle="#000";
+      ctx.fillRect(-r,gap,2*r,r);
+      ctx.fillRect(-r,-gap-r,2*r,r)
+    }else if(stage===4){
+      const edge=w*.084*ease(x/.36);
+      ctx.fillStyle="#faf9f7";
+      ctx.globalAlpha*=.94-.52*ease(x);
+      ctx.fillRect(0,0,edge,h);ctx.fillRect(w-edge,0,edge,h)
+    }else if(stage===9){
+      const r=(.06+.98*ease(age/.26))*Math.hypot(w,h)/2;
+      const iris=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,r);
+      iris.addColorStop(.93,"#0000");iris.addColorStop(1,"#000");
+      ctx.fillStyle=iris;ctx.fillRect(0,0,w,h);
+      const glint=ctx.createRadialGradient(0,0,0,0,0,1);
+      glint.addColorStop(0,"#fff");glint.addColorStop(.18,"#b8e4ff99");glint.addColorStop(1,"#96d0ff00");
+      ctx.translate(w*(.05+.28*ease(x)),h*.53);ctx.scale(w*.75,h*.016);
+      ctx.globalAlpha*=Math.sin(Math.PI*ease(age/.65))*.85;
+      ctx.fillStyle=glint;ctx.fillRect(-1,-1,2,2)
+    }
+    ctx.restore()
+  }
+
+  // A cut is the midpoint of the dissolve. Both sides sample the same
+  // source clock, even when seeking backwards or entering mid-transition.
+  function portraitShots(c,w,h,tr,t,s,cut,cuts,photo,pick,strength){
+    const {transition,focus}=tr.photoEdit;
+    const soft=transition==="soft"||s.calmCuts;
+    const effects=!soft&&transition!=="dry"&&strength>0;
+    const intro=cuts[0].intro||0,outro=cuts.at(-1).outro||0;
+    const fade=Math.min(intro?ease((t-intro+.016)/.158):1,outro?ease((tr.duration-outro-t)/.18):1);
+    if(!fade){c.save();c.fillStyle="#000";c.fillRect(0,0,w,h);c.restore();return}
+    const shake=backgroundShake(tr,t,s,w,h),margin=shake?.margin||0;
+    const W=w+2*margin,H=h+2*margin;
+    function expose(ctx,shot){
+      const id=pick(shot.slot),img=photo(id);
+      ctx.save();
+      ctx.fillStyle="#10111d";ctx.fillRect(0,0,w,h);
+      if(!canDraw(img)){ctx.restore();return}
+      const f=focus?.[id]||defaultAim("portrait");
+      const start=shot.index===0?intro:shot.t;
+      const end=shot.t+shot.duration-(shot===cuts.at(-1)?outro:0);
+      const span=Math.max(.001,end-start),age=Math.max(0,t-start),x=clamp(age/span,0,1);
+      const stage=shot.index%10,side=stage%2?1:-1,axis=stage%4;
+      // Distance (rather than image scale) follows a camera dolly. Brake
+      // quickly on the impact, coast, then launch into the next angle.
+      const hit=(1-ease(age/Math.min(.34,span*.58)))*(.35+.65*shot.impact);
+      const travel=.38*(1-(1-x)**4)+.44*ease(x)+.18*x**4;
+      const depth=[.03+.13*travel,.25-.17*travel,.08+.18*travel,.16-.13*travel][axis];
+      const zoom=f.zoom/(1-strength*(depth+.118*hit));
+      const drift=side*strength*(.095*(travel-.5)+.058*hit);
+      const rise=strength*((axis<2 ? .048 : -.048)*(travel-.5)-.034*hit);
+      const angle=side*strength*(.026*(travel-.5)+.043*hit);
+      // Cover the rotated viewport, including the full shake amplitude.
+      const cos=Math.cos(angle),sin=Math.abs(Math.sin(angle));
+      const dw=W*cos+H*sin,dh=H*cos+W*sin;
+      const p=imagePlacement(img.naturalWidth||img.width,img.naturalHeight||img.height,dw,dh,defaultFrame,zoom);
+      const align=(size,screen,point,offset)=>size<=screen?.5:clamp((size*point-screen/2-offset)/(size-screen),0,1);
+      const pan=align(p.width,dw,f.x,w*drift),tilt=align(p.height,dh,f.y,h*rise);
+      ctx.translate(w/2+(shake?.x||0),h/2+(shake?.y||0));ctx.rotate(angle);
+      coverDraw(ctx,img,-dw/2,-dh/2,dw,dh,defaultFrame,pan,tilt,zoom,img);
+      ctx.restore();
+      if(effects)shutter(ctx,w,h,stage,x,age,end-t,strength)
+    }
+
+    let from=cut,to=cut,blend=1;
+    if(transition!=="dry"){
+      const next=cuts[cut.index+1],previous=cuts[cut.index-1];
+      const span=(a,b)=>soft?Math.min(a.duration*.36,b.duration*.36,.27):
+        b.index%10===6?Math.min(a.duration*.44,b.duration*.44,.175):Math.min(a.duration*.18,b.duration*.18,.052);
+      if(next&&next.t-t<span(cut,next)){to=next}
+      else if(previous&&t-cut.t<span(previous,cut)){from=previous}
+      if(from!==to)blend=ease(.5+.5*(t-to.t)/span(from,to))
+    }
+    expose(c,blend>=1?to:from);
+    // Composite the matte and incoming photo as a single layer. Fading
+    // them separately darkens opaque pictures and flashes on cutout PNGs.
+    if(blend>0&&blend<1){
+      const layer=portraitShots.layer??=document.createElement("canvas");
+      if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
+      expose(layer.getContext("2d"),to);
+      c.save();
+      c.globalAlpha*=blend;
+      c.drawImage(layer,0,0);c.restore()
+    }
+    if(fade<1){c.save();c.globalAlpha*=1-fade;c.fillStyle="#000";c.fillRect(0,0,w,h);c.restore()}
+  }
   function picture(c,w,h,tr,t,s,cut,{ids,map,cuts}){
     const {mode,power,transition}=tr.photoEdit;
     const soft=transition==="soft",dry=transition==="dry";
     const u=Math.min(w,h),age=Math.max(0,t-cut.t),x=clamp(age/cut.duration,0,1);
     const index=cut.index,side=index%2?1:-1;
     const strength=power/100*(s.calmCuts?.16:1);
-    const pulse=himePulse(map,t,true)||0;
     const pick=i=>ids[(i+ids.length)%ids.length];
     const backup=()=>ids.map(getImage).find(canDraw);
     function photo(id){
       const image=getImage(id);
       return canDraw(image)?portraitImage(image,tr,id,t,s):backup()
     }
+    if(mode==="portrait")return portraitShots(c,w,h,tr,t,s,cut,cuts,photo,pick,strength);
+    const pulse=himePulse(map,t,true)||0;
     const now=photo(pick(cut.slot));
     const orbit=mode==="orbit"&&index<Math.min(ids.length,4),willOpen=orbit&&index===Math.min(ids.length,4)-1&&cuts[index+1];
     const intro=orbit&&!dry?ease(age/Math.min(.32,cut.duration*.46)):1;
@@ -231,6 +351,16 @@ const HimePhotos=(()=>{
     if(JSON.stringify(next)===JSON.stringify(tr.photoEdit))return;
     remember(tr);tr.photoEdit=next;finish(tr)
   }
+  // Apply a complete portrait sequence as one undoable edit. Missing timings
+  // use the track's beat grid. Explicit starts remain in source seconds.
+  function portrait(tr,options={}){
+    if(!tr||tr!==selected()||exporting)return;
+    const ids=new Set(project.images.map(item=>item.id));
+    const edit=clean({slots:[...ids],power:85,...options,mode:"portrait",enabled:true},ids);
+    if(!edit?.enabled)return;
+    change(tr,{cuts:undefined,...edit});
+    return plan(tr,project.settings)
+  }
   // With a batch, replace only the chosen slot. Fill holes before appending
   // so importing after a removal never wipes out the neighbouring photos.
   function destinations(slots,at){
@@ -268,7 +398,8 @@ const HimePhotos=(()=>{
   function jump(cut){
     if(!rail||!cut||exporting||rail.tr!==selected())return;
     const {mode,transition}=rail.tr.photoEdit;
-    const offset=playing?0:Math.min(cut.duration*.45,mode==="slow"||transition==="soft"?.73:.44);
+    const lead=cut.intro||0,visible=cut.duration-lead-(cut.outro||0);
+    const offset=playing?0:lead+Math.min(visible*.45,mode==="slow"||transition==="soft"?.73:.44);
     seekTo(rail.part.start+cut.t+offset,false)
   }
   function follow(){
@@ -321,7 +452,7 @@ const HimePhotos=(()=>{
         waiting.set(tr,entry);entry.ready.then(()=>{if(tr===selected())refresh()})
       }
     }else{
-      status.textContent={lyrics:"Refrains repérés dans les paroles",audio:"Refrains probables d’après le son",beats:"Coupes sur le rythme",lines:"Coupes sur les paroles",regular:"Tempo non détecté, cadence régulière"}[source]
+      status.textContent={reference:"Coupes de la référence · choisis une cadence pour revenir au rythme",lyrics:"Refrains repérés dans les paroles",audio:"Refrains probables d’après le son",beats:"Coupes sur le rythme",lines:"Coupes sur les paroles",regular:"Tempo non détecté, cadence régulière"}[source]
     }
     if(rail?.data!==data||rail.part!==part||rail.speed!==lineup.speed){
       rail={data,part,tr,speed:lineup.speed||1};
@@ -343,7 +474,7 @@ const HimePhotos=(()=>{
     $("photoZoomOut").value=$("photoZoom").value+" %";
     if(!img.naturalWidth||!id)return;
     const [w,h]=dimensions(project.settings);
-    const {pan,tilt,width,height}=crop(img.naturalWidth,img.naturalHeight,w,h,f||{x:.5,y:.5,zoom:1});
+    const {pan,tilt,width,height}=crop(img.naturalWidth,img.naturalHeight,w,h,f||defaultAim(owner.photoEdit.mode));
     Object.assign($("photoAim").lastElementChild.style,{
       left:100*(1-width)*pan+"%",top:100*(1-height)*tilt+"%",width:100*width+"%",height:100*height+"%"
     })
@@ -387,7 +518,7 @@ const HimePhotos=(()=>{
     if(!id||exporting||tr!==selected())return;
     if(first)remember(tr);
     const focus={...tr.photoEdit.focus};
-    if(patch)focus[id]={x:.5,y:.5,zoom:1,...focus[id],...patch};
+    if(patch)focus[id]={...defaultAim(tr.photoEdit.mode),...focus[id],...patch};
     else delete focus[id];
     tr.photoEdit={...tr.photoEdit,focus};
     updateCrop();dirty();previewFrame()
@@ -420,8 +551,8 @@ const HimePhotos=(()=>{
       const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if(!d)return;
       e.stopPropagation();e.preventDefault();
-      const f=owner.photoEdit?.focus?.[currentPhoto()],step=e.shiftKey?.1:.025;
-      focus({x:clamp((f?.x??.5)+step*d[0],0,1),y:clamp((f?.y??.5)+step*d[1],0,1)},!e.repeat)
+      const f=owner.photoEdit?.focus?.[currentPhoto()]||defaultAim(owner.photoEdit?.mode),step=e.shiftKey?.1:.025;
+      focus({x:clamp(f.x+step*d[0],0,1),y:clamp(f.y+step*d[1],0,1)},!e.repeat)
     }
   }
   function refresh(){
@@ -434,7 +565,7 @@ const HimePhotos=(()=>{
     }
     const slots=edit?.slots||[],mode=edit?.mode||"orbit",filled=slots.filter(Boolean).length;
     $("photoSetup").hidden=!tr;$("photoNeedSong").hidden=!!tr;
-    $("photoState").textContent=active?filled+(filled===1?" image":" images"):filled?"En pause":"4 modèles";
+    $("photoState").textContent=active?filled+(filled===1?" image":" images"):filled?"En pause":Object.keys(styles).length+" modèles";
     if(!tr){sequence(tr);inspector(tr);$("photoSlots").replaceChildren();return}
     actions(tr);
     $("photoOn").checked=!!active;
@@ -448,7 +579,7 @@ const HimePhotos=(()=>{
     $("photoPowerOut").value=$("photoPower").value+" %";
     for(const node of document.querySelectorAll("[data-photo-mode]"))node.setAttribute("aria-pressed",String(node.dataset.photoMode===mode));
     for(const node of $("photoPace").querySelectorAll("[data-pace]")){
-      node.setAttribute("aria-pressed",String(+node.dataset.pace===(edit?.cadence||1)));
+      node.setAttribute("aria-pressed",String(!(mode==="portrait"&&edit?.cuts)&&+node.dataset.pace===(edit?.cadence||1)));
       node.disabled=!active
     }
     $("photoFill").textContent=filled?"Compléter":"Utiliser mes images";
@@ -531,7 +662,7 @@ const HimePhotos=(()=>{
       const slots=old?.some(Boolean)?old:project.images.slice(0,limit).map(v=>v.id);
       change(tr,{enabled:true,mode:b.dataset.photoMode,slots})
     };
-    for(const b of $("photoPace").querySelectorAll("[data-pace]"))b.onclick=()=>change(selected(),{cadence:+b.dataset.pace});
+    for(const b of $("photoPace").querySelectorAll("[data-pace]"))b.onclick=()=>change(selected(),{cadence:+b.dataset.pace,cuts:undefined});
     $("photoSong").onclick=()=>$("audioFiles").click();
     $("photoTransition").onchange=e=>change(selected(),{transition:e.target.value});
     $("photoAdd").onclick=()=>choose(null);
@@ -561,5 +692,5 @@ const HimePhotos=(()=>{
   function markers(){
     if(rail&&rail.tr===selected()&&enabled(rail.tr))return {tr:rail.tr,part:rail.part,cuts:rail.data.cuts}
   }
-  return {bind,refresh,clean,plan,paint,enabled,follow,checkCues,markers}
+  return {bind,refresh,clean,plan,paint,enabled,follow,checkCues,markers,portrait}
 })();

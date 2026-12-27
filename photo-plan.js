@@ -128,6 +128,19 @@ const HimePhotoPlan=(()=>{
     return pair.sort((a,b)=>a.t-b.t).map(({t})=>({t,end:Math.min(duration,t+span)}))
   }
 
+  // Optional cut list in source seconds. Keep the times themselves, not a
+  // tempo approximation, through saves, playback speed changes and exports.
+  function referenceCuts(list){
+    if(!Array.isArray(list))return;
+    const times=list.slice(0,4096).filter(t=>Number.isFinite(t)&&t>0).sort((a,b)=>a-b);
+    const starts=[0];
+    for(const t of times){
+      if(starts.length===4096)break;
+      if(t-starts.at(-1)>=.18-1e-6)starts.push(t)
+    }
+    if(starts.length>1)return starts
+  }
+
   function build(track,mode,count){
     const duration=track?.duration;
     if(!Number.isFinite(duration)||duration<=0||!Number.isInteger(count)||count<=0)
@@ -143,10 +156,27 @@ const HimePhotoPlan=(()=>{
     const choruses=lyrics.length?lyrics:audioReturns(track.curve,duration,period);
     const source=lyrics.length?"lyrics":choruses.length?"audio":beats.length?"beats":lines.length?"lines":"regular";
     const impacts=b=>b?.drop?1:b?unit(.48*unit(b.strength)+.22*unit(b.attack)+.15*unit(b.energy)+.15*!!b.strong):0;
-    const minimum=(mode==="slow"?1.5:mode==="pulse" ? .58 : .76)*Math.max(1,speed);
+    const portrait=mode==="portrait";
+    const reference=portrait&&referenceCuts(track.photoEdit?.cuts)?.filter(t=>t<=duration-.18+1e-6);
+    if(reference?.length>1){
+      let beat=0,part=0;
+      const cuts=reference.map((t,i)=>{
+        while(beat+1<beats.length&&Math.abs(beats[beat+1].t-t)<=Math.abs(beats[beat].t-t))beat++;
+        while(part<choruses.length&&choruses[part].end<=t)part++;
+        const hit=Math.abs(beats[beat]?.t-t)<.14?beats[beat]:null;
+        const chorus=!!choruses[part]&&t>=choruses[part].t;
+        const impact=Math.max(impacts(hit),chorus&&t-choruses[part].t<.14 ? .95 : 0);
+        return {t,slot:i%count,duration:(reference[i+1]??duration)-t,impact,chorus}
+      });
+      return {cuts,choruses,source:"reference"}
+    }
+    const minimum=(portrait ? .34 : mode==="slow"?1.5:mode==="pulse" ? .58 : .76)*Math.max(1,speed);
     const cuts=[];
     let bi=0,ci=0,li=0,slot=0,phase=0;
-    const pattern=mode==="pulse"?[2,2,4,2,4]:mode==="slow"?[8,12,8]:mode==="echo"?[6,4,4,6]:[4,4,4,6];
+    // Ten shots per four bars. The hook compresses to two bars, restarting
+    // the phrase on each return. Keep full beats when the grid is sparse.
+    const hook=[1,1,2,1,1,2];
+    const pattern=portrait?[2,1,1,2,2,1,1,2,2,2]:mode==="pulse"?[2,2,4,2,4]:mode==="slow"?[8,12,8]:mode==="echo"?[6,4,4,6]:[4,4,4,6];
     for(let t=0;t<duration && cuts.length<100000;){
       while(ci<choruses.length && choruses[ci].end<=t+1e-6)ci++;
       const part=choruses[ci];
@@ -173,8 +203,10 @@ const HimePhotoPlan=(()=>{
       cuts.push({t,slot,impact,chorus,duration:duration-t});
       if(duration-t<2*minimum)break;
       const intro=mode==="orbit" && cuts.length<=Math.min(count,4);
-      const n=intro?2:chorus && mode==="echo"?2:pattern[phase%pattern.length];
-      const quiet=hit?.energy<.25&&!(chorus&&mode==="echo");
+      if(portrait&&returnStart)phase=0;
+      const beatsPerShot=portrait&&chorus?hook:pattern;
+      const n=intro?2:chorus && mode==="echo"?2:beatsPerShot[phase%beatsPerShot.length];
+      const quiet=hit?.energy<.25&&!(chorus&&(mode==="echo"||portrait));
       const aim=t+clip(period*n*(quiet?1.4:1)/cadence,minimum,8/cadence);
       let next=null,best=-Infinity,later=null;
       for(let i=bi;i<beats.length;i++){
@@ -197,6 +229,6 @@ const HimePhotoPlan=(()=>{
     }
     return {cuts,choruses,source}
   }
-  return {build}
+  return {build,referenceCuts}
 })();
 if(typeof module!=="undefined" && module.exports)module.exports=HimePhotoPlan;

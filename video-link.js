@@ -2,10 +2,13 @@
 (() => {
   "use strict";
   const form=$("videoLinkForm"), field=$("videoLink"), toggle=$("openVideoLink");
-  const status=$("videoLinkStatus"), guide=$("videoLinkGuide"), progress=$("videoLinkProgress");
+  const status=$("videoLinkStatus"), progress=$("videoLinkProgress");
   const local=location.hostname==="127.0.0.1" && location.protocol==="http:";
   const maxBytes=1024**3, sizeError="Vidéo de plus de 1 Gio. Importe le fichier depuis ton appareil.";
-  const help="Pour YouTube et TikTok, colle ce lien dans Hime local. Ici, utilise un lien direct vers un fichier vidéo.";
+  const hub=$("homeHub"), studio="https://himehitmann.github.io";
+  const privateStudio="https://hime-liens-video.saslor-2204.chatgpt.site";
+  const hosted=location.origin===privateStudio;
+  const handoff=!local && !hosted;
   const platform=host=>/^(?:(?:www\.|m\.|music\.)?youtube\.com|(?:www\.)?youtu\.be|(?:www\.|m\.|vm\.|vt\.)?tiktok\.com)$/.test(host);
   let job=null;
 
@@ -16,20 +19,37 @@
     url.hash="";
     return url;
   }
+  function canonical(url){
+    const id=url.searchParams.get("v");
+    url.search="";
+    if(/^\/watch\/?$/.test(url.pathname) && id)url.searchParams.set("v",id);
+    return url.href
+  }
   function update(){
-    let needsServer=false;
-    try{needsServer=!local && platform(link(field.value).hostname)}catch{}
-    // A fragment never travels to the HTTP server. Keep only the video ID
-    // and the handle, stripping tracking parameters before the local hand-off.
-    if(needsServer){
-      const url=link(field.value), video=url.searchParams.get("v");
-      url.search="";
-      if(url.pathname==="/watch" && video)url.searchParams.set("v",video);
-      $("openLocalVideo").hash=new URLSearchParams({video:url.href}).toString()
-    }
-    status.textContent=needsServer?help:"";
-    guide.hidden=!needsServer;
-    $("videoLinkActions").hidden=needsServer;
+    let fromApp=false;
+    try{fromApp=platform(link(field.value).hostname)}catch{}
+    status.textContent="";
+    $("videoLinkHint").textContent=fromApp&&handoff?
+      "Ouvre le studio privé dans un nouvel onglet. Accès réservé au propriétaire.":
+      "Vidéos publiques que tu peux télécharger · 1 Gio maximum.";
+    $("videoLinkHint").hidden=!hub.hidden&&!field.value;
+    $("videoLinkActions").hidden=!hub.hidden&&!field.value
+  }
+  // An explicit click on Pages starts the same action in the owner's tab.
+  // Never send cookies or the contents of the current project across sites.
+  function openPrivate(url,edit){
+    const value=canonical(url);
+    const child=window.open(privateStudio+"/#"+new URLSearchParams({video:value}),"_blank");
+    if(!child){status.textContent="Autorise l’ouverture du studio privé dans ton navigateur.";return}
+    status.textContent="Continue dans l’onglet du studio privé.";
+    if(location.origin!==studio)return;
+    const stop=()=>{clearTimeout(timer);window.removeEventListener("message",ready)};
+    const ready=e=>{
+      if(e.origin!==privateStudio||e.source!==child||e.data!=="hime-video-ready")return;
+      stop();child.postMessage({type:"hime-video",value,edit},privateStudio)
+    };
+    const timer=setTimeout(stop,90000);
+    window.addEventListener("message",ready)
   }
   function open(on){
     form.hidden=!on;
@@ -44,7 +64,7 @@
   };
   $("videoLinkCancel").onclick=()=>job?.abort();
   document.addEventListener("paste",e=>{
-    if(e.defaultPrevented || job || !$("homeHub").hidden || exporting || document.querySelector("dialog[open]") ||
+    if(e.defaultPrevented || job || exporting || document.querySelector("dialog[open]") ||
        e.target.closest?.("input,textarea,select,[contenteditable=true]"))return;
     const value=e.clipboardData?.getData("text/plain")?.trim();
     if(!value)return;
@@ -53,8 +73,10 @@
       if(!platform(url.hostname) && !/\.(?:mp4|mov|webm|m4v)$/i.test(url.pathname))return;
     }catch{return}
     e.preventDefault();
-    $("workspace").classList.remove("library-folded");
-    if(compactStudio.matches)showMedia(true);
+    if(hub.hidden){
+      $("workspace").classList.remove("library-folded");
+      if(compactStudio.matches)showMedia(true)
+    }
     field.value=value;
     update();open(true);
   });
@@ -91,22 +113,24 @@
       status.textContent="Colle le lien HTTPS d’une vidéo publique.";field.focus();return
     }
     const server=platform(url.hostname);
-    if(server && !local){update();return}
     if(navigator.onLine===false || document.documentElement.hasAttribute("data-hime-offline")){
       status.textContent="Reconnecte-toi pour récupérer une vidéo en ligne.";return
     }
     if(!local && navigator.serviceWorker?.controller && document.documentElement.dataset.himeRemote!=="on"){
       status.textContent="Active les services en ligne dans Projet → Utiliser hors connexion.";return
     }
+    if(server && handoff){openPrivate(url,edit);return}
     const owner=project, inEditor=$("homeHub").hidden, task=job=new AbortController();
     const timeout=setTimeout(()=>task.abort("timeout"),660000);
-    field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=true;guide.hidden=true;
+    field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=true;
     $("videoLinkActions").hidden=true;$("videoLinkBusy").hidden=false;
     $("videoLinkCancel").hidden=false;progress.removeAttribute("value");
     status.textContent=server?"Recherche de la meilleure qualité disponible…":"Récupération de la vidéo…";
     try{
       const options={signal:task.signal,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error"};
-      if(server){
+      if(server && hosted){
+        Object.assign(options,{method:"POST",body:canonical(url),credentials:"same-origin"})
+      }else if(server){
         const headers={"X-Hime":"local"};
         if(edit){
           const player=document.createElement("video");
@@ -116,31 +140,36 @@
         }
         Object.assign(options,{method:"POST",headers,body:url.href})
       }
-      const res=await fetch(server?"/voice-api/video":url.href,options);
+      const res=await fetch(server?(hosted?"/video":"/voice-api/video"):url.href,options);
       if(!res.ok){
-        if(server && [404,405,501].includes(res.status)){guide.hidden=false;throw Error("Lance le serveur Hime avec yt-dlp et FFmpeg.")}
-        if(server && res.status===422){
-          const msg=(await res.text()).slice(0,250);
-          guide.hidden=!msg.includes("Installe");
-          throw Error(msg||"Vidéo indisponible sur cette plateforme.")
+        if(server && hosted && [401,403].includes(res.status))throw Error("Rouvre le studio privé pour te reconnecter.");
+        if(server && local && [404,405,501].includes(res.status))throw Error("Le service vidéo local est arrêté.");
+        if(server && [422,429].includes(res.status) && res.headers.get("Content-Type")?.startsWith("text/plain")){
+          throw Error((await res.text()).slice(0,250)||"Vidéo indisponible sur cette plateforme.")
         }
         throw Error(res.status===503?"Serveur occupé. Réessaie dans un instant.":"Ce site n’autorise pas le téléchargement ou le lien a expiré.")
       }
       status.textContent="Réception de la vidéo…";
-      const file=await toFile(res,url,server);
+      let file=await toFile(res,url,server);
       if(task.signal.aborted || owner!==project || inEditor!==$("homeHub").hidden)return;
       if(edit){
+        const original=file;
+        if(!local){
+          progress.removeAttribute("value");
+          file=await window.himeCompatibleVideo(file,task.signal,msg=>{status.textContent=msg});
+          if(task.signal.aborted || owner!==project || inEditor!==hub.hidden)return
+        }
         $("videoLinkCancel").hidden=true;
         status.textContent="Ouverture dans l’éditeur…";
         await window.himeOpenVideoFile(file);
-        status.textContent=res.headers.get("X-Hime-Converted")==="h264"?"Copie H.264 importée pour ce navigateur.":"Vidéo importée."
+        status.textContent=original!==file || res.headers.get("X-Hime-Converted")==="h264"?"Copie H.264 importée pour ce navigateur.":"Vidéo importée."
       }else{
         downloadBlob(file,file.name);
         status.textContent="Téléchargement lancé · "+prettySize(file.size)
       }
     }catch(error){
       status.textContent=task.signal.aborted?(task.signal.reason==="timeout"?"Délai dépassé. Réessaie.":"Transfert annulé."):
-        error instanceof TypeError?(server?"Vérifie que le serveur Hime local fonctionne.":"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message
+        error instanceof TypeError?(server?(local?"Vérifie que le serveur Hime local fonctionne.":"Service indisponible. Rouvre le studio privé et réessaie."):"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message
     }finally{
       clearTimeout(timeout);job=null;
       field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=false;
@@ -149,29 +178,36 @@
   }
   form.onsubmit=e=>{e.preventDefault();transfer(true)};
   $("videoLinkSave").onclick=()=>transfer(false);
-  // A local hand-off is only a prefilled field. No request or project write
-  // happens unless the user chooses one of the two actions.
-  const hub=$("homeHub");
-  new MutationObserver(()=>{
-    if(hub.contains(form)){
-      $("videoHelp").before(form);
-      form.hidden=true;
-      if(job && !$("videoLinkCancel").hidden)job.abort()
+  function place(){
+    if(job && !$("videoLinkCancel").hidden)job.abort();
+    toggle.setAttribute("aria-expanded","false");
+    field.value="";update();
+    if(hub.hidden){
+      $("videoHelp").before(form);form.hidden=true
+    }else{
+      $("homeVideo").append(form);form.hidden=false
     }
-    if(!hub.hidden){
-      job?.abort();field.value="";update();form.hidden=true;toggle.setAttribute("aria-expanded","false")
-    }
-  }).observe(hub,{attributes:true,attributeFilter:["hidden"]});
-  if(local && location.hash.startsWith("#video="))studioReady.then(()=>{
+  }
+  new MutationObserver(place).observe(hub,{attributes:true,attributeFilter:["hidden"]});
+  place();
+  if((hosted||local) && location.hash.startsWith("#video="))studioReady.then(()=>{
     const value=new URLSearchParams(location.hash.slice(1)).get("video");
     history.replaceState(history.state,"",location.pathname+location.search);
     try{if(!platform(link(value).hostname))return}catch{return}
-    // Wait until the initial navigation has finished resetting the library.
     requestAnimationFrame(()=>{
       if(hub.hidden)return;
-      field.value=value;update();
-      hub.querySelector(".hub-wrap").prepend(form);
-      form.hidden=false;field.focus()
+      field.value=value;update();field.focus();
+      // A pasted fragment by itself only prefills the form, never starts a fetch.
+      if(!hosted || !window.opener)return;
+      function receive(e){
+        if(e.origin!==studio || e.source!==window.opener || e.data?.type!=="hime-video")return;
+        window.removeEventListener("message",receive);
+        if(!hub.hidden && !job && e.data.value===value && field.value===value && typeof e.data.edit==="boolean")
+          transfer(e.data.edit)
+      }
+      window.addEventListener("message",receive);
+      setTimeout(()=>window.removeEventListener("message",receive),10000);
+      window.opener.postMessage("hime-video-ready",studio)
     })
   });
 })();

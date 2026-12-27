@@ -1976,6 +1976,8 @@ body .topbar{background:var(--panel)}
 .photo-modes button{font-size:clamp(10px,.8vw,12px);padding:3px 1px 5px;text-align:center;line-height:1.6}
 .photo-modes button[aria-pressed=true],.photo-cell>button.over{box-shadow:0 0 0 1px var(--lav);border-color:var(--lav);background:var(--accent-bg);color:var(--lav)}
 .photo-modes i{display:block;height:38px;border-radius:6px;margin:0 2px 3px}
+.photo-modes{grid-template-columns:repeat(5,minmax(0,1fr))}
+[data-photo-mode=portrait] i{background:radial-gradient(ellipse at 50% 40%,#070f20 0 17%,transparent 19%),radial-gradient(ellipse at 50% 96%,#09101a 20%,transparent 23%),linear-gradient(120deg,#0d162a 16%,#cbe6e5 33%,#75949d 50%,#90ada6 71%,#1d3344 72%)}
 [data-photo-mode=orbit] i{background:radial-gradient(circle,#241142 9%,#4a246b 27%,#fdcafe 29%,#b967de 33%,transparent 59%),linear-gradient(#dbacef,#12132b)}
 [data-photo-mode=pulse] i{background:repeating-linear-gradient(124deg,#ffdfac,#ff9994 21%,#502d74 23%,#372468 28%,#ff7552 40%)}
 [data-photo-mode=echo] i{background:repeating-radial-gradient(ellipse at 50% 140%,#92fff9,#5364d9 16%,#261461 23%,#366ace 25%)}
@@ -2168,14 +2170,20 @@ body .topbar{background:var(--panel)}
 #videoLinkForm{margin:6px 0 10px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--soft)}
 #videoLinkForm [hidden]{display:none!important}
 #videoLink{width:100%;min-width:0;border-radius:8px;padding:9px 10px;font:inherit;font-size:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
-#videoLinkActions,#videoLinkBusy,#videoLinkGuide{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+#videoLinkActions,#videoLinkBusy{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 #videoLinkActions .btn{min-height:36px;flex:auto;padding-inline:8px}
 #videoLinkProgress{flex:1;min-width:0;height:6px;accent-color:var(--primary)}
 #videoLinkForm p{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
 #videoLinkForm p:empty{display:none}
 #videoLinkStatus{font-weight:550;color:var(--ink)}
-#videoLinkGuide a{font-size:13px;color:var(--lav);text-underline-offset:3px}
-#homeHub #videoLinkForm{margin:0 auto 18px;max-width:520px;background:var(--panel)}
+#homeVideo{max-width:405px;margin-top:18px;pointer-events:auto}
+#homeHub #videoLinkForm{margin:0;padding:0;border:0;text-align:left;background:none}
+#homeHub #videoLink{font-size:16px;min-height:44px;background:#ffffffb8;border:1px solid #718ab940;color:#1b3056;padding:10px 14px;border-radius:12px}
+#homeHub #videoLink::placeholder{color:#4b6082}
+#homeHub #videoLinkForm p,#homeHub #videoLinkCancel{color:#314462}
+#homeHub #videoLinkForm p[hidden]{display:none}
+@media(max-width:760px){#homeVideo{margin-inline:auto}#homeHub #videoLink{font-size:15px}}
+
 #homeHub #videoLinkActions{flex-wrap:nowrap}
 #homeHub #videoLinkImport{background:var(--primary);color:var(--on-primary)}
 #homeHub #videoLinkSave{background:var(--soft);color:var(--ink)}
