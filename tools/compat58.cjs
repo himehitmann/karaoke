@@ -77,6 +77,14 @@ const hash=file=>ffmpeg("-i",file,"-map","0:a:0","-c","copy","-f","hash","-").to
     assert.equal(output.width,input.width);assert.equal(output.height,input.height);
     assert.ok(Math.abs(output.duration-input.duration)<.05);
     assert.equal(hash(src),hash(out));
+    await p.unroute(cdn);
+    await p.route(cdn,r=>r.abort());
+    await p.context().setOffline(true);
+    // A bad video still reaches the local decoder, without a CDN request.
+    const resultOffline=await p.evaluate(()=>himeCompatibleVideo(new File(["?"],"invalid.mp4")).catch(e=>e.message));
+    assert.match(resultOffline,/Conversion vidéo impossible/);
+    assert.equal(requests.length,2);
+    console.log("OK · démarrage du convertisseur en cache hors connexion");
     console.log("OK · H.264",output.width,output.height,output.duration,"s, AAC identique");
   }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -1,0 +1,17 @@
+# Service de liens vidéo
+
+Les transferts du studio passent par **POST /api/video**. Le corps est une URL publique HTTPS en texte brut. Cet hébergement est séparé du site statique. Seul le contenu de ce dossier est nécessaire à la fonction. Ne pas déployer la médiathèque ou les modèles du studio.
+
+- **Accès**. L’origine attendue est celle du studio GitHub Pages. L’en-tête Authorization doit contenir un jeton Bearer propre à cette fonction, créé avec 32 octets aléatoires encodés en base64url sans remplissage. Seule l’empreinte SHA-256 hexadécimale de ce jeton est nécessaire dans la variable de production HIME_ACCESS_SHA256. En son absence la fonction refuse tout accès. Pour révoquer les liens, remplacer cette empreinte et redéployer. Garder les liens personnels et les jetons hors du dépôt et des journaux.
+- **Flux**. Le service sélectionne une vidéo publique et accepte seulement les noms d’hôtes et chemins vidéo prévus pour la plateforme. Les cookies anonymes de la réponse TikTok sont limités à cette lecture. Aucun en-tête de session n’est recopié vers le navigateur. Les adresses de flux signées ne sont jamais transmises au client. Les réponses indiquent no-store.
+- **Pistes séparées**. X-Hime-Split indique la taille exacte de la première piste en octets. Le navigateur sépare alors les pistes et construit localement les index MP4. X-Hime-Alternative signale un flux de repli déjà assemblé.
+- **Tests**. Depuis la racine du dépôt, utiliser Node.js 24 et lancer `node --test relay/tests/*.test.mjs tools/video-join64.test.cjs`. Les contrôles d’intégrité des flux utilisent FFmpeg et ffprobe. Pour la vérification des boutons, utiliser Playwright et lancer `CHROMIUM=/usr/bin/chromium node tools/liens57.cjs`. Les tests de réseau utilisent des réponses simulées.
+
+
+## Hébergement personnel
+
+Depuis le dossier `relay`, déployer le dossier `api`, le dossier `public`, les modules `.mjs`, `package.json` et `vercel.json` sur Vercel. Installer `HIME_ACCESS_SHA256` dans les variables de production. Laisser actives les variables système de Vercel pour reconnaître le domaine de production. Ne pas activer de mise à niveau payante. Les quotas de transfert et la durée maximale des fonctions peuvent interrompre les gros transferts avant 1 Gio.
+
+Le navigateur vérifie la configuration avant d’envoyer un lien. La constante `installation` dans `video-link.js` correspond au SHA-256 des 32 octets de l’empreinte d’accès, en hexadécimal. Un changement de clé implique de la mettre à jour et de reconstruire le studio. La clé et la première empreinte doivent rester privées.
+
+Le lien personnel utilise le fragment `#acces-video=CLE&service-video=HOTE.EXPIRATION.PREUVE`. Le serveur génère le paramètre de service dans `api/connect.mjs`, sans inclure la clé. La preuve HMAC-SHA256 authentifie le nom d’hôte et l’expiration. Une adresse d’essai utilise une échéance en millisecondes et un domaine de production utilise zéro. Après un changement de domaine, **Connecter à Hime** sur la page du service enregistre l’adresse vérifiée sans divulguer la clé. Une activation temporaire ne remplace jamais une connexion permanente.

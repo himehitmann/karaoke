@@ -10,12 +10,30 @@
     wasm:"9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7"
   };
   function abort(){return new DOMException("Import annulé.","AbortError")}
+  async function verified(data,ext){
+    const hash=await crypto.subtle.digest("SHA-256",data);
+    return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")===digests[ext]
+  }
   async function asset(ext,signal){
-    const res=await fetch(core+ext,{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal});
+    // Cache only the two pinned converter resources, never media. Check the
+    // digest even when reusing local bytes. Storage refusal is non-fatal.
+    const url=core+ext;
+    let cache;
+    try{
+      cache=await caches.open("hime-converter-0.12.10");
+      const saved=await cache.match(url);
+      if(saved){
+        const data=await saved.arrayBuffer();
+        if(await verified(data,ext))return data;
+        await cache.delete(url)
+      }
+    }catch{}
+    signal.throwIfAborted();
+    const res=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal});
     if(!res.ok)throw Error();
     const data=await res.arrayBuffer();
-    const hash=await crypto.subtle.digest("SHA-256",data);
-    if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")!==digests[ext])throw Error();
+    if(!await verified(data,ext))throw Error();
+    if(cache)try{await cache.put(url,new Response(data))}catch{}
     return data
   }
   function playable(file,signal){

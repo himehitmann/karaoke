@@ -3,20 +3,26 @@
 Colle le lien dans le champ de l’accueil. Dans l’éditeur, ouvre **Médiathèque → Vidéos → Lien vidéo**. Tu peux aussi coller un lien YouTube, TikTok, MP4, MOV ou WebM directement avec Ctrl+V ou ⌘V en dehors d’un champ de texte.
 
 - **Importer** ouvre la vidéo avec son audio dans l’éditeur. Si le projet contient déjà des médias, Hime le garde et ouvre la vidéo dans un nouveau projet.
-- **Télécharger** enregistre le fichier fourni par la plateforme, sans réencodage de l’image ou du son. La version locale peut aussi assembler des pistes séparées.
+- **Télécharger** enregistre le fichier fourni par la plateforme, sans réencodage de l’image ou du son.
 - **Annuler** interrompt le transfert. Aucun téléchargement ne démarre au simple collage du lien.
 
 Le site web lit directement les fichiers vidéo HTTPS quand leur hébergeur accepte la lecture par le navigateur (CORS). Une page web, un lien privé ou une adresse qui redirige ne sont pas des liens directs. Si l’hôte refuse la lecture, importe le fichier depuis ton appareil.
 
 ## TikTok et YouTube dans le navigateur
 
-Le [studio privé](https://hime-liens-video.saslor-2204.chatgpt.site/?v=4f1dc28003d2) est réservé au propriétaire du site. Connecte-toi au même compte ChatGPT si nécessaire. Colle le lien et clique sur **Importer** ou **Télécharger**. Le site GitHub Pages ouvre ce studio dans un nouvel onglet. Si ton navigateur sépare les onglets, le lien est prérempli et tu peux relancer l’action. Les historiques sont séparés par site. Une copie **.hime** permet de passer de l’un à l’autre.
+Ouvre une fois ton **lien personnel d’activation** dans le navigateur où tu fais tes montages. Tu peux ensuite utiliser directement le lien habituel du studio. Le code d’accès reste dans ce navigateur et ne fait pas partie des projets. Si tu effaces les données du site ou si tu changes d’appareil, rouvre le lien personnel. Garde-le privé. Si tu actives un hébergement permanent après un essai, clique sur **Connecter à Hime** sur la page de ton service dans le même navigateur. Une fois cette étape terminée, les deux commandes fonctionnent directement dans le studio.
 
-Le service lit uniquement une page vidéo publique et ses fichiers disponibles. Il supprime les paramètres de partage et utilise sa propre session anonyme pour lire les médias de la page. Il ne récupère aucun compte TikTok ou YouTube et ne conserve pas les vidéos. Si la plateforme bloque le service, exige une connexion ou ne propose aucun fichier directement exploitable, récupère ta vidéo depuis ton compte sur la plateforme, puis dépose le fichier dans Hime.
+1. Colle un lien vers une seule vidéo publique. Les liens de partage TikTok et les Shorts YouTube sont acceptés.
+2. Choisis **Importer** ou **Télécharger**. Le studio traite la demande dans le même onglet et indique les dimensions reçues lorsqu’elles sont connues.
+3. Après l’import, ouvre **Signature** pour signer la vidéo, **Paroles** pour ajouter ton texte, **Cadrage** pour corriger l’image ou **Montage** pour préparer les coupes. Utilise ensuite **Exporter la vidéo** et les commandes de partage.
 
-Sur YouTube, seuls les fichiers publics avec son et image réunis et une adresse directe sont pris en charge. De nombreuses vidéos ne proposent aucun fichier de ce type. La 4K n’est pas garantie.
+Le service de Hime reçoit le lien débarrassé des paramètres de suivi et des listes de lecture. Il contacte la plateforme sans tes cookies de connexion. Il ne reçoit ni ton projet, ni tes autres fichiers. Il transmet les données en continu sans archiver les vidéos. Si tu enchaînes les deux actions sur le même lien, l’onglet peut réutiliser le fichier d’origine pendant deux minutes, jusqu’à 256 Mio. Les fichiers vidéo directs et le montage local continuent à fonctionner indépendamment de ce service, dans les limites du navigateur.
 
-Si le navigateur ne peut pas afficher la première image, **Importer** essaie de convertir le fichier en H.264 sur l’appareil, jusqu’à 256 Mio. Le convertisseur FFmpeg est téléchargé depuis jsDelivr et vérifié avant utilisation (environ 31 Mo). Cette étape peut prendre une minute ou davantage. Seules la première piste vidéo et la première piste audio sont conservées dans la copie de travail. **Télécharger** garde le fichier original.
+**Qualité**. Hime privilégie la meilleure définition disponible sur la page publique parmi les flux compatibles, dans la limite de 1 Gio. Si YouTube fournit l’image et le son séparément en MP4, Hime peut réunir la vidéo et l’audio AAC sur l’appareil sans les réencoder. Un flux déjà assemblé peut servir de repli, parfois à une définition inférieure. La plateforme a pu compresser la vidéo avant sa publication. Un export après montage réencode l’image.
+
+**Limites**. Une vidéo visible dans ton compte peut exiger une connexion, même lorsqu’elle est publique. Les directs, contenus privés ou protégés et les flux sans adresse directement accessible ne sont pas pris en charge. YouTube peut refuser la lecture depuis un serveur. En cas de refus, dépose le fichier vidéo sur l’accueil ou utilise son URL HTTPS directe si tu possèdes ce fichier. Si tu utilises le mode hors connexion, réactive d’abord les services en ligne pour cet onglet.
+
+Si le navigateur ne peut pas afficher la première image, **Importer** essaie de convertir le fichier en H.264 sur l’appareil, jusqu’à 256 Mio. Le convertisseur FFmpeg est téléchargé depuis jsDelivr et vérifié avant utilisation (environ 31 Mo). Lorsque le navigateur le permet, il garde une copie vérifiée du convertisseur pour les prochaines fois. Cette étape peut prendre une minute ou davantage. Seules la première piste vidéo et la première piste audio sont conservées dans la copie de travail. **Télécharger** garde le fichier original.
 
 ## Option locale sur ordinateur
 

@@ -1,5 +1,5 @@
 # Hime · Lyrics Studio
-[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=4f1dc28003d2) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=4f1dc28003d2) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=4f1dc28003d2) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=4f1dc28003d2)
+[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=47e4ea9e7397) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=47e4ea9e7397) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=47e4ea9e7397) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=47e4ea9e7397)
 
 ## Recadrer ou signer une vidéo déjà montée
 
@@ -12,7 +12,7 @@ Dépose une vidéo seule sur l’accueil ou importe-la dans un projet vide. Elle
 
 ## Importer un lien et partager le résultat
 
-Colle ton lien sur l’accueil ou dans **Médiathèque → Vidéos → Lien vidéo**. Choisis **Importer** pour ouvrir la vidéo dans un projet ou **Télécharger** pour obtenir le fichier. Les fichiers vidéo HTTPS directs restent accessibles sur le site public si leur hébergeur l’autorise. Pour TikTok et YouTube, le [studio privé](https://hime-liens-video.saslor-2204.chatgpt.site/?v=4f1dc28003d2) est réservé au propriétaire. Il ne nécessite aucune installation. La récupération dépend des fichiers publics proposés par chaque plateforme. [Formats et limites](LIENS-VIDEO.md).
+Colle le lien sur l’accueil ou dans **Médiathèque → Vidéos → Lien vidéo**. **Importer** ouvre le montage dans cet onglet. **Télécharger** garde les pistes d’origine sans les réencoder. Un fichier HTTPS direct passe du site source à ton navigateur, si ce site l’autorise. Pour TikTok et YouTube, active le service de liens avec ton lien personnel une fois par navigateur. La plateforme doit fournir des pistes publiques accessibles sans connexion. [Formats et limites](LIENS-VIDEO.md).
 
 Après l’export, **Partage rapide → RedNote** ou **TikTok** propose le fichier à l’application sur les appareils compatibles. Sur ordinateur, le studio prépare la légende, télécharge la vidéo si nécessaire et ouvre la page de publication. Sélectionne le fichier et confirme sur la plateforme. Pour modifier le texte avant le partage ou publier via YouTube, passe par **Publier ou partager**.
 
@@ -36,7 +36,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=4f1dc28003d2), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=47e4ea9e7397), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -349,8 +349,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=4f1dc28003d2)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=4f1dc28003d2)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=47e4ea9e7397)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=47e4ea9e7397)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -360,7 +360,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Pour rendre la voix plus grave à tempo constant, clique sur **Voix Deep** sous l’aperçu. Choisis **Deep**, **Velours** ou **Grave intense**. Compare **Écouter l’original** et **Écouter l’effet** sur le même passage, puis applique la transformation. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. Rouvre le bouton de voix puis choisis **Rétablir l’original** pour annuler l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=4f1dc28003d2), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=47e4ea9e7397), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 Le panneau **Remplacer la voix** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 
