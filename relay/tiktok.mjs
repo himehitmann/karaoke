@@ -2,6 +2,13 @@
 // request. Keep the stream URL and headers on the server, never in the JSON UI.
 const INVALID = "Colle le lien d’une vidéo TikTok publique.";
 const BLOCKED = "TikTok ne donne pas accès à cette vidéo publique. Importe le fichier depuis ton appareil.";
+const LATER = "TikTok ne répond pas pour le moment. Réessaie dans quelques minutes.";
+const CHECK = "TikTok ne donne pas accès à la page depuis ce service. Réessaie plus tard ou dépose le fichier.";
+const NO_FILE = "TikTok ne donne pas accès à un fichier vidéo compatible pour ce lien.";
+const HTTP_DENIED="TikTok refuse la lecture de cette page par le service. Dépose la vidéo si tu la possèdes.";
+const REDIRECT="TikTok redirige vers une autre page. Utilise le lien complet d’une vidéo publique.";
+const NOT_READY="TikTok ne donne pas accès aux informations de cette vidéo. Vérifie sa disponibilité.";
+const UNREADABLE="TikTok a renvoyé une page incomplète. Réessaie plus tard.";
 const LIMIT = "Cette vidéo dépasse la limite de 1 Gio.";
 const UA = "Hime/1.0 (+https://himehitmann.github.io/karaoke/)";
 
@@ -41,15 +48,15 @@ async function metadata(body) {
       const {value,done} = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > 4 * 1024 ** 2) throw Error(BLOCKED);
+      if (bytes > 6 * 1024 ** 2) throw Error(UNREADABLE);
       html += decoder.decode(value,{stream:true});
     }
   } finally { await reader.cancel().catch(() => {}) }
   html += decoder.decode();
   const match = /<script\b[^>]*\bid=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
-  if (!match) throw Error(BLOCKED);
+  if (!match) throw Error(CHECK);
   const page = JSON.parse(match[1])?.__DEFAULT_SCOPE__?.["webapp.video-detail"];
-  if (Number(page?.statusCode) !== 0) throw Error(BLOCKED);
+  if (Number(page?.statusCode) !== 0) throw Error(NOT_READY);
   return page.itemInfo?.itemStruct;
 }
 
@@ -68,19 +75,34 @@ function chainCookie(headers) {
 async function publicItem(start, signal) {
   let page = start;
   for (let hop = 0; hop <= 3; hop++) {
-    const res = await fetch(page.url,{signal, credentials:"omit", cache:"no-store", redirect:"manual",
+    const request = () => fetch(page.url,{signal, credentials:"omit", cache:"no-store", redirect:"manual",
       headers:{Accept:"text/html", "User-Agent":UA}});
+    // A single retry for transient server errors. Never retry a platform
+    // restriction, login wall, invalid response or rate limit.
+    let res;
+    try{res=await request()}catch{signal?.throwIfAborted()}
+    if(!res||[502,503,504].includes(res.status)){
+      await res?.body?.cancel();
+      await new Promise(resolve=>setTimeout(resolve,300));
+      signal?.throwIfAborted();
+      try{res=await request()}catch{throw Error(LATER)}
+    }
+    if(res.status===429||res.status>=500){
+      await res.body?.cancel();
+      throw Error(LATER)
+    }
     const location = res.headers.get("location");
     if ([301,302,303,307,308].includes(res.status) && location) {
       await res.body?.cancel();
-      const next = pageURL(new URL(location,page.url).href);
+      let next;
+      try{next=pageURL(new URL(location,page.url).href)}catch{throw Error(REDIRECT)}
       if (page.id && page.id !== next.id) throw Error(BLOCKED);
       page = next;
       continue;
     }
     if (!page.id || !res.ok || !res.body || !/^text\/html\b/i.test(res.headers.get("content-type") || "")) {
       await res.body?.cancel();
-      throw Error(BLOCKED);
+      throw Error(res.status===401||res.status===403?HTTP_DENIED:NOT_READY);
     }
     const item = await metadata(res.body);
     if (item?.id !== page.id || !item.video || item.privateItem || item.secret || item.forFriend ||
@@ -89,7 +111,7 @@ async function publicItem(start, signal) {
       throw Error(BLOCKED);
     return {item,referer:page.url,cookie:chainCookie(res.headers)};
   }
-  throw Error(BLOCKED);
+  throw Error(REDIRECT);
 }
 
 const positive = n => Number.isSafeInteger(+n) && +n > 0 ? +n : 0;
@@ -118,16 +140,17 @@ export async function resolveTikTok(urlString,signal) {
   const start = pageURL(urlString);
   let page;
   try { page = await publicItem(start,signal) }
-  catch {
+  catch (error) {
     signal?.throwIfAborted();
-    throw Error(BLOCKED);
+    if([BLOCKED,LATER,CHECK,HTTP_DENIED,REDIRECT,NOT_READY,UNREADABLE].includes(error?.message))throw error;
+    throw Error(UNREADABLE);
   }
   signal?.throwIfAborted();
   const {item,referer,cookie} = page;
   const variants = choices(item.video);
   const available = variants.filter(o => o.size <= 1024 ** 3);
   const best = available[0];
-  if (!best) throw Error(variants.length ? LIMIT : BLOCKED);
+  if (!best) throw Error(variants.length ? LIMIT : NO_FILE);
   const title = Array.from(String(item.desc || "").replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g," ").trim())
     .slice(0,120).join("") || "TikTok " + item.id;
   function stream({url,width,height,size}) {

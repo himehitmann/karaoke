@@ -81,3 +81,30 @@ test("TikTok · serveur régional des États-Unis, chemin vidéo et domaine exac
   assert.equal(isTikTokMedia("https://v16-webapp-prime.us.tiktok.com/video/tos/a/clip"),true);
   assert.equal(isTikTokMedia("https://v16-webapp-prime.us.tiktok.com.example.com/video/tos/a/clip"),false)
 });
+
+test("TikTok · reprend une seule fois après une panne, jamais après une restriction",async t=>{
+  let status=503,count=0;
+  t.mock.method(globalThis,"fetch",async()=>{
+    count++;
+    if(count===1)return new Response("",{status});
+    return response({video:avc})
+  });
+  const result=await resolveTikTok(page);
+  assert.equal(result.streams[0].url,avc.playAddr);
+  assert.equal(count,2);
+  for(status of [401,403,429]){
+    count=0;await assert.rejects(resolveTikTok(page));assert.equal(count,1)
+  }
+});
+test("TikTok · précise l’échec sans reproduire une réponse de plateforme",async t=>{
+  let reply;
+  t.mock.method(globalThis,"fetch",async()=>reply);
+  for(const [res,phrase] of [
+    [new Response("private",{status:403}),/refuse la lecture/],
+    [Response.redirect("https://example.test/invalid",302),/redirige/],
+    [new Response("private",{headers:{"Content-Type":"text/html"}}),/accès à la page/],
+    [new Response('<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">{"private":true}</script>',{headers:{"Content-Type":"text/html"}}),/informations/]
+  ]){
+    reply=res;await assert.rejects(resolveTikTok(page),e=>phrase.test(e.message)&&!e.message.includes("private"))
+  }
+});
