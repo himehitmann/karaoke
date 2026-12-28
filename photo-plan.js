@@ -141,23 +141,105 @@ const HimePhotoPlan=(()=>{
     if(starts.length>1)return starts
   }
 
+  // When the waveform detector cannot establish a tempo, look for a
+  // recurring rise across frequency bands. A lag gives the pacing, never
+  // permission to insert a synthetic beat through a rest. Bound work to
+  // short edits and keep the original attack timestamp where available.
+  function spectralPulse(curve,beats,duration){
+    const {spectrum,fps,bands}=curve||{};
+    if(!spectrum?.length||!(fps>=20&&fps<=60)||!(bands>=6&&bands<=64)||
+      !Number.isInteger(bands)||duration>120||beats.length<5)return;
+    const n=Math.min(Math.floor(spectrum.length/bands),Math.floor(duration*fps));
+    if(n<5*fps)return;
+    const flux=new Float32Array(n);
+    let mean=0;
+    for(let i=1;i<n;i++){
+      for(let j=i*bands;j<(i+1)*bands;j++)flux[i]+=Math.max(0,spectrum[j]-spectrum[j-bands]);
+      mean+=flux[i]/n
+    }
+    if(mean<bands*.5)return;
+    const scores=new Float32Array(Math.floor(fps)+1);
+    let lag=0,best=.4;
+    for(let k=Math.ceil(.3*fps);k<scores.length;k++){
+      let a=0,b=0,c=0;
+      for(let i=k;i<n;i++){
+        const x=flux[i]-mean,y=flux[i-k]-mean;
+        a+=x*x;b+=y*y;c+=x*y
+      }
+      scores[k]=c/Math.sqrt(a*b||1);
+      if(scores[k]>best){best=scores[k];lag=k}
+    }
+    if(!lag)return;
+    // A kick and a snare can alternate. Only follow the intervening
+    // subdivision when it also carries a clear pulse of its own.
+    const half=Math.max(scores[Math.floor(lag/2)],scores[Math.ceil(lag/2)]);
+    const period=lag/fps/(lag/fps>=.65&&half>Math.max(.25,.48*best)?2:1);
+    const peak=i=>Math.max(flux[i-1]||0,flux[i]||0,flux[i+1]||0);
+    const hits=[];
+    let j=0;
+    for(let i=1;i<n-1;i++){
+      if(flux[i]<mean*1.6||flux[i]<flux[i-1]||flux[i]<=flux[i+1])continue;
+      let support=0;
+      for(const d of [-2,-1,1,2])if(peak(i+lag*d)>mean*1.4)support++;
+      if(support<2)continue;
+      const t=i/fps;
+      while(j+1<beats.length&&Math.abs(beats[j+1].t-t)<Math.abs(beats[j].t-t))j++;
+      const raw=Math.abs(beats[j].t-t)<.08?beats[j]:null;
+      const hit={...raw,t:raw?.t??t,attack:1,strong:true,strength:Math.max(raw?.strength||0,unit(flux[i]/(4*mean)))};
+      const last=hits.at(-1);
+      if(last&&hit.t-last.t<period*.43){
+        if(hit.strength<=last.strength)continue;
+        hits.pop()
+      }
+      hits.push(hit)
+    }
+    if(hits.length<6)return;
+    // Preserve independent drops and attacks in sections with no stable
+    // pulse. Never let a weak offbeat compete with a well-supported hit.
+    const remaining=[];
+    j=0;
+    for(const beat of beats){
+      while(j+1<hits.length&&Math.abs(hits[j+1].t-beat.t)<Math.abs(hits[j].t-beat.t))j++;
+      const dt=Math.abs(hits[j].t-beat.t);
+      if(dt>period*.8||beat.drop&&dt>.001)remaining.push(beat)
+    }
+    return {period,beats:hits.concat(remaining).sort((a,b)=>a.t-b.t)}
+  }
+
+  // Follow tempo changes only after several consistent intervals. A
+  // missing kick or an isolated pair of eighth notes cannot reset the pace.
+  function localPeriod(beats,start,period){
+    const gaps=[];
+    for(let i=start+1;i<beats.length&&gaps.length<5;i++){
+      const d=beats[i].t-beats[i-1].t;
+      if(d<.28||d>1||gaps.length&&Math.abs(d-gaps[0])>.11*gaps[0])break;
+      gaps.push(d)
+    }
+    if(gaps.length<3)return period;
+    const mid=gaps.slice().sort((a,b)=>a-b)[gaps.length>>1];
+    if(mid/period<.56||mid/period>1.8||Math.abs(mid-period)<.05*period)return period;
+    return mid
+  }
+
   function build(track,mode,count){
     const duration=track?.duration;
     if(!Number.isFinite(duration)||duration<=0||!Number.isInteger(count)||count<=0)
       return {cuts:[],choruses:[],source:"regular"};
     const map=track.beatMap||track.map;
-    const period=map?.bpm>0?clip(60/map.bpm,.28,1):.5;
+    const portrait=mode==="portrait";
+    const reference=portrait&&referenceCuts(track.photoEdit?.cuts)?.filter(t=>t<=duration-.18+1e-6);
+    const attacks=marks(map?.beats,duration);
+    const pulse=!(map?.bpm>0||track.cutBpm||track.cutShift||reference?.length>1)&&spectralPulse(track.curve,attacks,duration);
+    const period=map?.bpm>0?clip(60/map.bpm,.28,1):pulse?.period||.5;
     const speed=clip(Number(track.playbackSpeed)||1,.5,2);
     const cadence=clip(Number(track.photoEdit?.cadence)||1,.67,1.5);
-    const beats=marks(map?.beats,duration);
+    const beats=pulse?.beats||attacks;
     const lines=["draft","silent"].includes(track.cueKind)?[]:
       marks(track.cues,duration).filter(l=>!l.estimated && typeof l.text==="string" && l.text.trim());
     const lyrics=lyricReturns(lines,duration,period);
     const choruses=lyrics.length?lyrics:audioReturns(track.curve,duration,period);
     const source=lyrics.length?"lyrics":choruses.length?"audio":beats.length?"beats":lines.length?"lines":"regular";
     const impacts=b=>b?.drop?1:b?unit(.48*unit(b.strength)+.22*unit(b.attack)+.15*unit(b.energy)+.15*!!b.strong):0;
-    const portrait=mode==="portrait";
-    const reference=portrait&&referenceCuts(track.photoEdit?.cuts)?.filter(t=>t<=duration-.18+1e-6);
     if(reference?.length>1){
       let beat=0,part=0;
       const cuts=reference.map((t,i)=>{
@@ -207,22 +289,29 @@ const HimePhotoPlan=(()=>{
       const beatsPerShot=portrait&&chorus?hook:pattern;
       const n=intro?2:chorus && mode==="echo"?2:beatsPerShot[phase%beatsPerShot.length];
       const quiet=hit?.energy<.25&&!(chorus&&(mode==="echo"||portrait));
-      const aim=t+clip(period*n*(quiet?1.4:1)/cadence,minimum,8/cadence);
+      const step=track.cutBpm||pulse?period:localPeriod(beats,bi,period);
+      const aim=t+clip(step*n*(quiet?1.4:1)/cadence,minimum,8/cadence);
       let next=null,best=-Infinity,later=null;
       for(let i=bi;i<beats.length;i++){
         const beat=beats[i];
         if(beat.t<t+minimum)continue;
         if(beat.t>duration-minimum)break;
-        if(beat.t>aim+period*1.25){later=beat.t;break}
-        const score=(beat.drop?4:0)+impacts(beat)-Math.abs(aim-beat.t)/period;
+        if(beat.t>aim+step*1.25){later=beat.t;break}
+        const score=(beat.drop?4:0)+impacts(beat)-Math.abs(aim-beat.t)/step;
         if(score>best && (score>=-1 || beat.drop)){next=beat.t;best=score}
       }
-      if(next==null && lines[li]?.t<=aim+period*2)next=lines[li].t;
+      if(next==null && lines[li]?.t<=aim+step*2)next=lines[li].t;
       // On a sparse beat map, wait for the next attack or sung line.
       // A regular fallback would keep cutting through a silent tail.
       if(next==null)next=beats.length?Math.min(later??Infinity,lines[li]?.t??Infinity):aim;
+      // If the proposed cut would prevent landing on the following drop,
+      // wait for it. Never stretch a shot to an unusably short final hook.
+      for(let i=bi;i<beats.length&&beats[i].t<next+minimum;i++){
+        const beat=beats[i];
+        if(beat.drop&&beat.t>next&&beat.t<=duration-minimum){next=beat.t;break}
+      }
       const anchor=choruses[ci+(chorus?1:0)]?.t;
-      if(anchor>=t+minimum && anchor<next+minimum)next=anchor;
+      if(anchor>=t+minimum && anchor<=duration-minimum && anchor<next+minimum)next=anchor;
       if(next>duration-minimum)break;
       cuts.at(-1).duration=next-t;
       t=next;phase++;slot=(slot+1)%count

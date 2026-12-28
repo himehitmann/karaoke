@@ -168,3 +168,67 @@ test("Dernières secondes · tenir la dernière photo pendant les silences et é
     assert.ok(plan.cuts.at(-1).duration>10)
   }
 });
+test("Tempo variable · suivre les sections à 120, 150 et 90 BPM sans inventer d’attaques",()=>{
+  const beats=Array.from({length:80},(_,i)=>({
+    t:i<20?i*.5:i<40?10+(i-20)*.4:18+(i-40)*2/3,energy:.8,strength:.6
+  }));
+  const track={duration:44,beatMap:{bpm:120,beats}};
+  const lengths={portrait:[1,2],pulse:[2,4],orbit:[4,6],echo:[4,6],slow:[8,12]};
+  for(const [mode,pattern] of Object.entries(lengths)){
+    const plan=build(track,mode,4);
+    const indices=plan.cuts.map(c=>beats.findIndex(b=>b.t===c.t));
+    assert.ok(indices.every(i=>i>=0));
+    for(const [start,end] of [[20,40],[40,75]]){
+      const run=indices.filter(i=>i>=start&&i<=end);
+      assert.ok(run.length>1,mode);
+      for(let j=1;j<run.length;j++)assert.ok(pattern.includes(run[j]-run[j-1]),mode+" "+run)
+    }
+  }
+});
+
+test("Tempo inconnu · retrouver les attaques réelles du spectre sans couper dans le silence",()=>{
+  const bands=12,fps=30,duration=15,spectrum=new Uint8Array(duration*fps*bands);
+  const beats=[],times=[];
+  for(let i=0;i<24;i++){
+    const f=3+15*i;
+    times.push(f/fps);
+    spectrum.fill(i%2?175:220,f*bands,(f+2)*bands);
+    if(i%4===1)beats.push({t:f/fps,strength:.8})
+  }
+  const track={duration,beatMap:{bpm:0,beats},curve:{fps,bands,spectrum}};
+  const before=structuredClone(track);
+  for(const mode of [...modes,"portrait"]){
+    const plan=build(track,mode,3);
+    assert.ok(plan.cuts.slice(1).every(c=>times.includes(c.t)));
+    assert.ok(plan.cuts.some(c=>!beats.some(b=>b.t===c.t)&&c.t>0),mode);
+    assert.ok(plan.cuts.at(-1).duration>3);
+    assert.deepEqual(build(track,mode,3),plan)
+  }
+  assert.deepEqual(track,before);
+  // A shift is a deliberate correction, as is an imported list of cuts.
+  const shifted={...track,cutShift:80};
+  assert.deepEqual(build(shifted,"pulse",3),build({...shifted,curve:null},"pulse",3));
+  const cuts=[0,.4,1.3,1.7,3.8,5.25];
+  const manual=build({...track,photoEdit:{cuts}},"portrait",3);
+  assert.deepEqual(manual.cuts.map(c=>c.t),cuts);
+  assert.equal(manual.source,"reference");
+  spectrum.fill(170);
+  assert.deepEqual(build(track,"portrait",3),build({...track,curve:null},"portrait",3))
+});
+
+test("Accent · attendre la reprise au lieu de la manquer à cause d’un plan trop court",()=>{
+  const beats=map.beats.map(b=>({...b,drop:b.t===5}));
+  const plan=build({duration:20,beatMap:{...map,beats}},"slow",4);
+  assert.equal(plan.cuts[1].t,5);
+  assert.equal(plan.cuts[1].impact,1);
+  assert.ok(plan.cuts.every(c=>c.duration>=1.5))
+});
+
+test("Refrain écourté · garder la dernière coupe valable avant un retour à 450 ms de la fin",()=>{
+  const cues=[{t:0,text:"Ciel bleu",e:2.1},{t:2.5,text:"Un soir"},{t:7.55,text:"Ciel bleu"}];
+  const beats=map.beats.map(b=>({t:b.t,strength:.6}));
+  const plan=build({duration:8,beatMap:{...map,beats},cues},"pulse",4);
+  assert.equal(plan.choruses.at(-1).t,7.55);
+  assert.equal(plan.cuts.at(-1).t,7);
+  assert.ok(plan.cuts.every(c=>c.duration>=.58))
+});

@@ -1,5 +1,5 @@
 # Hime · Lyrics Studio
-[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=fda48fd84a8e) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=fda48fd84a8e) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=fda48fd84a8e) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=fda48fd84a8e)
+[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=4f1dc28003d2) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=4f1dc28003d2) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=4f1dc28003d2) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=4f1dc28003d2)
 
 ## Recadrer ou signer une vidéo déjà montée
 
@@ -12,7 +12,7 @@ Dépose une vidéo seule sur l’accueil ou importe-la dans un projet vide. Elle
 
 ## Importer un lien et partager le résultat
 
-Colle ton lien sur l’accueil ou dans **Médiathèque → Vidéos → Lien vidéo**. Choisis **Importer** pour ouvrir la vidéo dans un projet ou **Télécharger** pour obtenir le fichier. Les fichiers vidéo HTTPS directs restent accessibles sur le site public si leur hébergeur l’autorise. Pour TikTok et YouTube, le [studio privé](https://hime-liens-video.saslor-2204.chatgpt.site/?v=fda48fd84a8e) est réservé au propriétaire. Il ne nécessite aucune installation. La récupération dépend des fichiers publics proposés par chaque plateforme. [Formats et limites](LIENS-VIDEO.md).
+Colle ton lien sur l’accueil ou dans **Médiathèque → Vidéos → Lien vidéo**. Choisis **Importer** pour ouvrir la vidéo dans un projet ou **Télécharger** pour obtenir le fichier. Les fichiers vidéo HTTPS directs restent accessibles sur le site public si leur hébergeur l’autorise. Pour TikTok et YouTube, le [studio privé](https://hime-liens-video.saslor-2204.chatgpt.site/?v=4f1dc28003d2) est réservé au propriétaire. Il ne nécessite aucune installation. La récupération dépend des fichiers publics proposés par chaque plateforme. [Formats et limites](LIENS-VIDEO.md).
 
 Après l’export, **Partage rapide → RedNote** ou **TikTok** propose le fichier à l’application sur les appareils compatibles. Sur ordinateur, le studio prépare la légende, télécharge la vidéo si nécessaire et ouvre la page de publication. Sélectionne le fichier et confirme sur la plateforme. Pour modifier le texte avant le partage ou publier via YouTube, passe par **Publier ou partager**.
 
@@ -36,7 +36,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=fda48fd84a8e), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=4f1dc28003d2), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -68,8 +68,8 @@ Pour un morceau de plus de 20 minutes ou une vidéo source d’au moins 256 Mio,
 
 1. Ouvre **Montage → Montage photo**. Si le projet est vide, clique sur **Ajouter un son**. Le morceau donne la durée et le rythme. Le format reste celui choisi au-dessus de l’aperçu.
 2. Clique sur **Ajouter** pour importer des photos ou sur **Utiliser mes images** pour reprendre celles de la médiathèque. Glisse une photo sur une autre pour les échanger. Au clavier, utilise Alt et une flèche horizontale. La croix libère la case et conserve le fichier. **Compléter** remplit les places libres avec les images inutilisées.
-3. Clique sur une vignette pour la remplacer ou cadrer le sujet. Déplace le cadre sur la photo et ajuste **Zoom**. Tu peux aussi déplacer le cadre avec les flèches du clavier. **Auto** rétablit le cadrage d’origine. Ce choix suit l’image à chaque retour dans le morceau.
-4. Choisis un modèle. **Carrousel** ouvre les portraits en cercle. **Impact** joue sur les zooms et les volets. **Refrain** rappelle la première photo avec un effet d’écho. **Fondu** privilégie les plans longs. **Portrait** alterne gros plans et respirations avec des volets diagonaux, un iris et des flous directionnels sur le rythme. Dans **Coupes**, choisis **Espacées**, **Auto** ou **Rapides**. La musique garde sa vitesse. Dans **Transitions**, tu peux imposer des fondus doux ou des coupes nettes.
+3. Clique sur une vignette pour la remplacer ou cadrer le sujet. Déplace le cadre sur la photo et ajuste **Zoom**. Tu peux aussi déplacer le cadre avec les flèches du clavier. **Auto** efface ton cadrage manuel pour cette photo. Sur une nouvelle série, **Cadrage auto des portraits** cherche une zone de traits fins près du regard dans les images verticales. Vérifie le cadre sur les photos très détaillées. Ton réglage manuel a toujours la priorité et suit la photo à chaque retour dans le morceau.
+4. Choisis un modèle. **Carrousel** ouvre les portraits en cercle. **Impact** joue sur les zooms et les volets. **Refrain** rappelle la première photo avec un effet d’écho. **Fondu** privilégie les plans longs. **Portrait** alterne gros plans et respirations avec des volets diagonaux, un iris et des flous directionnels sur le rythme. Dans **Coupes**, choisis **Espacées**, **Auto** ou **Rapides**. Les coupes suivent les variations du tempo. Quand la pulsation est incertaine, le studio cherche les attaques les plus marquées du son. La musique garde sa vitesse. Dans **Transitions**, tu peux imposer des fondus doux ou des coupes nettes.
 5. Les vignettes numérotées sous les réglages suivent la lecture. Clique sur un plan pour le revoir ou utilise les flèches. Les boutons **Refrain** vont au début des retours repérés. Le studio compare les paroles horodatées, puis cherche des passages musicaux similaires si les paroles ne suffisent pas. L’analyse du son peut aussi repérer un motif instrumental.
 
 Pour un montage sombre, choisis **Portrait → Transitions → Clair-obscur · volets et iris**. Sur un cycle de dix plans, deux volets se referment puis s’ouvrent, un cadre clair se résorbe, et un panoramique relie les plans 8 et 9 avant l’ouverture en cercle. Les plans 6 et 7 se superposent. Clique sur chaque vignette et place le repère sur les yeux pour aligner les regards. La visée reste visible au bord du cadre. Ajuste **Lumière** pour éclaircir ou assombrir cette photo à chaque apparition. **Coupes douces** remplace les effets par des fondus.
@@ -166,13 +166,13 @@ Pour ajouter ta propre vidéo en boucle sur un seul morceau, sélectionne le mor
 Pour utiliser [les particules de Yurikago](https://drive.google.com/drive/folders/1vWcNfbePvlvB32ocY_IiDF6d_nUl9w72), sélectionne la version **黒背景** sur fond noir. La version **青背景** sert de démonstration. La licence autorise la modification et l’utilisation dans des vidéos, y compris commerciales. Elle interdit de redistribuer le fichier brut. Un projet **.hime** avec médias contient ses fichiers sources, garde-le pour ton usage et partage la vidéo exportée.
 
 ## Améliorer l’image et animer les bandes
-Dans **Cadrage → Netteté et agrandissement**, les nouveaux projets démarrent en **Auto**. Le studio adapte le traitement des images, GIF et vidéos à leur définition, à leur grain et à l’agrandissement demandé. Une source déjà nette peut rester intacte.
+Dans **Cadrage → Netteté et agrandissement**, les nouveaux projets démarrent en **Auto**. Hime examine chaque photo sur ton appareil. Il éclaircit les ombres, atténue le grain des aplats et corrige une dominante quand l’image le justifie. Il préserve les traits noirs et les blancs purs. Une photo déjà nette et équilibrée peut rester intacte. Les GIF et les vidéos gardent un réglage stable pour éviter les variations de luminosité entre deux images.
 
 Pour raviver une photo ou une vidéo, choisis **Éclat**. Le studio éclaircit les tons moyens et renforce les couleurs peu saturées sans lisser les traits. Si un visage paraît trop clair, baisse **Intensité**. **Avant** permet de vérifier le résultat sur le même plan.
 
 Si les aplats de couleur fourmillent en mouvement, monte la **Réduction du grain** sous **Éclat**. Commence à 40 % et compare les cils ou un trait fin à la même seconde avec **Avant**. Le réglage est à 0 % sur les anciens projets.
 
-Dans **Montage → Montage photo**, le bouton **Régler les couleurs et la netteté** ouvre le même réglage. Après avoir choisi **Éclat**, reviens sur une photo du mode **Portrait**. Si la peau tire vers le vert, pousse **Teinte** vers le rose. Si elle paraît trop rose, déplace le curseur vers le vert. Chaque photo garde sa correction. En **Clair-obscur**, le reflet se déplace sur le côté pendant l’ouverture de l’iris.
+Dans **Montage → Montage photo**, le bouton **Qualité auto · Ajuster** ouvre ces réglages. En mode **Auto** ou **Éclat**, sélectionne une photo dans le montage. Si la peau tire vers le vert, pousse **Teinte** vers le rose. Si elle paraît trop rose, déplace le curseur vers le vert. Chaque photo garde sa correction. En **Clair-obscur**, le reflet se déplace sur le côté pendant l’ouverture de l’iris.
 
 Pour régler toi-même le rendu, essaie **Douceur** pour atténuer le bruit, **Relief** pour préciser les détails ou **Anime** pour renforcer les contours. Ajuste **Intensité** et compare avec **Avant**. La comparaison change seulement l’aperçu. L’export conserve le traitement choisi. Tout se fait sur ton appareil, sans IA générative. Les détails absents de la source ne peuvent pas être récupérés et une intensité excessive peut accentuer les traces de compression.
 
@@ -349,8 +349,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=fda48fd84a8e)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=fda48fd84a8e)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=4f1dc28003d2)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=4f1dc28003d2)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -360,7 +360,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Pour rendre la voix plus grave à tempo constant, clique sur **Voix Deep** sous l’aperçu. Choisis **Deep**, **Velours** ou **Grave intense**. Compare **Écouter l’original** et **Écouter l’effet** sur le même passage, puis applique la transformation. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. Rouvre le bouton de voix puis choisis **Rétablir l’original** pour annuler l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=fda48fd84a8e), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=4f1dc28003d2), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 Le panneau **Remplacer la voix** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 
@@ -413,7 +413,7 @@ Le montage et le rendu sont locaux. La recherche de paroles transmet à LRCLIB l
 
 ## Hors connexion et tests
 
-Ouvre **Projet** puis **Utiliser hors connexion**. Le pack complet occupe environ 166 Mio, exemples inclus. Si l’espace manque lors de la première installation, le mode léger conserve le montage et l’export hors connexion avec environ 11 Mio. Les deux vidéos de styles nécessitent alors une connexion. Si la place est encore trop limitée, le mode **Studio seul** conserve les outils de montage et d’export. Dans ce dernier mode, les exemples de chant, le projet de démonstration et la page tout-en-un demandent aussi une connexion. Dans les deux modes allégés, la transcription et la conversion par modèle demandent une connexion pour accéder aux modèles publics ou l’utilisation du ZIP complet. Pour rechercher une mise à jour, utilise **Vérifier le hors connexion** en ligne. Si le studio annonce une mise à jour prête, ferme les onglets du studio après sauvegarde puis rouvre-le. Pour garder aussi les modèles dans le navigateur, libère de l’espace et clique sur **Ajouter les modèles hors connexion**. Si une interruption survient, la première installation peut reprendre les fichiers déjà vérifiés de la même version. Une fois le studio installé en local dans le navigateur, les services distants restent désactivés à l’ouverture. Pour les utiliser avec une connexion, coche **Autoriser les services en ligne dans cet onglet**. Cette autorisation expire au rechargement.
+Ouvre **Projet** puis **Utiliser hors connexion**. Le pack complet occupe environ 166 Mio, exemples inclus. Si un modèle ou un exemple est indisponible à la première installation, le studio installe la version allégée qui reste accessible. Une mise à jour incomplète conserve la version déjà prête. Si l’espace manque lors de la première installation, le mode léger conserve le montage et l’export hors connexion avec environ 11 Mio. Les deux vidéos de styles nécessitent alors une connexion. Si la place est encore trop limitée, le mode **Studio seul** conserve les outils de montage et d’export. Dans ce dernier mode, les exemples de chant, le projet de démonstration et la page tout-en-un demandent aussi une connexion. Dans les deux modes allégés, la transcription et la conversion par modèle demandent une connexion pour accéder aux modèles publics ou l’utilisation du ZIP complet. Pour rechercher une mise à jour, utilise **Vérifier le hors connexion** en ligne. Si le studio annonce une mise à jour prête, ferme les onglets du studio après sauvegarde puis rouvre-le. Pour garder aussi les modèles dans le navigateur, libère de l’espace et clique sur **Ajouter les modèles hors connexion**. Si une interruption survient, la première installation peut reprendre les fichiers déjà vérifiés de la même version. Une fois le studio installé en local dans le navigateur, les services distants restent désactivés à l’ouverture. Pour les utiliser avec une connexion, coche **Autoriser les services en ligne dans cet onglet**. Cette autorisation expire au rechargement.
 
 Pour utiliser un dossier autonome, télécharge et extrais `Hime-hors-ligne.zip`, puis ouvre `Lancer-Hime.cmd` sous Windows ou `Lancer-Hime.command` sous macOS. La page tout-en-un contient l’interface et les workers. Les modèles volumineux restent dans les dossiers du kit.
 

@@ -203,3 +203,54 @@ test('Mise à jour · si même le studio seul est trop lourd, la précédente in
   assert.deepEqual([...slots.keys()],[old+'compact',old+'meta']);
   assert.equal(await sw.activeSlot(),null)
 });
+
+test('Hors ligne · coupure pendant les modèles, aucun deuxième téléchargement du studio et reprise du pack complet',async()=>{
+  const {sw,assets,calls,read,slots}=setup({extra:true,demo:true,workshop:true});
+  const optional='voice-model/extra.bin';
+  const original=assets[optional];
+  // Plus aucun fichier n’est accessible une fois le modèle demandé.
+  const snapshot={...assets};
+  assets[optional]=()=>{
+    for (const key of Object.keys(assets)) assets[key]=()=>{throw new TypeError('hors ligne')};
+    throw new TypeError('hors ligne');
+  };
+  await sw.populate(noop);
+  assert.equal(await sw.activeSlot(),'compact');
+  assert.equal((await sw.status(true,noop)).state,'ready');
+  assert.equal(calls.filter(k=>k==='studio.js').length,1);
+  assert.ok(calls.indexOf('studio.js')<calls.indexOf(optional));
+  assert.equal([...slots.keys()].some(k=>k.endsWith('|a')),false);
+  assert.equal((await read(null,optional)).status,503);
+  assert.equal(await (await read(null,'studio.js')).text(),snapshot['studio.js']);
+  Object.assign(assets,snapshot);
+  calls.length=0;
+  await sw.populate(noop);
+  assert.equal(await sw.activeSlot(),'a');
+  assert.equal((await sw.status(true,noop)).state,'ready');
+  assert.equal(await (await read(null,optional)).text(),original);
+  assert.ok(!calls.includes('studio.js'));
+});
+
+test('Hors ligne · un exemple corrompu laisse un studio autonome vérifié, jamais de fichier non conforme',async()=>{
+  const {sw,assets,calls,read}=setup({demo:true,workshop:true,extra:true});
+  const example='exemples/Les-heures-bleues.hime';
+  assets[example]='fake';
+  await sw.populate(noop);
+  assert.equal((await sw.status(true,noop)).core,true);
+  assert.equal((await read(null,example)).status,503);
+  assert.equal(await (await read(null,'studio.js')).text(),assets['studio.js']);
+  assert.ok(!calls.includes('voice-model/extra.bin'));
+  assert.equal(calls.filter(f=>f==='index.html').length,1);
+});
+
+test('Mise à jour · modèle absent, la version complète de la publication précédente est préservée',async()=>{
+  const {sw,assets,slots}=setup({extra:true});
+  const old='hime-assets|'+encodeURIComponent(scope)+'|'+'0'.repeat(64)+'|';
+  slots.set(old+'a',new Map([[scope+'index.html',new Response('ancien')]]));
+  slots.set(old+'meta',new Map([[scope+'offline-assets.json',new Response('a')]]));
+  assets['voice-model/extra.bin']=()=>{throw new TypeError('indisponible')};
+  await assert.rejects(sw.populate(noop),/extra\.bin/);
+  assert.equal(await sw.activeSlot(),null);
+  assert.equal(await slots.get(old+'a').get(scope+'index.html').text(),'ancien');
+  assert.equal(await slots.get(old+'meta').get(scope+'offline-assets.json').text(),'a');
+});

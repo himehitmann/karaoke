@@ -4961,7 +4961,7 @@ function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom
     const role=backSource?"back":"cover";
     if(pass.report && (!pass.label || (role===pass.target&&pass.role!==role))){
       pass.role=role;pass.blurred=!!soft;
-      pass.label=(backSource?"Fond · ":"Pochette · ")+HimeEnhance.describe(source,soft||compareSource?null:pass.s,long)+(soft?" · Flou conservé":"");
+      pass.label=(backSource?"Fond · ":"Pochette · ")+HimeEnhance.describe(source,soft||compareSource?null:pass.s,long,photoBalance)+(soft?" · Flou conservé":"");
       if(pass.apply && !soft && img===surface){
         pass.label+=pass.s.enhanceMode==="auto"?" · Essaie Relief pour accentuer les détails.":" · Traitement indisponible."
       }
@@ -5750,7 +5750,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
     if((player||s.gradeOnModel)&&s.grade&&s.grade!=="raw")
       himeCutDraw(ctx,w,h,track,t,{...s,cutFx:"none"},()=>{});
     if(mediaPass?.report){
-      const label=mediaPass.label||"Ajoute une image ou une vidéo.";
+      const label=mediaPass.label||(mediaPass.photos?"Place le curseur sur une photo du montage pour voir son analyse.":"Ajoute une image ou une vidéo.");
       if(mediaPass.report.textContent!==label)mediaPass.report.textContent=label;
       if(mediaPass.zoom){
         $("qualityLoupe").hidden=!mediaPass.compared;
@@ -7023,10 +7023,10 @@ function fxDisplayType(c,w,h,u,fx,s,col,inverseBrush){
   }
   c.save();
   put(back,1-zoom*.07,0);
-  const shutter=track.photoEdit?.enabled&&track.photoEdit.transition==="noir";
+  const photo=!!track.photoEdit?.enabled;
   if(over){
     c.globalAlpha*=clamp(finite(s.fxOverlayOpacity,100)/100,0,1);
-    if(shutter){
+    if(photo){
       c.lineJoin="round";c.lineWidth=edge+px*.028;
       c.strokeStyle=fxTone(s.fxOverlayInk||"#000000")<128?"#ecf6ff96":"#060713bf";
       c.strokeText(headline,0,0)
@@ -7041,7 +7041,7 @@ function fxDisplayType(c,w,h,u,fx,s,col,inverseBrush){
       else{c.globalCompositeOperation="difference";c.fillStyle="#ffffff"}
     }else c.fillStyle=col.ink;
     c.fillText(headline,0,0);c.restore();
-    if(shutter && col.invert){
+    if(photo && col.invert){
       // Inverting a mid-grey pixel gives nearly the same grey. A fine
       // keyline separates the type without filling the live negative.
       c.strokeStyle="#070917da";c.lineWidth=px*.022;c.strokeText(headline,0,0)
@@ -7059,7 +7059,7 @@ function fxDisplayType(c,w,h,u,fx,s,col,inverseBrush){
   if(front){
     c.save();put(front,1,entering*front.height*.27);
     c.fillStyle=col.custom?col.ink:"#ffffff";
-    if(shutter){
+    if(photo){
       c.strokeStyle=fxTone(c.fillStyle)<128?"#fffceeac":"#030616d1";
       c.lineWidth=px*.043;c.strokeText(phrase,0,0)
     }
@@ -17108,7 +17108,7 @@ function configureOffline() {
   new MutationObserver(()=>{if($("voiceDialog").open)connection()}).observe($("voiceDialog"),{attributes:true,attributeFilter:["open"]});
   $("offlineMenu").onclick=()=>$("offlineDialog").showModal();
   $("closeOffline").onclick=()=>$("offlineDialog").close();$("downloadKit").onclick=getOfflineKit;$("kitCancel").onclick=()=>kitJob?.abort();
-  if(location.protocol==="file:"){
+  if(location.protocol==="file:"||document.getElementById("demoSounds")){
     $("offline").disabled=$("downloadKit").disabled=true;
     $("offlineStatus").textContent="Pour utiliser tous les modèles, ouvre le lanceur du dossier hors connexion.";
   }else import("./offline-ui.js?v=4").then(m=>m.initOfflineUI()).catch(()=>{$("offlineStatus").textContent="La préparation hors connexion est indisponible. Le dossier ZIP reste accessible.";});

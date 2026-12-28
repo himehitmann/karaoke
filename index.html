@@ -6,7 +6,7 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="preload" href="./enhancement.js?v=443e4cbb803f" as="script">
+<link rel="preload" href="./enhancement.js?v=efd2b9e93e36" as="script">
 <link rel="preload" href="./tracking.js?v=c7a7137571ca" as="script">
 <link rel="preload" href="./foreground.js?v=a2a546cc35ff" as="script">
 <link rel="preload" href="./follow.js?v=e24af264aa84" as="script">
@@ -19,10 +19,10 @@
 <link rel="preload" href="./publish.js?v=a1107ef688ae" as="script">
 <link rel="preload" href="./lyricsfile.js?v=172fb6d1f9a1" as="script">
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
-<link rel="preload" href="./photo-plan.js?v=cd08edce3823" as="script">
-<link rel="preload" href="./photo-studio.js?v=5a8ca2babf98" as="script">
-<link rel="preload" href="./studio.js?v=d2851a17bf2d" as="script">
-<link rel="stylesheet" href="./studio.css?v=2b81302e5c0c">
+<link rel="preload" href="./photo-plan.js?v=d0a780c8cc18" as="script">
+<link rel="preload" href="./photo-studio.js?v=1a7337e0a9cc" as="script">
+<link rel="preload" href="./studio.js?v=1a2d6002dbe2" as="script">
+<link rel="stylesheet" href="./studio.css?v=47705e690a48">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -475,6 +475,7 @@
         <option value="dry">Coupes nettes</option>
       </select>
     </label>
+    <label id="photoAutoFrameRow" class="switch-label" hidden title="Repère les détails des photos verticales. Les cadrages manuels restent prioritaires."><input type="checkbox" id="photoAutoFrame"><span class="switch"></span>Cadrage auto des portraits</label>
     <button type="button" id="photoVivid" class="btn small" hidden>Régler les couleurs et la netteté</button>
     <label id="photoLyricRow" class="switch-label" hidden><input type="checkbox" id="photoKeepLyrics" checked><span class="switch"></span>Garder les paroles pendant les volets et l’iris</label>
     <label class="field">Intensité du mouvement<span class="inline-range"><input type="range" min="0" max="100" step="5" id="photoPower"><output for="photoPower" id="photoPowerOut"></output></span></label>
@@ -1119,8 +1120,8 @@
     <button class="btn small" id="compareImage" type="button" aria-pressed="false" title="Comparer avec le média d’origine">Avant</button>
   </div>
   <div class="repair-grid" role="group" aria-label="Traitement des médias">
-    <button type="button" data-repair="vivid"><strong>Éclat</strong><small>Rehausse les couleurs et les détails sans lissage</small></button>
-    <button type="button" data-repair="auto"><strong>Auto</strong><small>Selon la source</small></button>
+    <button type="button" data-repair="auto"><strong>Auto</strong><small>Adapte la lumière, le grain et la netteté à chaque photo</small></button>
+    <button type="button" data-repair="vivid"><strong>Éclat</strong><small>Couleurs et grain</small></button>
     <button type="button" data-repair="clean"><strong>Douceur</strong><small>Bruit réduit</small></button>
     <button type="button" data-repair="detail"><strong>Relief</strong><small>Détails précis</small></button>
     <button type="button" data-repair="anime"><strong>Anime</strong><small>Contours et éclat</small></button>
@@ -1502,7 +1503,7 @@
 
 
 
-<script src="./enhancement.js?v=443e4cbb803f"></script>
+<script src="./enhancement.js?v=efd2b9e93e36"></script>
 <script src="./tracking.js?v=c7a7137571ca"></script>
 <script src="./foreground.js?v=a2a546cc35ff"></script>
 <script src="./follow.js?v=e24af264aa84"></script>
@@ -1515,13 +1516,13 @@
 <script src="./publish.js?v=a1107ef688ae"></script>
 <script src="./lyricsfile.js?v=172fb6d1f9a1"></script>
 <script src="./portrait-models.js?v=c2c43d2e9143"></script>
-<script src="./photo-plan.js?v=cd08edce3823"></script>
-<script src="./photo-studio.js?v=5a8ca2babf98"></script>
+<script src="./photo-plan.js?v=d0a780c8cc18"></script>
+<script src="./photo-studio.js?v=1a7337e0a9cc"></script>
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>
 <script src="./video-final.js?v=4570df817d0f"></script>
-<script src="./studio.js?v=d2851a17bf2d"></script>
+<script src="./studio.js?v=1a2d6002dbe2"></script>
 <script src="./read-document.js?v=c5def8fff697"></script>
 <script src="./narration-cache.js?v=e93149aac81e"></script>
 <script src="./dub-timeline.js?v=29b299383cfa"></script>

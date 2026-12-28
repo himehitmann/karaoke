@@ -84,8 +84,8 @@ export function initOfflineUI({
   }
   function ready(info) {
     if (info.state === 'missing') return emit('repair','Le cache local est absent. Relance la préparation.');
-    if (info.core) return emit('ready','Studio seul · '+info.total+' fichiers. Montage et export disponibles hors connexion. La démo vidéo, la page tout-en-un et les modèles nécessitent une connexion ou le ZIP complet.',info);
-    if (info.compact) return emit('ready','Mode léger · '+info.total+' fichiers · '+Math.ceil(info.bytes/1048576)+' Mio. Montage et export disponibles hors connexion. Espace limité, les modèles de chant et de voix nécessitent une connexion ou le ZIP complet.',info);
+    if (info.core) return emit('ready','Studio seul · '+info.total+' fichiers. Montage et export disponibles hors connexion. Les exemples, la page tout-en-un et les modèles nécessitent une connexion ou le ZIP complet.',info);
+    if (info.compact) return emit('ready','Mode léger · '+info.total+' fichiers · '+Math.ceil(info.bytes/1048576)+' Mio. Montage et export disponibles hors connexion. Les démos vidéo et les modèles de chant et de voix nécessitent une connexion ou le ZIP complet.',info);
     return emit('ready','Utilisable hors connexion · '+info.total+' fichiers · '+Math.ceil(info.bytes/1048576)+' Mio.',info);
   }
   async function ownRegistration() {
@@ -135,7 +135,15 @@ export function initOfflineUI({
     }
     const active = r.active;
     if (!active) throw Error('Installation incomplète. Réessaie depuis le lanceur ou le site.');
-    if ((kind==='upgrade'||previous === 'repair') && !candidate) return ready(await rpc(active,'HIME_REPAIR',progress));
+    if (kind==='upgrade' && !candidate) {
+      try { return ready(await rpc(active,'HIME_REPAIR',progress)); }
+      catch (e) {
+        const info=await rpc(active,'HIME_STATUS',progress);
+        if (info.state!=='ready') throw e;
+        return emit('ready','Montage et export toujours disponibles hors connexion. Pack complet reporté. '+e.message,info);
+      }
+    }
+    if (previous === 'repair' && !candidate) return ready(await rpc(active,'HIME_REPAIR',progress));
     const info = await rpc(active,'HIME_STATUS',progress);
     if (info.state === 'missing') return ready(await rpc(active,'HIME_REPAIR',progress));
     return ready(info);

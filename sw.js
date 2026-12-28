@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "fda48fd84a8ea2e8e351c7eb811419e34e9e976375c2c67622a2f8011013da2f";
+const RELEASE = "4f1dc28003d2ad02541385975c13abeeac79969914e780f87af329b97b63419f";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';
@@ -91,23 +91,36 @@ function unpack(res) {
   return new Response(res.body.pipeThrough(new DecompressionStream('gzip')),{headers});
 }
 
-async function readAsset(cache,url,file,pack) {
+async function readAsset(cache,url,file,pack,source) {
   // A retry only reuses a complete, verified asset of this exact release.
   const part = await cache.match(url);
   if (part) {
     try { if (await verified(await unpack(part).arrayBuffer(),file)) return; } catch {}
   }
   let data;
-  for (let attempt=0;attempt<3;attempt++) {
+  // An interrupted optional download must not trigger a second network request
+  // for the editor. Only copy exact files from the same verified release.
+  if (source) {
+    const saved=await source.match(url);
+    if (saved) {
+      try {
+        const bytes=await unpack(saved).arrayBuffer();
+        if (await verified(bytes,file)) data=bytes;
+      } catch {}
+    }
+  }
+  for (let attempt=0;!data && attempt<3;attempt++) {
     try {
       // The HTTP cache may already hold large models from the studio or ZIP.
       const res = await fetch(url,{...netOptions,cache:attempt?'no-store':'default',signal:AbortSignal.timeout(90000)});
       if (res.status!==200 || res.redirected || res.type==='opaque') throw Error('HTTP '+res.status);
-      data=await res.arrayBuffer();
-      if (!await verified(data,file)) throw Error('empreinte incorrecte');
-      break;
+      const bytes=await res.arrayBuffer();
+      if (!await verified(bytes,file)) throw Error('empreinte incorrecte');
+      data=bytes;
     } catch (error) {
-      if (attempt===2) throw Error('Téléchargement de '+file.path+' impossible après 3 essais ('+error.message+').');
+      if (attempt===2 || self.navigator?.onLine===false || error.name==='TimeoutError') {
+        throw Object.assign(Error('Téléchargement de '+file.path+' impossible ('+error.message+').'),{assetUnavailable:true});
+      }
       await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
     }
   }
@@ -123,9 +136,9 @@ const isLight=slot=>slot==='compact'||slot==='core';
 // Use the same selection when installing a smaller pack and fetching its omitted assets.
 function deferredAsset(path,slot) {
   return modelFile(path) || (path.startsWith('exemples/') && path.endsWith('.mp4'))
-    || (slot==='core' && (path==='Hime-Lyrics-Studio.html' || path==='exemples/Les-heures-bleues.hime'
-      || path.startsWith('exemples/chant/') && path.endsWith('.wav')));
+    || (slot==='core' && (path==='Hime-Lyrics-Studio.html' || path.startsWith('exemples/') && !path.endsWith('.webp')));
 }
+const priority=f=>deferredAsset(f.path,'compact')?2:deferredAsset(f.path,'core')?1:0;
 function contentFor(m,slot) {
   if (!isLight(slot)) return m;
   const files=m.files.filter(f=>!deferredAsset(f.path,slot));
@@ -156,14 +169,24 @@ async function populate(report) {
   const m=await parseManifest(bytes);
   const worker=await (await download(SCRIPT)).arrayBuffer();
   await validateWorker(worker,m.workerTemplate);
-  async function stage(slot) {
+  async function stage(slot,source) {
     const name=FAMILY+slot;
     if (before) await caches.delete(name);
     const cache=await caches.open(name),set=contentFor(m,slot);
     let loaded=0,count=0;
     try {
-      for (const f of set.files) {
-        await readAsset(cache,urlFor(f.path),f,slot==='core');
+      // Always finish the editor first, then demos and finally optional models.
+      for (const f of [...set.files].sort((a,b)=>priority(a)-priority(b))) {
+        try { await readAsset(cache,urlFor(f.path),f,slot==='core',source); }
+        catch (error) {
+          // A first install can settle for a smaller *complete* verified set.
+          // A repair or an update may never downgrade a working full set.
+          if (!error.assetUnavailable || before || previousFull || !priority(f)) throw error;
+          const fallback=priority(f)===2?'compact':'core';
+          try { await stage(fallback,cache); }
+          finally { await caches.delete(name); }
+          return;
+        }
         loaded+=f.bytes;
         try { await report({count:++count,total:set.files.length,loaded,bytes:set.bytes}); } catch {}
       }
@@ -184,7 +207,7 @@ async function populate(report) {
       await caches.delete(FAMILY+next);
       throw Object.assign(Error('Espace insuffisant'),{name:'QuotaExceededError'});
     }
-    await stage(next);
+    await stage(next,isLight(before)?await caches.open(FAMILY+before):null);
   } catch (error) {
     if (error.name!=='QuotaExceededError') throw error;
     // Do not replace a working installation by a smaller one on update.

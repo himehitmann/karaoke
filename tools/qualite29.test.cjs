@@ -279,3 +279,59 @@ test('Éclat · le filtre WebGL compile et rejoint le rendu Canvas sur un dessin
     t.diagnostic('Écart moyen GPU/CPU sur 255 = '+result.delta.toFixed(3))
   }finally{await browser.close()}
 });
+
+paint("Auto · les ombres d’une photo sont éclaircies sans brûler le blanc ni relever le noir",async()=>{
+  const api=make(),s=settings('auto',95);
+  const photo=await canvas.loadImage(image(240,150,(x,y)=>x===0?0:x>232?255:12+Math.floor(x/3)).toBuffer('image/png'));
+  const out=api.enhance(photo,s,240),d=pixels(out),r=x=>d[x*4+240*4*50];
+  assert.equal(r(0),0);assert.equal(r(238),255);
+  assert.ok(r(175)>80);assert.ok(r(200)<155);
+  assert.match(api.describe(photo,s,240),/ombres éclaircies/);
+  assert.equal(api.enhance(photo,settings('auto',0),240),photo);
+  const adjusted=api.enhance(photo,s,240,false,240,false,68);
+  assert.notEqual(adjusted,out);
+  const fresh=api.enhance(photo,s,240);
+  assert.deepEqual(pixels(fresh),d);
+  assert.deepEqual(pixels(api.enhance(photo,s,240,true,240)),d)
+});
+paint("Auto · bruit et lumière corrigés ensemble, à contraste conservé sur un trait d’un pixel",async()=>{
+  let seed=942;
+  const raw=image(280,200,(x,y)=>{
+    seed=(1664525*seed+1013904223)>>>0;
+    return x===135?7:(x<80?26:76)+Math.floor((seed/4294967296-.5)*12)
+  });
+  const api=make(),img=await canvas.loadImage(raw.toBuffer("image/png")),s=settings('auto',90);
+  const after=pixels(api.enhance(img,s,280)),before=pixels(raw);
+  function stats(d){
+    let a=0,b=0,k=0,line=0;
+    for(let y=8;y<192;y++){
+      line+=d[4*(280*y+135)]/184;
+      for(let x=150;x<=264;x++){
+        const v=d[4*(280*y+x)];a+=v;b+=v*v;k++
+      }
+    }
+    return {tone:a/k,noise:Math.sqrt(b/k-(a/k)**2),line}
+  }
+  const a=stats(before),b=stats(after);
+  assert.ok(b.tone>a.tone+12&&b.noise<a.noise*.86&&b.line<=10,JSON.stringify({a,b}));
+  assert.match(api.describe(img,s,280),/grain réduit/);
+  assert.deepEqual(pixels(raw),before)
+});
+paint("Auto · respecte les aplats et ne transforme pas les zones transparentes en ombres",async()=>{
+  const api=make(),s=settings('auto',100);
+  const input=await canvas.loadImage(image(100,100,x=>x<80?[0,0,0,0]:[72,75,71,255]).toBuffer("image/png"));
+  assert.equal(api.enhance(input,s,100),input);
+  const ready=await canvas.loadImage(image(192,144,x=>x%8<4?47:220).toBuffer("image/png"));
+  assert.equal(api.enhance(ready,s,192),ready);
+  assert.match(api.describe(ready,s,192),/conservé/);
+  const gif=image(96,96,x=>x>50?67:30);api.animation(gif,{});
+  assert.doesNotMatch(api.describe(gif,s,96),/ombres éclaircies/)
+});
+paint("Auto · le même dessin garde son rendu en changeant d’ordre et après éviction du cache",async()=>{
+  const api=make(),s=settings('auto',100);
+  const read=async n=>canvas.loadImage(image(160,160,(x,y)=>Math.min(255,5+n+x%110+y%4)).toBuffer('image/png'));
+  const subject=await read(4),result=api.enhance(subject,s,160),ref=pixels(result);
+  for(const n of [120,60,10,140,75])api.enhance(await read(n),s,160);
+  const again=api.enhance(subject,s,160);
+  assert.notEqual(again,result);assert.deepEqual(pixels(again),ref)
+});

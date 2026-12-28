@@ -12,6 +12,59 @@ const HimePhotos=(()=>{
   const cache=new WeakMap(),limit=32;
   const enabled=tr=>tr?.photoEdit?.enabled&&tr.photoEdit.slots.some(Boolean);
   const defaultAim=mode=>({x:.5,y:mode==="portrait" ? .38 : .5,zoom:1});
+  // Look for a compact band of fine dark strokes in an upright picture.
+  // This is a composition hint, not a face detector. Do not follow the
+  // moving camera or an animated thumbnail. Manual anchors always win.
+  const metered=new WeakMap();
+  function salientPoint(img){
+    const iw=img?.naturalWidth,ih=img?.naturalHeight;
+    if(!(iw>=96&&ih>iw*1.12)||img.complete===false)return;
+    const prev=metered.get(img);
+    if(prev&&prev.src===img.src&&prev.w===iw&&prev.h===ih)return prev.point;
+    let point;
+    try{
+      const w=104,h=Math.round(w*Math.min(2.1,ih/iw));
+      const c=document.createElement("canvas");c.width=w;c.height=h;
+      const g=c.getContext("2d",{willReadFrequently:true});
+      g.imageSmoothingQuality="high";
+      g.drawImage(img,0,0,w,h);
+      const bytes=g.getImageData(0,0,w,h).data;
+      const luma=new Float32Array(w*h),score=new Float32Array(w*h);
+      for(let i=0;i<luma.length;i++){
+        const k=i*4;
+        luma[i]=(.21*bytes[k]+.72*bytes[k+1]+.07*bytes[k+2])*bytes[k+3]/255
+      }
+      for(let r=3;r<h-3;r++)for(let x=3;x<w-3;x++){
+        const i=r*w+x;
+        const dy=Math.min(luma[i-2*w],luma[i+2*w])-luma[i];
+        const dx=Math.min(luma[i-2],luma[i+2])-luma[i];
+        score[i]=clamp(dy/64,0,1)**1.4+.22*clamp(dx/64,0,1)**1.4
+      }
+      // A separable tent filter suppresses isolated lines and tiny logos.
+      const band=new Float32Array(w*h);
+      for(let r=4;r<h*.68+12;r++)for(let x=22;x<w-22;x+=2){
+        let n=0;
+        for(let j=-20;j<=20;j++)n+=score[r*w+x+j]*(1-Math.abs(j)/21);
+        band[r*w+x]=n
+      }
+      let best=9;
+      for(let r=16;r<h*.68;r+=2)for(let x=22;x<w-22;x+=2){
+        let n=0;
+        for(let i=-12;i<=12;i++)n+=band[(r+i)*w+x]*(1-Math.abs(i)/13);
+        const weight=Math.exp(-.5*(((x/w-.5)/.18)**2+((r/h-.355)/.147)**2));
+        if(n*weight>best){
+          best=n*weight;point={x:x/w,y:r/h,zoom:1}
+        }
+      }
+    }catch{/* An unreadable source keeps its standard framing. */}
+    metered.set(img,{src:img.src,w:iw,h:ih,point});
+    return point
+  }
+  function framing(edit,id,img){
+    const manual=edit.focus?.[id];
+    if(manual||!edit.autoFrame||files.get(id)?.type==="image/gif")return manual;
+    return salientPoint(img||getImage(id))
+  }
   function clean(raw,ids){
     if(!Array.isArray(raw?.slots)||!Object.hasOwn(styles,raw.mode))return;
     const slots=raw.slots.slice(0,limit).map(id=>ids.has(id)?id:null);
@@ -26,7 +79,7 @@ const HimePhotos=(()=>{
     const transition=allowed?raw.transition:"auto";
     const cuts=HimePhotoPlan.referenceCuts(raw.cuts);
     const timing=cuts?{cuts,intro:clamp(finite(raw.intro),0,30),outro:clamp(finite(raw.outro),0,30)}:{};
-    return {slots,mode:raw.mode,cadence,focus,transition,...timing,...(raw.waitForLight===true?{waitForLight:true}:{}),enabled:raw.enabled===true&&slots.some(Boolean),
+    return {slots,mode:raw.mode,cadence,focus,transition,...timing,...(raw.autoFrame===true?{autoFrame:true}:{}),...(raw.waitForLight===true?{waitForLight:true}:{}),enabled:raw.enabled===true&&slots.some(Boolean),
       power:clamp(finite(raw.power,75),0,100)}
   }
   // Cue editors can change a time without replacing the array. Compare only
@@ -270,7 +323,7 @@ const HimePhotos=(()=>{
   }
 
   function portraitShots(c,w,h,tr,t,s,cut,cuts,photo,pick,strength){
-    const {transition,focus}=tr.photoEdit;
+    const {transition}=tr.photoEdit;
     const soft=transition==="soft"||s.calmCuts;
     const effects=!soft&&transition!=="dry"&&strength>0;
     const noir=effects&&transition==="noir",opacity=ease(strength/.8);
@@ -297,7 +350,7 @@ const HimePhotos=(()=>{
       ctx.save();
       ctx.fillStyle="#10111d";ctx.fillRect(0,0,w,h);
       if(!canDraw(img)){ctx.restore();return}
-      const f=focus?.[id]||defaultAim("portrait");
+      const f=framing(tr.photoEdit,id)||defaultAim("portrait");
       const age=t-start(shot),span=duration(shot),stage=shot.index%10;
       const x=clamp(age/span,0,1);
       // Keep moving on both sides of a dissolve, including random seeks.
@@ -476,13 +529,18 @@ const HimePhotos=(()=>{
     if(shake)c.translate(shake.x,shake.y);
     function place(img,id,x,y,width,height,z,pan){
       if(!canDraw(img))return;
-      const f=tr.photoEdit.focus?.[id];
+      const f=framing(tr.photoEdit,id);
       let tilt=.5;
       if(f?.zoom){
         ({pan,tilt}=crop(img.naturalWidth||img.width,img.naturalHeight||img.height,width,height,f,z));
         z*=f.zoom
       }
-      coverDraw(c,img,x,y,width,height,defaultFrame,pan,tilt,z,img)
+      // Resolve the whole crop once at the largest zoom of this style.
+      // A stable target prevents resolution changes in the middle of a move.
+      // The carousel reuses its resized photo for the matte and circles.
+      const peak=mode==="slow"?.07:mode==="echo"?.56:.41;
+      const zoom=(f?.zoom||1)*(1+strength*peak);
+      coverDraw(c,img,x,y,width,height,defaultFrame,pan,tilt,z,img,undefined,zoom,f?.balance)
     }
     const draw=(img,z=1,pan=.5,slot=cut.slot)=>place(img,pick(slot),-margin,-margin,w+2*margin,h+2*margin,z,pan);
     const matte="#10111d";
@@ -551,8 +609,15 @@ const HimePhotos=(()=>{
         c.beginPath();c.moveTo(0,0);c.lineTo(edge,0);c.lineTo(edge-h*.19,h);c.lineTo(0,h);c.clip();
         c.fillStyle=matte;c.fillRect(-margin,-margin,w+2*margin,h+2*margin);
         draw(now,z,.5+side*.12*strength*(1-x));
-        c.beginPath();c.moveTo(edge,0);c.lineTo(edge-h*.19,h);
-        c.strokeStyle="#d3e4ff99";c.lineWidth=u*.005;c.stroke()
+        // The falloff is attached to the moving edge and fades at both
+        // ends of the wipe. No one-frame white stroke on dark pictures.
+        const fall=u*.16;
+        const shade=c.createLinearGradient(edge-fall,0,edge,.19*fall);
+        shade.addColorStop(0,"#070b1a00");
+        shade.addColorStop(.58,"#070b1a14");
+        shade.addColorStop(1,"#070b1a70");
+        c.globalAlpha*=Math.sin(Math.PI*blend)*strength;
+        c.fillStyle=shade;c.fillRect(-margin,-margin,w+2*margin,h+2*margin)
       }else{
         c.globalAlpha*=blend;
         draw(now,z,echo?.5:.5+side*strength*(mode==="pulse"&&!s.calmCuts?.12*(1-x):.18*(x-.5)));
@@ -611,7 +676,7 @@ const HimePhotos=(()=>{
   }
   function change(tr,patch){
     if(!tr||tr!==selected()||exporting)return;
-    const next={power:75,mode:"orbit",slots:[],cadence:1,transition:"auto",...tr.photoEdit,...patch};
+    const next={power:75,mode:"orbit",autoFrame:!tr.photoEdit,slots:[],cadence:1,transition:"auto",...tr.photoEdit,...patch};
     if(next.mode!=="portrait"&&next.transition==="noir")next.transition="auto";
     next.enabled=!!next.enabled&&next.slots.some(Boolean);
     if(patch.slots&&next.focus){
@@ -742,7 +807,7 @@ const HimePhotos=(()=>{
     $("photoZoom").value=Math.round((f?.zoom||1)*100);
     $("photoZoomOut").value=$("photoZoom").value+" %";
     $("photoLightRow").hidden=owner?.photoEdit?.mode!=="portrait";
-    $("photoBalanceRow").hidden=$("photoLightRow").hidden||project.settings.enhanceMode!=="vivid";
+    $("photoBalanceRow").hidden=!["vivid","auto"].includes(project.settings.enhanceMode);
     $("photoBalance").value=f?.balance||0;
     const balance=$("photoBalance").valueAsNumber;
     $("photoBalanceOut").value=balance?(balance>0?"Rose ":"Vert ")+Math.abs(balance):"Neutre";
@@ -750,7 +815,7 @@ const HimePhotos=(()=>{
     $("photoLightOut").value=(f?.light>0?"+":"")+$("photoLight").value+" %";
     if(!img.naturalWidth||!id)return;
     const [w,h]=dimensions(project.settings),area=$("photoAim");
-    const mode=owner.photoEdit.mode,point=f||defaultAim(mode);
+    const mode=owner.photoEdit.mode,point=framing(owner.photoEdit,id,img)||defaultAim(mode);
     // The base crop may fill the source or stop at its edge. Keep the
     // subject marker in source coordinates, independent of the crop.
     if(mode==="portrait"){
@@ -812,7 +877,7 @@ const HimePhotos=(()=>{
     if(!id||exporting||tr!==selected())return;
     if(first)remember(tr);
     const focus={...tr.photoEdit.focus};
-    if(patch)focus[id]={...defaultAim(tr.photoEdit.mode),...focus[id],...patch};
+    if(patch)focus[id]={...(framing(tr.photoEdit,id)||defaultAim(tr.photoEdit.mode)),...patch};
     else delete focus[id];
     tr.photoEdit={...tr.photoEdit,focus};
     updateCrop();dirty();previewFrame()
@@ -850,7 +915,7 @@ const HimePhotos=(()=>{
       const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if(!d)return;
       e.stopPropagation();e.preventDefault();
-      const f=owner.photoEdit?.focus?.[currentPhoto()]||defaultAim(owner.photoEdit?.mode),step=e.shiftKey?.1:.025;
+      const f=framing(owner.photoEdit,currentPhoto())||defaultAim(owner.photoEdit.mode),step=e.shiftKey?.1:.025;
       focus({x:clamp(f.x+step*d[0],0,1),y:clamp(f.y+step*d[1],0,1)},!e.repeat)
     }
   }
@@ -880,8 +945,10 @@ const HimePhotos=(()=>{
     $("photoTransition").value=edit?.transition||"auto";
     $("photoLyricRow").hidden=!active||edit.transition!=="noir"||project.settings.calmCuts;
     $("photoKeepLyrics").checked=!edit?.waitForLight;
+    $("photoAutoFrameRow").hidden=!active;
+    $("photoAutoFrame").checked=!!edit?.autoFrame;
     $("photoVivid").hidden=!active;
-    $("photoVivid").textContent=project.settings.enhanceMode==="vivid"?"Éclat · Régler les couleurs":"Régler les couleurs et la netteté";
+    $("photoVivid").textContent=project.settings.enhanceMode==="auto"?"Qualité auto · Ajuster":project.settings.enhanceMode==="vivid"?"Éclat · Régler les couleurs":"Régler les couleurs et la netteté";
     $("photoPower").disabled=!active;
     $("photoPowerOut").value=$("photoPower").value+" %";
     for(const node of document.querySelectorAll("[data-photo-mode]"))node.setAttribute("aria-pressed",String(node.dataset.photoMode===mode));
@@ -974,10 +1041,11 @@ const HimePhotos=(()=>{
     $("photoTransition").onchange=e=>change(selected(),{transition:e.target.value});
     $("photoVivid").onclick=()=>{
       panel("framing");
-      const button=$("qualityBox").querySelector('[data-repair="vivid"]');
+      const button=$("qualityBox").querySelector('[data-repair][aria-pressed="true"]')||$("qualityBox").querySelector('[data-repair="auto"]');
       button.focus({preventScroll:true});
       button.scrollIntoView({block:"center"})
     };
+    $("photoAutoFrame").onchange=e=>change(selected(),{autoFrame:e.target.checked});
     $("photoKeepLyrics").onchange=e=>change(selected(),{waitForLight:!e.target.checked});
     $("photoAdd").onclick=()=>choose(null);
     $("photoFiles").onchange=e=>{if(pending)load(pending.tr,pending.i,e.target.files)};
