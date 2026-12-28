@@ -89,7 +89,7 @@ const HimeProjects=(()=>{
       return row?{id,...row,thumb,base}:null
     }finally{db.close()}
   }
-  async function list(){
+  async function projectIds(){
     if(!window.indexedDB)throw Error(unavailable);
     const ids=new Set();
     let scanned=false;
@@ -107,7 +107,10 @@ const HimeProjects=(()=>{
         if(name?.startsWith(journal))ids.add(idFrom(name.slice(journal.length)))
       }
     }catch{}
-    const keys=[...ids].filter(known),rows=[];
+    return [...ids].filter(known)
+  }
+  async function list(){
+    const keys=await projectIds(),rows=[];
     let incomplete=false;
     // Never load audio, source pictures or video chunks to show the list.
     for(let i=0;i<keys.length;i+=6){
@@ -119,6 +122,119 @@ const HimeProjects=(()=>{
     }
     rows.sort((a,b)=>b.savedAt-a.savedAt||a.title.localeCompare(b.title,"fr"));
     return {rows,incomplete}
+  }
+
+  // Only link a confirmed web import to the exact chunks committed by this
+  // editor. The private index is never serialized into a .hime or a journal.
+  const videoKey=hash=>"video-source/"+hash;
+  const originalKey=hash=>"video-original/"+hash;
+  const originalLimit=128*1024**2;
+  const validHash=hash=>typeof hash==="string"&&/^[a-f0-9]{64}$/.test(hash);
+  const hasClip=(p,id)=>p?.tracks?.some(t=>t.clips?.some(c=>c.id===id&&c.kind==="video"));
+  async function rememberVideo(hash,clipId,meta={}){
+    if(!validHash(hash)||!clipId)return false;
+    try{
+      const session=currentProjectStore,file=files.get(clipId);
+      if(!session||!file||!hasClip(project,clipId))return false;
+      await flushSave();
+      const same=()=>session===currentProjectStore&&files.get(clipId)===file&&
+        !dirtyBlobs.has(clipId)&&hasClip(project,clipId);
+      if(!same())return false;
+      const tx=session.db.transaction(["project","media"],"readwrite"),store=tx.objectStore("project");
+      const [saved,record]=await Promise.all([reqResult(store.get("current")),
+        reqResult(tx.objectStore("media").get(clipId))]);
+      if(!same()||!hasClip(saved,clipId)||saved.savedAt!==session.base||
+          record?.encoding!==mediaEncoding||record.size!==file.size||!record.prefix)return false;
+      const ref={clipId,prefix:record.prefix,converted:meta.converted===true,combined:meta.combined===true,
+        format:typeof meta.format==="string"?meta.format.slice(0,40):"",time:Date.now()};
+      store.put(ref,videoKey(hash));
+      store.delete(originalKey(hash));
+      await txDone(tx);
+      // Quota pressure must not undo the project save or its usable edit
+      // reference. Store a separate optional source only after conversion.
+      const source=meta.original;
+      if(ref.converted&&!ref.combined&&source instanceof File&&source!==file&&
+          source.size>0&&source.size<=originalLimit&&same())try{
+        const keep=session.db.transaction(["project","media"],"readwrite"),metaStore=keep.objectStore("project");
+        const [latest,media]=await Promise.all([reqResult(metaStore.get(videoKey(hash))),
+          reqResult(keep.objectStore("media").get(clipId))]);
+        if(same()&&latest?.prefix===ref.prefix&&latest.time===ref.time&&media?.prefix===ref.prefix){
+          const blob=source.slice(0,source.size,source.type);
+          metaStore.put({prefix:ref.prefix,name:source.name,blob},originalKey(hash));
+          metaStore.put({...ref,originalSize:source.size},videoKey(hash));
+          await txDone(keep)
+        }
+      }catch{} // The working copy remains available even if the source cannot be cached.
+      return true
+    }catch{return false} // A cache miss must never turn a valid import into an error.
+  }
+
+  async function sourceRef(id,hash,edit){
+    const db=await connect(id,false);
+    if(!db)return;
+    try{
+      const ref=await reqResult(db.transaction("project").objectStore("project").get(videoKey(hash)));
+      if(ref?.prefix&&(edit||(!ref.combined&&(!ref.converted||ref.originalSize>0))))return {...ref,id}
+    }finally{db.close()}
+  }
+  async function sourceFile(ref,hash,edit,signal){
+    const {id,clipId,prefix}=ref,db=await connect(id,false);
+    if(!db)return;
+    // The soundtrack can still refer to the asset after its visual clip
+    // was removed. Verify the clip itself, including edits not yet flushed.
+    async function matching(){
+      signal?.throwIfAborted();
+      const tx=db.transaction(["project","media"]),store=tx.objectStore("project");
+      const [saved,current,record]=await Promise.all([reqResult(store.get("current")),
+        reqResult(store.get(videoKey(hash))),reqResult(tx.objectStore("media").get(clipId))]);
+      if(current?.prefix!==prefix||current.clipId!==clipId||current.converted!==ref.converted||
+         current.combined!==ref.combined||current.originalSize!==ref.originalSize||
+         record?.prefix!==prefix||!hasClip(saved,clipId))return;
+      if(currentProjectStore?.id===id){
+        if(dirtyBlobs.has(clipId)||!hasClip(project,clipId))return
+      }else{
+        const draft=pending(id);
+        if(newer(draft,saved)&&!hasClip(draft.p,clipId))return
+      }
+      return record
+    }
+    try{
+      const record=await matching();
+      if(!record)return;
+      if(!edit&&ref.converted){
+        signal?.throwIfAborted();
+        const source=await reqResult(db.transaction("project").objectStore("project").get(originalKey(hash)));
+        if(source?.prefix!==prefix||source.blob?.size!==ref.originalSize||ref.originalSize>originalLimit)return;
+        const file=await storedFile(db,source,source.name);
+        if(file&&await matching())return {file,format:ref.format,converted:false,combined:false};
+        return
+      }
+      // Check for cancellation between the existing bounded chunk reads.
+      const reader={transaction(...args){signal?.throwIfAborted();return db.transaction(...args)}};
+      const file=await storedFile(reader,record,record.name);
+      if(file&&await matching())return {file,format:ref.format,converted:ref.converted,combined:ref.combined}
+    }finally{db.close()}
+  }
+  async function findVideo(hash,edit,signal){
+    signal?.throwIfAborted();
+    if(!validHash(hash))return null;
+    const ids=await projectIds().catch(()=>[]),matches=[];
+    // Read only a tiny index entry until an exact digest matches. Never open
+    // a project in the editor or load the rest of its media during lookup.
+    for(let i=0;i<ids.length;i+=6){
+      signal?.throwIfAborted();
+      const batch=await Promise.all(ids.slice(i,i+6).map(id=>sourceRef(id,hash,edit).catch(()=>null)));
+      matches.push(...batch.filter(Boolean))
+    }
+    matches.sort((a,b)=>Number(a.combined)-Number(b.combined)||b.time-a.time);
+    for(const ref of matches){
+      signal?.throwIfAborted();
+      const hit=await sourceFile(ref,hash,edit,signal).catch(()=>null);
+      signal?.throwIfAborted();
+      if(hit)return hit
+    }
+    signal?.throwIfAborted();
+    return null
   }
   async function remove(row){
     const session=await acquire(row.id);
@@ -145,5 +261,5 @@ const HimeProjects=(()=>{
       })
     }finally{session.close()}
   }
-  return {acquire,list,remove,pending,summary,idFrom,newer}
+  return {acquire,list,remove,pending,summary,idFrom,newer,rememberVideo,findVideo}
 })();

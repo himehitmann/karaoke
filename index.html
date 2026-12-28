@@ -22,7 +22,7 @@
 <link rel="preload" href="./photo-plan.js?v=d0a780c8cc18" as="script">
 <link rel="preload" href="./photo-studio.js?v=1a7337e0a9cc" as="script">
 <link rel="preload" href="./studio.js?v=1a2d6002dbe2" as="script">
-<link rel="stylesheet" href="./studio.css?v=47705e690a48">
+<link rel="stylesheet" href="./studio.css?v=ad4a3b0cac59">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -169,6 +169,8 @@
     </div>
     <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
     <p class="hint" id="videoLinkStatus" role="status"></p>
+    <button class="btn small" id="videoLinkBrowse" type="button" hidden>Associer mon fichier à ce lien</button>
+    <input id="videoLinkFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" hidden>
   </form>
   <small id="videoHelp" hidden></small>
   <label class="field image-target" id="videoTargetRow">Morceau<select id="videoTarget" aria-label="Morceau pour la vidéo"></select></label>
@@ -1520,7 +1522,7 @@
 <script src="./photo-studio.js?v=1a7337e0a9cc"></script>
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./projects.js?v=5e0082dec4d2"></script>
+<script src="./projects.js?v=4fd9d0212cdf"></script>
 <script src="./video-final.js?v=4570df817d0f"></script>
 <script src="./studio.js?v=1a2d6002dbe2"></script>
 <script src="./read-document.js?v=c5def8fff697"></script>
@@ -1530,5 +1532,5 @@
 <script src="./hub.js?v=f4d62b8ef20c"></script>
 <script src="./video-compat.js?v=752741a52215"></script>
 <script src="./video-join.js?v=5504f87c956f"></script>
-<script src="./video-link.js?v=f03e5ca48f28"></script>
+<script src="./video-link.js?v=f43d3ca6da83"></script>
 </body></html>

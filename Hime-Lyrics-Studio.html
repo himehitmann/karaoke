@@ -2191,6 +2191,7 @@ body .topbar{background:var(--panel)}
 #videoLinkForm p{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
 #videoLinkForm p:empty{display:none}
 #videoLinkStatus{font-weight:550;color:var(--ink)}
+#videoLinkBrowse{width:100%;margin-top:8px;white-space:normal;min-height:36px}
 #homeVideo{max-width:405px;margin-top:18px;pointer-events:auto}
 #homeHub #videoLinkForm{margin:0;padding:0;border:0;text-align:left;background:none}
 #homeHub #videoLink{font-size:16px;min-height:44px;background:#ffffffb8;border:1px solid #718ab940;color:#1b3056;padding:10px 14px;border-radius:12px}
@@ -3129,6 +3130,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </div>
     <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
     <p class="hint" id="videoLinkStatus" role="status"></p>
+    <button class="btn small" id="videoLinkBrowse" type="button" hidden>Associer mon fichier à ce lien</button>
+    <input id="videoLinkFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" hidden>
   </form>
   <small id="videoHelp" hidden></small>
   <label class="field image-target" id="videoTargetRow">Morceau<select id="videoTarget" aria-label="Morceau pour la vidéo"></select></label>
@@ -13785,7 +13788,7 @@ const HimeProjects=(()=>{
       return row?{id,...row,thumb,base}:null
     }finally{db.close()}
   }
-  async function list(){
+  async function projectIds(){
     if(!window.indexedDB)throw Error(unavailable);
     const ids=new Set();
     let scanned=false;
@@ -13803,7 +13806,10 @@ const HimeProjects=(()=>{
         if(name?.startsWith(journal))ids.add(idFrom(name.slice(journal.length)))
       }
     }catch{}
-    const keys=[...ids].filter(known),rows=[];
+    return [...ids].filter(known)
+  }
+  async function list(){
+    const keys=await projectIds(),rows=[];
     let incomplete=false;
     // Never load audio, source pictures or video chunks to show the list.
     for(let i=0;i<keys.length;i+=6){
@@ -13815,6 +13821,119 @@ const HimeProjects=(()=>{
     }
     rows.sort((a,b)=>b.savedAt-a.savedAt||a.title.localeCompare(b.title,"fr"));
     return {rows,incomplete}
+  }
+
+  // Only link a confirmed web import to the exact chunks committed by this
+  // editor. The private index is never serialized into a .hime or a journal.
+  const videoKey=hash=>"video-source/"+hash;
+  const originalKey=hash=>"video-original/"+hash;
+  const originalLimit=128*1024**2;
+  const validHash=hash=>typeof hash==="string"&&/^[a-f0-9]{64}$/.test(hash);
+  const hasClip=(p,id)=>p?.tracks?.some(t=>t.clips?.some(c=>c.id===id&&c.kind==="video"));
+  async function rememberVideo(hash,clipId,meta={}){
+    if(!validHash(hash)||!clipId)return false;
+    try{
+      const session=currentProjectStore,file=files.get(clipId);
+      if(!session||!file||!hasClip(project,clipId))return false;
+      await flushSave();
+      const same=()=>session===currentProjectStore&&files.get(clipId)===file&&
+        !dirtyBlobs.has(clipId)&&hasClip(project,clipId);
+      if(!same())return false;
+      const tx=session.db.transaction(["project","media"],"readwrite"),store=tx.objectStore("project");
+      const [saved,record]=await Promise.all([reqResult(store.get("current")),
+        reqResult(tx.objectStore("media").get(clipId))]);
+      if(!same()||!hasClip(saved,clipId)||saved.savedAt!==session.base||
+          record?.encoding!==mediaEncoding||record.size!==file.size||!record.prefix)return false;
+      const ref={clipId,prefix:record.prefix,converted:meta.converted===true,combined:meta.combined===true,
+        format:typeof meta.format==="string"?meta.format.slice(0,40):"",time:Date.now()};
+      store.put(ref,videoKey(hash));
+      store.delete(originalKey(hash));
+      await txDone(tx);
+      // Quota pressure must not undo the project save or its usable edit
+      // reference. Store a separate optional source only after conversion.
+      const source=meta.original;
+      if(ref.converted&&!ref.combined&&source instanceof File&&source!==file&&
+          source.size>0&&source.size<=originalLimit&&same())try{
+        const keep=session.db.transaction(["project","media"],"readwrite"),metaStore=keep.objectStore("project");
+        const [latest,media]=await Promise.all([reqResult(metaStore.get(videoKey(hash))),
+          reqResult(keep.objectStore("media").get(clipId))]);
+        if(same()&&latest?.prefix===ref.prefix&&latest.time===ref.time&&media?.prefix===ref.prefix){
+          const blob=source.slice(0,source.size,source.type);
+          metaStore.put({prefix:ref.prefix,name:source.name,blob},originalKey(hash));
+          metaStore.put({...ref,originalSize:source.size},videoKey(hash));
+          await txDone(keep)
+        }
+      }catch{} // The working copy remains available even if the source cannot be cached.
+      return true
+    }catch{return false} // A cache miss must never turn a valid import into an error.
+  }
+
+  async function sourceRef(id,hash,edit){
+    const db=await connect(id,false);
+    if(!db)return;
+    try{
+      const ref=await reqResult(db.transaction("project").objectStore("project").get(videoKey(hash)));
+      if(ref?.prefix&&(edit||(!ref.combined&&(!ref.converted||ref.originalSize>0))))return {...ref,id}
+    }finally{db.close()}
+  }
+  async function sourceFile(ref,hash,edit,signal){
+    const {id,clipId,prefix}=ref,db=await connect(id,false);
+    if(!db)return;
+    // The soundtrack can still refer to the asset after its visual clip
+    // was removed. Verify the clip itself, including edits not yet flushed.
+    async function matching(){
+      signal?.throwIfAborted();
+      const tx=db.transaction(["project","media"]),store=tx.objectStore("project");
+      const [saved,current,record]=await Promise.all([reqResult(store.get("current")),
+        reqResult(store.get(videoKey(hash))),reqResult(tx.objectStore("media").get(clipId))]);
+      if(current?.prefix!==prefix||current.clipId!==clipId||current.converted!==ref.converted||
+         current.combined!==ref.combined||current.originalSize!==ref.originalSize||
+         record?.prefix!==prefix||!hasClip(saved,clipId))return;
+      if(currentProjectStore?.id===id){
+        if(dirtyBlobs.has(clipId)||!hasClip(project,clipId))return
+      }else{
+        const draft=pending(id);
+        if(newer(draft,saved)&&!hasClip(draft.p,clipId))return
+      }
+      return record
+    }
+    try{
+      const record=await matching();
+      if(!record)return;
+      if(!edit&&ref.converted){
+        signal?.throwIfAborted();
+        const source=await reqResult(db.transaction("project").objectStore("project").get(originalKey(hash)));
+        if(source?.prefix!==prefix||source.blob?.size!==ref.originalSize||ref.originalSize>originalLimit)return;
+        const file=await storedFile(db,source,source.name);
+        if(file&&await matching())return {file,format:ref.format,converted:false,combined:false};
+        return
+      }
+      // Check for cancellation between the existing bounded chunk reads.
+      const reader={transaction(...args){signal?.throwIfAborted();return db.transaction(...args)}};
+      const file=await storedFile(reader,record,record.name);
+      if(file&&await matching())return {file,format:ref.format,converted:ref.converted,combined:ref.combined}
+    }finally{db.close()}
+  }
+  async function findVideo(hash,edit,signal){
+    signal?.throwIfAborted();
+    if(!validHash(hash))return null;
+    const ids=await projectIds().catch(()=>[]),matches=[];
+    // Read only a tiny index entry until an exact digest matches. Never open
+    // a project in the editor or load the rest of its media during lookup.
+    for(let i=0;i<ids.length;i+=6){
+      signal?.throwIfAborted();
+      const batch=await Promise.all(ids.slice(i,i+6).map(id=>sourceRef(id,hash,edit).catch(()=>null)));
+      matches.push(...batch.filter(Boolean))
+    }
+    matches.sort((a,b)=>Number(a.combined)-Number(b.combined)||b.time-a.time);
+    for(const ref of matches){
+      signal?.throwIfAborted();
+      const hit=await sourceFile(ref,hash,edit,signal).catch(()=>null);
+      signal?.throwIfAborted();
+      if(hit)return hit
+    }
+    signal?.throwIfAborted();
+    return null
   }
   async function remove(row){
     const session=await acquire(row.id);
@@ -13841,7 +13960,7 @@ const HimeProjects=(()=>{
       })
     }finally{session.close()}
   }
-  return {acquire,list,remove,pending,summary,idFrom,newer}
+  return {acquire,list,remove,pending,summary,idFrom,newer,rememberVideo,findVideo}
 })();
 </script>
 <script>// One continuous source, optionally followed by a silent signature card.
@@ -40728,28 +40847,36 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     if(await crypto.subtle.verify("HMAC",mac,bytes,encoder.encode("hime-video/"+host+"."+until)))
       return {url:"https://"+host+"/api/video",until:Number(until),key}
   }
+  // The domain can be updated with the studio. A binding is not a credential:
+  // the existing owner's key has to validate it before any outbound request.
+  const provisioned="rapid-crater-zhzehyb.tmp.now.1798504385349.40juIMaNzRV5TrAPuysxXDC-QLy4eVSMMSFs4fkydgs";
   async function activate(){
     if(location.origin!=="https://himehitmann.github.io")return;
     const link=/^#(?:acces-video=([\w-]{43})&)?service-video=(.*)$/.exec(location.hash);
     if(link)history.replaceState(history.state,"",location.pathname+location.search);
     let access="",spec="";
     try{access=localStorage.getItem(keyName)||"";spec=localStorage.getItem(bindingName)||""}catch{}
-    const current=await binding(access,spec);
-    if(!link)return current;
-    const key=link[1]||access, candidate=await binding(key,link[2]);
-    let message="Lien d’activation invalide. Rouvre ton lien personnel depuis GitHub.";
-    let selected=current;
-    if(candidate){
-      // A reopened trial link must never replace a permanent connection.
-      const keep=current&&!current.until&&candidate.until;
-      selected=keep?current:candidate;
-      message=selected.until&&Date.now()>=selected.until?"Accès enregistré. Connecte ton service vidéo permanent depuis GitHub.":"Liens vidéo activés sur ce navigateur. Colle ton premier lien.";
-      if(!keep)try{
-        localStorage.setItem(keyName,key);
-        localStorage.setItem(bindingName,link[2]);
-      }catch{message="Liens vidéo activés pour cet onglet seulement."}
-    }else if(!key)message="Ouvre d’abord ton lien personnel d’activation dans ce navigateur.";
-    studioReady.then(()=>requestAnimationFrame(()=>{if(!field.value&&!job)status.textContent=message}));
+    const proposedKey=link?.[1]||access;
+    const [current,requested]=await Promise.all([
+      binding(access,spec), link&&binding(proposedKey,link[2])
+    ]);
+    let selected=current,selectedSpec=spec;
+    const newer=(candidate)=>candidate&&(!selected||!candidate.until||
+      (selected.until&&candidate.until>selected.until));
+    if(newer(requested)){selected=requested;selectedSpec=link[2]}
+    if(selected?.until){
+      const updated=await binding(selected.key,provisioned);
+      if(newer(updated)){selected=updated;selectedSpec=provisioned}
+    }
+    let message=requested?"Liens vidéo activés sur ce navigateur. Colle ton premier lien.":
+      proposedKey?"Lien d’activation invalide. Rouvre ton lien personnel depuis GitHub.":
+      "Ouvre d’abord ton lien personnel d’activation dans ce navigateur.";
+    if(requested&&selected?.until&&Date.now()>=selected.until)message="Accès enregistré. Connecte ton service vidéo permanent depuis GitHub.";
+    if(selected&&(selectedSpec!==spec||selected.key!==access))try{
+      localStorage.setItem(keyName,selected.key);
+      localStorage.setItem(bindingName,selectedSpec)
+    }catch{message="Liens vidéo activés pour cet onglet seulement."}
+    if(link)studioReady.then(()=>requestAnimationFrame(()=>{if(!field.value&&!job)status.textContent=message}));
     return selected
   }
   let connection=activate().catch(()=>undefined);
@@ -40774,7 +40901,7 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     if(/(^|\.)tiktok\.com$/.test(url.hostname)){
       const short=/^(vm|vt)\./.test(url.hostname);
       if(short?/^\/[a-z0-9_-]{4,48}$/i.test(path):/^\/(?:@[a-z0-9._]{1,48}\/video\/[0-9]{10,24}|t\/[a-z0-9_-]{4,48})$/i.test(path))
-        return url.origin+path;
+        return short?url.origin+path:"https://www.tiktok.com"+path;
       throw Error("Colle le lien d’une vidéo TikTok, par exemple depuis Partager → Copier le lien.")
     }
     const ids=url.searchParams.getAll("v");
@@ -40783,7 +40910,26 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     if(!id||!/^[-\w]{11}$/.test(id))throw Error("Colle le lien d’une vidéo YouTube ou d’un Short.");
     return "https://www.youtube.com/watch?v="+id
   }
+  // An ID is stable across share tracking, mobile URLs and creator renames.
+  // Never case-fold shortcodes or store the input URL in the project.
+  async function sourceKey(body){
+    if(!body||!globalThis.crypto?.subtle)return "";
+    const id=/^https:\/\/www\.tiktok\.com\/@[^/]+\/video\/(\d+)$/.exec(body)?.[1];
+    return hex(await digest(encoder.encode(id?"tiktok/"+id:body)))
+  }
+  function checkRemote(){
+    if(navigator.onLine===false||document.documentElement.hasAttribute("data-hime-offline"))
+      throw Error("Reconnecte-toi pour récupérer une vidéo en ligne.");
+    if(!local&&navigator.serviceWorker?.controller&&document.documentElement.dataset.himeRemote!=="on")
+      throw Error("Active les services en ligne dans Projet → Utiliser hors connexion.")
+  }
+  const browse=$("videoLinkBrowse"),picker=$("videoLinkFile");
+  let attach="";
+  function recovery(body=""){
+    attach=body;browse.hidden=!body
+  }
   function update(){
+    recovery();
     status.textContent="";
     $("videoLinkHint").textContent="Vidéo publique autorisée · Meilleure qualité accessible · 1 Gio maximum";
     $("videoLinkHint").hidden=!hub.hidden&&!field.value;
@@ -40866,42 +41012,67 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     }
     return headers
   }
-  // One short-lived, in-tab handoff for Save -> Edit or Edit -> Save.
+  // A short-lived handoff for actions on the same original in this tab.
   // Never reuse a transcoded copy for download. Do not retain direct URLs.
   let recent=null,release;
   function forget(){clearTimeout(release);recent=null}
   window.addEventListener("pagehide",forget);
-  async function receive(url,server,edit,task,report,combined=false){
+  async function receive(url,server,edit,task,report,body,key,combined=false){
     const signal=task.signal,online=server&&!local;
     const options={signal,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error"};
     let relay;
     if(server){
       const headers=local?localHeaders(edit):{"X-Hime-Video":combined?"combined":"best"};
-      const body=canonical(url);
       if(online){
-        const active=await connection;
-        if(!active)throw Error("Depuis ton GitHub privé, ouvre « Activer les liens vidéo » une fois dans ce navigateur.");
-        if(!combined&&recent&&recent.body===body&&recent.edit!==edit&&recent.until>Date.now()){
-          const {original,format,alternative}=recent;
-          forget();
-          let file=original;
-          if(edit){
-            try{file=await window.himeCompatibleVideo(original,signal,report)}
-            catch(e){
+        if(!combined){
+          const hit=recent&&recent.body===body&&recent.until>Date.now();
+          if(hit&&!edit)return {file:recent.original,format:recent.format,combined:false,converted:false};
+          if(key){
+            report("Recherche dans tes projets…");
+            const stored=await HimeProjects.findVideo(key,edit,signal);
+            signal.throwIfAborted();
+            if(stored)return {...stored,reused:true}
+          }
+          if(hit&&recent&&recent.body===body){
+            const {original,format,alternative}=recent;
+            // Decoding an unfamiliar codec may fetch the converter.
+            checkRemote();
+            try{
+              const file=await window.himeCompatibleVideo(original,signal,report);
+              return {file,original,format,combined:false,converted:file!==original}
+            }catch(e){
               if(signal.aborted||!alternative)throw e;
-              return receive(url,server,edit,task,report,true)
+              return receive(url,server,edit,task,report,body,key,true)
             }
           }
-          return {file,format,combined:false,converted:file!==original}
         }
-        forget();
-        if(active.until&&Date.now()>=active.until)throw Error("Essai terminé. Connecte ton service vidéo permanent depuis GitHub. Les liens MP4 directs restent disponibles.");
+        checkRemote();
+        const active=await connection;
+        if(!active)throw Error("Depuis ton GitHub privé, ouvre « Activer les liens vidéo » une fois dans ce navigateur.");
+        if(active.until&&Date.now()>=active.until)throw Error("Essai terminé. Connecte ton service vidéo permanent depuis GitHub. Les vidéos de tes projets restent disponibles.");
         relay=active.url;
         headers.Authorization="Bearer "+active.key
-      }
-      Object.assign(options,{method:"POST",headers,body})
+      }else checkRemote();
+      Object.assign(options,{method:"POST",headers,body});
+      report(combined?"Recherche d’une version compatible avec le son…":"Recherche de la meilleure qualité disponible…")
+    }else checkRemote();
+    signal.throwIfAborted();
+    let res=await fetch(server?(local?"/voice-api/video":relay):url.href,options);
+    // Previous installations reported missing public metadata even for some
+    // valid videos. One authenticated handover for this exact legacy response.
+    // Never switch on a login, explicit refusal, invalid link or rate limit.
+    if(online&&!combined&&res.status===422&&body.startsWith("https://www.tiktok.com/")&&
+       res.headers.get("content-type")?.startsWith("text/plain")){
+      const detail=(await res.text()).trim();
+      const legacy="TikTok ne donne pas accès aux informations de cette vidéo. Vérifie sa disponibilité.";
+      if(detail!==legacy)throw Error(detail.slice(0,250)||"Cette vidéo n’est pas disponible.");
+      const owner=await connection;
+      const alternate=await binding(owner?.key,provisioned);
+      if(!alternate||alternate.url===relay||(alternate.until&&Date.now()>=alternate.until))throw Error(detail);
+      signal.throwIfAborted();
+      report("Vérification du lien avec le service mis à jour…");
+      res=await fetch(alternate.url,options)
     }
-    const res=await fetch(server?(local?"/voice-api/video":relay):url.href,options);
     if(!res.ok){
       if(server&&local&&[404,405,501].includes(res.status))throw Error("Le service vidéo local est arrêté.");
       if(server&&[400,403,413,422,429,504].includes(res.status)&&res.headers.get("Content-Type")?.startsWith("text/plain"))
@@ -40925,26 +41096,29 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
         progress.removeAttribute("value");
         file=await window.himeCompatibleVideo(original,signal,report)
       }
-      return {file,format,combined,converted:file!==original||server&&res.headers.get("X-Hime-Converted")==="h264"}
+      return {file,original,format,combined,converted:file!==original||server&&res.headers.get("X-Hime-Converted")==="h264"}
     }catch(error){
       if(signal.aborted||combined||!online||res.headers.get("X-Hime-Alternative")!=="1")throw error;
       report("Recherche d’une version compatible avec le son…");
-      return receive(url,server,edit,task,report,true)
+      return receive(url,server,edit,task,report,body,key,true)
     }
   }
-  async function transfer(edit){
+  browse.onclick=()=>{picker.value="";picker.click()};
+  picker.onchange=()=>{
+    const file=picker.files?.[0];
+    if(!file||!attach||job)return;
+    try{if(attach!==canonical(link(field.value)))return}catch{return}
+    transfer(true,file)
+  };
+  async function transfer(edit,supplied=null){
     if(job)return;
     let url;
     try{url=link(field.value)}catch{
       status.textContent="Colle le lien HTTPS d’une vidéo publique.";field.focus();return
     }
     const server=platform(url.hostname);
-    if(navigator.onLine===false || document.documentElement.hasAttribute("data-hime-offline")){
-      status.textContent="Reconnecte-toi pour récupérer une vidéo en ligne.";return
-    }
-    if(!local && navigator.serviceWorker?.controller && document.documentElement.dataset.himeRemote!=="on"){
-      status.textContent="Active les services en ligne dans Projet → Utiliser hors connexion.";return
-    }
+    let body;
+    recovery();
     const owner=project, inEditor=$("homeHub").hidden, task=job=new AbortController();
     const timeout=setTimeout(()=>task.abort("timeout"),660000);
     field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=true;
@@ -40953,14 +41127,27 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     status.textContent=server?"Recherche de la meilleure qualité disponible…":"Récupération de la vidéo…";
     try{
       const report=msg=>{if(!task.signal.aborted)status.textContent=msg};
-      const {file,format,converted,combined}=await receive(url,server,edit,task,report);
+      body=server?canonical(url):"";
+      const key=!local?await sourceKey(body):"";
+      let media;
+      if(supplied){
+        if(supplied.size>maxBytes)throw Error(sizeError);
+        // Keep a manually matched file local. Never label it as the original
+        // offered by the platform and never use it to answer Download.
+        checkRemote();
+        const file=await window.himeCompatibleVideo(supplied,task.signal,report);
+        media={file,converted:file!==supplied,format:"",combined:true}
+      }else media=await receive(url,server,edit,task,report,body,key);
+      const {file,format,converted,combined,original,reused}=media;
       task.signal.throwIfAborted();
       if(owner!==project||inEditor!==hub.hidden)return;
       if(edit){
         $("videoLinkCancel").hidden=true;
         report("Ouverture dans l’éditeur…");
         await window.himeOpenVideoFile(file);
-        const info=(converted?"Copie H.264 importée":combined?"Version compatible importée":"Vidéo importée")+format;
+        const clipId=selected()?.clips?.[0]?.id;
+        if(key&&clipId)await HimeProjects.rememberVideo(key,clipId,{format,converted,combined,original});
+        const info=(reused?"Vidéo retrouvée sur cet appareil":supplied?"Fichier vidéo importé":converted?"Copie H.264 importée":combined?"Version compatible importée":"Vidéo importée")+format;
         report(info);
         if(form.hidden)notify(info)
       }else{
@@ -40969,6 +41156,7 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
       }
     }catch(error){
       if(task.signal.aborted)forget();
+      else if(body&&!local)recovery(body);
       status.textContent=task.signal.aborted?(task.signal.reason==="timeout"?"Délai dépassé. Réessaie.":"Transfert annulé."):
         error instanceof TypeError?(server?(local?"Vérifie que le serveur Hime local fonctionne.":"Service vidéo inaccessible. Réessaie ici ou dépose le fichier dans Hime."):"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message;
       if(form.hidden)notify(status.textContent)

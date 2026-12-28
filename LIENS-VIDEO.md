@@ -18,9 +18,21 @@ Ouvre une fois ton **lien personnel d’activation** dans le navigateur où tu f
 
 Le service de Hime reçoit le lien débarrassé des paramètres de suivi et des listes de lecture. Il contacte la plateforme sans tes cookies de connexion. Il ne reçoit ni ton projet, ni tes autres fichiers. Il transmet les données en continu sans archiver les vidéos. Si tu enchaînes les deux actions sur le même lien, l’onglet peut réutiliser le fichier d’origine pendant deux minutes, jusqu’à 256 Mio. Les fichiers vidéo directs et le montage local continuent à fonctionner indépendamment de ce service, dans les limites du navigateur.
 
+### Reprendre un lien déjà importé
+
+Hime cherche la vidéo dans les projets de ce navigateur avant de contacter la plateforme. Si tu colles le même lien après une fermeture ou une coupure de connexion, **Importer** ouvre la vidéo du projet enregistré. Les liens mobiles et les paramètres de partage d’un TikTok identifié par son numéro donnent accès à la même vidéo. Cette recherche fonctionne même lorsque l’hébergement du service est indisponible.
+
+**Télécharger** utilise l’original lorsqu’il est disponible. Si une conversion a été nécessaire pour le montage, Hime essaie aussi de conserver l’original dans le projet local jusqu’à 128 Mio, dans la limite de l’espace disponible. Une copie convertie ou fournie à la main ne remplace jamais l’original lors d’un téléchargement.
+
+Si tu as déjà le fichier sur ton appareil et que la plateforme ne répond pas, clique sur **Associer mon fichier à ce lien**. Choisis la vidéo correspondant au lien. Elle s’ouvre dans le studio et tu peux ensuite la retrouver avec **Importer**.
+
+Ces associations restent privées dans le navigateur. Les sauvegardes `.hime` contiennent les médias du montage. Elles excluent les associations de liens, l’accès au service et les éventuels originaux supplémentaires. La suppression d’un projet efface ses associations et ses copies locales.
+
+### Qualité et disponibilité
+
 **Qualité**. Hime privilégie la meilleure définition disponible sur la page publique parmi les flux compatibles, dans la limite de 1 Gio. Si YouTube fournit l’image et le son séparément en MP4, Hime peut réunir la vidéo et l’audio AAC sur l’appareil sans les réencoder. Un flux déjà assemblé peut servir de repli, parfois à une définition inférieure. La plateforme a pu compresser la vidéo avant sa publication. Un export après montage réencode l’image.
 
-**Limites**. Une vidéo visible dans ton compte peut exiger une connexion, même lorsqu’elle est publique. Les directs, contenus privés ou protégés et les flux sans adresse directement accessible ne sont pas pris en charge. YouTube peut refuser la lecture depuis un serveur. En cas de refus, dépose le fichier vidéo sur l’accueil ou utilise son URL HTTPS directe si tu possèdes ce fichier. Si tu utilises le mode hors connexion, réactive d’abord les services en ligne pour cet onglet.
+**Limites**. Une vidéo visible dans ton compte peut exiger une connexion, même lorsqu’elle est publique. Les directs, contenus privés ou protégés et les flux sans adresse directement accessible ne sont pas pris en charge. YouTube peut refuser la lecture depuis un serveur. En cas de refus, tu peux associer un fichier local ou coller son URL HTTPS directe. Si tu utilises le mode hors connexion, réactive d’abord les services en ligne pour cet onglet.
 
 Si le navigateur ne peut pas afficher la première image, **Importer** essaie de convertir le fichier en H.264 sur l’appareil, jusqu’à 256 Mio. Le convertisseur FFmpeg est téléchargé depuis jsDelivr et vérifié avant utilisation (environ 31 Mo). Lorsque le navigateur le permet, il garde une copie vérifiée du convertisseur pour les prochaines fois. Cette étape peut prendre une minute ou davantage. Seules la première piste vidéo et la première piste audio sont conservées dans la copie de travail. **Télécharger** garde le fichier original.
 

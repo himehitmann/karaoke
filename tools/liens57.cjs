@@ -55,6 +55,7 @@ async function main(){
           "x-hime-split":String(image.length),"x-hime-total":String(dual.length),
           "access-control-expose-headers":"x-hime-split,x-hime-total"},body:dual});
         if(fail==="network")return route.abort();
+        if(fail==="notready")return route.fulfill({status:422,body:"TikTok ne donne pas accès aux informations de cette vidéo. Vérifie sa disponibilité.",headers:{...cors,"content-type":"text/plain"}});
         if(fail==="unavailable")return route.fulfill({status:422,body:"Aucun flux accessible.",headers:{...cors,"content-type":"text/plain"}});
         return route.fulfill({headers:{...cors,"x-hime-title":"Vid%C3%A9o%20publique","x-hime-format":"720x720",
           "x-hime-total":String(video.length+(fail==="short"?1:0))},body:video})
@@ -145,6 +146,35 @@ async function main(){
     await page.click("#videoLinkImport");
     await page.waitForFunction(()=>project.tracks[0]?.directVideo && document.getElementById("videoLinkBusy").hidden);
     assert.equal(downloads,2);assert.equal(api,0);
+    // A project link should survive a browser reload, failed service, offline
+    // mode and tracking query changes. A different ID must not reuse it.
+    const before=requests.length;
+    fail="notready";
+    await page.goto(source+"?v=again");await page.evaluate(()=>studioReady);
+    await context.setOffline(true);
+    await page.fill("#videoLink",tiktok.replace("www.","m.")+"/?lang=fr");
+    await save("Vidéo publique.mp4");
+    await page.click("#videoLinkImport");
+    await page.waitForFunction(()=>project.tracks[0]?.directVideo&&document.getElementById("videoLinkBusy").hidden);
+    assert.equal(requests.length,before);
+    await context.setOffline(false);
+    await page.click("#openVideoLink");
+    const another=tiktok.slice(0,-1)+"7";
+    await page.fill("#videoLink",another);
+    await page.click("#videoLinkImport");
+    await status("informations");
+    assert.equal(requests.length,before+1);
+    assert.ok(await page.isVisible("#videoLinkBrowse"));
+    await page.setInputFiles("#videoLinkFile",path.join(root,"exemples/Styles-Hime.mp4"));
+    await page.waitForFunction(()=>document.getElementById("videoLinkStatus").textContent.includes("Fichier vidéo importé"));
+    await page.goto(source+"?v=manual");await page.evaluate(()=>studioReady);
+    await page.fill("#videoLink",another);
+    await page.click("#videoLinkSave");await status("informations");
+    assert.equal(requests.length,before+2); // Manual match is never passed off as the source.
+    await page.click("#videoLinkImport");
+    await page.waitForFunction(()=>document.getElementById("videoLinkStatus").textContent.includes("retrouvée"));
+    assert.equal(requests.length,before+2);
+    fail="";
     await page.setViewportSize({width:380,height:760});
     await page.goto(localSite+"/#"+new URLSearchParams({video:youtube}));
     await page.waitForFunction(()=>document.getElementById("videoLink").value);

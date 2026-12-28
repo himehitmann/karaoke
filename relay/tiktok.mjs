@@ -7,7 +7,8 @@ const CHECK = "TikTok ne donne pas accès à la page depuis ce service. Réessai
 const NO_FILE = "TikTok ne donne pas accès à un fichier vidéo compatible pour ce lien.";
 const HTTP_DENIED="TikTok refuse la lecture de cette page par le service. Dépose la vidéo si tu la possèdes.";
 const REDIRECT="TikTok redirige vers une autre page. Utilise le lien complet d’une vidéo publique.";
-const NOT_READY="TikTok ne donne pas accès aux informations de cette vidéo. Vérifie sa disponibilité.";
+const NOT_READY="TikTok ne transmet pas les informations de cette vidéo au studio. Tu peux utiliser le fichier vidéo sur ton appareil.";
+const NO_PAGE="TikTok n’a pas renvoyé la page vidéo au studio. Utilise le fichier vidéo si tu l’as déjà.";
 const UNREADABLE="TikTok a renvoyé une page incomplète. Réessaie plus tard.";
 const LIMIT = "Cette vidéo dépasse la limite de 1 Gio.";
 const UA = "Hime/1.0 (+https://himehitmann.github.io/karaoke/)";
@@ -40,7 +41,8 @@ function pageURL(value) {
   throw Error(INVALID);
 }
 
-async function metadata(body) {
+const isPublicStatus=value=>value===0||value==="0";
+async function metadata(body,expected) {
   let html = "", bytes = 0;
   const reader = body.getReader(), decoder = new TextDecoder();
   try {
@@ -53,11 +55,27 @@ async function metadata(body) {
     }
   } finally { await reader.cancel().catch(() => {}) }
   html += decoder.decode();
-  const match = /<script\b[^>]*\bid=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
-  if (!match) throw Error(CHECK);
-  const page = JSON.parse(match[1])?.__DEFAULT_SCOPE__?.["webapp.video-detail"];
-  if (Number(page?.statusCode) !== 0) throw Error(NOT_READY);
-  return page.itemInfo?.itemStruct;
+  // Multiple versions of TikTok's public page exist. When a format is
+  // present it is authoritative. Never fall through an explicit refusal.
+  const data = {};
+  const tags=/<script\b[^>]*\bid\s*=\s*["'](__UNIVERSAL_DATA_FOR_REHYDRATION__|SIGI_STATE|__NEXT_DATA__)["'][^>]*>([\s\S]*?)<\/script>/gi;
+  for (const [,id,json] of html.matchAll(tags)) data[id]??=json;
+  if (data.__UNIVERSAL_DATA_FOR_REHYDRATION__) {
+    const page=JSON.parse(data.__UNIVERSAL_DATA_FOR_REHYDRATION__)?.__DEFAULT_SCOPE__?.["webapp.video-detail"];
+    if(!page||!isPublicStatus(page.statusCode))throw Error(NOT_READY);
+    return page.itemInfo?.itemStruct;
+  }
+  if (data.SIGI_STATE){
+    const state=JSON.parse(data.SIGI_STATE);
+    if(state?.VideoPage?.statusCode!=null&&!isPublicStatus(state.VideoPage.statusCode))throw Error(NOT_READY);
+    return state?.ItemModule?.[expected];
+  }
+  if (data.__NEXT_DATA__){
+    const page=JSON.parse(data.__NEXT_DATA__)?.props?.pageProps;
+    if(!page||!isPublicStatus(page.statusCode))throw Error(NOT_READY);
+    return page.itemInfo?.itemStruct;
+  }
+  throw Error(CHECK);
 }
 
 // Only forward TikTok's anonymous media cookie to a TikTok media subdomain.
@@ -102,12 +120,12 @@ async function publicItem(start, signal) {
     }
     if (!page.id || !res.ok || !res.body || !/^text\/html\b/i.test(res.headers.get("content-type") || "")) {
       await res.body?.cancel();
-      throw Error(res.status===401||res.status===403?HTTP_DENIED:NOT_READY);
+      throw Error(res.status===401||res.status===403?HTTP_DENIED:NO_PAGE);
     }
-    const item = await metadata(res.body);
+    const item = await metadata(res.body,page.id);
     if (item?.id !== page.id || !item.video || item.privateItem || item.secret || item.forFriend ||
         item.isProhibited || item.takeDown || item.isReviewing || item.imagePost ||
-        item.item_control?.can_download === false || item.video.isDRM)
+        item.item_control?.can_download === false || item.itemControl?.canDownload === false || item.video.isDRM)
       throw Error(BLOCKED);
     return {item,referer:page.url,cookie:chainCookie(res.headers)};
   }
@@ -142,7 +160,7 @@ export async function resolveTikTok(urlString,signal) {
   try { page = await publicItem(start,signal) }
   catch (error) {
     signal?.throwIfAborted();
-    if([BLOCKED,LATER,CHECK,HTTP_DENIED,REDIRECT,NOT_READY,UNREADABLE].includes(error?.message))throw error;
+    if([BLOCKED,LATER,CHECK,HTTP_DENIED,REDIRECT,NOT_READY,NO_PAGE,UNREADABLE].includes(error?.message))throw error;
     throw Error(UNREADABLE);
   }
   signal?.throwIfAborted();

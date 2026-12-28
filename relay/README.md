@@ -10,8 +10,13 @@ Les transferts du studio passent par **POST /api/video**. Le corps est une URL p
 
 ## Hébergement personnel
 
+Le service est configuré pour Paris. Les plateformes peuvent limiter la disponibilité des vidéos selon le réseau d’hébergement. Le studio ne tente aucune connexion à un compte vidéo.
+
 Depuis le dossier `relay`, déployer le dossier `api`, le dossier `public`, les modules `.mjs`, `package.json` et `vercel.json` sur Vercel. Installer `HIME_ACCESS_SHA256` dans les variables de production. Laisser actives les variables système de Vercel pour reconnaître le domaine de production. Ne pas activer de mise à niveau payante. Les quotas de transfert et la durée maximale des fonctions peuvent interrompre les gros transferts avant 1 Gio.
 
 Le navigateur vérifie la configuration avant d’envoyer un lien. La constante `installation` dans `video-link.js` correspond au SHA-256 des 32 octets de l’empreinte d’accès, en hexadécimal. Un changement de clé implique de la mettre à jour et de reconstruire le studio. La clé et la première empreinte doivent rester privées.
 
 Le lien personnel utilise le fragment `#acces-video=CLE&service-video=HOTE.EXPIRATION.PREUVE`. Le serveur génère le paramètre de service dans `api/connect.mjs`, sans inclure la clé. La preuve HMAC-SHA256 authentifie le nom d’hôte et l’expiration. Une adresse d’essai utilise une échéance en millisecondes et un domaine de production utilise zéro. Après un changement de domaine, **Connecter à Hime** sur la page du service enregistre l’adresse vérifiée sans divulguer la clé. Une activation temporaire ne remplace jamais une connexion permanente.
+
+
+La configuration signée `provisioned` du client permet de mettre à jour un accès d’essai existant sans demander à chaque navigateur de ressaisir sa clé. Seule une adresse validée par la clé déjà présente est acceptée. Une connexion permanente reste prioritaire. Pour un hébergement personnel permanent, ouvrir la page du service déployé puis **Connecter à Hime**. Les adresses de test ont une date d’expiration stricte.

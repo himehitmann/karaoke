@@ -108,3 +108,18 @@ test("TikTok · précise l’échec sans reproduire une réponse de plateforme",
     reply=res;await assert.rejects(resolveTikTok(page),e=>phrase.test(e.message)&&!e.message.includes("private"))
   }
 });
+test("TikTok · anciennes pages publiques, vérification de l’ID et refus prioritaires",async t=>{
+  const item={id,video:avc},tag=(id,value)=>'<script id="'+id+'">'+JSON.stringify(value)+'</script>';
+  const old=tag('SIGI_STATE',{ItemModule:{'777':{id:'777'},[id]:item}});
+  const next=tag('__NEXT_DATA__',{props:{pageProps:{statusCode:0,itemInfo:{itemStruct:item}}}});
+  let body;
+  t.mock.method(globalThis,"fetch",async()=>new Response(body,{headers:{"Content-Type":"text/html"}}));
+  for (body of [old,next])assert.equal((await resolveTikTok(page)).streams[0].url,avc.playAddr);
+  for (body of [
+    tag('__UNIVERSAL_DATA_FOR_REHYDRATION__',{__DEFAULT_SCOPE__:{'webapp.video-detail':{statusCode:10216}}})+old,
+    tag('SIGI_STATE',{VideoPage:{statusCode:1},ItemModule:{[id]:item}})+next,
+    tag('SIGI_STATE',{ItemModule:{[id]:{...item,id:'777'}}}),
+    tag('SIGI_STATE',{ItemModule:{[id]:{...item,itemControl:{canDownload:false}}}}),
+    tag('__NEXT_DATA__',{props:{pageProps:{statusCode:null,itemInfo:{itemStruct:item}}}})
+  ]) await assert.rejects(resolveTikTok(page));
+});
