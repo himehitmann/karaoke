@@ -64,13 +64,25 @@
       connection=activate().catch(()=>undefined)
     }
   });
-  const platform=host=>/^(?:(?:www\.|m\.|music\.)?youtube\.com|(?:www\.)?youtu\.be|(?:www\.|m\.|vm\.|vt\.)?tiktok\.com)$/.test(host);
+  const sites=[
+    ["TikTok",/^(?:(?:www|m|vm|vt)\.)?tiktok\.com$/],
+    ["YouTube",/^(?:(?:www|m|music)\.)?youtube\.com$|^(?:www\.)?youtu\.be$/],
+    ["Bilibili",/^(?:(?:www|m)\.)?bilibili\.com$|^b23\.tv$/],
+    ["RedNote",/^(?:(?:www|m)\.)?(?:xiaohongshu|rednote)\.com$|^(?:www\.)?xhslink\.(?:com|cn)$/],
+    ["X",/^(?:(?:www|m|mobile)\.)?(?:x|twitter)\.com$/]
+  ];
+  const platform=host=>sites.find(([,pattern])=>pattern.test(host))?.[0]||"";
   let job=null;
-
   function link(value){
-    const url=new URL(value.trim());
-    if(url.protocol!=="https:" || url.username || url.password || url.port || value.length>4096)
-      throw Error("Colle un lien HTTPS public, sans identifiant ni mot de passe.");
+    const text=value.trim().replace(/\bhttp:\/\/(?=(?:www\.)?xhslink\.(?:com|cn)\/|b23\.tv\/)/gi,"https://");
+    if(!text||text.length>4096||/[\x00-\x08\x0b\x0c\x0e-\x1f\\]/.test(text))
+      throw Error("Lien invalide.");
+    const urls=text.match(/https:\/\/[^\s<>"\u3000\u3001\u3002\uff0c\uff01\uff09\u3011]+/ig);
+    if(urls?.length!==1)throw Error("Colle une seule adresse HTTPS.");
+    const shared=text!==urls[0];
+    const url=new URL(shared?urls[0].replace(/[)\].,;!»]+$/g,""):text);
+    if(url.protocol!=="https:"||url.username||url.password||url.port||
+       (shared&&!platform(url.hostname)))throw Error("Lien non reconnu.");
     url.hash="";
     return url;
   }
@@ -81,6 +93,30 @@
       if(short?/^\/[a-z0-9_-]{4,48}$/i.test(path):/^\/(?:@[a-z0-9._]{1,48}\/video\/[0-9]{10,24}|t\/[a-z0-9_-]{4,48})$/i.test(path))
         return short?url.origin+path:"https://www.tiktok.com"+path;
       throw Error("Colle le lien d’une vidéo TikTok, par exemple depuis Partager → Copier le lien.")
+    }
+    const family=platform(url.hostname);
+    if(family==="Bilibili"){
+      const short=url.hostname==="b23.tv"&&/^\/[A-Za-z0-9_-]{4,48}$/.test(path);
+      const video=/^\/video\/(BV[a-zA-Z0-9]{10}|av[1-9]\d{0,18})$/.exec(path);
+      const parts=url.searchParams.getAll("p");
+      if((url.hostname==="b23.tv"?!short:!video)||parts.length>1||parts.length&&!/^[1-9]\d{0,3}$/.test(parts[0]))
+        throw Error("Colle le lien d’une vidéo Bilibili ou un lien b23.tv.");
+      return (short?url.origin+path:"https://www.bilibili.com/video/"+video[1]+"/")+(parts.length&&parts[0]!=="1"?"?p="+parts[0]:"")
+    }
+    if(family==="X")return window.HimeTwitter.normalizeTwitter(url.href);
+    if(family==="RedNote"){
+      if(/^(?:www\.)?xhslink\./.test(url.hostname)){
+        if(/^\/(?:[a-zA-Z]\/)?[\w-]{4,64}$/.test(path))return url.origin+path;
+      }else if(/^\/(?:explore|discovery\/item|user\/profile\/[a-f0-9]{24})\/[a-f0-9]{24}$/i.test(path)){
+        const clean=new URL(url.origin+path);
+        for(const name of ["xsec_token","xsec_source"]){
+          const values=url.searchParams.getAll(name);
+          if(values.length>1||values[0]?.length>1024)throw Error("Lien RedNote invalide.");
+          if(values[0])clean.searchParams.set(name,values[0])
+        }
+        return clean.href
+      }
+      throw Error("Colle le lien d’une vidéo RedNote ou un lien xhslink.")
     }
     const ids=url.searchParams.getAll("v");
     const id=url.hostname.endsWith("youtu.be")?path.slice(1):
@@ -93,7 +129,10 @@
   async function sourceKey(body){
     if(!body||!globalThis.crypto?.subtle)return "";
     const id=/^https:\/\/www\.tiktok\.com\/@[^/]+\/video\/(\d+)$/.exec(body)?.[1];
-    return hex(await digest(encoder.encode(id?"tiktok/"+id:body)))
+    const url=new URL(body);
+    const note=platform(url.hostname)==="RedNote"&&/\/([a-f0-9]{24})$/i.exec(url.pathname)?.[1];
+    const ref=id?"tiktok/"+id:note?"rednote/"+note.toLowerCase():body;
+    return hex(await digest(encoder.encode(ref)))
   }
   function checkRemote(){
     if(navigator.onLine===false||document.documentElement.hasAttribute("data-hime-offline"))
@@ -102,14 +141,18 @@
       throw Error("Active les services en ligne dans Projet → Utiliser hors connexion.")
   }
   const browse=$("videoLinkBrowse"),picker=$("videoLinkFile");
+  const alternativeButton=$("videoLinkAlternative");
   let attach="";
   function recovery(body=""){
-    attach=body;browse.hidden=!body
+    attach=body;browse.hidden=!body;alternativeButton.hidden=true
   }
   function update(){
     recovery();
     status.textContent="";
-    $("videoLinkHint").textContent="Vidéo publique autorisée · Meilleure qualité accessible · 1 Gio maximum";
+    let family="";
+    try{family=platform(link(field.value).hostname)}catch{}
+    $("videoLinkHint").textContent=family==="X"?"X · Publication publique lue via FxTwitter · 1 Gio maximum":
+      (family?family+" · ":"")+"Meilleure qualité disponible · 1 Gio maximum";
     $("videoLinkHint").hidden=!hub.hidden&&!field.value;
     $("videoLinkActions").hidden=!hub.hidden&&!field.value
   }
@@ -121,6 +164,16 @@
   }
   toggle.onclick=()=>open(form.hidden);
   field.oninput=update;
+  field.addEventListener("paste",e=>{
+    if(job||e.defaultPrevented)return;
+    const value=e.clipboardData?.getData("text/plain");
+    if(!value)return;
+    try{
+      const pasted=link(value);
+      if(!platform(pasted.hostname))return;
+      e.preventDefault();field.value=pasted.href;update()
+    }catch{}
+  });
   field.onkeydown=e=>{
     if(e.key==="Escape" && $("homeHub").hidden){e.preventDefault();open(false)}
   };
@@ -139,12 +192,13 @@
       $("workspace").classList.remove("library-folded");
       if(compactStudio.matches)showMedia(true)
     }
-    field.value=value;
+    field.value=link(value).href;
     update();open(true);
   });
 
   // Stream to the browser's blob storage without keeping a second full copy in memory.
   async function toFile(response,url,server,online,signal,report){
+    if(response.status!==200){await response.body?.cancel();throw Error("Transfert incomplet. Réessaie.")}
     const size=Number(online&&response.headers.get("X-Hime-Total")||response.headers.get("Content-Length"))||0;
     const split=online?Number(response.headers.get("X-Hime-Split")):0;
     if(size>maxBytes){await response.body?.cancel();throw Error(sizeError)}
@@ -178,6 +232,7 @@
       const audio=new File([blob.slice(split)],"audio.m4a",{type:"audio/mp4"});
       return window.himeJoinVideo(video,audio,signal,report)
     }
+    if(mp4&&!mov)await window.himeValidateMP4(blob,signal);
     return new File([blob],name,{type:mov?"video/quicktime":"video/"+suffix})
   }
   function localHeaders(edit){
@@ -195,10 +250,32 @@
   let recent=null,release;
   function forget(){clearTimeout(release);recent=null}
   window.addEventListener("pagehide",forget);
+  // Only a public post ID reaches FxTwitter. The MP4 comes from X itself.
+  // CORS-supported downloads need no account, personal key or relay.
+  async function publicPost(body,signal,report){
+    report("Recherche de la vidéo sur X…");
+    const result=await window.HimeTwitter.resolveTwitter(body,signal);
+    const media=result.streams[0];
+    if(!window.HimeTwitter.isTwitterMedia(media.url))throw Error("Fichier X non reconnu.");
+    const r=await fetch(media.url,{credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal});
+    if(r.status!==200||!r.body){
+      await r.body?.cancel();
+      throw Error("X ne fournit pas le fichier de cette vidéo.")
+    }
+    const meta=new Headers({"Content-Type":"video/mp4","X-Hime-Title":encodeURIComponent(result.title.toWellFormed())});
+    if(media.width&&media.height)meta.set("X-Hime-Format",media.width+"x"+media.height);
+    if(r.headers.has("content-length"))meta.set("X-Hime-Total",r.headers.get("content-length"));
+    return new Response(r.body,{headers:meta})
+  }
+  function lowerQuality(format=""){
+    const e=Error("La meilleure piste est indisponible. Une autre version"+format+" peut avoir une définition inférieure.");
+    e.offerAlternative=true;
+    return e
+  }
   async function receive(url,server,edit,task,report,body,key,combined=false){
-    const signal=task.signal,online=server&&!local;
+    const signal=task.signal,post=server&&platform(url.hostname)==="X",online=server&&(!local||post);
     const options={signal,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error"};
-    let relay;
+    let relay,directPost;
     if(server){
       const headers=local?localHeaders(edit):{"X-Hime-Video":combined?"combined":"best"};
       if(online){
@@ -225,17 +302,29 @@
           }
         }
         checkRemote();
-        const active=await connection;
-        if(!active)throw Error("Depuis ton GitHub privé, ouvre « Activer les liens vidéo » une fois dans ce navigateur.");
-        if(active.until&&Date.now()>=active.until)throw Error("Essai terminé. Connecte ton service vidéo permanent depuis GitHub. Les vidéos de tes projets restent disponibles.");
-        relay=active.url;
-        headers.Authorization="Bearer "+active.key
+        if(post){
+          try{directPost=await publicPost(body,signal,report)}
+          catch(error){
+            signal.throwIfAborted();
+            if(!(error instanceof TypeError))throw error;
+            const configured=await connection;
+            if(!configured||configured.until&&Date.now()>=configured.until)
+              throw Error("La vidéo X ne peut pas être récupérée depuis ce navigateur.");
+          }
+        }
+        if(!directPost){
+          const active=await connection;
+          if(!active)throw Error("Depuis ton GitHub privé, ouvre « Activer les liens vidéo » une fois dans ce navigateur.");
+          if(active.until&&Date.now()>=active.until)throw Error("Essai terminé. Connecte ton service vidéo permanent depuis GitHub. Les vidéos de tes projets restent disponibles.");
+          relay=active.url;
+          headers.Authorization="Bearer "+active.key
+        }
       }else checkRemote();
       Object.assign(options,{method:"POST",headers,body});
       report(combined?"Recherche d’une version compatible avec le son…":"Recherche de la meilleure qualité disponible…")
     }else checkRemote();
     signal.throwIfAborted();
-    let res=await fetch(server?(local?"/voice-api/video":relay):url.href,options);
+    let res=directPost||await fetch(server?(online?relay:"/voice-api/video"):url.href,options);
     // Previous installations reported missing public metadata even for some
     // valid videos. One authenticated handover for this exact legacy response.
     // Never switch on a login, explicit refusal, invalid link or rate limit.
@@ -261,22 +350,33 @@
     }
     const dimensions=online&&res.headers.get("X-Hime-Format");
     const format=dimensions&&/^\d+x\d+$/.test(dimensions)?" · "+dimensions.replace("x"," × "):"";
+    // Never pass off a fallback stream as the original or reuse it for
+    // Download. Import can use it for editing, with an explicit notice.
+    if(online&&res.headers.get("X-Hime-Fallback")==="1"&&!combined){
+      if(!edit){
+        await res.body?.cancel();
+        throw lowerQuality(format)
+      }
+      combined=true
+    }
     report("Réception de la vidéo"+format+"…");
     try{
       const original=await toFile(res,url,server,online,signal,report);
       if(online&&!combined&&original.size<=256*1024**2){
+        clearTimeout(release);
         recent={original,body:options.body,format,edit,until:Date.now()+120000,
           alternative:res.headers.get("X-Hime-Alternative")==="1"};
         release=setTimeout(forget,120000)
       }
       let file=original;
-      if(edit&&!local){
+      if(edit&&(!local||post)){
         progress.removeAttribute("value");
         file=await window.himeCompatibleVideo(original,signal,report)
       }
       return {file,original,format,combined,converted:file!==original||server&&res.headers.get("X-Hime-Converted")==="h264"}
     }catch(error){
       if(signal.aborted||combined||!online||res.headers.get("X-Hime-Alternative")!=="1")throw error;
+      if(!edit)throw lowerQuality();
       report("Recherche d’une version compatible avec le son…");
       return receive(url,server,edit,task,report,body,key,true)
     }
@@ -288,13 +388,16 @@
     try{if(attach!==canonical(link(field.value)))return}catch{return}
     transfer(true,file)
   };
-  async function transfer(edit,supplied=null){
+  alternativeButton.onclick=()=>{
+    try{if(attach&&attach===canonical(link(field.value)))transfer(false,null,true)}catch{}
+  };
+  async function transfer(edit,supplied=null,allowAlternative=false){
     if(job)return;
     let url;
     try{url=link(field.value)}catch{
-      status.textContent="Colle le lien HTTPS d’une vidéo publique.";field.focus();return
+      status.textContent="Colle un seul lien HTTPS vers une vidéo publique.";field.focus();return
     }
-    const server=platform(url.hostname);
+    const server=!!platform(url.hostname);
     let body;
     recovery();
     const owner=project, inEditor=$("homeHub").hidden, task=job=new AbortController();
@@ -315,7 +418,7 @@
         checkRemote();
         const file=await window.himeCompatibleVideo(supplied,task.signal,report);
         media={file,converted:file!==supplied,format:"",combined:true}
-      }else media=await receive(url,server,edit,task,report,body,key);
+      }else media=await receive(url,server,edit,task,report,body,key,allowAlternative);
       const {file,format,converted,combined,original,reused}=media;
       task.signal.throwIfAborted();
       if(owner!==project||inEditor!==hub.hidden)return;
@@ -325,16 +428,19 @@
         await window.himeOpenVideoFile(file);
         const clipId=selected()?.clips?.[0]?.id;
         if(key&&clipId)await HimeProjects.rememberVideo(key,clipId,{format,converted,combined,original});
-        const info=(reused?"Vidéo retrouvée sur cet appareil":supplied?"Fichier vidéo importé":converted?"Copie H.264 importée":combined?"Version compatible importée":"Vidéo importée")+format;
+        const info=(reused?"Vidéo retrouvée sur cet appareil":supplied?"Fichier vidéo importé":combined?"Version de repli importée":converted?"Copie H.264 importée":"Vidéo importée")+format;
         report(info);
         if(form.hidden)notify(info)
       }else{
         downloadBlob(file,file.name);
-        report("Téléchargement lancé"+format+" · "+prettySize(file.size)+" · Sans réencodage")
+        report((combined?"Version de repli téléchargée":"Téléchargement lancé")+format+" · "+prettySize(file.size)+" · Sans réencodage")
       }
     }catch(error){
       if(task.signal.aborted)forget();
-      else if(body&&!local)recovery(body);
+      else if(body&&!local){
+        recovery(body);
+        if(error.offerAlternative)alternativeButton.hidden=false
+      }
       status.textContent=task.signal.aborted?(task.signal.reason==="timeout"?"Délai dépassé. Réessaie.":"Transfert annulé."):
         error instanceof TypeError?(server?(local?"Vérifie que le serveur Hime local fonctionne.":"Service vidéo inaccessible. Réessaie ici ou dépose le fichier dans Hime."):"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message;
       if(form.hidden)notify(status.textContent)

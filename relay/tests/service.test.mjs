@@ -62,6 +62,8 @@ test("Service HTTP avec accès privé, son indisponible et repli combiné",async
     const res=await send(api,{method:"POST",headers:{...headers,Authorization:"Bearer "+key+"X"},body:url});
     assert.equal(res.status,403);assert.equal(log.length,0);
     const ok=await send(api,{method:"POST",headers,body:url});
+    assert.equal(ok.headers.get("x-hime-fallback"),"1");
+    assert.match(ok.headers.get("access-control-expose-headers"),/X-Hime-Fallback/);
     assert.equal(ok.status,200);assert.equal(await ok.text(),"complet");
     assert.equal(ok.headers.get("access-control-allow-origin"),origin);
     assert.match(ok.headers.get("cache-control"),/no-store/);

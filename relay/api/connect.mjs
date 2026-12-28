@@ -13,6 +13,6 @@ export default function connect(req,res) {
   }
   const signed=host+".0";
   const proof=createHmac("sha256",secret).update("hime-video/"+signed).digest("base64url");
-  res.writeHead(302,{Location:"https://himehitmann.github.io/karaoke/?v=cdfe9a2020fa#service-video="+signed+"."+proof});
+  res.writeHead(302,{Location:"https://himehitmann.github.io/karaoke/?v=33f30f61b6ee#service-video="+signed+"."+proof});
   res.end()
 }

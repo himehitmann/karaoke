@@ -52,8 +52,16 @@ def inline_fonts(css):
 
 
 def single_file():
+    # Keep one implementation for CORS-capable browsers, standalone HTML and
+    # the relay. The module has no imports and only named exports.
+    web = re.sub(r"^export ", "", text("relay/twitter.mjs"), flags=re.M)
+    if re.search(r"^(?:import|export) ", web, flags=re.M):
+        raise SystemExit("Unexpected dependency in Twitter resolver")
+    (ROOT / "video-twitter.js").write_text(
+        "// Built from relay/twitter.mjs by tools/build.py\n(() => {\n" + web +
+        "\nwindow.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter});\n})();\n", encoding="utf-8")
     index, css = text("index.html"), inline_fonts(text("studio.css"))
-    scripts_to_inline = ("enhancement.js", "tracking.js", "foreground.js", "follow.js", "staging.js", "translation.js", "playlist-lyrics.js", "highlights.js", "shorts.js", "youtube-upload.js", "publish.js", "lyricsfile.js", "portrait-models.js", "portrait.js", "photo-plan.js", "photo-studio.js", "spatial.js", "projects.js", "video-final.js", "studio.js", "read-document.js", "narration-cache.js", "dub-timeline.js", "narration.js", "hub.js", "video-compat.js", "video-join.js", "video-link.js")
+    scripts_to_inline = ("enhancement.js", "tracking.js", "foreground.js", "follow.js", "staging.js", "translation.js", "playlist-lyrics.js", "highlights.js", "shorts.js", "youtube-upload.js", "publish.js", "lyricsfile.js", "portrait-models.js", "portrait.js", "photo-plan.js", "photo-studio.js", "spatial.js", "projects.js", "video-final.js", "studio.js", "read-document.js", "narration-cache.js", "dub-timeline.js", "narration.js", "hub.js", "video-compat.js", "video-join.js", "video-twitter.js", "video-link.js")
     pictures = ("exemples/pochette.webp", "exemples/onde.webp", "exemples/collections.webp")
     for name in ("studio.css", *scripts_to_inline, *pictures):
         version = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:12]
@@ -62,7 +70,7 @@ def single_file():
     for cover in pictures:
         image = base64.b64encode((ROOT / cover).read_bytes()).decode("ascii")
         index = re.sub(r'\./' + re.escape(cover) + r'\?v=[0-9a-f]+(?=")', 'data:image/webp;base64,' + image, index)
-    index = re.sub(r'(\./(?:studio\.css|studio\.js|enhancement\.js|tracking\.js|foreground\.js|follow\.js|staging\.js|translation\.js|playlist-lyrics\.js|highlights\.js|shorts\.js|youtube-upload\.js|publish\.js|lyricsfile\.js|portrait-models\.js|portrait\.js|photo-plan\.js|photo-studio\.js|spatial\.js|projects\.js|read-document\.js|narration-cache\.js|dub-timeline\.js|narration\.js|hub\.js|video-final\.js|video-compat\.js|video-join\.js|video-link\.js))\?v=[0-9a-f]+(?=")', r'\1', index)
+    index = re.sub(r'(\./(?:studio\.css|studio\.js|enhancement\.js|tracking\.js|foreground\.js|follow\.js|staging\.js|translation\.js|playlist-lyrics\.js|highlights\.js|shorts\.js|youtube-upload\.js|publish\.js|lyricsfile\.js|portrait-models\.js|portrait\.js|photo-plan\.js|photo-studio\.js|spatial\.js|projects\.js|read-document\.js|narration-cache\.js|dub-timeline\.js|narration\.js|hub\.js|video-final\.js|video-compat\.js|video-join\.js|video-twitter\.js|video-link\.js))\?v=[0-9a-f]+(?=")', r'\1', index)
     for name in scripts_to_inline:
         index = index.replace(f'<link rel="preload" href="./{name}" as="script">\n', '')
     head, rest = index.split('<link rel="stylesheet" href="./studio.css">')
@@ -110,6 +118,7 @@ def manifest(reuse_models=False):
         "hub.js": "text/javascript",
         "video-compat.js": "text/javascript",
         "video-join.js": "text/javascript",
+        "video-twitter.js": "text/javascript",
         "video-link.js": "text/javascript",
         "video-final.js": "text/javascript",
         "projects.js": "text/javascript",

@@ -1,3 +1,6 @@
+import {resolveTwitter,isTwitterMedia} from "./twitter.mjs";
+import {resolveRedNote,isRedNoteMedia} from "./rednote.mjs";
+import {resolveBilibili,isBilibiliMedia} from "./bilibili.mjs";
 // The public service only accepts page links. It never accepts a caller's
 // media URL, cookie, forwarding header, user agent or target host.
 import {resolveYouTube,isYouTubeMedia} from "./youtube.mjs";
@@ -29,18 +32,25 @@ async function source(value,signal){
   try{url=new URL(value)}catch{}
   if(!url||url.protocol!=="https:"||url.username||url.password||url.port||/[\s\\]/.test(value))
     throw new Problem("Utilise un lien HTTPS public.",400);
-  const tik=/(^|\.)tiktok\.com$/.test(url.hostname);
-  if(!tik&&!/(^|\.)(youtube\.com|youtu\.be)$/.test(url.hostname))
-    throw new Problem("Seuls YouTube et TikTok sont acceptés ici.",400);
+  const sources=[
+    [/^(?:(?:www|m|vm|vt)\.)?tiktok\.com$/,resolveTikTok,isTikTokMedia],
+    [/^(?:(?:www|m|music)\.)?youtube\.com$|^(?:www\.)?youtu\.be$/,resolveYouTube,isYouTubeMedia],
+    [/^(?:(?:www|m)\.)?bilibili\.com$|^b23\.tv$/,resolveBilibili,isBilibiliMedia],
+    [/^(?:(?:www|m)\.)?(?:xiaohongshu|rednote)\.com$|^(?:www\.)?xhslink\.(?:com|cn)$/,resolveRedNote,isRedNoteMedia],
+    [/^(?:(?:www|m|mobile)\.)?(?:x|twitter)\.com$/,resolveTwitter,isTwitterMedia]
+  ];
+  const provider=sources.find(([test])=>test.test(url.hostname));
+  if(!provider)throw new Problem("Utilise un lien public TikTok, YouTube, Bilibili, X ou RedNote.",400);
+  const [,resolve,valid]=provider;
   let info;
-  try{info=await (tik?resolveTikTok:resolveYouTube)(value,signal)}
+  try{info=await resolve(value,signal)}
   catch(e){
     // Only relay fixed diagnostics from our resolvers, never exception details.
-    if(/^(?:YouTube |TikTok |Cette vidéo dépasse |Colle le lien |Les directs en cours )/.test(e?.message))
+    if(/^(?:YouTube |TikTok |X |Twitter |RedNote |Bilibili |Cette vidéo dépasse |Colle le lien |Les directs en cours )/.test(e?.message))
       throw new Problem(e.message);
     throw e
   }
-  return {...info,valid:tik?isTikTokMedia:isYouTubeMedia};
+  return {...info,valid};
 }
 async function cancel(list){
   for(const item of list)try{await item.body.cancel()}catch{}
@@ -99,7 +109,7 @@ function transfer(list,stop){
 export async function video(request,{authorize,origin=site}={}){
   const headers=new Headers({
     "Vary":"Origin","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff",
-    "Access-Control-Expose-Headers":"X-Hime-Title, X-Hime-Split, X-Hime-Format, X-Hime-Alternative, X-Hime-Total",
+    "Access-Control-Expose-Headers":"X-Hime-Title, X-Hime-Split, X-Hime-Format, X-Hime-Alternative, X-Hime-Fallback, X-Hime-Total",
     "Referrer-Policy":"no-referrer"
   });
   const reply=(status,message)=>new Response(message,{status,headers});
@@ -131,7 +141,8 @@ export async function video(request,{authorize,origin=site}={}){
     try{parts=await openTracks(streams,info.valid,stop.signal)}catch(e){
       if(!alternative||stop.signal.aborted)throw e;
       streams=[alternative];alternative=null;
-      parts=await openTracks(streams,info.valid,stop.signal)
+      parts=await openTracks(streams,info.valid,stop.signal);
+      headers.set("X-Hime-Fallback","1")
     }
     const {width,height,mime}=streams[0];
     const title=String(info.title||"Vidéo").toWellFormed().slice(0,160).toWellFormed();

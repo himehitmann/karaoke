@@ -1,6 +1,6 @@
 # Importer ou télécharger une vidéo avec un lien
 
-Colle le lien dans le champ de l’accueil. Dans l’éditeur, ouvre **Médiathèque → Vidéos → Lien vidéo**. Tu peux aussi coller un lien YouTube, TikTok, MP4, MOV ou WebM directement avec Ctrl+V ou ⌘V en dehors d’un champ de texte.
+Colle le lien dans le champ de l’accueil. Dans l’éditeur, ouvre **Médiathèque → Vidéos → Lien vidéo**. Tu peux aussi coller un lien TikTok, YouTube, Bilibili, X (Twitter), RedNote, MP4, MOV ou WebM directement avec Ctrl+V ou ⌘V en dehors d’un champ de texte.
 
 - **Importer** ouvre la vidéo avec son audio dans l’éditeur. Si le projet contient déjà des médias, Hime le garde et ouvre la vidéo dans un nouveau projet.
 - **Télécharger** enregistre le fichier fourni par la plateforme, sans réencodage de l’image ou du son.
@@ -8,7 +8,21 @@ Colle le lien dans le champ de l’accueil. Dans l’éditeur, ouvre **Médiath�
 
 Le site web lit directement les fichiers vidéo HTTPS quand leur hébergeur accepte la lecture par le navigateur (CORS). Une page web, un lien privé ou une adresse qui redirige ne sont pas des liens directs. Si l’hôte refuse la lecture, importe le fichier depuis ton appareil.
 
-## TikTok et YouTube dans le navigateur
+## Liens de partage
+
+Tu peux coller le texte d’un partage contenant un seul lien. La reconnaissance du lien ne garantit pas que la plateforme donnera accès au fichier.
+
+| Plateforme | Formats reconnus | Accès |
+| --- | --- | --- |
+| TikTok | Vidéo du profil, liens courts vm, vt et /t/ | Service Hime |
+| YouTube | Vidéo, Short, youtu.be et rediffusion | Service Hime |
+| Bilibili | BV, av et b23.tv, avec le numéro de partie p | Service Hime |
+| RedNote | Xiaohongshu, RedNote et xhslink | Service Hime |
+| X ou Twitter | Publication, version mobile et numéro de vidéo dans /video/2 par exemple | Navigateur, puis service Hime en cas de problème réseau |
+
+Pour X, le navigateur envoie uniquement le numéro de la publication publique à [FxTwitter](https://docs.fxembed.com/), puis lit le MP4 sur le serveur vidéo de X. Aucun cookie de connexion ni accès personnel à Hime n’est transmis à ces deux sites. La disponibilité dépend des deux services. Pour RedNote, Hime garde les paramètres de partage nécessaires à la lecture de la page. Pour Bilibili, une partie différente est traitée comme une vidéo différente.
+
+## Activer le service Hime
 
 Ouvre une fois ton **lien personnel d’activation** dans le navigateur où tu fais tes montages. Tu peux ensuite utiliser directement le lien habituel du studio. Le code d’accès reste dans ce navigateur et ne fait pas partie des projets. Si tu effaces les données du site ou si tu changes d’appareil, rouvre le lien personnel. Garde-le privé. Si tu actives un hébergement permanent après un essai, clique sur **Connecter à Hime** sur la page de ton service dans le même navigateur. Une fois cette étape terminée, les deux commandes fonctionnent directement dans le studio.
 
@@ -30,15 +44,15 @@ Ces associations restent privées dans le navigateur. Les sauvegardes `.hime` co
 
 ### Qualité et disponibilité
 
-**Qualité**. Hime privilégie la meilleure définition disponible sur la page publique parmi les flux compatibles, dans la limite de 1 Gio. Si YouTube fournit l’image et le son séparément en MP4, Hime peut réunir la vidéo et l’audio AAC sur l’appareil sans les réencoder. Un flux déjà assemblé peut servir de repli, parfois à une définition inférieure. La plateforme a pu compresser la vidéo avant sa publication. Un export après montage réencode l’image.
+**Qualité**. Hime privilégie la meilleure définition disponible sur la page publique parmi les flux compatibles, dans la limite de 1 Gio. Si YouTube ou Bilibili fournit l’image et le son séparément en MP4, Hime peut réunir la vidéo et l’audio AAC sur l’appareil sans les réencoder. Si la meilleure piste sélectionnée est illisible ou inaccessible, **Importer** peut ouvrir une version de repli et l’indique à l’écran. **Télécharger** te laisse choisir avant de passer à cette version. Un fichier MP4 tronqué ou sans piste vidéo est refusé. La plateforme a pu compresser la vidéo avant sa publication. Un export après montage réencode l’image.
 
-**Limites**. Une vidéo visible dans ton compte peut exiger une connexion, même lorsqu’elle est publique. Les directs, contenus privés ou protégés et les flux sans adresse directement accessible ne sont pas pris en charge. YouTube peut refuser la lecture depuis un serveur. En cas de refus, tu peux associer un fichier local ou coller son URL HTTPS directe. Si tu utilises le mode hors connexion, réactive d’abord les services en ligne pour cet onglet.
+**Limites**. Une vidéo visible dans ton compte peut exiger une connexion, même lorsqu’elle est publique. Les directs, contenus privés ou protégés et les flux sans adresse directement accessible ne sont pas pris en charge. YouTube et RedNote peuvent demander une connexion et Bilibili une vérification humaine. Le service ne peut pas les effectuer à ta place. En cas de refus, tu peux associer un fichier local ou coller son URL HTTPS directe. Si tu utilises le mode hors connexion, réactive d’abord les services en ligne pour cet onglet.
 
 Si le navigateur ne peut pas afficher la première image, **Importer** essaie de convertir le fichier en H.264 sur l’appareil, jusqu’à 256 Mio. Le convertisseur FFmpeg est téléchargé depuis jsDelivr et vérifié avant utilisation (environ 31 Mo). Lorsque le navigateur le permet, il garde une copie vérifiée du convertisseur pour les prochaines fois. Cette étape peut prendre une minute ou davantage. Seules la première piste vidéo et la première piste audio sont conservées dans la copie de travail. **Télécharger** garde le fichier original.
 
 ## Option locale sur ordinateur
 
-Cette méthode reste disponible pour héberger soi-même le traitement.
+Cette méthode facultative concerne le traitement local des liens YouTube et TikTok. Utilise le studio web pour Bilibili et RedNote.
 
 1. [Télécharge le dossier du studio](https://github.com/himehitmann/karaoke/archive/HEAD.zip), décompresse-le et ouvre un terminal dans le dossier contenant le fichier README.md.
 2. Installe [Python 3.11 ou plus récent](https://www.python.org/downloads/), [FFmpeg avec ffprobe](https://ffmpeg.org/download.html) et [Deno](https://deno.com/). Vérifie que le terminal reconnaît les commandes `ffmpeg -version`, `ffprobe -version` et `deno --version`. La commande d’installation suivante inclut les composants JavaScript recommandés par [yt-dlp pour YouTube](https://github.com/yt-dlp/yt-dlp#dependencies).

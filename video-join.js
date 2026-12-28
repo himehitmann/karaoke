@@ -42,7 +42,7 @@
     return out
   }
   function one(group,name){check(group[name]?.length===1);return group[name][0]}
-  async function index(file,signal){
+  async function index(file,signal,readFragments=true){
     const data=[],frags=[];
     let movie,total=0,cached,base;
     for(let at=0,count=0;at<file.size;){
@@ -55,7 +55,7 @@
       const end=first===0?file.size:at+(first===1?number(cached,at-base+8,true):first);
       check(start<=end&&end<=file.size);
       if(name==="mdat")data.push({start,end});
-      if(name==="moov"||name==="moof"){
+      if(name==="moov"||readFragments&&name==="moof"){
         total+=end-start;check(total<=32*1024**2&&frags.length<=12000);
         const b=end<=base+cached.length?cached.subarray(start-base,end-base):new Uint8Array(await file.slice(start,end).arrayBuffer());
         const item=children(b);
@@ -224,6 +224,21 @@
     };
     return {mv,length,chunks,build}
   }
+  // Check single downloads even when there is no Content-Length. A valid
+  // ftyp alone also occurs in truncated responses, images and audio files.
+  // A muxed fragment may contain several traf boxes, so only inspect moov.
+  window.himeValidateMP4=async(file,signal)=>{
+    try{
+      const {movie,data}=await index(file,signal,false);
+      check(data.some(d=>d.end>d.start)&&movie.trak?.some(body=>{
+        const track=children(body),media=children(one(track,"mdia"));
+        return type(one(media,"hdlr"),8)==="vide"
+      }))
+    }catch{
+      cancelled(signal);
+      throw Error("Fichier MP4 incomplet ou sans piste vidéo. Aucun fichier enregistré.")
+    }
+  };
   window.himeJoinVideo=async(videoFile,audioFile,signal,notify=()=>{})=>{
     cancelled(signal);
     if(videoFile.size+audioFile.size>LIMIT)throw Error("Les deux pistes dépassent 1 Gio.");

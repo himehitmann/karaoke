@@ -5,7 +5,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {execFileSync:exec,spawnSync}=require("node:child_process");
 const src=fs.readFileSync(path.join(__dirname,"..","video-join.js"),"utf8");
-const {himeJoinVideo:join}=Function("window",src+";return window")({});
+const {himeJoinVideo:join,himeValidateMP4:validate}=Function("window",src+";return window")({});
 const ff=["ffmpeg","ffprobe"].every(name=>spawnSync(name,["-version"]).status===0);
 const media=ff?test:test.skip;
 let tmp;
@@ -34,6 +34,7 @@ for(const [v,a] of [...Object.keys(modes).map(m=>[m,m]),["dash","classic"],["cla
     const video=file(v+"-v.mp4"),audio=file(a+"-a.mp4"),messages=[];
     const out=await join(video,audio,new AbortController().signal,m=>messages.push(m));
     assert.equal(out.name,video.name);assert.equal(out.type,"video/mp4");assert.ok(messages.length);
+    await validate(out);
     const bytes=Buffer.from(await out.arrayBuffer());
     assert.ok(bytes.indexOf("moov")<bytes.indexOf("mdat"));assert.equal(bytes.indexOf("moof"),-1);
     fs.writeFileSync(path.join(tmp,"result.mp4"),bytes);
@@ -91,4 +92,14 @@ media("Assemblage MP4 · piste manquante, index hors des données, fragment tron
       assert.deepEqual(result.slice(3),[true,true])
     }
   }finally{await browser.close()}
+});
+
+media("Téléchargement · bloque une réponse MP4 partielle et un fichier audio renommé",async()=>{
+  for(const name of Object.keys(modes)){
+    const video=file(name+"-v.mp4"),audio=file(name+"-a.mp4");
+    await validate(video);
+    await assert.rejects(validate(video.slice(0,video.size-1)),/incomplet/);
+    await assert.rejects(validate(audio),/sans piste vidéo/);
+    await assert.rejects(validate(video,AbortSignal.abort()),{name:"AbortError"})
+  }
 });

@@ -22,7 +22,7 @@
 <link rel="preload" href="./photo-plan.js?v=d0a780c8cc18" as="script">
 <link rel="preload" href="./photo-studio.js?v=1a7337e0a9cc" as="script">
 <link rel="preload" href="./studio.js?v=1a2d6002dbe2" as="script">
-<link rel="stylesheet" href="./studio.css?v=ad4a3b0cac59">
+<link rel="stylesheet" href="./studio.css?v=44b501d4e2d3">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -158,7 +158,7 @@
     <button class="iconbtn add-media" id="pickVideo" title="Ajouter une vidéo" aria-label="Ajouter une vidéo" aria-describedby="videoHelp"><i data-i="add"></i></button>
   </div>
   <form id="videoLinkForm" aria-label="Vidéo depuis un lien" novalidate hidden>
-    <input id="videoLink" type="url" aria-label="Lien HTTPS de la vidéo" aria-describedby="videoLinkHint" placeholder="Colle un lien TikTok, YouTube ou MP4…" autocomplete="off" spellcheck="false" maxlength="4096">
+    <input id="videoLink" type="url" aria-label="Lien HTTPS de la vidéo" aria-describedby="videoLinkHint" placeholder="Colle un lien vidéo…" title="TikTok, YouTube, Bilibili, X, RedNote ou fichier vidéo" autocomplete="off" spellcheck="false" maxlength="4096">
     <div id="videoLinkActions">
       <button type="submit" class="btn small accent" id="videoLinkImport">Importer</button>
       <button type="button" class="btn small" id="videoLinkSave">Télécharger</button>
@@ -169,6 +169,7 @@
     </div>
     <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
     <p class="hint" id="videoLinkStatus" role="status"></p>
+    <button class="btn small" id="videoLinkAlternative" type="button" hidden>Télécharger la version disponible</button>
     <button class="btn small" id="videoLinkBrowse" type="button" hidden>Associer mon fichier à ce lien</button>
     <input id="videoLinkFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" hidden>
   </form>
@@ -1531,6 +1532,7 @@
 <script src="./narration.js?v=bc8e976dd596"></script>
 <script src="./hub.js?v=f4d62b8ef20c"></script>
 <script src="./video-compat.js?v=752741a52215"></script>
-<script src="./video-join.js?v=5504f87c956f"></script>
-<script src="./video-link.js?v=f43d3ca6da83"></script>
+<script src="./video-join.js?v=47b6ae1fe521"></script>
+<script src="./video-twitter.js?v=735026a8058e"></script>
+<script src="./video-link.js?v=8f8e9d2fa3bd"></script>
 </body></html>

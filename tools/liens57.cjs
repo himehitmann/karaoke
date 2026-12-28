@@ -45,7 +45,7 @@ async function main(){
         const cors={...headers,"access-control-allow-origin":publicSite,"access-control-expose-headers":"x-hime-title,x-hime-format,x-hime-total"};
         if(req.method()==="OPTIONS")return route.fulfill({headers:{...cors,"access-control-allow-headers":"x-hime-video, authorization","access-control-allow-methods":"POST"},status:204});
         assert.equal(req.method(),"POST");
-        assert.equal(req.headers()["x-hime-video"],"best");
+        assert.equal(req.headers()["x-hime-video"],fail==="opted"?"combined":"best");
         assert.equal(req.headers()["authorization"],"Bearer "+"a".repeat(43));
         assert.equal(req.headers()["cookie"],undefined);
         assert.equal(req.headers()["referer"],undefined);
@@ -54,6 +54,11 @@ async function main(){
         if(fail==="pair")return route.fulfill({headers:{...cors,"content-type":"application/octet-stream",
           "x-hime-split":String(image.length),"x-hime-total":String(dual.length),
           "access-control-expose-headers":"x-hime-split,x-hime-total"},body:dual});
+        if(fail==="partial")return route.fulfill({status:206,headers:cors,body:video.subarray(0,1024)});
+        if(fail==="cut")return route.fulfill({headers:cors,body:video.subarray(0,1024)});
+        if(fail==="audio")return route.fulfill({headers:cors,body:sound});
+        if(fail==="lower")return route.fulfill({headers:{...cors,"x-hime-format":"320x180",
+          "x-hime-fallback":"1","access-control-expose-headers":"x-hime-format,x-hime-fallback"},body:video});
         if(fail==="network")return route.abort();
         if(fail==="notready")return route.fulfill({status:422,body:"TikTok ne donne pas accès aux informations de cette vidéo. Vérifie sa disponibilité.",headers:{...cors,"content-type":"text/plain"}});
         if(fail==="unavailable")return route.fulfill({status:422,body:"Aucun flux accessible.",headers:{...cors,"content-type":"text/plain"}});
@@ -114,10 +119,23 @@ async function main(){
     await page.click("#openVideoLink");
     await page.fill("#videoLink",youtube);
     const first=await page.evaluate(()=>project.title);
-    for(const [code,hint] of [["unavailable","Aucun flux"],["network","inaccessible"],["short","incomplet"]]){
+    for(const [code,hint] of [["unavailable","Aucun flux"],["network","inaccessible"],["short","incomplet"],["cut","incomplet"],["partial","incomplet"],["audio","sans piste vidéo"]]){
       fail=code;await page.click("#videoLinkSave");await status(hint);
       assert.equal(await page.evaluate(()=>project.title),first)
     }
+    fail="lower";
+    let silent=0;
+    const count=()=>silent++;
+    page.on("download",count);
+    await page.click("#videoLinkSave");await status("définition inférieure");
+    assert.match(await page.innerText("#videoLinkStatus"),/320 × 180/);
+    assert.equal(silent,0);
+    page.off("download",count);
+    fail="opted";
+    const option=page.waitForEvent("download");
+    await page.click("#videoLinkAlternative");
+    assert.ok(fs.readFileSync(await (await option).path()).equals(video));
+    await status("Version de repli");
     fail="wait";
     await page.click("#videoLinkImport");
     await page.waitForSelector("#videoLinkCancel");
