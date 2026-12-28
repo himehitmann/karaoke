@@ -147,7 +147,7 @@ test('Signatures animées · cadence, maintien final et modèles texte ou logo, 
     ${part("function signatureFont(","// The preview is drawn")}
     return drawSignature
   `)({createElement:()=>canvas.createCanvas(2,2)},logo);
-  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","focusStar","rimlight","holo","hearts"]){
+  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","inkReveal","focusStar","rimlight","holo","hearts"]){
     const params={...a.project.settings,signMotion,signPeriod:4,signOnce:true,signText:"Hime",signPos:"center"};
     const style=a.signatureSettings(params);
     assert.equal(style.signMotion,signMotion);
@@ -163,7 +163,10 @@ test('Signatures animées · cadence, maintien final et modèles texte ou logo, 
       const early=snap(.28);
       assert.notEqual(early,snap(.72),signMotion+" "+signStyle);
       assert.equal(snap(7),snap(10),signMotion);
-      assert.equal(early,snap(.28),signMotion)
+      assert.equal(early,snap(.28),signMotion);
+      if(signMotion==="inkReveal"){
+        params.signOnce=false;assert.equal(snap(3.99999),snap(4),signStyle);params.signOnce=true
+      }
     }
   }
 });

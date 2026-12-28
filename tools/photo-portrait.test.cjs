@@ -239,6 +239,8 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
       await p.click("#photoVivid");
       await p.click('[data-repair="vivid"]');
       assert.equal(await p.inputValue("#enhanceMode"),"vivid");
+      await p.fill("#enhanceDenoise","85");
+      assert.equal(await p.inputValue("#enhanceDenoise"),"85");
       await p.click('[data-panel="clips"]');
       await p.click('[data-slot="3"]');
       await p.waitForSelector("#photoBalance");
@@ -246,12 +248,13 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
       const data=await p.evaluate(async()=>{
         const {p}=await readProject(projectBlob());
         const edit=p.tracks[0].photoEdit;
-        return [p.settings.enhanceMode,edit.focus[edit.slots[3]].balance,edit.focus[edit.slots[2]]?.balance||0]
+        return [p.settings.enhanceMode,p.settings.enhanceDenoise,edit.focus[edit.slots[3]].balance,edit.focus[edit.slots[2]]?.balance||0]
       });
-      assert.deepEqual(data,["vivid",46,0]);
+      assert.deepEqual(data,["vivid",85,46,0]);
       await p.click("#photoClose");
       await p.click("#photoVivid");
       await p.click("#repairOff");
+      assert.ok(await p.isHidden("#denoiseStrength"));
       await p.click('[data-panel="clips"]');
       await p.click('[data-slot="3"]');
       assert.ok(await p.isHidden("#photoBalanceRow"));
@@ -259,6 +262,40 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
       await p.click("#photoVivid");
       await p.click('[data-repair="vivid"]');
       await p.click('[data-panel="clips"]')
+    });
+    await t.test("Signature · lettrage net, sans halo gris, stable et restauré après relecture",async()=>{
+      const values=await p.evaluate(async()=>{
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=1440;
+        const c=canvas.getContext("2d",{alpha:false,willReadFrequently:true});
+        await document.fonts.load(signatureFont("italic",256),"hime");
+        const s={...project.settings,signOn:true,signText:"hime",signMotion:"inkReveal",
+          signPos:"center",signAlpha:100,signKind:"text",signStyle:"plain",signFont:"italic",
+          signDrift:"off",signColor:"#ffffff",signWindow:"finish",signSize:72,
+          signDuration:2,signPeriod:2,signOnce:true};
+        const shot=(q,signMotion)=>{
+          c.fillStyle="#000";c.fillRect(0,0,1440,1440);
+          drawSignature(c,canvas,{...s,signMotion},q*2);
+          const pixels=c.getImageData(370,510,700,420).data;
+          let whites=0,greys=0,total=0;
+          for(let i=0;i<pixels.length;i+=4){
+            const y=pixels[i];
+            if(y>200)whites++;
+            if(y>15&&y<125)greys++;
+            total+=y
+          }
+          return {whites,greys,total}
+        };
+        return ["inkReveal","focusStar"].map(mode=>[.15,.76,.53,.76,1].map(q=>shot(q,mode)))
+      });
+      for(const [early,hold,flash,back,black] of values){
+        assert.ok(hold.whites>16000);
+        assert.ok(hold.greys<hold.whites*.25,JSON.stringify(hold));
+        assert.ok(early.total<hold.total);
+        assert.ok(flash.whites<hold.whites*1.10);
+        assert.equal(black.total,0);
+        assert.deepEqual(back,hold)
+      }
     });
     if(process.env.HIME_RENDER)await verifyExport(p,"portrait");
     assert.deepEqual(errors,[])

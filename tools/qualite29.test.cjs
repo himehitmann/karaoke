@@ -198,3 +198,84 @@ paint('Éclat · la teinte est propre à chaque plan et le rendu vidéo suit le 
   const ctx=movie.getContext('2d');ctx.fillStyle='#444';ctx.fillRect(0,0,360,256);
   assert.ok(preview()[1]<paused[1]-35)
 });
+paint('Éclat · le dégrainage réduit le bruit des aplats sans effacer le trait ni changer les anciens projets',async t=>{
+  const api=make(),s=settings('vivid',85);
+  let seed=127;
+  const noisy=image(120,72,(x,y)=>{
+    seed=(1664525*seed+1013904223)>>>0;
+    const q=18*(seed/2**32-.5);
+    return x===50?8:x===60?[125,82,132,255]:[95+q,98-q,84+q,y<10?141:255]
+  });
+  const a=await canvas.loadImage(noisy.toBuffer('image/png'));
+  const denoise=enhanceDenoise=>api.enhance(a,{...s,enhanceDenoise},120);
+  const old=api.enhance(a,s,120);
+  assert.equal(denoise(0),old);
+  assert.equal(denoise(-1),old);
+  assert.equal(denoise('invalide'),old);
+  const before=pixels(old),half=denoise(50),during=pixels(half),full=denoise(100),after=pixels(full);
+  assert.notEqual(half,old);assert.notEqual(full,half);
+  assert.equal(denoise(105),full);
+  function deviation(d){
+    let sum=0,sq=0,n=0;
+    for(let y=14;y<68;y++)for(let x=3;x<45;x++){
+      const red=d[4*(120*y+x)];sum+=red;sq+=red*red;n++
+    }
+    return Math.sqrt(sq/n-(sum/n)**2)
+  }
+  const [v0,v50,v100]=[before,during,after].map(deviation);
+  assert.ok(v0>v50&&v50>v100&&v100<v0*.55,JSON.stringify([v0,v50,v100]));
+  for(let i=3;i<before.length;i+=4)assert.equal(after[i],before[i]);
+  for(let y=15;y<70;y++){
+    assert.ok(after[4*(y*120+50)]<15);
+    assert.ok(after[4*(y*120+49)]>85);
+    assert.ok(after[4*(y*120+60)]>after[4*(y*120+60)+1]+45)
+  }
+  assert.deepEqual(pixels(denoise(0)),before);
+  for(const mode of ['detail','clean','anime']){
+    const normal=api.enhance(a,settings(mode),120);
+    assert.equal(api.enhance(a,{...settings(mode),enhanceDenoise:95},120),normal)
+  }
+  t.diagnostic('Écart type du rouge sur un aplat bruité, dégrainage à 0, 50 et 100 % : '+[v0,v50,v100].map(v=>v.toFixed(2)).join(' / '))
+});
+paint('Éclat · la lecture vidéo sans WebGL réduit également le grain',()=>{
+  const api=make(),s=settings('vivid',90);
+  const movie=image(360,256,(x,y)=>x===70?10:92+10*((x+y)%2));
+  const live=enhanceDenoise=>pixels(api.enhance(movie,{...s,enhanceDenoise},360,true,360,true));
+  const noisy=live(0),clean=live(90);
+  assert.ok(Math.abs(clean[4*3]-clean[4*4])<Math.abs(noisy[4*3]-noisy[4*4])*.4);
+  assert.ok(clean[4*70]<15);
+  assert.deepEqual(live(0),noisy)
+});
+test('Éclat · le filtre WebGL compile et rejoint le rendu Canvas sur un dessin bruité',{
+  skip:!process.env.HIME_BROWSER
+},async t=>{
+  const {chromium}=require('playwright');
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
+    args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  try{
+    const page=await browser.newPage();
+    await page.addScriptTag({content:src.replace('return {enhance,describe,animation,compare}','return {plan,cpu,initGPU}')});
+    const result=await page.evaluate(()=>{
+      const draw=HimeEnhance.initGPU(),W=300,H=240,s={enhanceMode:'vivid',enhanceAmount:85,enhanceDenoise:95};
+      if(!draw)return null;
+      const cv=document.createElement('canvas'),out=document.createElement('canvas');
+      cv.width=out.width=W;cv.height=out.height=H;
+      const g=cv.getContext('2d'),c=out.getContext('2d',{willReadFrequently:true});
+      const img=g.createImageData(W,H);
+      let seed=5;
+      for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+        const q=((seed=(seed*1664525+1013904223)>>>0)/4294967296-.5)*18;
+        img.data.set(x===104?[15,4,36,255]:[148+q,118-q,109+q,255],4*(x+y*W))
+      }
+      g.putImageData(img,0,0);
+      const save=canvas=>{c.clearRect(0,0,W,H);c.drawImage(canvas,0,0);return c.getImageData(0,0,W,H).data};
+      const plan=HimeEnhance.plan(cv,s,W,false,W,7);
+      const gpu=save(draw(cv,plan)),cpu=save(HimeEnhance.cpu(cv,plan)),raw=save(draw(cv,{...plan,denoise:0}));
+      const distance=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/a.length;
+      return {delta:distance(gpu,cpu),effect:distance(raw,gpu),line:gpu[4*104]}
+    });
+    assert.ok(result,'Le programme WebGL doit être compilé et lié');
+    assert.ok(result.delta<1&&result.effect>2&&result.line<30,JSON.stringify(result));
+    t.diagnostic('Écart moyen GPU/CPU sur 255 = '+result.delta.toFixed(3))
+  }finally{await browser.close()}
+});

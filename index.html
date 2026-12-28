@@ -6,7 +6,7 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="preload" href="./enhancement.js?v=3a948000ed88" as="script">
+<link rel="preload" href="./enhancement.js?v=443e4cbb803f" as="script">
 <link rel="preload" href="./tracking.js?v=c7a7137571ca" as="script">
 <link rel="preload" href="./foreground.js?v=a2a546cc35ff" as="script">
 <link rel="preload" href="./follow.js?v=e24af264aa84" as="script">
@@ -21,7 +21,7 @@
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
 <link rel="preload" href="./photo-plan.js?v=cd08edce3823" as="script">
 <link rel="preload" href="./photo-studio.js?v=5a8ca2babf98" as="script">
-<link rel="preload" href="./studio.js?v=45bb9fd23c93" as="script">
+<link rel="preload" href="./studio.js?v=d2851a17bf2d" as="script">
 <link rel="stylesheet" href="./studio.css?v=2b81302e5c0c">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
@@ -1068,7 +1068,7 @@
 <h3 class="options-title" id="signAppearance">Aspect et mouvement</h3>
 <div class="two-fields">
 <label class="field">Rendu<select id="signStyle"><option value="plain">Classique</option><option value="glow">Halo lumineux</option><option value="negative">Négatif</option><option value="clear">Verre transparent</option><option value="glass">Verre 3D</option></select></label>
-<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="rimlight">Liseré nacré</option><option value="holo">Encart SF</option><option value="hearts">Cœurs en relief</option><option value="focusStar">Focus étoilé</option><option value="sword">Épée · lame de lumière</option><option value="comet">Comète dorée</option><option value="wings">Ailes de lumière</option><option value="nova">Constellation</option><option value="iris">Iris de lumière</option><option value="silk">Vague de soie</option><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
+<label class="field">Animation<select id="signMotion"><optgroup label="Effets de signature"><option value="rimlight">Liseré nacré</option><option value="holo">Encart SF</option><option value="hearts">Cœurs en relief</option><option value="inkReveal">Plume</option><option value="focusStar">Focus étoilé</option><option value="sword">Épée · lame de lumière</option><option value="comet">Comète dorée</option><option value="wings">Ailes de lumière</option><option value="nova">Constellation</option><option value="iris">Iris de lumière</option><option value="silk">Vague de soie</option><option value="gleam">Reflet de lumière</option><option value="trace">Tracé lumineux</option><option value="cascade">Cascade</option><option value="echo">Écho de mouvement</option><option value="orbit">Orbite étoilée</option><option value="prism">Prisme RVB</option></optgroup><optgroup label="Mouvements simples"><option value="still">Aucune</option><option value="float">Flottement</option><option value="breathe">Respiration</option><option value="beat">Sur les basses</option></optgroup></select></label>
 </div>
 <div class="two-fields">
 <label class="field">Mouvement continu<select id="signDrift"><option value="off">Fixe</option><option value="flag">Drapeau léger</option><option value="wave">Ondulation douce</option><option value="sway">Balancement</option><option value="pulse">Souffle</option></select></label>
@@ -1126,6 +1126,7 @@
     <button type="button" data-repair="anime"><strong>Anime</strong><small>Contours et éclat</small></button>
   </div>
   <label class="field" id="enhanceStrength">Intensité<span class="inline-range"><input id="enhanceAmount" type="range" min="0" max="100" step="5"><output for="enhanceAmount" id="enhanceValue"></output></span></label>
+  <label class="field" id="denoiseStrength" hidden>Réduction du grain<span class="inline-range"><input id="enhanceDenoise" type="range" min="0" max="100" step="5"><output for="enhanceDenoise" id="denoiseValue"></output></span></label>
   <select id="enhanceMode" hidden aria-label="Mode d’amélioration"><option value="off">Désactivé</option><option value="auto">Auto</option><option value="clean">Douceur</option><option value="detail">Relief</option><option value="anime">Anime</option><option value="vivid">Éclat</option></select>
   <p id="enhanceReport" class="hint" role="status"></p>
   <div id="qualityLoupe" hidden>
@@ -1501,7 +1502,7 @@
 
 
 
-<script src="./enhancement.js?v=3a948000ed88"></script>
+<script src="./enhancement.js?v=443e4cbb803f"></script>
 <script src="./tracking.js?v=c7a7137571ca"></script>
 <script src="./foreground.js?v=a2a546cc35ff"></script>
 <script src="./follow.js?v=e24af264aa84"></script>
@@ -1520,7 +1521,7 @@
 <script src="./spatial.js?v=aea9f03319bd"></script>
 <script src="./projects.js?v=5e0082dec4d2"></script>
 <script src="./video-final.js?v=4570df817d0f"></script>
-<script src="./studio.js?v=45bb9fd23c93"></script>
+<script src="./studio.js?v=d2851a17bf2d"></script>
 <script src="./read-document.js?v=c5def8fff697"></script>
 <script src="./narration-cache.js?v=e93149aac81e"></script>
 <script src="./dub-timeline.js?v=29b299383cfa"></script>

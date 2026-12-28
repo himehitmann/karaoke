@@ -85,8 +85,9 @@ const HimeEnhance=(()=>{
     const length=min(live?min(1440,workLong||1440):4096,target),[width,height]=fit(dims,length);
     const gain=strength*(mode==="auto"?(sharp?.65:soft?1:.86):1);
     const tint=style==="vivid"?clip(Number(balance)||0,-100,100)/100:0;
-    return {entry,label,width,height,length,style,gain,dynamic,live,ratio,noise:noisy,tint,
-      key:style+"/"+tint+"/"+gain+"/"+length+"/"+!!live}
+    const denoise=style==="vivid"?clip(Number(s.enhanceDenoise)||0,0,100)/100:0;
+    return {entry,label,width,height,length,style,gain,dynamic,live,ratio,noise:noisy,tint,denoise,
+      key:style+"/"+tint+"/"+gain+"/"+length+"/"+!!live+"/"+denoise}
   }
 
   // A single pass samples a 2×2 source cell and four axial neighbours.
@@ -107,7 +108,7 @@ const HimeEnhance=(()=>{
     uniform vec4 adjust;
     uniform vec4 light;
     uniform vec2 mixLevel;
-    uniform vec2 vivid;
+    uniform vec3 vivid;
     const vec3 Y=vec3(.2126,.7152,.0722);
     vec3 axial(vec2 q,vec3 base){
       vec4 c=texture2D(source,q);
@@ -116,6 +117,13 @@ const HimeEnhance=(()=>{
     float weight(vec3 a,vec3 b){
       vec3 d=a-b;
       return 1./(1.+70.*dot(d,d));
+    }
+    // A compact bilateral kernel with zero contribution from dissimilar
+    // colours. Comparing RGB also protects equal-luminance coloured lines.
+    vec4 similar(vec3 col,vec3 sampleRGB){
+      vec3 d=sampleRGB-col;
+      float w=1.-smoothstep(3.*100./65025.,3.*900./65025.,dot(d,d));
+      return vec4(sampleRGB*w,w);
     }
     void main(){
       vec2 p=uv/texel-.5;
@@ -138,14 +146,26 @@ const HimeEnhance=(()=>{
       float diff=dot(col-(l+r+u+v)*.25,Y);
       // The wider ring brings back soft edges after resampling. Limit the
       // correction to the immediate neighbours to avoid light/dark halos.
+      vec3 filtered=col;
       if(adjust.y>1.){
-        vec3 wide=axial(uv-2.*dx,col)+axial(uv+2.*dx,col)+axial(uv-2.*dy,col)+axial(uv+2.*dy,col);
-        diff=mix(diff,dot(col-wide*.25,Y),.58);
+        vec3 L=axial(uv-2.*dx,col),R=axial(uv+2.*dx,col),U=axial(uv-2.*dy,col),V=axial(uv+2.*dy,col);
+        diff=mix(diff,dot(col-(L+R+U+V)*.25,Y),.58);
+        if(vivid.z>0.){
+          vec4 sum=vec4(col,1.)+.83*(similar(col,l)+similar(col,r)+similar(col,u)+similar(col,v));
+          sum+=.68*(similar(col,axial(uv-dx-dy,col))+similar(col,axial(uv-dx+dy,col))+
+                    similar(col,axial(uv+dx-dy,col))+similar(col,axial(uv+dx+dy,col)));
+          sum+=.48*(similar(col,L)+similar(col,R)+similar(col,U)+similar(col,V));
+          filtered=sum.rgb/sum.a;
+        }
       }
       float span=dot(hi-lo,Y),edge=smoothstep(.025,.20,span);
       float gain=mixLevel.x;
       vec3 rgb=mix(col,smoothRGB,adjust.x*gain*(1.-.85*edge));
       float lift=diff*adjust.y*gain*edge*(1.-.65*span);
+      if(vivid.z>0.){
+        rgb=mix(rgb,filtered,vivid.z);
+        lift*=mix(1.,.72*smoothstep(.08,.30,span),vivid.z);
+      }
       rgb=clamp(rgb+lift,lo,hi);
       float y=dot(rgb,Y);
       rgb=mix(vec3(y),rgb,1.+gain*adjust.w);
@@ -207,7 +227,7 @@ const HimeEnhance=(()=>{
       }
       gl.viewport(0,0,p.width,p.height);
       const q=profiles[p.style];
-      gl.uniform2f(vivid,p.style==="vivid"?1:0,p.tint);
+      gl.uniform3f(vivid,p.style==="vivid"?1:0,p.tint,p.denoise);
       gl.uniform2f(step,1/w,1/h);gl.uniform4f(adjust,q[0],q[1],q[2],q[3]);
       gl.uniform4f(light,q[4],q[5],q[6],q[7]);
       gl.uniform2f(amount,p.gain,p.gain*clip(p.length/long-1,0,1)*.86);
@@ -231,8 +251,7 @@ const HimeEnhance=(()=>{
     const u=clip((t-a)/(b-a),0,1);
     return u*u*(3-2*u)
   }
-  function vividPixel(d,n,y,g,tint){
-    const r=d[n]/255,green=d[n+1]/255,b=d[n+2]/255;
+  function vividPixel(d,n,y,g,tint,r=d[n]/255,green=d[n+1]/255,b=d[n+2]/255){
     const k=y*(1-y),level=y+g*k*(3.28*k-.06);
     const mute=1-smooth(.035,.43,max(r,green,b)-min(r,green,b));
     const skin=smooth(0,.08,r-green)*smooth(0,.07,green-b);
@@ -246,6 +265,25 @@ const HimeEnhance=(()=>{
     d[n+2]=255*(level+B*limit)
   }
 
+  // Match the shader's 13 samples. During real-time playback without WebGL
+  // keep only the inner 3×3 square. The same source pixel always anchors
+  // the range test, so the result is independent of seeks and frame order.
+  const tapX=[-1,1,0,0,-1,-1,1,1,-2,2,0,0],tapY=[0,0,-1,1,-1,1,-1,1,0,0,-2,2];
+  function cleanVivid(d,src,n,x,y,w,h,p,sharp=0,live=false){
+    const r=src[n],g=src[n+1],b=src[n+2];
+    let dr=0,dg=0,db=0,total=1;
+    for(let i=0;i<(live?8:12);i++){
+      const k=4*(clip(y+tapY[i],0,h-1)*w+clip(x+tapX[i],0,w-1));
+      const alpha=src[k+3]/255;
+      const u=(src[k]-r)*alpha,v=(src[k+1]-g)*alpha,z=(src[k+2]-b)*alpha;
+      const weight=(i<4?.83:i<8?.68:.48)*(1-smooth(300,2700,u*u+v*v+z*z));
+      total+=weight;dr+=weight*u;dg+=weight*v;db+=weight*z
+    }
+    const m=p.denoise/total,R=r+m*dr,G=g+m*dg,B=b+m*db;
+    const luma=(.2126*R+.7152*G+.0722*B+sharp)/255;
+    vividPixel(d,n,luma,p.gain,p.tint,R/255,G/255,B/255)
+  }
+
   // CPU fallback for devices without WebGL. Bound per-frame work at source
   // resolution, then let Canvas perform the last high-quality resize.
   function cpu(img,p){
@@ -257,7 +295,13 @@ const HimeEnhance=(()=>{
       if(p.style==="vivid"){
         const c=copy(img,processor??=make(),w,h),ctx=c.getContext("2d");
         const frame=ctx.getImageData(0,0,w,h),d=frame.data;
-        for(let n=0;n<d.length;n+=4)if(d[n+3])vividPixel(d,n,(.2126*d[n]+.7152*d[n+1]+.0722*d[n+2])/255,g,p.tint);
+        if(p.denoise){
+          const src=new Uint8ClampedArray(d);
+          for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+            const n=4*(y*w+x);
+            if(src[n+3])cleanVivid(d,src,n,x,y,w,h,p,0,true)
+          }
+        }else for(let n=0;n<d.length;n+=4)if(d[n+3])vividPixel(d,n,(.2126*d[n]+.7152*d[n+1]+.0722*d[n+2])/255,g,p.tint);
         ctx.putImageData(frame,0,0);
         return w===p.width&&h===p.height?c:copy(c,output??=make(),p.width,p.height)
       }
@@ -301,7 +345,8 @@ const HimeEnhance=(()=>{
       const mix=g*q[0]*(1-.85*edge),v=center/255;
       const sharp=clip(g*q[1]*detail*edge*(1-.65*span),low-center,high-center);
       if(p.style==="vivid"){
-        vividPixel(d,n,(center+sharp)/255,g,p.tint);
+        if(p.denoise)cleanVivid(d,src,n,x,y,w,h,p,sharp*(1-p.denoise*(1-.72*smooth(.08,.30,span))));
+        else vividPixel(d,n,(center+sharp)/255,g,p.tint);
         continue
       }
       const lift=g*((center-127.5)*q[2]+255*(q[4]+q[5]*v*v*(1-v)+q[6]*v*(1-v))+q[7]*max(0,detail)*edge*(1-v));
