@@ -5,6 +5,7 @@ const HimeEnhance=(()=>{
   const min=Math.min,max=Math.max,clip=(x,a,b)=>min(b,max(a,x));
   const profiles={
     // denoise, sharpen, contrast, saturation, light, highlights, midtone, edge light
+    vivid: [0,1.08,0,0,0,0,0,0],
     clean: [.88,.36,.025,.02,.006,.00,.00,.00],
     detail:[.19,1.22,.082,.04,.000,.00,.00,.00],
     anime: [.48,.64,.020,.06,.035,.20,-.08,.24]
@@ -56,13 +57,13 @@ const HimeEnhance=(()=>{
       noisy:flat>max(8,total*.13) && noise/flat>3.7,blank:edges<6 && noise<8}
   }
 
-  function plan(img,s,outputLong,live,workLong){
+  function plan(img,s,outputLong,live,workLong,balance){
     const dims=size(img);
     if(!dims)return null;
     const mode=s?.enhanceMode||"off";
     const strength=clip(Number(s?.enhanceAmount??70),0,100)/100;
     const label=dims.w+" × "+dims.h;
-    if(!strength || !["auto","clean","anime","detail"].includes(mode))return {label,off:true};
+    if(!strength || !["auto","clean","anime","detail","vivid"].includes(mode))return {label,off:true};
     const target=clip(Math.round(Number(outputLong)||dims.long),2,4096);
     const video=img.videoWidth!=null,canvas=typeof img.getContext==="function";
     const src=img.currentSrc||img.src||"";
@@ -83,8 +84,9 @@ const HimeEnhance=(()=>{
     const style=mode==="auto"?(noisy?"clean":"detail"):mode;
     const length=min(live?min(1440,workLong||1440):4096,target),[width,height]=fit(dims,length);
     const gain=strength*(mode==="auto"?(sharp?.65:soft?1:.86):1);
-    return {entry,label,width,height,length,style,gain,dynamic,live,ratio,noise:noisy,
-      key:style+"/"+gain+"/"+length+"/"+!!live}
+    const tint=style==="vivid"?clip(Number(balance)||0,-100,100)/100:0;
+    return {entry,label,width,height,length,style,gain,dynamic,live,ratio,noise:noisy,tint,
+      key:style+"/"+tint+"/"+gain+"/"+length+"/"+!!live}
   }
 
   // A single pass samples a 2×2 source cell and four axial neighbours.
@@ -105,6 +107,7 @@ const HimeEnhance=(()=>{
     uniform vec4 adjust;
     uniform vec4 light;
     uniform vec2 mixLevel;
+    uniform vec2 vivid;
     const vec3 Y=vec3(.2126,.7152,.0722);
     vec3 axial(vec2 q,vec3 base){
       vec4 c=texture2D(source,q);
@@ -148,6 +151,21 @@ const HimeEnhance=(()=>{
       rgb=mix(vec3(y),rgb,1.+gain*adjust.w);
       float tone=light.x+light.y*y*y*(1.-y)+light.z*y*(1.-y)+light.w*max(0.,diff)*edge*(1.-y);
       rgb+=gain*(tone+(y-.5)*adjust.z);
+      if(vivid.x>0.){
+        // Fixed tone curve (no per-frame histogram or brightness pumping).
+        // Keep a reserve at both ends and increase only muted chroma.
+        float k=y*(1.-y);
+        float level=y+gain*k*(3.28*k-.06);
+        float chroma=max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
+        float mute=1.-smoothstep(.035,.43,chroma);
+        float skin=smoothstep(.0,.08,rgb.r-rgb.g)*smoothstep(.0,.07,rgb.g-rgb.b);
+        vec3 hue=(rgb-vec3(y))*(1.+gain*.60*mute*(1.-.7*skin));
+        hue+=vec3(.143,-.048,.054)*vivid.y*gain*mute*smoothstep(.08,.38,y)*(1.-smoothstep(.65,.97,y));
+        // Limit chroma as a group rather than clipping individual primaries.
+        float upper=max(.00001,max(hue.r,max(hue.g,hue.b)));
+        float lower=max(.00001,-min(hue.r,min(hue.g,hue.b)));
+        rgb=vec3(level)+hue*min(1.,min((1.-level)/upper,level/lower));
+      }
       gl_FragColor=vec4(clamp(rgb,0.,1.)*alpha,alpha);
     }`;
   function initGPU(){
@@ -174,7 +192,7 @@ const HimeEnhance=(()=>{
     for(const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(T,filter,gl.LINEAR);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
     const loc=name=>gl.getUniformLocation(program,name);
-    const step=loc("texel"),adjust=loc("adjust"),light=loc("light"),amount=loc("mixLevel");
+    const step=loc("texel"),adjust=loc("adjust"),light=loc("light"),amount=loc("mixLevel"),vivid=loc("vivid");
     const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     return function draw(img,p){
       if(gl.isContextLost())return null;
@@ -189,6 +207,7 @@ const HimeEnhance=(()=>{
       }
       gl.viewport(0,0,p.width,p.height);
       const q=profiles[p.style];
+      gl.uniform2f(vivid,p.style==="vivid"?1:0,p.tint);
       gl.uniform2f(step,1/w,1/h);gl.uniform4f(adjust,q[0],q[1],q[2],q[3]);
       gl.uniform4f(light,q[4],q[5],q[6],q[7]);
       gl.uniform2f(amount,p.gain,p.gain*clip(p.length/long-1,0,1)*.86);
@@ -206,6 +225,27 @@ const HimeEnhance=(()=>{
     return c
   }
 
+  // Mirror the shader on Canvas-only devices. Values stay in floating
+  // point until the final write into ImageData.
+  function smooth(a,b,t){
+    const u=clip((t-a)/(b-a),0,1);
+    return u*u*(3-2*u)
+  }
+  function vividPixel(d,n,y,g,tint){
+    const r=d[n]/255,green=d[n+1]/255,b=d[n+2]/255;
+    const k=y*(1-y),level=y+g*k*(3.28*k-.06);
+    const mute=1-smooth(.035,.43,max(r,green,b)-min(r,green,b));
+    const skin=smooth(0,.08,r-green)*smooth(0,.07,green-b);
+    const saturation=1+g*.60*mute*(1-.7*skin);
+    const shift=tint*g*mute*smooth(.08,.38,y)*(1-smooth(.65,.97,y));
+    const mid=.2126*r+.7152*green+.0722*b;
+    const R=(r-mid)*saturation+.143*shift,G=(green-mid)*saturation-.048*shift,B=(b-mid)*saturation+.054*shift;
+    const limit=min(1,(1-level)/max(.00001,R,G,B),level/max(.00001,-R,-G,-B));
+    d[n]=255*(level+R*limit);
+    d[n+1]=255*(level+G*limit);
+    d[n+2]=255*(level+B*limit)
+  }
+
   // CPU fallback for devices without WebGL. Bound per-frame work at source
   // resolution, then let Canvas perform the last high-quality resize.
   function cpu(img,p){
@@ -214,6 +254,13 @@ const HimeEnhance=(()=>{
     const [w,h]=fit(p.entry,native);
     // Never force an expensive full-size readback on every playback frame.
     if(p.realtime && p.dynamic && w*h>65000){
+      if(p.style==="vivid"){
+        const c=copy(img,processor??=make(),w,h),ctx=c.getContext("2d");
+        const frame=ctx.getImageData(0,0,w,h),d=frame.data;
+        for(let n=0;n<d.length;n+=4)if(d[n+3])vividPixel(d,n,(.2126*d[n]+.7152*d[n+1]+.0722*d[n+2])/255,g,p.tint);
+        ctx.putImageData(frame,0,0);
+        return w===p.width&&h===p.height?c:copy(c,output??=make(),p.width,p.height)
+      }
       const o=surface(output??=make(),p.width,p.height),dest=o.getContext("2d");
       dest.save();
       try{
@@ -253,6 +300,10 @@ const HimeEnhance=(()=>{
       const span=(high-low)/255,ramp=clip((span-.025)/.175,0,1),edge=ramp*ramp*(3-2*ramp);
       const mix=g*q[0]*(1-.85*edge),v=center/255;
       const sharp=clip(g*q[1]*detail*edge*(1-.65*span),low-center,high-center);
+      if(p.style==="vivid"){
+        vividPixel(d,n,(center+sharp)/255,g,p.tint);
+        continue
+      }
       const lift=g*((center-127.5)*q[2]+255*(q[4]+q[5]*v*v*(1-v)+q[6]*v*(1-v))+q[7]*max(0,detail)*edge*(1-v));
       const sat=q[3]*g;
       d[n]=src[n]+(r/total-src[n])*mix+sharp+lift+(src[n]-center)*sat;
@@ -263,10 +314,10 @@ const HimeEnhance=(()=>{
     return w===p.width && h===p.height?c:copy(c,output??=make(),p.width,p.height)
   }
 
-  function enhance(img,settings,outputLong,live=false,workLong,realtime=live){
+  function enhance(img,settings,outputLong,live=false,workLong,realtime=live,balance=0){
     if(!img)return img;
     try{
-      const p=plan(img,settings,outputLong,live,workLong);
+      const p=plan(img,settings,outputLong,live,workLong,balance);
       if(!p?.style)return img;
       const old=p.entry.cached;
       if(!p.dynamic && old?.canvas && old.key===p.key)return old.canvas;
@@ -304,7 +355,7 @@ const HimeEnhance=(()=>{
       if(!p)return "En attente de l’image.";
       if(p.off)return p.label+" · Original";
       if(p.keep)return p.label+" · Original conservé";
-      const effect={clean:"Bruit atténué",anime:"Contours renforcés",detail:"Détails affinés"}[p.style];
+      const effect={vivid:"Couleurs rehaussées",clean:"Bruit atténué",anime:"Contours renforcés",detail:"Détails affinés"}[p.style];
       return p.label+" · "+effect+(p.ratio>1.05?" · Agrandissement ×"+p.ratio.toFixed(1).replace(".",",")+" à l’export":"")
     }catch{probe=null;return "Analyse indisponible. Original conservé."}
   }

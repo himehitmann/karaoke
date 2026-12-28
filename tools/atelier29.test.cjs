@@ -45,16 +45,18 @@ test('Comparer ne change ni le cadrage ni le rendu exporté, le flou volontaire 
     ${part('function coverDraw(','function sleeveRect(')}
     ${part('function softenTemplateColors(','function drawSceneBody(')}
     function drawSceneBody(ctx,canvas,track,t,s){coverDraw(ctx,original,0,0,400,200,defaultFrame,.5,.5,1,original)}
-    return (compare,out,exact,blur)=>{
+    return (compare,out,exact,blur,photos=false)=>{
       calls.length=draws.length=0;compareSource=compare;exporting=out;motionExact=exact;
-      drawScene(ctx,{width:360,height:640},{id:1},0,{enhanceMode:"detail",enhanceAmount:70,backBlur:blur});
+      drawScene(ctx,{width:360,height:640},{id:1,photoEdit:{enabled:photos}},0,{enhanceMode:"detail",enhanceAmount:70,backBlur:blur});
       return {args:calls[0],draw:draws[0],message:report.textContent,mediaPass}
     }
   `)();
   const after=run(false,false,false,0),before=run(true,false,false,0),exact=run(true,true,true,0),record=run(true,true,false,0);
-  assert.deepEqual(after.args,[3840,true,640,true]);assert.equal(before.args,undefined);
-  assert.deepEqual(exact.args,[640,false,640,false]);assert.deepEqual(record.args,[640,false,640,true]);
+  assert.deepEqual(after.args,[3840,true,640,true,0]);assert.equal(before.args,undefined);
+  assert.deepEqual(exact.args,[640,false,640,false,0]);assert.deepEqual(record.args,[640,false,640,true,0]);
   assert.deepEqual(after.draw.slice(1),before.draw.slice(1));assert.equal(after.draw[0],1280);assert.equal(before.draw[0],400);
+  const photo=run(false,false,false,12,true);
+  assert.deepEqual(photo.args,after.args);assert.doesNotMatch(photo.message,/Flou conservé/);
   const blur=run(false,false,false,12);
   assert.equal(blur.args,undefined);assert.equal(blur.mediaPass,null);assert.match(blur.message,/Fond · 400 px · Flou conservé/)
 });

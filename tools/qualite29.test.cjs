@@ -147,3 +147,54 @@ paint('Les GIF partagent le diagnostic et la surface, la définition de travail 
   const record=api.enhance(a,settings('anime'),1600,false,360,true);
   assert.equal(record.width,1600)
 });
+paint('Éclat · niveaux stables, neutres sans dominante et transparence préservée',()=>{
+  const api=make(),s=settings('vivid',100);
+  const ramp=image(256,20,x=>x),data=pixels(api.enhance(ramp,s,256));
+  let prev=-1;
+  for(let x=0;x<256;x++){
+    const [r,g,b,a]=data.slice(4*x,4*x+4);
+    assert.ok(r>=prev&&r-prev<=2,'Courbe en '+x);
+    assert.equal(r,g);assert.equal(r,b);assert.equal(a,255);prev=r
+  }
+  assert.equal(data[0],0);assert.equal(data[4*255],255);
+  assert.ok(data[4*128]>165&&data[4*128]<190);
+  assert.equal(api.enhance(ramp,settings('vivid',0),256),ramp);
+  const portrait=image(32,32,()=>[120,124,102,197]);
+  const colour=t=>pixels(api.enhance(portrait,s,32,false,32,false,t)).slice(0,4);
+  const low=colour(-85),neutral=colour(0),high=colour(85);
+  assert.ok(low[0]<neutral[0]&&high[0]>neutral[0]&&high[1]<neutral[1]);
+  assert.equal(high[3],197);
+  assert.deepEqual(high,colour(85));
+  assert.match(api.describe(portrait,s,32),/Couleurs/)
+});
+paint('Éclat · le grain et les traits fins restent visibles, les couleurs saturées ne perdent pas leur teinte',()=>{
+  const api=make(),s=settings('vivid',85);
+  const strokes=image(64,64,(x,y)=>x===19?0:85+3*((x+y)%2));
+  const d=pixels(api.enhance(strokes,s,64,false));
+  assert.ok(d[4*3]-d[4*4]>=3);
+  assert.equal(d[4*19],0);
+  assert.ok(Math.abs(d[4*18]-d[4*16])<=6);
+  for(const rgb of [[235,85,5],[2,201,245],[79,118,98]]){
+    const img=image(40,40,()=>[...rgb,255]);
+    const ch=pixels(api.enhance(img,s,40)).slice(0,3);
+    const hue=v=>(v[1]-v[0])/(v[2]-v[0]);
+    assert.ok(Math.abs(hue(ch)-hue(rgb))<.06);
+    if(rgb[0]===79)assert.ok(ch[1]-ch[0]>rgb[1]-rgb[0])
+  }
+});
+paint('Éclat · la teinte est propre à chaque plan et le rendu vidéo suit le contenu',async()=>{
+  const api=make(),s=settings('vivid',75);
+  const a=await canvas.loadImage(image(80,40,()=>[120,129,111,255]).toBuffer('image/png'));
+  const graded=v=>api.enhance(a,s,160,false,160,false,v);
+  const first=graded(45);
+  assert.equal(first,graded(45));
+  const second=graded(-35);
+  assert.notEqual(first,second);
+  assert.ok(pixels(first)[0]>pixels(second)[0]+10);
+  const movie=image(360,256,()=>[120,118,126,255]);
+  const preview=()=>pixels(api.enhance(movie,s,360,true,360,true));
+  const paused=pixels(api.enhance(movie,s,360,true,360,false));
+  assert.deepEqual(preview(),paused);
+  const ctx=movie.getContext('2d');ctx.fillStyle='#444';ctx.fillRect(0,0,360,256);
+  assert.ok(preview()[1]<paused[1]-35)
+});

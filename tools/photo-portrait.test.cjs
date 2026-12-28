@@ -61,6 +61,8 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
         ctx.fillStyle="hsl("+i*36+",55%,65%)";ctx.fillRect(0,0,420,600);
         ctx.fillStyle="white";ctx.beginPath();ctx.arc(190,195,135,0,Math.PI*2);ctx.fill();
         ctx.fillStyle="#333";ctx.font="bold 180px sans-serif";ctx.fillText(String(i),128,250);
+        // A flat dark card isolates light from image motion during the iris.
+        if(i===9){ctx.fillStyle="#181818";ctx.fillRect(0,0,420,600)}
         files.push(new File([await new Promise(r=>cv.toBlob(r))],i+".png",{type:"image/png"}))
       }
       await importBatch(files,"image","cover",null);
@@ -145,6 +147,29 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
     assert.equal(checks.saved,"noir");
     for(const shape of checks.shapes)
       assert.deepEqual(shape,{slit:true,border:true,iris:true,calm:true,repeat:true});
+    await t.test("Clair-obscur · le reflet monte à gauche sans barrer le visage à 60 i/s",async()=>{
+      const samples=await p.evaluate(()=>{
+        const cv=document.createElement("canvas"),ctx=cv.getContext("2d",{willReadFrequently:true});
+        const side=216,tr=selected(),s=project.settings;
+        cv.width=cv.height=side;
+        return Array.from({length:49},(_,i)=>{
+          HimePhotos.paint(ctx,side,side,tr,(381+i)/60,s);
+          const pixels=ctx.getImageData(0,0,side,side).data;
+          let power=0,moment=0,face=0;
+          for(let k=0;k<pixels.length;k+=4){
+            const x=(k/4)%side,y=Math.floor(k/(4*side)),light=Math.max(0,pixels[k+1]-32);
+            if(x>=side*.4)face=Math.max(face,light);
+            power+=light;moment+=light*y
+          }
+          return {power,face,center:moment/(power||1)}
+        })
+      });
+      const power=samples.map(f=>f.power),peak=Math.max(...power);
+      assert.equal(Math.max(...samples.map(f=>f.face)),0);
+      assert.ok(peak>10000&&power[0]===0&&power.at(-1)===0);
+      assert.ok(samples[14].center>samples[30].center+5);
+      for(let i=1;i<power.length;i++)assert.ok(Math.abs(power[i]-power[i-1])<peak*.18,"Saut à "+(381+i))
+    });
     await p.click('[data-panel="clips"]');
     if(!await p.isVisible("#photoSetup"))await p.click("#photoBoard summary");
     await t.test("Clair-obscur · paroles sur les volets et l’iris, réouverture et fondus doux",async()=>{
@@ -210,6 +235,31 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
     assert.ok(await p.evaluate(()=>$("photoNoir").hidden));
     await p.click("#photoUndo");
     assert.equal(await p.inputValue("#photoTransition"),"noir");
+    await t.test("Éclat · accès depuis le montage, teinte locale et relecture du projet",async()=>{
+      await p.click("#photoVivid");
+      await p.click('[data-repair="vivid"]');
+      assert.equal(await p.inputValue("#enhanceMode"),"vivid");
+      await p.click('[data-panel="clips"]');
+      await p.click('[data-slot="3"]');
+      await p.waitForSelector("#photoBalance");
+      await p.fill("#photoBalance","46");
+      const data=await p.evaluate(async()=>{
+        const {p}=await readProject(projectBlob());
+        const edit=p.tracks[0].photoEdit;
+        return [p.settings.enhanceMode,edit.focus[edit.slots[3]].balance,edit.focus[edit.slots[2]]?.balance||0]
+      });
+      assert.deepEqual(data,["vivid",46,0]);
+      await p.click("#photoClose");
+      await p.click("#photoVivid");
+      await p.click("#repairOff");
+      await p.click('[data-panel="clips"]');
+      await p.click('[data-slot="3"]');
+      assert.ok(await p.isHidden("#photoBalanceRow"));
+      await p.click("#photoClose");
+      await p.click("#photoVivid");
+      await p.click('[data-repair="vivid"]');
+      await p.click('[data-panel="clips"]')
+    });
     if(process.env.HIME_RENDER)await verifyExport(p,"portrait");
     assert.deepEqual(errors,[])
   }finally{await browser.close()}

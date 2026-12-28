@@ -799,6 +799,7 @@ main{flex:1 1 0;min-height:0;display:flex}
 #compareImage{min-width:62px;min-height:32px}
 .repair-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
 .repair-grid button{display:grid;gap:2px;min-height:56px;padding:9px 11px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.repair-grid [data-repair="vivid"]{grid-column:1/-1}
 .repair-grid button:hover{border-color:var(--lav)}
 .repair-grid button[aria-pressed=true]{background:var(--accent-bg);border-color:var(--lav)}
 .repair-grid strong{font-size:.88rem;font-weight:650}
@@ -2013,7 +2014,9 @@ body .topbar{background:var(--panel)}
 #photoSequence .shot-nav{gap:4px}
 #photoNow{font-size:12px;line-height:1.4;text-align:center;font-variant-numeric:tabular-nums}
 #photoInspector input{min-width:40px;width:40px;flex:1}
-#photoZoomOut,#photoLightOut{font-size:12px;font-variant-numeric:tabular-nums}
+#photoBalance{flex:1;min-width:85px;width:0;accent-color:var(--lav)}
+#photoBalanceOut{min-width:67px;text-align:right}
+#photoZoomOut,#photoLightOut,#photoBalanceOut{font-size:12px;font-variant-numeric:tabular-nums}
 #photoAim{display:block;width:fit-content;max-width:100%;margin:7px auto;position:relative;padding:0;border:0;border-radius:4px;overflow:hidden;touch-action:none;cursor:crosshair;background:none}
 #photoSource{display:block;max-height:142px;max-width:100%;user-select:none;pointer-events:none}
 #photoAim span{position:absolute;border:1.5px solid white;box-shadow:0 0 0 250px #060e236e,inset 0 0 1px 1px #23284e44;pointer-events:none}

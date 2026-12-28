@@ -908,7 +908,7 @@ function normalize(p) {
   s.subjectAmount=clamp(finite(s.subjectAmount,100),0,100);
   if(!["solid","glass","trail"].includes(s.sceneInk))s.sceneInk="solid";
   if (!["auto","serif","sans","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.lyricFace)) s.lyricFace="auto";
-  if (!["off","auto","clean","anime","detail"].includes(s.enhanceMode)) s.enhanceMode="off";
+  if (!["off","auto","clean","anime","detail","vivid"].includes(s.enhanceMode)) s.enhanceMode="off";
   s.enhanceAmount=clamp(finite(s.enhanceAmount,70),0,100);
   s.glowPower = clamp(finite(s.glowPower,defaults.glowPower),0,100);
   if (!/^#[0-9a-f]{6}$/i.test(s.glowColor)) s.glowColor = defaults.glowColor;
@@ -4929,7 +4929,7 @@ function imagePlacement(iw, ih, w, h, frame, zoom=1) {
 function videoCropRect(c,iw,ih){
   return {x:iw*c.left/100,y:ih*c.top/100,width:iw*(100-c.left-c.right)/100,height:ih*(100-c.top-c.bottom)/100}
 }
-function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1, backSource=null,crop=frame.videoCrop,photoZoom=0) {
+function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom=1, backSource=null,crop=frame.videoCrop,photoZoom=0,photoBalance=0) {
   if (!canDraw(img)) return;
   const iw=img.naturalWidth||img.videoWidth||img.width,ih=img.naturalHeight||img.videoHeight||img.height;
   const rect=crop?videoCropRect(crop,iw,ih):null;
@@ -4943,7 +4943,8 @@ function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom
   let surface=img;
   const source=backSource||img;
   if(typeof mediaPass!=="undefined" && mediaPass && source!==defaultArt){
-    const pass=mediaPass,soft=backSource && pass.s.backBlur>0;
+    // Photo montages replace the ordinary background before its blur pass.
+    const pass=mediaPass,soft=backSource && !pass.photos && pass.s.backBlur>0;
     let {long,workLong}=pass;
     // The entire still is processed before cropping. Size it for the tightest
     // shot, consistently across frames so the cached image survives a zoom.
@@ -4955,7 +4956,7 @@ function coverDraw(c, img, x, y, w, h, frame=defaultFrame, pan=.5, tilt=.5, zoom
       workLong=Math.ceil(workLong*ratio)
     }
     // Do not sharpen intentionally blurred backgrounds or measure their reduced scratch surface.
-    if(pass.apply && !soft)surface=HimeEnhance.enhance(img,pass.s,long,pass.live,workLong,pass.realtime);
+    if(pass.apply && !soft)surface=HimeEnhance.enhance(img,pass.s,long,pass.live,workLong,pass.realtime,photoBalance);
     const role=backSource?"back":"cover";
     if(pass.report && (!pass.label || (role===pass.target&&pass.role!==role))){
       pass.role=role;pass.blurred=!!soft;
@@ -5714,7 +5715,7 @@ function drawScene(ctx, canvas, track, t, s, placeholder=false, reveal=1) {
         // Paused frames should show the actual sharpening kernel, including
         // video and animated portraits on devices without WebGL.
         const realtime=live?(typeof playing==="undefined"||playing||(typeof previewScrubbing!=="undefined"&&previewScrubbing)):!motionExact;
-        mediaPass={s,long,live,workLong,apply,realtime,
+        mediaPass={s,long,live,workLong,apply,realtime,photos:!!track.photoEdit?.enabled,
           zoom:report&&HimeEnhance.compare?$("enhanceZoom"):null,
           report:report?$("enhanceReport"):null,target:report?$("frameTarget").value:null}
       }
@@ -23882,7 +23883,7 @@ function bindSettingFinder(){
     ["particleKind","Particules et paillettes","effets étoiles poussière spectrale confettis grain film rayures lens flare bokeh yurikago "+$("particleKind").textContent],
     ["font","Police du modèle","taille texte"],
     ["lyricFace","Police des paroles","typographie texte"],
-    ["qualityBox","Améliorer l’image","netteté qualité"],
+    ["qualityBox","Améliorer l’image","netteté qualité éclat couleurs vibrance étalonnage teinte"],
     ["frameTarget","Cadrer l’image","zoom position"],
     ["endStyle","Fin de la vidéo","fondu noir blanc transition dernier morceau fin du clip disque dvd pochette final durée sortie"],
     ["signStyle","Rendu de la signature","négatif inverse verre transparent halo logo"],
