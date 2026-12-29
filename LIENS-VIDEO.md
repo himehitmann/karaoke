@@ -14,15 +14,25 @@ Tu peux coller le texte d’un partage contenant un seul lien. La reconnaissance
 
 | Plateforme | Formats reconnus | Accès |
 | --- | --- | --- |
-| TikTok | Vidéo du profil, liens courts vm, vt et /t/ | Service Hime |
+| TikTok | Vidéo du profil, liens courts vm, vt et /t/ | Navigateur via TikWM sans compte, ou service Hime déjà connecté |
 | YouTube | Vidéo, Short, youtu.be et rediffusion | Service Hime |
 | Bilibili | BV, av et b23.tv, avec le numéro de partie p | Service Hime |
 | RedNote | Xiaohongshu, RedNote et xhslink | Service Hime |
 | X ou Twitter | Publication, version mobile et numéro de vidéo dans /video/2 par exemple | Navigateur, puis service Hime en cas de problème réseau |
 
+### TikTok sans compte
+
+Avec un lien public que tu es autorisé à télécharger, utilise directement **Importer** ou **Télécharger**. Sans service personnel connecté, le navigateur envoie uniquement le lien nettoyé à [TikWM](https://www.tikwm.com/) pour trouver le flux HD. Aucun cookie, projet, fichier local ou code d’accès du studio ne lui est transmis. Comme tout service en ligne, TikWM peut voir ton adresse IP et le lien demandé. Hime lit ensuite le fichier directement sur un serveur vidéo de TikTok.
+
+Hime vérifie le numéro pour les liens complets, le domaine du fichier, la taille annoncée et la présence d’une piste vidéo MP4. Si un serveur est indisponible, Hime essaie de récupérer la même version. S’il ne reste qu’une version différente, tu peux choisir de la télécharger. Quand le navigateur ne peut pas lire le fichier depuis le studio, **Ouvrir le MP4 sur TikTok** permet d’essayer le lecteur du navigateur sans connexion à GitHub. Si le lecteur s’ouvre, enregistre la vidéo puis dépose-la sur l’accueil.
+
+L’accès dépend de TikWM, de TikTok et du réseau. La définition maximale est celle fournie par la plateforme pour cette vidéo. Le téléchargement conserve les octets reçus. Si le navigateur ne sait pas monter du HEVC, Hime prépare une copie H.264 pour l’éditeur. Un nouvel export du montage implique un réencodage.
+
+### Autres plateformes
+
 Pour X, le navigateur envoie uniquement le numéro de la publication publique à [FxTwitter](https://docs.fxembed.com/), puis lit le MP4 sur le serveur vidéo de X. Aucun cookie de connexion ni accès personnel à Hime n’est transmis à ces deux sites. La disponibilité dépend des deux services. Pour RedNote, Hime garde les paramètres de partage nécessaires à la lecture de la page. Pour Bilibili, une partie différente est traitée comme une vidéo différente.
 
-## Activer le service Hime
+## Service personnel pour YouTube, Bilibili et RedNote
 
 Ouvre une fois ton **lien personnel d’activation** dans le navigateur où tu fais tes montages. Tu peux ensuite utiliser directement le lien habituel du studio. Le code d’accès reste dans ce navigateur et ne fait pas partie des projets. Si tu effaces les données du site ou si tu changes d’appareil, rouvre le lien personnel. Garde-le privé. Pour de nouvelles vidéos qui exigent un service, ouvre le service Vercel déployé sur ton compte et clique sur **Connecter à Hime**. Les anciennes adresses d’essai sont désactivées. Un ancien accès personnel reste valable pour les sauvegardes privées.
 
@@ -34,11 +44,11 @@ Le service de Hime reçoit le lien débarrassé des paramètres de suivi et des 
 
 ### Si le service est indisponible
 
-Quand une vidéo figure dans ta bibliothèque GitHub privée, Hime peut proposer le MP4 original ou le projet prêt à monter. Connecte-toi au compte GitHub qui possède le dépôt. **Télécharger** ouvre le téléchargement privé du MP4. **Importer** demande la sauvegarde à GitHub. Dépose le fichier **.hime** sur l’accueil ou clique sur **Ouvrir le fichier .hime**. Ton navigateur garde tes identifiants GitHub et exige que tu choisisses toi-même le fichier téléchargé.
+Quand une vidéo figure dans ta bibliothèque GitHub privée, Hime peut proposer le MP4 original ou le projet prêt à monter. Connecte-toi au compte GitHub qui possède le dépôt. Choisis le bouton de sauvegarde du MP4 ou du projet si tu souhaites le récupérer depuis GitHub. Dépose le fichier **.hime** sur l’accueil ou clique sur **Ouvrir le fichier .hime**. Ton navigateur garde tes identifiants GitHub et exige que tu choisisses toi-même le fichier téléchargé.
 
 Une fois le projet ouvert, Hime compare son média aux empreintes de ta bibliothèque. La prochaine fois que tu colles ce lien, le studio peut récupérer le média correspondant sur cet appareil, même hors connexion. Un fichier renommé garde son empreinte. Un montage recompressé ne remplace jamais l’original.
 
-Si la vidéo n’a jamais été enregistrée, le bouton **Connecter le service vidéo** mène à la configuration privée. Tu peux aussi déposer ton propre fichier ou utiliser un lien direct vers un MP4, MOV ou WebM accessible au navigateur.
+Pour les plateformes qui exigent un service personnel, le bouton **Connecter le service vidéo** mène à la configuration privée. Tu peux aussi déposer ton propre fichier ou utiliser un lien direct vers un MP4, MOV ou WebM accessible au navigateur.
 
 ### Reprendre un lien déjà importé
 

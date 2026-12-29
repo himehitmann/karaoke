@@ -43,7 +43,7 @@
     if(requested&&(!current?.url||requested.url)){selected=requested;selectedSpec=link[2]}
     if(selected&&!selected.url)selectedSpec="library";
     let message=requested?(selected?.url?"Liens vidéo activés sur ce navigateur. Colle ton premier lien.":
-      "Vidéos privées disponibles. Pour de nouveaux liens, connecte ton service permanent."):
+      "TikTok et X sont disponibles sans compte. Ta bibliothèque privée est activée."):
       proposedKey?"Lien d’activation invalide. Rouvre ton lien personnel depuis GitHub.":
       "Ouvre d’abord ton lien personnel d’activation dans ce navigateur.";
     if(selected&&(selectedSpec!==spec||selected.key!==access))try{
@@ -99,11 +99,10 @@
     a.href=backup.href;
     a.textContent=backup.projectFile?"Télécharger le projet privé":"Télécharger le MP4 privé";
     a.hidden=false;
-    a.click();
     if(backup.projectFile){
       $("videoLinkProject").hidden=false;
-      report("Projet disponible sur ton GitHub privé. Ouvre le fichier .hime téléchargé ou dépose-le ici.")
-    }else report(edit?"Dépose le MP4 de ton GitHub privé ici.":"MP4 demandé sur ton GitHub privé. Si nécessaire, connecte-toi à GitHub.")
+      report("TikTok indisponible. Tu peux aussi récupérer ce projet sur ton GitHub privé puis le déposer ici.")
+    }else report(edit?"Dépose le MP4 de ton GitHub privé ici.":"TikTok indisponible. Le MP4 est aussi sur ton GitHub privé.")
   }
   let connection=activate().catch(()=>undefined);
   window.addEventListener("storage",e=>{
@@ -193,7 +192,7 @@
   let attach="";
   function recovery(body=""){
     attach=body;browse.hidden=!body;alternativeButton.hidden=true;
-    for(const id of ["videoLinkSetup","videoLinkBackup"]){
+    for(const id of ["videoLinkSetup","videoLinkBackup","videoLinkNative"]){
       $(id).hidden=true;$(id).removeAttribute("href")
     }
     $("videoLinkProject").hidden=true
@@ -203,7 +202,8 @@
     status.textContent="";
     let family="";
     try{family=platform(link(field.value).hostname)}catch{}
-    $("videoLinkHint").textContent=family==="X"?"X · Publication publique lue via FxTwitter · 1 Gio maximum":
+    $("videoLinkHint").textContent=family==="TikTok"?"TikTok · Lien public via TikWM · 1 Gio maximum":
+      family==="X"?"X · Publication publique lue via FxTwitter · 1 Gio maximum":
       (family?family+" · ":"")+"Meilleure qualité disponible · 1 Gio maximum";
     $("videoLinkHint").hidden=!hub.hidden&&!field.value;
     $("videoLinkActions").hidden=!hub.hidden&&!field.value
@@ -282,10 +282,10 @@
       progress.removeAttribute("value");
       const video=new File([blob.slice(0,split)],name,{type:"video/mp4"});
       const audio=new File([blob.slice(split)],"audio.m4a",{type:"audio/mp4"});
-      return window.himeJoinVideo(video,audio,signal,report)
+      return {original:await window.himeJoinVideo(video,audio,signal,report)}
     }
-    if(mp4&&!mov)await window.himeValidateMP4(blob,signal);
-    return new File([blob],name,{type:mov?"video/quicktime":"video/"+suffix})
+    const dimensions=mp4&&!mov?await window.himeValidateMP4(blob,signal):"";
+    return {original:new File([blob],name,{type:mov?"video/quicktime":"video/"+suffix}),dimensions}
   }
   function localHeaders(edit){
     const headers={"X-Hime":"local"};
@@ -319,6 +319,116 @@
     if(r.headers.has("content-length"))meta.set("X-Hime-Total",r.headers.get("content-length"));
     return new Response(r.body,{headers:meta})
   }
+  // Only the canonical public URL goes to the resolver. Only accept
+  // TikTok HTTPS MP4 hosts. Never navigate automatically or forward credentials.
+  function tiktokMedia(value){
+    if(typeof value!=="string"||value.length>8192||/[\s\\]/.test(value))return;
+    let u;
+    try{u=new URL(value)}catch{return}
+    if(u.protocol!=="https:"||u.port||u.username||u.password||u.hash||
+       !/^v\d{1,3}[a-z]?(?:-[a-z0-9]+)*\.tiktokcdn(?:-us|-eu)?\.com$/.test(u.hostname)||
+       !/^\/[a-f0-9]{32}\/[a-f0-9]{8}\/video\/tos\/[\w.-]+\/[\w./-]+$/i.test(u.pathname))return;
+    return u
+  }
+  async function tiktokInfo(body,signal,retry){
+    const fail=()=>Error("Le lien TikTok n’a pas donné de vidéo publique vérifiable.");
+    const api="https://www.tikwm.com/api/?"+new URLSearchParams({url:body,hd:"1"});
+    const res=await fetch(api,{signal,credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",
+      headers:{Accept:retry?"*/*":"application/json"}});
+    if(!res.ok||!res.body||!/^application\/json\b/i.test(res.headers.get("content-type")||"")){
+      await res.body?.cancel();
+      if([502,503,504].includes(res.status))throw new TypeError();
+      if(res.status===429)throw Error("Trop de demandes TikTok. Réessaie dans un instant.");
+      throw fail()
+    }
+    const reader=res.body.getReader(),decoder=new TextDecoder();
+    let text="",length=0;
+    try{
+      while(true){
+        const {value,done}=await reader.read();
+        if(done)break;
+        if((length+=value.length)>512*1024)throw fail();
+        text+=decoder.decode(value,{stream:true})
+      }
+    }finally{await reader.cancel().catch(()=>{})}
+    let info;
+    try{info=JSON.parse(text+decoder.decode())}catch{throw fail()}
+    const v=info?.data,expected=/\/video\/(\d+)$/.exec(body)?.[1];
+    if(info?.code!==0||typeof v?.id!=="string"||!/^\d{10,24}$/.test(v.id)||expected&&expected!==v.id||
+       v.privateItem||v.private||v.secret||v.forFriend||v.isProhibited||v.takeDown||v.isReviewing||
+       v.isDRM||v.imagePost||v.images?.length||v.item_control?.can_download===false||
+       v.itemControl?.canDownload===false||v.can_download===false||v.allow_download===false)throw fail();
+    return v
+  }
+  async function publicTikTok(body,signal,report,alternative){
+    let nativeURL;
+    function failed(){
+      if(!nativeURL)return Error("Le fichier TikTok n’est pas accessible pour le moment. Réessaie ou dépose la vidéo ici.");
+      const e=Error("Ce serveur TikTok ne permet pas l’import direct. Ouvre le MP4, enregistre-le puis dépose-le ici.");
+      e.nativeURL=nativeURL;
+      return e
+    }
+    const seen=new Set();
+    let id,object,other=false;
+    for(let attempt=0;attempt<2;attempt++){
+      signal.throwIfAborted();
+      report(attempt?"Nouvel essai à qualité égale…":"Recherche de la vidéo TikTok…");
+      let v;
+      try{
+        const deadline=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(22000)]):signal;
+        v=await tiktokInfo(body,deadline,attempt)
+      }catch(e){
+        signal.throwIfAborted();
+        if(!(e instanceof TypeError)&&e.name!=="TimeoutError")throw e;
+        if(!attempt)continue;
+        throw failed()
+      }
+      if(id&&id!==v.id)throw Error("La vidéo TikTok a changé. Vérifie le lien.");
+      id=v.id;
+      const best=tiktokMedia(v.hdplay||v.play),play=tiktokMedia(v.play);
+      if(!best)throw Error("TikTok n’a pas fourni d’adresse vidéo vérifiable.");
+      const size=Number(v.hdplay?v.hd_size:v.size)||0,second=Number(v.size)||0;
+      // Different signatures may serve the very same object. Don't silently
+      // switch to another encode, even if its advertised size is similar.
+      const same=play&&play.pathname.split("/video/tos/")[1]===best.pathname.split("/video/tos/")[1]&&size===second;
+      other=!!(play&&!same&&v.hdplay);
+      if(alternative&&!play)throw failed();
+      const bytes=alternative?second:size;
+      if(bytes>maxBytes)throw other&&!alternative?lowerQuality():Error(sizeError);
+      if(!Number.isSafeInteger(bytes)||bytes<0)throw failed();
+      const selected=(alternative?play:best).pathname.split("/video/tos/")[1]+"@"+bytes;
+      if(object&&selected!==object)throw alternative?failed():lowerQuality();
+      object=selected;
+      for(const src of alternative?[play]:same?[best,play]:[best]){
+        if(seen.has(src.href))continue;
+        seen.add(src.href);
+        signal.throwIfAborted();
+        let r;
+        try{
+          r=await fetch(src.href,{credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal})
+        }catch(e){
+          signal.throwIfAborted();
+          // Some public files can only be opened in the native player.
+          // Keep the validated, temporary link in this form, never in storage.
+          if(e instanceof TypeError){nativeURL=src.href;continue}
+          throw failed()
+        }
+        if(r.status!==200||!r.body||!/^video\/mp4\b/i.test(r.headers.get("content-type")||"")){
+          await r.body?.cancel();
+          if([502,503,504].includes(r.status))continue;
+          throw failed()
+        }
+        const total=Number(r.headers.get("content-length"))||0;
+        if(bytes&&total&&bytes!==total){await r.body.cancel();throw failed()}
+        const headers=new Headers({"Content-Type":"video/mp4","X-Hime-Title":"TikTok-"+id});
+        if(bytes||total)headers.set("X-Hime-Total",String(bytes||total));
+        if(other&&!alternative)headers.set("X-Hime-Alternative","1");
+        return new Response(r.body,{headers})
+      }
+    }
+    if(other&&!alternative)throw lowerQuality();
+    throw failed()
+  }
   function lowerQuality(format=""){
     const e=Error("La meilleure piste est indisponible. Une autre version"+format+" peut avoir une définition inférieure.");
     e.offerAlternative=true;
@@ -349,6 +459,7 @@
               return {file,original,format,combined:false,converted:file!==original}
             }catch(e){
               if(signal.aborted||!alternative)throw e;
+              if(recent?.direct)throw lowerQuality();
               return receive(url,server,edit,task,report,body,key,true)
             }
           }
@@ -364,12 +475,11 @@
               throw Error("La vidéo X ne peut pas être récupérée depuis ce navigateur.");
           }
         }
+        const active=await connection;
+        if(!active?.url&&platform(url.hostname)==="TikTok")
+          directPost=await publicTikTok(body,signal,report,combined);
         if(!directPost){
-          const active=await connection;
           if(!active?.url){
-            const backup=active&&await backupFor(key,edit);
-            signal.throwIfAborted();
-            if(backup)return {backup};
             const error=Error(active?"Pour ce nouveau lien, connecte le service vidéo depuis ton GitHub privé.":
               "Depuis ton GitHub privé, ouvre « Activer les liens vidéo » une fois dans ce navigateur.");
             error.setup=!!active;
@@ -393,7 +503,7 @@
       throw Error("Ce site n’autorise pas le téléchargement ou le lien a expiré.")
     }
     const dimensions=online&&res.headers.get("X-Hime-Format");
-    const format=dimensions&&/^\d+x\d+$/.test(dimensions)?" · "+dimensions.replace("x"," × "):"";
+    let format=dimensions&&/^\d+x\d+$/.test(dimensions)?" · "+dimensions.replace("x"," × "):"";
     // Never pass off a fallback stream as the original or reuse it for
     // Download. Import can use it for editing, with an explicit notice.
     if(online&&res.headers.get("X-Hime-Fallback")==="1"&&!combined){
@@ -405,10 +515,11 @@
     }
     report("Réception de la vidéo"+format+"…");
     try{
-      const original=await toFile(res,url,server,online,signal,report);
+      const {original,dimensions:actual}=await toFile(res,url,server,online,signal,report);
+      if(!format&&actual)format=" · "+actual.replace("x"," × ");
       if(online&&!combined&&original.size<=256*1024**2){
         clearTimeout(release);
-        recent={original,body:options.body,format,edit,until:Date.now()+120000,
+        recent={original,body:options.body,format,edit,direct:!!directPost,until:Date.now()+120000,
           alternative:res.headers.get("X-Hime-Alternative")==="1"};
         release=setTimeout(forget,120000)
       }
@@ -420,6 +531,7 @@
       return {file,original,format,combined,converted:file!==original||server&&res.headers.get("X-Hime-Converted")==="h264"}
     }catch(error){
       if(signal.aborted||combined||!online||res.headers.get("X-Hime-Alternative")!=="1")throw error;
+      if(directPost)throw lowerQuality();
       if(!edit)throw lowerQuality();
       report("Recherche d’une version compatible avec le son…");
       return receive(url,server,edit,task,report,body,key,true)
@@ -470,7 +582,7 @@
         task.signal.throwIfAborted();
         // An existing private backup remains useful if a configured server
         // stops answering. Do not retry a refusal against another provider.
-        if(!key||error.offerAlternative||error.setup||navigator.onLine===false||
+        if(!key||error.nativeURL||error.offerAlternative||error.setup||navigator.onLine===false||
            document.documentElement.hasAttribute("data-hime-offline")||
            (navigator.serviceWorker?.controller&&document.documentElement.dataset.himeRemote!=="on"))throw error;
         const backup=await backupFor(key,edit);
@@ -499,6 +611,10 @@
       else if(body&&!local){
         recovery(body);
         if(error.offerAlternative)alternativeButton.hidden=false;
+        if(error.nativeURL&&tiktokMedia(error.nativeURL)){
+          $("videoLinkNative").href=error.nativeURL;
+          $("videoLinkNative").hidden=false
+        }
         if(error.setup){
           const index=await archive();
           if(index){

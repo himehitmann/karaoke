@@ -230,10 +230,16 @@
   window.himeValidateMP4=async(file,signal)=>{
     try{
       const {movie,data}=await index(file,signal,false);
-      check(data.some(d=>d.end>d.start)&&movie.trak?.some(body=>{
+      const video=movie.trak?.find(body=>{
         const track=children(body),media=children(one(track,"mdia"));
         return type(one(media,"hdlr"),8)==="vide"
-      }))
+      });
+      check(video&&data.some(d=>d.end>d.start));
+      const tk=children(video).tkhd?.[0];
+      if(tk?.length>=84){
+        const width=u32(tk,tk.length-8)>>>16,height=u32(tk,tk.length-4)>>>16;
+        if(width&&height)return width+"x"+height
+      }
     }catch{
       cancelled(signal);
       throw Error("Fichier MP4 incomplet ou sans piste vidéo. Aucun fichier enregistré.")

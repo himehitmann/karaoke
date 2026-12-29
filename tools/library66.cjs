@@ -32,7 +32,7 @@ async function main(){
     for(const value of [id,key,"test/private"])assert(!script.includes(value));
     const c=await browser.newContext({serviceWorkers:"block"}),p=await c.newPage();
     p.setDefaultTimeout(20000);
-    const remote=[],errors=[];
+    const remote=[],errors=[],lookups=[];
     p.on("pageerror",e=>errors.push(e.message));
     await c.route("**/*",route=>{
       const req=route.request(),u=new URL(req.url());
@@ -40,6 +40,10 @@ async function main(){
         const f=path.resolve(root,u.pathname.slice(9)||"index.html");
         if(f===path.join(root,"video-link.js"))return route.fulfill({body:script,contentType:"text/javascript"});
         if(f.startsWith(root+path.sep)&&fs.existsSync(f))return route.fulfill({path:f})
+      }
+      if(u.origin==="https://www.tikwm.com"){
+        lookups.push([u.searchParams.get("url"),req.headers().authorization,req.headers().referer]);
+        return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:'{"code":-1}'})
       }
       remote.push([u.href,req.headers()["authorization"],req.headers().referer]);
       if(u.href===base+".mp4")return route.fulfill({body:"GitHub session placeholder",contentType:"text/plain"});
@@ -55,15 +59,17 @@ async function main(){
       await p.waitForFunction(()=>$("videoLinkBusy").hidden);
     };
     for(const time of [Date.now()-1,Date.now()+86400000]){
+      const before=remote.length;
       await open(activation(time));
       await p.waitForFunction(()=>localStorage.getItem("hime:video:host")==="library");
       await p.fill("#videoLink",link+"?lang=fr");
       const req=c.waitForEvent("request",{predicate:q=>q.url()===base+".mp4"});
-      await click("Save");await req;
+      await click("Save");assert.equal(remote.length,before);
+      await p.click("#videoLinkBackup");await req;
       assert(await p.isVisible("#videoLinkBackup"));
       await p.fill("#videoLink",link+"2");await click("Save");
       assert(await p.isHidden("#videoLinkBackup"));
-      assert(await p.isVisible("#videoLinkSetup"));
+      assert(await p.isHidden("#videoLinkSetup"));
       await p.evaluate(()=>localStorage.clear())
     }
     await open("#acces-video="+key+"&service-video=library");
@@ -83,6 +89,7 @@ async function main(){
     await click("Save");
     assert.deepEqual(digest(fs.readFileSync(await (await download).path())),digest(video));
     await click("Import");assert(await p.evaluate(()=>selected()?.directVideo));
+    assert.deepEqual(lookups,[link,link+"2",link,link+"2"].map(body=>[body,undefined,undefined]));
     assert.deepEqual(remote,Array(2).fill([base+".mp4",undefined,undefined]));
     assert.deepEqual(errors,[]);
     console.log("OK · ancien accès, bibliothèque, isolation des liens, sauvegarde vérifiée et récupération hors connexion")

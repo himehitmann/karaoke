@@ -97,7 +97,7 @@ media("Assemblage MP4 · piste manquante, index hors des données, fragment tron
 media("Téléchargement · bloque une réponse MP4 partielle et un fichier audio renommé",async()=>{
   for(const name of Object.keys(modes)){
     const video=file(name+"-v.mp4"),audio=file(name+"-a.mp4");
-    await validate(video);
+    assert.equal(await validate(video),"160x90");
     await assert.rejects(validate(video.slice(0,video.size-1)),/incomplet/);
     await assert.rejects(validate(audio),/sans piste vidéo/);
     await assert.rejects(validate(video,AbortSignal.abort()),{name:"AbortError"})

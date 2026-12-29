@@ -86,7 +86,7 @@ async function main(){
     await page.fill("#videoLink",youtube);await page.click("#videoLinkSave");
     await status("Activer les liens vidéo");assert.equal(requests.length,0);
     await page.goto(source+"?v=test"+trial);
-    await status("permanent");assert.equal(new URL(page.url()).hash,"");
+    await status("bibliothèque privée");assert.equal(new URL(page.url()).hash,"");
     await page.fill("#videoLink",youtube);await page.click("#videoLinkSave");
     await status("nouveau lien");assert.equal(requests.length,0);
     assert.equal(await page.evaluate(()=>localStorage.getItem("hime:video:host")),"library");
