@@ -1,5 +1,10 @@
 # Hime · Lyrics Studio
-[Ouvrir le studio](https://himehitmann.github.io/karaoke/?v=8cd1afdf90cd) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=8cd1afdf90cd) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=8cd1afdf90cd) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=8cd1afdf90cd)
+
+[**Ouvrir le studio**](https://himehitmann.github.io/karaoke/?v=8cd1afdf90cd) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=8cd1afdf90cd) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=8cd1afdf90cd) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=8cd1afdf90cd)
+
+Monte tes clips, synchronise les paroles et ajoute ta signature dans le navigateur.
+
+**TikTok et X sans compte** · Colle un lien public sur l’accueil. Choisis **Importer** pour le montage ou **Télécharger** pour conserver le fichier fourni par la plateforme sans le réencoder. [Liens compatibles et limites](LIENS-VIDEO.md).
 
 ## Recadrer ou signer une vidéo déjà montée
 
