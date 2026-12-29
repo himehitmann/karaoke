@@ -106,7 +106,7 @@ test('Une demande d’export laisse le calage finir puis revérifie l’encodeur
   let calls=0; const syncQueue=new Map([['T',Date.now()]]);
   const api=use([part('function nextSync()','// Give the foreground')],{
     syncQueue,songListening:false,syncTimer:0,activeSync:null,exporting:false,project:{selected:'T',tracks:[{id:'T',fileId:'A',lyrics:'ligne'}]},
-    files:new Map([['A',1]]),$:id=>({open:id==='exportDialog',hidden:false}),probeExport:()=>calls++,
+    files:new Map([['A',1]]),$:id=>({open:id==='exportDialog',hasAttribute:()=>false,hidden:false}),probeExport:()=>calls++,
     alignTrack:()=>api.nextSync()
   });
   api.nextSync(); await new Promise(r=>setTimeout(r,30));
@@ -146,7 +146,7 @@ test('L’annulation conserve son message et libère la sortie sans relancer la 
     exporting:false,exportPlan:{container:'mp4',mode:'fast'},project:{title:'Essai',settings:{lyricsOn:true},tracks:[]},
     $:id=>ui[id]??={},importing:false,himePending:false,syncQueue:new Map(),activeSync:null,syncTimer:0,AbortController,
     makeTimeline:()=>({parts:[],duration:12}),exportSettings:()=>({}),deepCopy:t=>t,safeName:t=>t,
-    motionExact:false,controller:null,performance,window:{},makeSink:async()=>({abort:async()=>{aborted=true}}),
+    motionExact:false,controller:null,performance,window:{},studioTypefaceReady:Promise.resolve(),makeSink:async()=>({abort:async()=>{aborted=true}}),
     aborted(){throw new DOMException('Annulé','AbortError')},notify:noop,pauseMotion:noop,
     rebuildTimeline:noop,updateUI:noop,nextSync(){restarted=true}
   });
@@ -242,7 +242,7 @@ test('Un quota dépassé pendant le rendu préserve la playlist et propose une d
       project:{title:'Essai',settings:{lyricsOn:true},tracks:[]},$:id=>ui[id]??={},importing:false,himePending:false,
       syncQueue:new Map(),activeSync:null,syncTimer:0,AbortController,makeTimeline:()=>({parts:[],duration:20}),
       exportSettings:()=>({}),deepCopy:t=>t,safeName:t=>t,motionExact:false,controller:null,performance,
-      window:picker?{showSaveFilePicker:noop}:{},makeSink:async(_picker,_file,_type,n)=>{estimate=n;return {abort:async()=>{abortedSink=true}}},
+      window:picker?{showSaveFilePicker:noop}:{},studioTypefaceReady:Promise.resolve(),makeSink:async(_picker,_file,_type,n)=>{estimate=n;return {abort:async()=>{abortedSink=true}}},
       aborted:noop,notify:noop,pauseMotion:noop,rebuildTimeline:noop,updateUI:noop,prepareAssets:noop,usesRhythm:()=>false,dirty:noop,
       renderFast:async()=>{throw new DOMException('Encoder storage limit','QuotaExceededError')}
     });

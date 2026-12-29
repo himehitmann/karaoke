@@ -178,8 +178,8 @@ class Studio{
       await this.click("#themeSwitch");
       assert.equal(await p.getAttribute("#themeSwitch","aria-pressed"),mode)
     }
-    await this.click("#demo");
-    await p.waitForFunction(()=>project.tracks.length===2&&!$("demo").disabled);
+    await p.evaluate(()=>importPracticeSounds());
+    await p.waitForFunction(()=>project.tracks.length===2);
     await this.screen("demo");
     const title=await p.textContent("#projectTitle");
     await this.click("#homeButton");

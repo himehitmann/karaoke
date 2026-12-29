@@ -1,11 +1,11 @@
 # Studio vocal de Hime
 
-Ouvre **Médiathèque → Sons → Studio vocal** dans [Hime](https://himehitmann.github.io/karaoke/?v=90b8c9af8957), même sur un projet vide. La recherche de réglages reconnaît aussi « voix off », « micro » et « podcast ».
+Retrouve **Voix off** sous les images de la médiathèque dans [Hime](https://himehitmann.github.io/karaoke/?v=2577d3ef3b32), même sur un projet vide. La recherche de réglages reconnaît aussi « voix off », « micro » et « podcast ».
 
 ## Premier essai
 
-1. Dans **Voix off**, écris deux phrases et conserve **Français · Siwis**. Choisis **Écouter le début** ou sélectionne un passage pour l’écouter seul. Sur le Web, ce premier essai télécharge environ 99 Mo de ressources publiques. Le navigateur vérifie et met en cache les fichiers. Le calcul peut prendre plusieurs minutes.
-2. Choisis **Générer la voix**. Modifie la seconde phrase, puis régénère. Le compteur indique combien de passages sont réutilisés. Modifier le volume ou une pause n’oblige pas à refaire le timbre.
+1. Dans **Voix off → Texte**, écris deux phrases et conserve **Français · Siwis**. Choisis **Écouter** ou sélectionne un passage pour l’écouter seul. Sur le Web, ce premier essai télécharge environ 99 Mo de ressources publiques. Le navigateur vérifie et met en cache les fichiers. Le calcul peut prendre plusieurs minutes.
+2. Choisis **Générer**. Modifie la seconde phrase, puis régénère. Le compteur indique combien de passages sont réutilisés. Modifier le volume ou une pause n’oblige pas à refaire le timbre.
 3. Choisis **Télécharger WAV** ou **Ajouter au projet**. La seconde action crée un morceau et des repères de début et de fin par passage. Les paroles restent modifiables. L’ajout place le morceau dans la playlist.
 4. Si tu fermes l’onglet, rouvre le même projet et relance la génération. Les prises déjà calculées et mémorisées sont réutilisées. Il faut confirmer à nouveau l’autorisation pour une voix personnelle.
 
@@ -26,7 +26,7 @@ Sous **Interprétation, débit et prononciation**, écris par exemple `Hime = Hi
 
 ## Doubler une vidéo
 
-1. Importe un SRT ou un VTT, ou colle directement les répliques avec leurs horaires. Si ton morceau possède déjà des paroles calées, ouvre **Pistes audio**, sélectionne le morceau, puis **Doubler les paroles calées**. Tu peux reprendre une traduction existante. Vérifie que le texte choisi est complet.
+1. Importe un SRT ou un VTT, ou colle directement les répliques avec leurs horaires. Si ton morceau possède déjà des paroles calées, ouvre **Voix off → Pistes**, sélectionne le morceau, puis **Doubler les paroles calées**. Tu peux reprendre une traduction existante. Vérifie que le texte choisi est complet.
 2. Sélectionne une voix dans la langue du texte. **Caler la voix sur les sous-titres** garde les débuts, les fins et les silences. Une réplique trop courte est complétée par du silence. Si elle déborde, Hime réduit les bords silencieux puis rapproche des fragments de signal similaires, sans transposer la voix. Au-delà de ×1,35, Hime indique quelle réplique raccourcir. Tu peux aussi augmenter le débit ou décaler sa fin.
 3. Place le curseur dans une réplique et choisis **Écouter la réplique** pour la vérifier seule, puis **Générer le doublage**. Écoute puis télécharge le WAV ou ajoute-le sur la timeline avec ses repères. Pour une lecture continue sans repères, décoche le calage. Le mode calé regroupe les phrases de chaque réplique et désactive la découpe en chapitres. Utilise les horaires pour exprimer les pauses.
 4. Avec le [serveur vocal local](#installer-le-serveur-vocal-sur-son-ordinateur), choisis **Doubler une vidéo · MP4** sur le résultat WAV, puis sélectionne la vidéo. Un nouveau MP4 conserve les images et remplace toute la bande-son, musique comprise, par la voix en AAC. Le fichier d’origine est inchangé. Pour conserver un accompagnement, prépare le mix séparément. Ce bouton est distinct du format **MP4 audio**.
@@ -56,11 +56,11 @@ La sélection repère les zones actives, les crêtes et la périodicité. Elle p
 - **Écouter la voix d’origine** permet une comparaison à position identique. Le téléchargement conserve la version transformée.
 - Clique sur le nom pour renommer un profil. **Supprimer** retire la référence du projet et de son stockage après enregistrement. Supprime séparément les pistes dérivées, les fichiers téléchargés et les archives que tu souhaites effacer. Si le média sert aussi de morceau, il reste tant que ce morceau en dépend.
 - Les données du projet résident dans le profil du navigateur, sans chiffrement applicatif. Elles sont incluses dans les archives .hime. Sur un appareil partagé, utilise un compte système séparé et chiffre le disque. Ne partage pas une archive contenant des prises privées.
-- Dans **Remplacer la voix**, le service Seed-VC distant reste facultatif et nécessite une autorisation d’envoi distincte. Il transmet à Hugging Face la référence et les passages chantés sélectionnés. Les modes locaux n’ont pas besoin de cette option. Aucune prise n’est utilisée par Hime pour entraîner un modèle.
+- Dans **Voix du morceau → Autre voix**, le service Seed-VC distant reste facultatif et nécessite une autorisation d’envoi distincte. Il transmet à Hugging Face la référence et les passages chantés sélectionnés. Les modes locaux n’ont pas besoin de cette option. Aucune prise n’est utilisée par Hime pour entraîner un modèle.
 
 ## Pistes, chant et export
 
-Dans **Pistes audio**, sélectionne un morceau et choisis **Séparer voix et musique**. Le WAV de voix, le résidu instrumental et le mix d’origine sont disponibles séparément ou en ZIP. Le séparateur peut laisser des traces, surtout sur les chœurs et les sons très réverbérés. **Remplacer la voix du morceau** ouvre le traitement existant qui préserve l’interprétation et remixe le chant. Le traitement de la voix mélangée et celui de la prise de référence ont des réglages d’isolation distincts.
+Dans **Voix off → Pistes**, sélectionne un morceau et choisis **Séparer voix et musique**. Le WAV de voix, le résidu instrumental et le mix d’origine sont disponibles séparément ou en ZIP. Le séparateur peut laisser des traces, surtout sur les chœurs et les sons très réverbérés. **Remplacer la voix du morceau** ouvre le traitement existant qui préserve l’interprétation et remixe le chant. Le traitement de la voix mélangée et celui de la prise de référence ont des réglages d’isolation distincts.
 
 Avec le serveur vocal et FFmpeg, ouvre **Chant, effets et format d’export** après avoir préparé un son. Tu peux nettoyer et compresser la voix, normaliser le mix vers −16 LUFS, raccourcir les silences ou ajouter une octave, une tierce, une quinte ou un chœur. Les intervalles fixes ne tiennent pas compte des changements d’accord. Applique-les au chant isolé. Le retrait des silences invalide les repères de texte, ils sont donc retirés de la version raccourcie.
 

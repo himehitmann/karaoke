@@ -6,6 +6,8 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="./studio.css?v=155a44403b98">
+<link rel="preload" href="./studio.js?v=58062d6b5dee" as="script">
 <link rel="preload" href="./enhancement.js?v=efd2b9e93e36" as="script">
 <link rel="preload" href="./tracking.js?v=c7a7137571ca" as="script">
 <link rel="preload" href="./foreground.js?v=a2a546cc35ff" as="script">
@@ -21,8 +23,6 @@
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
 <link rel="preload" href="./photo-plan.js?v=d0a780c8cc18" as="script">
 <link rel="preload" href="./photo-studio.js?v=1a7337e0a9cc" as="script">
-<link rel="preload" href="./studio.js?v=1a2d6002dbe2" as="script">
-<link rel="stylesheet" href="./studio.css?v=9fa4e5f16c09">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -121,7 +121,7 @@
       <button id="compareDemo" type="button" class="btn small">Comparer les repères d’Afterglow</button>
       <a class="btn small" href="./exemples/Styles-Hime.mp4" download="Styles-Hime.mp4">Vidéo des styles · MP4</a>
       <a class="btn small" href="?essai=reprise" target="_blank" rel="noopener">Récupérer un modèle sans médias</a></div>
-      <p class="hint">Essaie la démo des deux sons avant de comparer les repères. Dans cet atelier uniquement, l’ancien jeton proposé à la suppression est un exemple inactif.</p>
+      <p class="hint">La comparaison charge les deux sons si le projet est vide. Dans cet atelier uniquement, l’ancien jeton proposé à la suppression est un exemple inactif.</p>
     </details>
   </div>
   <div id="practiceRecovery" hidden>
@@ -129,7 +129,7 @@
     <button id="repairLocal" class="btn small">Choisir une sauvegarde</button> <a class="btn small" href="./exemples/Les-heures-bleues.hime" download="Les-heures-bleues.hime">Télécharger les médias du modèle</a>
   </div>
   <div id="practiceSong" hidden>
-    <p>Deux voix de « Locus iste » enregistrées simultanément. Écoute les pistes séparément. Dans Remplacer la voix, prends l’autre voix comme référence et conserve la hauteur d’origine.</p>
+    <p>Deux voix de « Locus iste » enregistrées simultanément. Écoute les pistes séparément. Dans Voix du morceau, prends l’autre voix comme référence et conserve la hauteur d’origine.</p>
     <div class="toolrow"><button id="songCompare" class="btn small" type="button">Comparer les repères du chant</button><button id="songTry" class="btn tint small" type="button">Essayer avec l’autre voix</button>
     <a href="./exemples/chant/CREDITS.md" target="_blank" rel="noopener noreferrer">Crédits et repères</a></div>
     <p class="hint">Dagstuhl ChoirSet · S. Rosenzweig et al. · Extraits de 8 s, CC BY-NC-SA 4.0 · usage non commercial. Ne publie pas un résultat vocal sans les autorisations nécessaires.</p>
@@ -146,8 +146,6 @@
   </div>
   <p id="duplicateHint" class="hint" hidden></p>
   <div id="tracks" class="media-list" aria-label="Ordre de lecture"></div>
-  <button class="textbtn voice-launch" id="openNarration" aria-haspopup="dialog"><i data-i="wave"></i>Studio vocal</button>
-  <button class="textbtn voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
 </section>
 <section id="videosPane" aria-labelledby="videosTitle">
   <div class="media-section" id="videoDrop">
@@ -165,10 +163,12 @@
     </div>
     <div id="videoLinkBusy" hidden>
       <progress aria-label="Récupération de la vidéo" id="videoLinkProgress"></progress>
+      <span id="videoLinkElapsed" aria-hidden="true"></span>
       <button class="textbtn" type="button" id="videoLinkCancel">Annuler</button>
     </div>
     <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
     <p class="hint" id="videoLinkStatus" role="status"></p>
+    <button type="button" class="btn small accent" id="videoLinkOpen" hidden>Ouvrir la vidéo dans un nouveau projet</button>
     <button type="button" class="btn small accent" id="videoLinkProject" hidden>Ouvrir le fichier .hime</button>
     <a class="btn small" id="videoLinkNative" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le MP4 sur TikTok</a>
     <a class="btn small" id="videoLinkBackup" target="_blank" rel="noopener noreferrer" hidden>Télécharger sur GitHub</a>
@@ -199,8 +199,131 @@
   </div>
   <button class="textbtn" id="openFraming" hidden><i data-i="frame"></i>Cadrer l’image</button>
 </section>
+<section id="voiceDialog" aria-labelledby="voiceTitle" hidden>
+<div class="media-section"><i data-i="wave"></i><h3 id="voiceTitle">Voix du morceau</h3><span id="voiceDownload"></span></div>
+<div id="voiceEditor">
+<div id="voiceWorkspace">
+<fieldset id="voiceControls" class="voice-controls">
+<section id="voiceTrackList">
+  <details id="voiceTargets"><summary>Morceaux <span id="voiceCount"></span></summary>
+  <div class="voice-section-head">
+    <label class="voice-all"><input id="voiceAll" type="checkbox">Tous les morceaux</label>
+  </div>
+  <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div>
+  </details>
+  <div class="voice-method">
+    <div id="voiceKind" role="group" aria-label="Modifier la voix du morceau">
+      <button type="button" id="voiceTone" aria-pressed="true" aria-controls="studioVoiceSettings">Timbre</button>
+      <button type="button" id="voiceReplace" aria-pressed="false" aria-controls="voiceMode">Autre voix</button>
+    </div>
+    <label class="field voice-mode" id="voiceMethod"><select id="voiceMode" aria-label="Modifier la voix"><optgroup label="Changer de voix"><option value="clone">Voix de référence · local</option><option value="neural">Seed-VC · en ligne sur Hugging Face</option><option value="external">Importer un autre chant</option></optgroup><optgroup label="Modifier la voix actuelle"><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio" hidden>Changer le timbre</option></optgroup></select></label>
+    <label class="field" id="refMixRow">Audio du morceau<select id="refMix"><option value="mix">Chant et musique</option><option value="isolated">Chant seul</option></select></label>
+    <label class="field" id="externalBaseRow" hidden>Audio du morceau<select id="externalBase"><option value="mix">Voix et musique</option><option value="backing">Instrumental seul</option></select></label>
+  </div>
+  <label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
+</section>
+<section class="ref-box" id="voiceExternal" hidden>
+<h3 class="voice-step"><span aria-hidden="true">2</span>Chant à mixer</h3>
+<button id="externalPick" type="button" class="btn small"><i data-i="upload"></i>Importer le chant déjà converti</button>
+<input id="externalFile" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus" hidden>
+<p id="externalName" class="hint" role="status"></p>
+<p class="hint">Choisis un morceau et importe le chant seul, silences de début inclus. Hime ajuste la durée et enregistre le mix. Réimporte le chant pour modifier ce mix plus tard.</p>
+</section>
+<section id="refBox" class="ref-box" hidden>
+<h3 class="voice-step"><span aria-hidden="true">2</span>Voix de référence</h3>
+<div class="voice-refs">
+  <select id="refChoice" aria-label="Voix de référence"></select>
+  <audio id="refPlayer" aria-label="Écouter la voix de référence" controls preload="none" hidden></audio>
+<div class="hint voice-credit"><span id="refCredit"></span> <a id="refSourceLink" target="_blank" rel="noopener noreferrer" hidden>Source</a></div>
+  <div class="voice-sources">
+    <button id="refPick" type="button" class="btn small tint" aria-label="Importer un extrait de voix"><i data-i="upload"></i>Fichier</button>
+    <button id="refFromTrack" type="button" class="btn small" aria-label="Utiliser un son de la playlist">Playlist</button>
+    <button id="refExample" type="button" class="textbtn">Extrait intégré</button>
+    <button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button>
+    <button id="removeRef" type="button" class="textbtn" hidden>Retirer</button>
+  </div>
+  <details class="voice-search"><summary>Chercher une voix sur Openverse</summary><p class="hint">Tape « narrateur » pour essayer la voix intégrée. Les autres recherches transmettent le texte à Openverse. Vérifie la licence de l’extrait avant de l’utiliser.</p><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
 </div>
-<div id="emptyTracks" hidden><p>Tu peux importer tes sons, vidéos, images et paroles en une seule fois.</p><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button></div>
+<input id="refFile" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.webm,.mp4" hidden>
+<div id="refTrackPicker" hidden><label class="field">Son à découper<select id="refTrackChoice"></select></label><button id="refTrackOpen" type="button" class="btn small">Ouvrir pour découper</button></div>
+<section id="refTrim" class="ref-trim" aria-labelledby="refTrimTitle" hidden>
+<div class="trim-head"><h3 id="refTrimTitle">Découper la référence</h3><span id="refTrimDuration"></span></div>
+<p class="hint" id="refTrimName"></p>
+<canvas id="refWave" height="84" width="540" aria-label="Forme d’onde et passage sélectionné"></canvas>
+<p class="hint">Déplace les bords pour garder entre 0,5 et 25 s de voix.</p>
+<div class="two-fields"><label class="field">Début (s)<input id="refStart" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field">Fin (s)<input id="refEnd" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+<div class="voice-isolate"><button id="refIsolate" type="button" class="btn small" aria-pressed="false">Isoler la voix</button><span id="refIsolateNote" class="hint" role="status">Pour un extrait avec musique. Séparation locale, sans envoi du son.</span></div>
+<div class="voice-trim-actions"><button id="refSuggest" type="button" class="btn small">Proposer un passage</button><button id="refTrimPlay" type="button" class="btn small">Écouter la sélection</button><button id="refTrimSave" type="button" class="btn small tint">Garder cet extrait</button><button id="refTrimCancel" type="button" class="textbtn">Annuler</button></div>
+</section>
+<p id="refStatus" class="hint" role="status">Privilégie une voix seule, sans musique ni écho.</p>
+<details id="voiceDetail"><summary>Réglages du timbre et de la hauteur</summary><div class="fold-body">
+<label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · atténuation renforcée</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · selon les deux voix</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut</option><option value="-12">Une octave plus bas</option></select></label>
+<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Intensité du transfert de timbre <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="100"></label>
+<label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
+</div></details>
+<label class="voice-all" id="voiceFidelityRow" hidden><input id="voiceFidelity" type="checkbox" checked aria-describedby="refNetwork">Fidélité renforcée</label>
+<p id="refNetwork" class="hint"></p>
+</section>
+<section id="studioVoiceSettings" hidden>
+
+<div class="voice-presets" role="group" aria-label="Timbre de la voix">
+<button type="button" data-voice-preset="deep" aria-pressed="true"><strong>Deep</strong><small>Grave doux</small></button>
+<button type="button" data-voice-preset="velvet" aria-pressed="false"><strong>Velours</strong><small>Chaud et intime</small></button>
+<button type="button" data-voice-preset="midnight" aria-pressed="false"><strong>Intense</strong><small>Bas et résonant</small></button>
+</div>
+<details id="voiceToneOptions"><summary>Profondeur et chaleur</summary>
+<div class="voice-sliders">
+<label class="voice-slider" for="voiceDepth"><span>Profondeur <output id="voiceDepthValue" for="voiceDepth"></output></span><input id="voiceDepth" type="range" min="0" max="9" step="0.5" value="4"></label>
+<label class="voice-slider" for="voiceWarmth"><span>Chaleur <output id="voiceWarmthValue" for="voiceWarmth"></output></span><input id="voiceWarmth" type="range" min="0" max="100" step="1" value="40"></label>
+</div>
+</details>
+<div class="voice-focus"><label for="voiceFocus">Appliquer à</label><select id="voiceFocus"><option value="vocal">Chant uniquement</option><option value="center">Centre stéréo</option><option value="full">Piste entière</option></select><p class="hint" id="voiceFocusHint" hidden></p></div>
+</section>
+<section class="voice-audition" id="voiceAuditionPanel">
+
+<select id="voiceListenTrack" aria-label="Morceau à écouter"></select>
+<div id="voicePermissions">
+<label class="voice-all"><input id="voiceConsent" type="checkbox">C’est ma voix ou j’ai l’autorisation explicite de la reproduire.</label>
+<label class="voice-all" id="seedConsentRow" hidden><input id="seedConsent" type="checkbox">J’autorise l’envoi à Seed-VC sur Hugging Face de cette référence et du chant sélectionné.</label>
+</div>
+<div class="toolrow" id="voiceComparisons"><button id="voiceListenDry" type="button" class="btn small"><i data-i="play"></i>Écouter l’original</button><button id="voiceListenWet" type="button" class="btn small tint"><i data-i="play"></i>Écouter l’effet</button><button type="button" class="btn small" id="voiceListenBand" hidden>Écouter l’instrumental</button><button type="button" class="btn small" id="voiceListenSolo" hidden>Écouter le chant seul</button></div>
+<div id="voiceAB" hidden role="group" aria-label="Comparer au même instant">
+  <button type="button" class="btn small" id="voiceA" aria-pressed="false">A · Original</button>
+  <button type="button" class="btn small" id="voiceB" aria-pressed="true">B · Nouveau mix</button>
+</div>
+<details id="voiceTrialOptions"><summary>Durée et volume de l’essai</summary>
+<div class="voice-trial">
+<label class="field" for="voiceStart">Début (s)<input id="voiceStart" type="number" step=".1" min="0" placeholder="Auto" inputmode="decimal"></label>
+<label class="field" for="voiceLength">Durée<select id="voiceLength"><option value="4">4 secondes</option><option value="8" selected>8 secondes</option><option value="15">15 secondes</option></select></label>
+</div>
+<div class="voice-mix-row">
+<label class="voice-all"><input id="voiceMatch" type="checkbox" checked>Équilibrer le volume</label>
+<label class="voice-all" id="voiceLoopRow" hidden title="Répéter l’extrait pour comparer les voix A et B"><input type="checkbox" id="voiceABLoop">Boucle A/B</label>
+</div>
+</details>
+<details id="voiceMixTools" hidden>
+<summary>Volume et calage du chant</summary>
+<div class="voice-sliders">
+<label class="voice-slider" for="voiceGain"><span>Gain du chant <output id="voiceGainValue" for="voiceGain"></output></span><input id="voiceGain" type="range" min="-18" max="9" step=".5" value="0"></label>
+<label class="voice-slider" for="voiceDelay"><span>Décalage <output id="voiceDelayValue" for="voiceDelay"></output></span><input id="voiceDelay" type="range" min="-500" max="500" step="5" value="0"></label>
+</div>
+<label class="voice-all" id="voicePolishRow"><input id="voicePolish" type="checkbox" checked>Recaler le chant et atténuer les résidus dans les silences</label>
+<div class="voice-mix-row"><span class="hint">Un décalage positif retarde le chant après le calage.</span><button type="button" class="textbtn" id="voiceMixDefault">Remettre à zéro</button></div>
+</details>
+</section>
+</fieldset>
+</div>
+<div class="voice-footer">
+<div class="voice-feedback">
+<p class="hint" id="voiceNext"></p>
+<div id="voiceProgress" hidden><label id="voiceProgressLabel" for="voiceProgressBar"></label><progress id="voiceProgressBar" value="0" max="1"></progress></div>
+<p id="voiceStatus" class="hint voice-status" role="status"></p>
+</div>
+<div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
+</div>
+</div></section>
+<div id="narrationDock"></div>
+</div>
 <div id="importStatus" role="status" class="import-notice" hidden></div>
 <div id="repairBox" class="notice" hidden><p id="missingMediaNames"></p><button id="repairPick" class="btn small"><i data-i="folderOpen"></i>Réassocier les fichiers</button><input id="repairFiles" type="file" multiple accept="audio/*,image/*,.hime,.mp4,.m4a,.flac,.webm" hidden></div>
 </aside>
@@ -266,7 +389,7 @@
   <button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button>
 </div>
 <div id="audioBar" role="group" aria-label="Voix et vitesse">
-  <button id="quickDeep" type="button" aria-haspopup="dialog" aria-controls="voiceDialog" title="Voix plus grave sans ralentir la musique">
+  <button id="quickDeep" type="button" aria-controls="voiceDialog" title="Voix plus grave sans ralentir la musique">
     <i data-i="wave"></i><span>Voix</span><strong>Deep</strong><i data-i="chevron"></i>
   </button>
   <div class="speedKeys" role="group" aria-label="Vitesse de toute la vidéo">
@@ -1172,122 +1295,6 @@
 <input hidden id="imageFiles" type="file" multiple accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.avif,.gif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico">
 <input hidden id="audioFolder" type="file" webkitdirectory multiple><input hidden id="imageFolder" type="file" webkitdirectory multiple>
 <input hidden id="lyricFile" type="file" accept=".lrc,.srt,.vtt,.txt,text/plain,text/vtt"><input hidden id="projectFile" type="file" accept=".hime,.json,application/json,application/octet-stream">
-<input id="voiceImportFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.webm" multiple hidden>
-<dialog id="voiceDialog" aria-labelledby="voiceTitle">
-<div class="dialog-body">
-<div class="dialog-head voice-head"><div class="panel-title"><span class="dialogicon"><i data-i="wave"></i></span><h2 id="voiceTitle">Remplacer la voix du morceau</h2></div><button id="closeVoice" class="iconbtn" aria-label="Fermer le changeur de voix" autofocus><i data-i="close"></i></button></div>
-<div id="voiceEmpty" class="voice-empty" hidden><p>Ajoute un son pour essayer l’effet et l’appliquer.</p><button id="voiceImport" class="btn tint"><i data-i="musicPlus"></i>Importer des sons</button></div>
-<p class="hint" id="voicePending" role="status" hidden>Préparation des morceaux…</p>
-<div id="voiceEditor">
-<div id="voiceWorkspace">
-<fieldset id="voiceControls" class="voice-controls">
-<section id="voiceTrackList">
-  <div class="voice-section-head"><h3 class="voice-step"><span aria-hidden="true">1</span>Morceaux à modifier</h3><span id="voiceCount"></span>
-    <label class="voice-all"><input id="voiceAll" type="checkbox">Tout sélectionner</label>
-  </div>
-  <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div>
-  <div class="voice-method"><label class="field voice-mode">Transformation<select id="voiceMode"><optgroup label="Changer de voix"><option value="clone">IA sur cet appareil · OpenVoice</option><option value="neural">Seed-VC · en ligne sur Hugging Face</option><option value="external">Mixer un chant déjà converti</option></optgroup><optgroup label="Modifier la voix actuelle"><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Deep, Velours et Grave intense</option></optgroup></select></label>
-    <label class="field" id="refMixRow">Audio du morceau<select id="refMix"><option value="mix">Chant et musique · isoler le chant</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
-    <label class="field" id="externalBaseRow" hidden>Audio du morceau<select id="externalBase"><option value="mix">Voix et musique · isoler la voix d’origine</option><option value="backing">Instrumental seul · aucun modèle requis</option></select></label>
-  </div>
-  <label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
-</section>
-<section class="ref-box" id="voiceExternal" hidden>
-<h3 class="voice-step"><span aria-hidden="true">2</span>Chant à mixer</h3>
-<button id="externalPick" type="button" class="btn small"><i data-i="upload"></i>Importer le chant déjà converti</button>
-<input id="externalFile" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus" hidden>
-<p id="externalName" class="hint" role="status"></p>
-<p class="hint">Choisis un morceau et importe le chant seul, silences de début inclus. Hime ajuste la durée et enregistre le mix. Réimporte le chant pour modifier ce mix plus tard.</p>
-</section>
-<section id="refBox" class="ref-box" hidden>
-<h3 class="voice-step"><span aria-hidden="true">2</span>Voix de référence</h3>
-<div class="voice-refs">
-  <select id="refChoice" aria-label="Voix de référence"></select>
-  <audio id="refPlayer" aria-label="Écouter la voix de référence" controls preload="none" hidden></audio>
-<div class="hint voice-credit"><span id="refCredit"></span> <a id="refSourceLink" target="_blank" rel="noopener noreferrer" hidden>Source</a></div>
-  <div class="voice-sources">
-    <button id="refPick" type="button" class="btn small tint" aria-label="Importer un extrait de voix"><i data-i="upload"></i>Importer un extrait</button>
-    <button id="refFromTrack" type="button" class="btn small" aria-label="Utiliser un son de la playlist">Depuis la playlist</button>
-    <button id="refExample" type="button" class="textbtn">Essayer le narrateur</button>
-    <button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button>
-    <button id="removeRef" type="button" class="textbtn" hidden>Retirer</button>
-  </div>
-  <details class="voice-search"><summary>Chercher une voix sur Openverse</summary><p class="hint">Tape « narrateur » pour essayer la voix intégrée. Les autres recherches transmettent le texte à Openverse. Vérifie la licence de l’extrait avant de l’utiliser.</p><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
-</div>
-<input id="refFile" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.webm,.mp4" hidden>
-<div id="refTrackPicker" hidden><label class="field">Son à découper<select id="refTrackChoice"></select></label><button id="refTrackOpen" type="button" class="btn small">Ouvrir pour découper</button></div>
-<section id="refTrim" class="ref-trim" aria-labelledby="refTrimTitle" hidden>
-<div class="trim-head"><h3 id="refTrimTitle">Découper la référence</h3><span id="refTrimDuration"></span></div>
-<p class="hint" id="refTrimName"></p>
-<canvas id="refWave" height="84" width="540" aria-label="Forme d’onde et passage sélectionné"></canvas>
-<p class="hint">Déplace les bords pour garder entre 0,5 et 25 s de voix.</p>
-<div class="two-fields"><label class="field">Début (s)<input id="refStart" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field">Fin (s)<input id="refEnd" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
-<div class="voice-isolate"><button id="refIsolate" type="button" class="btn small" aria-pressed="false">Isoler la voix</button><span id="refIsolateNote" class="hint" role="status">Pour un extrait avec musique. Séparation locale, sans envoi du son.</span></div>
-<div class="voice-trim-actions"><button id="refSuggest" type="button" class="btn small">Proposer un passage</button><button id="refTrimPlay" type="button" class="btn small">Écouter la sélection</button><button id="refTrimSave" type="button" class="btn small tint">Garder cet extrait</button><button id="refTrimCancel" type="button" class="textbtn">Annuler</button></div>
-</section>
-<p id="refStatus" class="hint" role="status">Privilégie une voix seule, sans musique ni écho.</p>
-<details id="voiceDetail"><summary>Réglages du timbre et de la hauteur</summary><div class="fold-body">
-<label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · atténuation renforcée</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · selon les deux voix</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut</option><option value="-12">Une octave plus bas</option></select></label>
-<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Intensité du transfert de timbre <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="100"></label>
-<label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
-</div></details>
-<label class="voice-all" id="voiceFidelityRow" hidden><input id="voiceFidelity" type="checkbox" checked aria-describedby="refNetwork">Fidélité renforcée</label>
-<p id="refNetwork" class="hint"></p>
-</section>
-<section id="studioVoiceSettings" hidden>
-<h3 class="voice-step" id="voicePresetLabel"><span aria-hidden="true">2</span>Timbre de la voix</h3>
-<div class="voice-presets" role="group" aria-labelledby="voicePresetLabel">
-<button type="button" data-voice-preset="deep" aria-pressed="true"><strong>Deep</strong><small>Grave doux</small></button>
-<button type="button" data-voice-preset="velvet" aria-pressed="false"><strong>Velours</strong><small>Chaud et intime</small></button>
-<button type="button" data-voice-preset="midnight" aria-pressed="false"><strong>Grave intense</strong><small>Bas et résonant</small></button>
-</div>
-<div class="voice-sliders">
-<label class="voice-slider" for="voiceDepth"><span>Profondeur <output id="voiceDepthValue" for="voiceDepth"></output></span><input id="voiceDepth" type="range" min="0" max="9" step="0.5" value="4"></label>
-<label class="voice-slider" for="voiceWarmth"><span>Chaleur <output id="voiceWarmthValue" for="voiceWarmth"></output></span><input id="voiceWarmth" type="range" min="0" max="100" step="1" value="40"></label>
-</div>
-<div class="voice-focus"><label for="voiceFocus">Partie à traiter</label><select id="voiceFocus"><option value="vocal">Chant uniquement</option><option value="center">Centre stéréo</option><option value="full">Piste entière</option></select><p class="hint" id="voiceFocusHint"></p></div>
-</section>
-<section class="voice-audition" id="voiceAuditionPanel">
-<h3 class="voice-step"><span aria-hidden="true">3</span>Écouter un extrait</h3>
-<select id="voiceListenTrack" aria-label="Morceau à écouter"></select>
-<div class="voice-trial">
-<label class="field" for="voiceStart">Début de l’essai (s)<input id="voiceStart" type="number" step=".1" min="0" placeholder="Auto" inputmode="decimal"></label>
-<label class="field" for="voiceLength">Durée<select id="voiceLength"><option value="4">4 secondes</option><option value="8" selected>8 secondes</option><option value="15">15 secondes</option></select></label>
-</div>
-<div id="voicePermissions">
-<label class="voice-all"><input id="voiceConsent" type="checkbox">C’est ma voix ou j’ai l’autorisation explicite de la reproduire.</label>
-<label class="voice-all" id="seedConsentRow" hidden><input id="seedConsent" type="checkbox">J’autorise l’envoi à Seed-VC sur Hugging Face de cette référence et du chant sélectionné.</label>
-</div>
-<div class="toolrow" id="voiceComparisons"><button id="voiceListenDry" type="button" class="btn small"><i data-i="play"></i>Écouter l’original</button><button id="voiceListenWet" type="button" class="btn small tint"><i data-i="play"></i>Écouter l’effet</button><button type="button" class="btn small" id="voiceListenBand" hidden>Écouter l’instrumental</button><button type="button" class="btn small" id="voiceListenSolo" hidden>Écouter le chant seul</button></div>
-<div id="voiceAB" hidden role="group" aria-label="Comparer au même instant">
-  <button type="button" class="btn small" id="voiceA" aria-pressed="false">A · Original</button>
-  <button type="button" class="btn small" id="voiceB" aria-pressed="true">B · Nouveau mix</button>
-</div>
-<div class="voice-mix-row">
-<label class="voice-all"><input id="voiceMatch" type="checkbox" checked>Équilibrer le volume</label>
-<label class="voice-all" id="voiceLoopRow" hidden title="Répéter l’extrait pour comparer les voix A et B"><input type="checkbox" id="voiceABLoop">Boucle A/B</label>
-</div>
-<details id="voiceMixTools" hidden>
-<summary>Volume et calage du chant</summary>
-<div class="voice-sliders">
-<label class="voice-slider" for="voiceGain"><span>Gain du chant <output id="voiceGainValue" for="voiceGain"></output></span><input id="voiceGain" type="range" min="-18" max="9" step=".5" value="0"></label>
-<label class="voice-slider" for="voiceDelay"><span>Décalage <output id="voiceDelayValue" for="voiceDelay"></output></span><input id="voiceDelay" type="range" min="-500" max="500" step="5" value="0"></label>
-</div>
-<label class="voice-all" id="voicePolishRow"><input id="voicePolish" type="checkbox" checked>Recaler le chant et atténuer les résidus dans les silences</label>
-<div class="voice-mix-row"><span class="hint">Un décalage positif retarde le chant après le calage.</span><button type="button" class="textbtn" id="voiceMixDefault">Remettre à zéro</button></div>
-</details>
-</section>
-</fieldset>
-</div>
-<div class="voice-footer">
-<div class="voice-feedback">
-<p class="hint" id="voiceNext"></p>
-<div id="voiceProgress" hidden><label id="voiceProgressLabel" for="voiceProgressBar"></label><progress id="voiceProgressBar" value="0" max="1"></progress></div>
-<p id="voiceStatus" class="hint voice-status" role="status"></p>
-</div>
-<div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
-</div>
-</div></div></dialog>
 <dialog id="videoCropDialog" aria-labelledby="videoCropTitle"><div class="dialog-body">
   <div class="dialog-head"><h2 id="videoCropTitle">Recadrer la vidéo</h2><button class="iconbtn" id="closeVideoCrop" aria-label="Fermer le recadrage"><i data-i="close"></i></button></div>
   <div class="crop-panes">
@@ -1527,17 +1534,17 @@
 <script src="./photo-studio.js?v=1a7337e0a9cc"></script>
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./projects.js?v=4fd9d0212cdf"></script>
+<script src="./projects.js?v=9ed680291ebd"></script>
 <script src="./video-final.js?v=4570df817d0f"></script>
-<script src="./studio.js?v=1a2d6002dbe2"></script>
+<script src="./studio.js?v=58062d6b5dee"></script>
 <script src="./read-document.js?v=c5def8fff697"></script>
 <script src="./narration-cache.js?v=e93149aac81e"></script>
 <script src="./dub-timeline.js?v=29b299383cfa"></script>
-<script src="./narration.js?v=bc8e976dd596"></script>
-<script src="./hub.js?v=0ada17c5fba7"></script>
-<script src="./video-compat.js?v=752741a52215"></script>
+<script src="./narration.js?v=660b105dd610"></script>
+<script src="./hub.js?v=b3160da6882d"></script>
+<script src="./video-compat.js?v=312cb5fc2cdd"></script>
 <script src="./video-join.js?v=c2050a321d86"></script>
 <script src="./video-twitter.js?v=735026a8058e"></script>
-<script src="./video-public.js?v=acfc4fc352cf"></script>
-<script src="./video-link.js?v=dd3b5468d56b"></script>
+<script src="./video-public.js?v=952e5b457f1e"></script>
+<script src="./video-link.js?v=cb744092dfef"></script>
 </body></html>

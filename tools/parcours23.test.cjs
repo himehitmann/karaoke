@@ -147,18 +147,18 @@ function importApp(probe=async()=>({ready:true,duration:3})){
     part('function himeClips(', 'function himeCutMode('),
     part('async function himeMixedDrop(','async function himeScan('),
     part('  for(const node of [$("screen"),$("clipDrop"),$("videoDrop"),$("editSources"),$("quickBar")]){','\n}\n// EXPRESS-END'),
-    part('$("demo").onclick =','$("play").onclick ='),
+    part('async function importPracticeSounds()','$("play").onclick ='),
     line('$("cancelClips").onclick='),
-    'return {himeAddClips,busy:()=>himePending}'
+    'return {himeAddClips,importPracticeSounds,busy:()=>himePending}'
   ].join('\n;\n'));
   engine.$('imageKind').value='cover';return engine
 }
 test('demo · import des deux fichiers intégrés, repères du morceau, protection du montage déjà chargé',async()=>{
-  const {$,project,files}=importApp();await $('demo').click();
+  const {importPracticeSounds,project,files}=importApp();await importPracticeSounds();
   assert.equal(project.title,'Après le crépuscule');assert.equal(project.tracks.length,2);
   assert.ok(project.tracks.every(t=>files.get(t.fileId)?.size>1000&&t.cueKind==='timed'&&t.artist==='Hime Studio'));
   assert.deepEqual(project.tracks.map(t=>t.cues.map(c=>c.t)),[[.55,4],[.55,3.8]]);
-  await $('demo').click();assert.equal(project.tracks.length,2);assert.equal($('demo').disabled,false)
+  await importPracticeSounds();assert.equal(project.tracks.length,2)
 });
 test('dropAudio · dépôt d’un dossier, ordre numérique des pistes et association du LRC',async()=>{
   const {$,project}=importApp(),zone=$('audioDrop');

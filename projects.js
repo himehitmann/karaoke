@@ -12,6 +12,21 @@ const HimeProjects=(()=>{
   const idFrom=name=>name===""?"main":name.slice(1);
   const unavailable="Le stockage local est indisponible. Vérifie les autorisations du navigateur.";
   const inUse="Ce projet est ouvert dans un autre onglet. Reviens à l’accueil dans cet onglet pour le libérer.";
+  // Warm the negative lookup cache with the project list. Only keep keys
+  // in memory. The existing per-project fallback entry doubles as a revision
+  // so another tab can invalidate it without broadcasting any link or hash.
+  const videoKeys=new Map();
+  function revision(id){
+    try{return localStorage.getItem(index+id)}catch{return null}
+  }
+  function invalidateLinks(id){
+    videoKeys.delete(id);
+    try{localStorage.setItem(index+id,uid())}catch{
+      // Old fallback entries contain only "1". On a full device an empty
+      // marker still lists the project, without trusting a stale revision.
+      try{localStorage.setItem(index+id,"")}catch{}
+    }
+  }
   function pending(id){
     try{
       const data=JSON.parse(localStorage.getItem(key(id)));
@@ -54,7 +69,7 @@ const HimeProjects=(()=>{
       if(!db)throw Error("Projet introuvable sur cet appareil.");
       // Fallback for browsers without indexedDB.databases(). The entry is
       // independent of project titles and doesn't store any media.
-      try{localStorage.setItem(index+id,"1")}catch{}
+      invalidateLinks(id);
       return {id,db,writer:uid(),base:0,journalKey:key(id),close(){db.close();release()}}
     }catch(error){release();throw error}
   }
@@ -78,8 +93,15 @@ const HimeProjects=(()=>{
     const db=await connect(id,false);
     if(!db)return newer(draft,null)?{id,...summary(draft.p)}:null;
     try{
-      const store=db.transaction("project").objectStore("project");
-      let [row,thumb]=await Promise.all([reqResult(store.get("summary")),reqResult(store.get("preview"))]);
+      const store=db.transaction("project").objectStore("project"),rev=revision(id);
+      let links;
+      if(rev&&videoKeys.get(id)?.rev!==rev&&store.getAllKeys&&window.IDBKeyRange){
+        const range=IDBKeyRange.bound("video-source/","video-source/\uffff");
+        links=reqResult(store.getAllKeys(range,1024))
+      }
+      let [row,thumb,keys]=await Promise.all([reqResult(store.get("summary")),reqResult(store.get("preview")),links]);
+      if(keys&&keys.length<1024)videoKeys.set(id,{rev,keys:new Set(keys)});
+      else if(!rev||keys)videoKeys.delete(id);
       if(!row){
         const p=await reqResult(db.transaction("project").objectStore("project").get("current"));
         if(p?.tracks)row=summary(p)
@@ -150,6 +172,7 @@ const HimeProjects=(()=>{
       store.put(ref,videoKey(hash));
       store.delete(originalKey(hash));
       await txDone(tx);
+      invalidateLinks(session.id);
       // Quota pressure must not undo the project save or its usable edit
       // reference. Store a separate optional source only after conversion.
       const source=meta.original;
@@ -218,7 +241,10 @@ const HimeProjects=(()=>{
   async function findVideo(hash,edit,signal){
     signal?.throwIfAborted();
     if(!validHash(hash))return null;
-    const ids=await projectIds().catch(()=>[]),matches=[];
+    const ids=(await projectIds().catch(()=>[])).filter(id=>{
+      const hint=videoKeys.get(id);
+      return !hint||hint.rev!==revision(id)||hint.keys.has(videoKey(hash))
+    }),matches=[];
     // Read only a tiny index entry until an exact digest matches. Never open
     // a project in the editor or load the rest of its media during lookup.
     for(let i=0;i<ids.length;i+=6){
@@ -251,6 +277,7 @@ const HimeProjects=(()=>{
       tx.objectStore("media").clear();
       tx.objectStore("project").clear();
       await done;
+      videoKeys.delete(row.id);
       try{localStorage.removeItem(key(row.id));localStorage.removeItem(index+row.id)}catch{}
       session.db.close();
       // The records were removed atomically above. No other project ever

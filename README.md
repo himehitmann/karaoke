@@ -1,6 +1,6 @@
 # Hime · Lyrics Studio
 
-[**Ouvrir le studio**](https://himehitmann.github.io/karaoke/?v=90b8c9af8957) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=90b8c9af8957) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=90b8c9af8957) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=90b8c9af8957)
+[**Ouvrir le studio**](https://himehitmann.github.io/karaoke/?v=2577d3ef3b32) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=2577d3ef3b32) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=2577d3ef3b32) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=2577d3ef3b32)
 
 Monte tes clips, synchronise les paroles et ajoute ta signature dans le navigateur.
 
@@ -21,9 +21,15 @@ Colle le lien sur l’accueil ou dans **Médiathèque → Vidéos → Lien vidé
 
 Après l’export, **Partage rapide → RedNote** ou **TikTok** propose le fichier à l’application sur les appareils compatibles. Sur ordinateur, le studio prépare la légende, télécharge la vidéo si nécessaire et ouvre la page de publication. Sélectionne le fichier et confirme sur la plateforme. Pour modifier le texte avant le partage ou publier via YouTube, passe par **Publier ou partager**.
 
-## Studio vocal
+### Pendant la préparation
 
-Dans **Médiathèque → Sons → Studio vocal**, transforme un texte, un document ou un dialogue en voix off. Ajoute une référence autorisée depuis le micro ou un fichier, compare les voix et récupère les pistes séparées. Tu peux écouter une sélection, reprendre une génération interrompue et doubler des sous-titres SRT ou VTT. Le serveur local permet aussi de suivre une partition MIDI et de remplacer le son d’une vidéo sans réencoder ses images. La synthèse Web télécharge environ 99 Mo au premier usage. Le [guide du studio vocal](STUDIO-VOCAL.md) décrit le mode local sans connexion, les formats d’export, les esquisses musicales, le consentement et les limites.
+Tu peux ouvrir un autre projet pendant le transfert. Le suivi se déplace dans **Médiathèque → Vidéos**. Si la vidéo est prête pendant que tu travailles, choisis quand ouvrir son projet. Après un rechargement, recolle le même lien dans cet onglet pour reprendre une préparation encore valide.
+
+## Voix du morceau et voix off
+
+Sous **Images**, choisis **Timbre** pour écouter un effet ou **Autre voix** pour utiliser une référence. La section **Voix du morceau** apparaît avec le premier son. Les commandes de **Voix off** sont disponibles même dans un projet vide.
+
+Dans **Médiathèque → Voix off**, transforme un texte, un document ou un dialogue en voix off. Ajoute une référence autorisée depuis le micro ou un fichier, compare les voix et récupère les pistes séparées. Tu peux écouter une sélection, reprendre une génération interrompue et doubler des sous-titres SRT ou VTT. Le serveur local permet aussi de suivre une partition MIDI et de remplacer le son d’une vidéo sans réencoder ses images. La synthèse Web télécharge environ 99 Mo au premier usage. Le [guide du studio vocal](STUDIO-VOCAL.md) décrit le mode local sans connexion, les formats d’export, les esquisses musicales, le consentement et les limites.
 
 ## Commencer et reprendre un projet
 
@@ -41,7 +47,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=90b8c9af8957), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=2577d3ef3b32), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -354,8 +360,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=90b8c9af8957)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=90b8c9af8957)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=2577d3ef3b32)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=2577d3ef3b32)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -363,19 +369,19 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 ## Essayer une autre voix
 
-Pour rendre la voix plus grave à tempo constant, clique sur **Voix Deep** sous l’aperçu. Choisis **Deep**, **Velours** ou **Grave intense**. Compare **Écouter l’original** et **Écouter l’effet** sur le même passage, puis applique la transformation. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. Rouvre le bouton de voix puis choisis **Rétablir l’original** pour annuler l’effet.
+Dans la colonne de gauche, choisis **Voix du morceau → Timbre**. Compare **Original** et **Effet** avec **Deep**, **Velours** ou **Intense**, puis clique sur **Appliquer**. Le tempo reste constant. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. **Rétablir l’original** annule l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=90b8c9af8957), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=2577d3ef3b32), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
-Le panneau **Remplacer la voix** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
+La section **Voix du morceau** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 
-Dans **Sons → Remplacer la voix**, sélectionne le morceau à transformer, puis **IA sur cet appareil**. Utilise une référence que tu es autorisé à employer, avec une seule personne qui chante dans un registre proche du morceau.
+Dans **Voix du morceau → Autre voix**, sélectionne le morceau à transformer, puis **Voix de référence · local**. Utilise une référence que tu es autorisé à employer, avec une seule personne qui chante dans un registre proche du morceau.
 
-1. Clique sur **Importer un extrait de voix** ou **Utiliser un son de la playlist**. À l’ouverture d’une nouvelle référence de plus de 4 secondes, le studio cherche un passage de 4 à 12 secondes qui contient des notes chantées et des variations de hauteur ou d’intensité. Vérifie surtout le choix si une introduction instrumentale précède la voix.
+1. Clique sur **Fichier** ou **Playlist**. À l’ouverture d’une nouvelle référence de plus de 4 secondes, le studio cherche un passage de 4 à 12 secondes qui contient des notes chantées et des variations de hauteur ou d’intensité. Vérifie surtout le choix si une introduction instrumentale précède la voix.
 2. Clique sur **Écouter la sélection**. Déplace les bords sur l’onde ou règle le début et la fin. Tu peux garder de 0,5 à 25 secondes. **Proposer un passage** retrouve la sélection automatique. **Rétablir ma sélection** permet de revenir à celle que tu avais avant la proposition.
 3. Si la référence contient de la musique, clique sur **Isoler la voix**. Le calcul se fait sur ton appareil. Compare avec **Revenir à l’original**, puis **Utiliser la voix isolée**. Un extrait isolé déjà enregistré se rouvre tel quel. Si tu déplaces les bornes dans l’audio source, relance l’isolation. Clique sur **Garder cet extrait** avec la version souhaitée. Coche **Inclure la source complète dans le projet pour redécouper plus tard** si tu veux pouvoir déplacer la sélection hors de cet extrait.
 4. Dans **Audio du morceau**, indique si le morceau à transformer contient un accompagnement ou si le chant est déjà isolé. Ce choix est indépendant du traitement de la référence.
-5. Laisse **Fidélité renforcée** activée et commence par un essai de 4 secondes. Coche **Boucle A/B**, puis lance **Écouter le chant seul**. La lecture commence sur **B · Chant converti**. Passe à **A · Chant initial** au milieu d’une note pour comparer les timbres sans relancer le calcul. Essaie ensuite **Écouter le mix** pour comparer avec l’accompagnement. Clique sur le bouton d’arrêt quand tu as fini.
+5. Laisse **Fidélité renforcée** activée et commence par un essai de 4 secondes. Coche **Boucle A/B**, puis lance **Chant**. La lecture commence sur **B · Chant converti**. Passe à **A · Chant initial** au milieu d’une note pour comparer les timbres sans relancer le calcul. Essaie ensuite **Mix** pour comparer avec l’accompagnement. Clique sur le bouton d’arrêt quand tu as fini.
 6. Si la voix d’origine s’entend encore dans le mix, écoute **l’instrumental**. Dans **Réglages du timbre et de la hauteur**, essaie **Effacer la voix d’origine → Maximal**. Reviens à **Fort** si les instruments perdent du relief.
 7. Si la conversion te convient, applique-la. Le studio conserve les versions déjà enregistrées dans ton projet. Pour profiter des corrections sur un ancien morceau, refais la conversion. **Rétablir l’original** permet ensuite d’annuler le remplacement.
 
@@ -389,7 +395,7 @@ La conversion adapte le timbre de l’interprétation. La ressemblance dépend d
 
 ### Le narrateur
 
-**Le narrateur** est une référence vocale intégrée à Hime pour les essais. Tu peux la sélectionner dans **Sons → Remplacer la voix** pour essayer la conversion sans importer de référence.
+**Le narrateur** est une référence vocale intégrée à Hime pour les essais. Tu peux la sélectionner dans **Voix du morceau → Autre voix** pour essayer la conversion sans importer de référence.
 
 ## Préparer une publication
 

@@ -58,6 +58,8 @@ async function check(browser,width,height){
     const openDeep=async()=>{
       await click("#quickDeep");
       await p.locator("#voiceDialog").waitFor();
+      assert.equal(await p.locator("dialog[open],#demo,#openVoice,#openNarration").count(),0);
+      assert.ok(await p.isVisible("#mediaLibrary #voiceTone"));
       assert.equal(await p.inputValue("#voiceMode"),"studio");
       assert.ok(await p.isVisible("#studioVoiceSettings"));
       assert.equal(await pressed('[data-voice-preset="deep"]'),"true");
@@ -68,6 +70,11 @@ async function check(browser,width,height){
     };
     await visible();
     await openDeep();
+    await click("#voiceReplace");
+    assert.equal(await p.inputValue("#voiceMode"),"clone");
+    assert.ok(await p.isVisible("#mediaLibrary #refPick"));
+    assert.ok(!await p.isVisible("dialog[open]"));
+    await click("#voiceTone");
     assert.equal(await p.inputValue("#voiceFocus"),"vocal");
     await click("#voiceListenWet");
     await p.waitForFunction(()=>voiceAudition?.source?.buffer||!voiceAudition);
@@ -97,7 +104,7 @@ async function check(browser,width,height){
     assert.equal(sample.duration,8);
     assert.ok(sample.level>1e-6&&sample.difference>1e-6);
     assert.ok(sample.exported,"Le mix audio de l’export doit utiliser le WAV Deep");
-    if(await p.isVisible("#voiceDialog"))await click("#closeVoice");
+    if(await p.isVisible("#switchPane"))await click("#switchPane");
     await visible();
     await click("#speedNight");
     assert.equal(await pressed("#speedNight"),"true");
@@ -117,7 +124,7 @@ async function check(browser,width,height){
     await click("#voiceReset");
     await p.waitForFunction(()=>!voiceJob);
     assert.deepEqual(await state(),[original,1.25,6.4]);
-    if(await p.isVisible("#voiceDialog"))await click("#closeVoice");
+    if(await p.isVisible("#switchPane"))await click("#switchPane");
     await click("#speedSlow");
     assert.deepEqual(await state(),[original,.85,8/.85]);
     await click("#speedNormal");

@@ -17,8 +17,8 @@ const root=path.resolve(__dirname,'..');
   await p.goto('http://127.0.0.1:8519/');
   await p.evaluate(()=>studioReady);
   await p.click("#startProject");
-  await p.click("#demo");
-  await p.waitForFunction(()=>project.tracks.length===2&&!$("demo").disabled);
+  await p.evaluate(()=>importPracticeSounds());
+  await p.waitForFunction(()=>project.tracks.length===2);
   const layout=async id=>{
     await p.selectOption("#layout",id,{force:true});
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));

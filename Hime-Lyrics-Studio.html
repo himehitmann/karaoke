@@ -2191,7 +2191,15 @@ body .topbar{background:var(--panel)}
 #videoLinkForm p{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
 #videoLinkForm p:empty{display:none}
 #videoLinkStatus{font-weight:550;color:var(--ink)}
-#videoLinkProject,#videoLinkNative,#videoLinkReady,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
+#videoLinkElapsed{font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--ink)}
+#homeHub #videoLinkElapsed{color:#243c73}
+#videoLinkProgress{border:0;appearance:none;background:var(--line);border-radius:8px;overflow:hidden;height:7px}
+#videoLinkProgress::-webkit-progress-bar{background:transparent}
+#videoLinkProgress::-webkit-progress-value{background:var(--primary);border-radius:8px}
+#videoLinkProgress:indeterminate{background:linear-gradient(90deg,transparent 0%,var(--primary) 50%,transparent 100%) 0 0/55% 100% no-repeat,var(--line);animation:himeLinkLoading 1.5s ease-in-out infinite alternate}
+@keyframes himeLinkLoading{from{background-position:-80% 0}to{background-position:180% 0}}
+@media(prefers-reduced-motion:reduce){#videoLinkProgress:indeterminate{animation:none;background-position:center}}
+#videoLinkOpen,#videoLinkProject,#videoLinkNative,#videoLinkReady,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
 #homeVideo{max-width:405px;margin-top:18px;pointer-events:auto}
 #homeHub #videoLinkForm{margin:0;padding:0;border:0;text-align:left;background:none}
 #homeHub #videoLink{font-size:16px;min-height:44px;background:#ffffffb8;border:1px solid #718ab940;color:#1b3056;padding:10px 14px;border-radius:12px}
@@ -2210,6 +2218,111 @@ body .topbar{background:var(--panel)}
 @container (max-width:245px){#openVideoLink{padding-inline:1px}#openVideoLink svg{display:none}}
 @container (max-width:213px){#openVideoLink span{display:none}}
 @media(min-width:1040px){#directCrop{display:none}}
+
+/* Left rail: one scrolling surface for media, track voice and narration. */
+#mediaLibrary #voiceDialog{
+  --voice-pad:0px;width:100%;max-height:none;min-width:0;overflow:visible;
+  scroll-margin-top:6px;overscroll-behavior:auto
+}
+#mediaLibrary #voiceWorkspace{overflow:visible;overscroll-behavior:auto}
+#voiceDialog #voiceEditor{max-height:none}
+#mediaLibrary #voiceControls,#mediaLibrary #voiceTrackList{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:0;border:0
+}
+#voiceDialog .voice-method{grid-area:auto}
+#mediaLibrary #voiceDialog :is(.field,.voice-all,.hint,details>summary,.voice-slider,.voice-focus label){
+  font-size:12px;line-height:1.4
+}
+#mediaLibrary #voiceDialog details{margin:0;padding:0;border:0;min-width:0}
+#mediaLibrary #voiceDialog details>summary{
+  display:flex;align-items:center;gap:6px;color:var(--muted);background:none;padding:4px 0;
+  min-height:26px;list-style:none;font-weight:550;letter-spacing:0;border:none
+}
+#mediaLibrary #voiceDialog details>summary::after{
+  content:"";height:6px;width:6px;flex:none;border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 3px auto
+}
+#mediaLibrary #voiceDialog details[open]>summary::after{transform:rotate(225deg);margin-block:3px 0}
+#mediaLibrary #voiceDialog details[open]>summary,#mediaLibrary #voiceDialog details>summary:hover{color:var(--lav)}
+#voiceCount{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#voiceDialog #voiceTargets .voice-section-head{justify-content:start}
+#voiceDialog #voiceTargets .voice-all{margin:0}
+#voiceDialog #voiceTargets .voice-track{padding:4px;font-size:12px;min-height:32px;gap:5px}
+#mediaLibrary #voiceDialog :is(select,input:not([type=checkbox])){font-size:12px;min-width:0;font-weight:500}
+#mediaLibrary #voiceDialog :is(select,input[type=number],input[type=text]){padding-block:5px;min-height:32px}
+#mediaLibrary #voiceDialog :is(.voice-sliders,.voice-method,.ref-box,.voice-audition,.voice-refs,#studioVoiceSettings){gap:6px}
+#mediaLibrary #voiceDialog .voice-focus{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px}
+#voiceDialog .voice-sliders{grid-template-columns:1fr}
+#voiceDialog .voice-presets{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#mediaLibrary #voiceDialog .voice-presets button{height:32px;padding:3px 0;text-align:center;border-radius:6px;font-size:12px}
+#voiceDialog .voice-presets small,#voiceDialog .voice-step>span,#voiceDialog .hint:empty{display:none}
+#voiceDialog .voice-step{font-size:13px}
+#voiceDialog #voiceAuditionPanel{padding:0;border:none}
+#voiceDialog #voiceComparisons,#voiceDialog #voiceAB{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#mediaLibrary #voiceDialog :is(.btn,.textbtn){min-height:32px;line-height:1.3;font-size:12px;white-space:normal;overflow-wrap:anywhere;gap:4px;padding:5px 6px}
+#mediaLibrary #voiceDialog .voice-footer{display:block;padding:0;border:none;background:none;position:static;margin-top:5px}
+#voiceDialog .voice-feedback{max-height:none;overflow:visible}
+#voiceDialog .voice-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+#voiceDialog .voice-actions .btn{flex:1}
+#voiceDialog .voice-actions #voiceReset{max-width:45%;white-space:normal}
+#voiceDialog .voice-sources{gap:4px}
+#voiceDialog .voice-sources .btn{flex:1}
+#voiceDialog :is(.voice-isolate,.voice-mix-row,.ref-search){flex-wrap:wrap}
+#voiceDialog :is(.voice-refs audio,#refWave){max-width:100%;width:100%}
+#voiceDialog #refTrackPicker:not([hidden]){display:grid;grid-template-columns:1fr}
+#mediaLibrary #voiceDialog #refNetwork{margin:0}
+#voiceDialog #voiceProgressLabel{font-size:12px}
+#mediaLibrary #voiceDialog #voiceApply{font-weight:620;min-height:35px}
+#voiceDialog :is(#voiceStatus,#voiceNext):not(:empty){margin:5px 0}
+@media (pointer:coarse){
+  #mediaLibrary #voiceDialog :is(.btn,.voice-presets button,select,details>summary){min-height:39px}
+}
+#mediaLibrary #voiceDialog .voice-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 6px}
+#mediaLibrary #voiceDialog .voice-sources #refExample{grid-column:1/-1;justify-self:start;padding:0;min-height:26px}
+@media(max-height:740px) and (max-width:540px){
+  #mediaLibrary #voiceDialog .media-section{min-height:26px}
+  #mediaLibrary #voiceDialog{padding-top:4px;scroll-margin:0}
+  #mediaLibrary #voiceDialog :is(#voiceControls,#studioVoiceSettings,#voiceAuditionPanel){gap:4px}
+  #mediaLibrary #voiceDialog details>summary{min-height:32px}
+  #mediaLibrary #voiceDialog .voice-actions{margin-top:0}
+}
+
+/* Voix off — intégrée au même défilement que les médias. */
+#narrationDock{min-width:0;border-top:1px solid var(--line);padding-top:8px}
+#narrationDialog{width:100%;margin:0;padding:0;max-height:none;scroll-margin-top:8px;overflow-wrap:anywhere}
+#narrationDialog :is(fieldset,section,.talk-pair,.talk-tabs,.talk-profile,[data-n=videoDub],details,.talk-row)>*{min-width:0;max-width:100%}
+#narrationDialog :is(section,.talk-pair,[data-n=videoDub],[data-n=result]){grid-template-columns:minmax(0,1fr);gap:7px}
+#narrationDialog .talk-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:2px 0 7px;padding:3px;border-radius:9px}
+#narrationDialog .talk-tabs button{min-height:32px;padding:4px 1px;border-radius:7px;font-size:13px}
+#narrationDialog :is(.btn,.textbtn,label,summary,[data-n=notice]){font-size:13px;line-height:1.35}
+#narrationDialog .hint{font-size:12px}
+#narrationDialog .talk-check{gap:6px;min-height:24px}
+#narrationDialog input[type=checkbox]{width:15px;height:15px;margin:0}
+#narrationDialog :is(textarea,select,input[type=text],.talk-profile input){padding:6px 8px;min-height:34px;border-radius:8px;line-height:1.4;font-size:13px}
+#narrationDialog .talk-profile input{grid-column:1/-1;color:var(--ink);border:1px solid var(--line);background:var(--panel)}
+#narrationDialog :is(.talk-actions,.talk-profile){grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#narrationDialog .talk-voices label{display:grid;align-items:center;grid-template-columns:55px minmax(0,1fr);gap:5px}
+#narrationDialog .talk-voices select{margin:0}
+#narrationDialog .btn{min-height:36px;padding:7px 5px}
+#narrationDialog summary{padding:9px 0}
+#narrationDialog details+details{margin-top:-6px}
+#narrationDialog details[open]+details{margin-top:0}
+#mediaLibrary #narrationDialog .textbtn{min-height:30px;text-align:left;overflow-wrap:anywhere}
+#narrationDialog .talk-script{margin-block:-4px}
+#narrationDialog [data-n=busy] progress{width:0}
+#narrationDialog [data-n=result]{padding-block:10px}
+#narrationDialog [data-n=saved]{grid-template-columns:minmax(0,1fr)}
+@media(pointer:coarse){
+  #narrationDialog :is(.talk-tabs button,.btn,select){min-height:40px}
+  #narrationDialog :is(textarea,input[type=text],.talk-profile input){font-size:16px}
+}
+#narrationDialog label input[type=range]{margin-inline:0;max-width:100%}
+#voiceDownload{margin-left:auto}
+#voiceKind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--soft);border-radius:8px;padding:3px}
+#voiceKind button{color:var(--muted);background:none;border:none;border-radius:6px;min-height:30px;font:inherit;font-weight:600;cursor:pointer}
+#voiceKind button[aria-pressed=true]{background:var(--panel);color:var(--lav);box-shadow:0 1px 5px #17203e1a}
+#voiceKind button:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
+#voiceDialog #voiceDownload:empty{display:none}
 
 /* barlow-condensed-LICENSE.txt
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
@@ -3085,7 +3198,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <button id="compareDemo" type="button" class="btn small">Comparer les repères d’Afterglow</button>
       <a class="btn small" href="./exemples/Styles-Hime.mp4" download="Styles-Hime.mp4">Vidéo des styles · MP4</a>
       <a class="btn small" href="?essai=reprise" target="_blank" rel="noopener">Récupérer un modèle sans médias</a></div>
-      <p class="hint">Essaie la démo des deux sons avant de comparer les repères. Dans cet atelier uniquement, l’ancien jeton proposé à la suppression est un exemple inactif.</p>
+      <p class="hint">La comparaison charge les deux sons si le projet est vide. Dans cet atelier uniquement, l’ancien jeton proposé à la suppression est un exemple inactif.</p>
     </details>
   </div>
   <div id="practiceRecovery" hidden>
@@ -3093,7 +3206,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <button id="repairLocal" class="btn small">Choisir une sauvegarde</button> <a class="btn small" href="./exemples/Les-heures-bleues.hime" download="Les-heures-bleues.hime">Télécharger les médias du modèle</a>
   </div>
   <div id="practiceSong" hidden>
-    <p>Deux voix de « Locus iste » enregistrées simultanément. Écoute les pistes séparément. Dans Remplacer la voix, prends l’autre voix comme référence et conserve la hauteur d’origine.</p>
+    <p>Deux voix de « Locus iste » enregistrées simultanément. Écoute les pistes séparément. Dans Voix du morceau, prends l’autre voix comme référence et conserve la hauteur d’origine.</p>
     <div class="toolrow"><button id="songCompare" class="btn small" type="button">Comparer les repères du chant</button><button id="songTry" class="btn tint small" type="button">Essayer avec l’autre voix</button>
     <a href="./exemples/chant/CREDITS.md" target="_blank" rel="noopener noreferrer">Crédits et repères</a></div>
     <p class="hint">Dagstuhl ChoirSet · S. Rosenzweig et al. · Extraits de 8 s, CC BY-NC-SA 4.0 · usage non commercial. Ne publie pas un résultat vocal sans les autorisations nécessaires.</p>
@@ -3110,8 +3223,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </div>
   <p id="duplicateHint" class="hint" hidden></p>
   <div id="tracks" class="media-list" aria-label="Ordre de lecture"></div>
-  <button class="textbtn voice-launch" id="openNarration" aria-haspopup="dialog"><i data-i="wave"></i>Studio vocal</button>
-  <button class="textbtn voice-launch" id="openVoice" aria-haspopup="dialog"><i data-i="wave"></i>Remplacer la voix</button>
 </section>
 <section id="videosPane" aria-labelledby="videosTitle">
   <div class="media-section" id="videoDrop">
@@ -3129,10 +3240,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </div>
     <div id="videoLinkBusy" hidden>
       <progress aria-label="Récupération de la vidéo" id="videoLinkProgress"></progress>
+      <span id="videoLinkElapsed" aria-hidden="true"></span>
       <button class="textbtn" type="button" id="videoLinkCancel">Annuler</button>
     </div>
     <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
     <p class="hint" id="videoLinkStatus" role="status"></p>
+    <button type="button" class="btn small accent" id="videoLinkOpen" hidden>Ouvrir la vidéo dans un nouveau projet</button>
     <button type="button" class="btn small accent" id="videoLinkProject" hidden>Ouvrir le fichier .hime</button>
     <a class="btn small" id="videoLinkNative" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le MP4 sur TikTok</a>
     <a class="btn small" id="videoLinkBackup" target="_blank" rel="noopener noreferrer" hidden>Télécharger sur GitHub</a>
@@ -3163,8 +3276,131 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </div>
   <button class="textbtn" id="openFraming" hidden><i data-i="frame"></i>Cadrer l’image</button>
 </section>
+<section id="voiceDialog" aria-labelledby="voiceTitle" hidden>
+<div class="media-section"><i data-i="wave"></i><h3 id="voiceTitle">Voix du morceau</h3><span id="voiceDownload"></span></div>
+<div id="voiceEditor">
+<div id="voiceWorkspace">
+<fieldset id="voiceControls" class="voice-controls">
+<section id="voiceTrackList">
+  <details id="voiceTargets"><summary>Morceaux <span id="voiceCount"></span></summary>
+  <div class="voice-section-head">
+    <label class="voice-all"><input id="voiceAll" type="checkbox">Tous les morceaux</label>
+  </div>
+  <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div>
+  </details>
+  <div class="voice-method">
+    <div id="voiceKind" role="group" aria-label="Modifier la voix du morceau">
+      <button type="button" id="voiceTone" aria-pressed="true" aria-controls="studioVoiceSettings">Timbre</button>
+      <button type="button" id="voiceReplace" aria-pressed="false" aria-controls="voiceMode">Autre voix</button>
+    </div>
+    <label class="field voice-mode" id="voiceMethod"><select id="voiceMode" aria-label="Modifier la voix"><optgroup label="Changer de voix"><option value="clone">Voix de référence · local</option><option value="neural">Seed-VC · en ligne sur Hugging Face</option><option value="external">Importer un autre chant</option></optgroup><optgroup label="Modifier la voix actuelle"><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio" hidden>Changer le timbre</option></optgroup></select></label>
+    <label class="field" id="refMixRow">Audio du morceau<select id="refMix"><option value="mix">Chant et musique</option><option value="isolated">Chant seul</option></select></label>
+    <label class="field" id="externalBaseRow" hidden>Audio du morceau<select id="externalBase"><option value="mix">Voix et musique</option><option value="backing">Instrumental seul</option></select></label>
+  </div>
+  <label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
+</section>
+<section class="ref-box" id="voiceExternal" hidden>
+<h3 class="voice-step"><span aria-hidden="true">2</span>Chant à mixer</h3>
+<button id="externalPick" type="button" class="btn small"><i data-i="upload"></i>Importer le chant déjà converti</button>
+<input id="externalFile" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus" hidden>
+<p id="externalName" class="hint" role="status"></p>
+<p class="hint">Choisis un morceau et importe le chant seul, silences de début inclus. Hime ajuste la durée et enregistre le mix. Réimporte le chant pour modifier ce mix plus tard.</p>
+</section>
+<section id="refBox" class="ref-box" hidden>
+<h3 class="voice-step"><span aria-hidden="true">2</span>Voix de référence</h3>
+<div class="voice-refs">
+  <select id="refChoice" aria-label="Voix de référence"></select>
+  <audio id="refPlayer" aria-label="Écouter la voix de référence" controls preload="none" hidden></audio>
+<div class="hint voice-credit"><span id="refCredit"></span> <a id="refSourceLink" target="_blank" rel="noopener noreferrer" hidden>Source</a></div>
+  <div class="voice-sources">
+    <button id="refPick" type="button" class="btn small tint" aria-label="Importer un extrait de voix"><i data-i="upload"></i>Fichier</button>
+    <button id="refFromTrack" type="button" class="btn small" aria-label="Utiliser un son de la playlist">Playlist</button>
+    <button id="refExample" type="button" class="textbtn">Extrait intégré</button>
+    <button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button>
+    <button id="removeRef" type="button" class="textbtn" hidden>Retirer</button>
+  </div>
+  <details class="voice-search"><summary>Chercher une voix sur Openverse</summary><p class="hint">Tape « narrateur » pour essayer la voix intégrée. Les autres recherches transmettent le texte à Openverse. Vérifie la licence de l’extrait avant de l’utiliser.</p><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
 </div>
-<div id="emptyTracks" hidden><p>Tu peux importer tes sons, vidéos, images et paroles en une seule fois.</p><button class="textbtn" id="demo"><i data-i="play"></i>Essayer la démo</button></div>
+<input id="refFile" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.webm,.mp4" hidden>
+<div id="refTrackPicker" hidden><label class="field">Son à découper<select id="refTrackChoice"></select></label><button id="refTrackOpen" type="button" class="btn small">Ouvrir pour découper</button></div>
+<section id="refTrim" class="ref-trim" aria-labelledby="refTrimTitle" hidden>
+<div class="trim-head"><h3 id="refTrimTitle">Découper la référence</h3><span id="refTrimDuration"></span></div>
+<p class="hint" id="refTrimName"></p>
+<canvas id="refWave" height="84" width="540" aria-label="Forme d’onde et passage sélectionné"></canvas>
+<p class="hint">Déplace les bords pour garder entre 0,5 et 25 s de voix.</p>
+<div class="two-fields"><label class="field">Début (s)<input id="refStart" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field">Fin (s)<input id="refEnd" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+<div class="voice-isolate"><button id="refIsolate" type="button" class="btn small" aria-pressed="false">Isoler la voix</button><span id="refIsolateNote" class="hint" role="status">Pour un extrait avec musique. Séparation locale, sans envoi du son.</span></div>
+<div class="voice-trim-actions"><button id="refSuggest" type="button" class="btn small">Proposer un passage</button><button id="refTrimPlay" type="button" class="btn small">Écouter la sélection</button><button id="refTrimSave" type="button" class="btn small tint">Garder cet extrait</button><button id="refTrimCancel" type="button" class="textbtn">Annuler</button></div>
+</section>
+<p id="refStatus" class="hint" role="status">Privilégie une voix seule, sans musique ni écho.</p>
+<details id="voiceDetail"><summary>Réglages du timbre et de la hauteur</summary><div class="fold-body">
+<label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · atténuation renforcée</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · selon les deux voix</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut</option><option value="-12">Une octave plus bas</option></select></label>
+<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Intensité du transfert de timbre <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="100"></label>
+<label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
+</div></details>
+<label class="voice-all" id="voiceFidelityRow" hidden><input id="voiceFidelity" type="checkbox" checked aria-describedby="refNetwork">Fidélité renforcée</label>
+<p id="refNetwork" class="hint"></p>
+</section>
+<section id="studioVoiceSettings" hidden>
+
+<div class="voice-presets" role="group" aria-label="Timbre de la voix">
+<button type="button" data-voice-preset="deep" aria-pressed="true"><strong>Deep</strong><small>Grave doux</small></button>
+<button type="button" data-voice-preset="velvet" aria-pressed="false"><strong>Velours</strong><small>Chaud et intime</small></button>
+<button type="button" data-voice-preset="midnight" aria-pressed="false"><strong>Intense</strong><small>Bas et résonant</small></button>
+</div>
+<details id="voiceToneOptions"><summary>Profondeur et chaleur</summary>
+<div class="voice-sliders">
+<label class="voice-slider" for="voiceDepth"><span>Profondeur <output id="voiceDepthValue" for="voiceDepth"></output></span><input id="voiceDepth" type="range" min="0" max="9" step="0.5" value="4"></label>
+<label class="voice-slider" for="voiceWarmth"><span>Chaleur <output id="voiceWarmthValue" for="voiceWarmth"></output></span><input id="voiceWarmth" type="range" min="0" max="100" step="1" value="40"></label>
+</div>
+</details>
+<div class="voice-focus"><label for="voiceFocus">Appliquer à</label><select id="voiceFocus"><option value="vocal">Chant uniquement</option><option value="center">Centre stéréo</option><option value="full">Piste entière</option></select><p class="hint" id="voiceFocusHint" hidden></p></div>
+</section>
+<section class="voice-audition" id="voiceAuditionPanel">
+
+<select id="voiceListenTrack" aria-label="Morceau à écouter"></select>
+<div id="voicePermissions">
+<label class="voice-all"><input id="voiceConsent" type="checkbox">C’est ma voix ou j’ai l’autorisation explicite de la reproduire.</label>
+<label class="voice-all" id="seedConsentRow" hidden><input id="seedConsent" type="checkbox">J’autorise l’envoi à Seed-VC sur Hugging Face de cette référence et du chant sélectionné.</label>
+</div>
+<div class="toolrow" id="voiceComparisons"><button id="voiceListenDry" type="button" class="btn small"><i data-i="play"></i>Écouter l’original</button><button id="voiceListenWet" type="button" class="btn small tint"><i data-i="play"></i>Écouter l’effet</button><button type="button" class="btn small" id="voiceListenBand" hidden>Écouter l’instrumental</button><button type="button" class="btn small" id="voiceListenSolo" hidden>Écouter le chant seul</button></div>
+<div id="voiceAB" hidden role="group" aria-label="Comparer au même instant">
+  <button type="button" class="btn small" id="voiceA" aria-pressed="false">A · Original</button>
+  <button type="button" class="btn small" id="voiceB" aria-pressed="true">B · Nouveau mix</button>
+</div>
+<details id="voiceTrialOptions"><summary>Durée et volume de l’essai</summary>
+<div class="voice-trial">
+<label class="field" for="voiceStart">Début (s)<input id="voiceStart" type="number" step=".1" min="0" placeholder="Auto" inputmode="decimal"></label>
+<label class="field" for="voiceLength">Durée<select id="voiceLength"><option value="4">4 secondes</option><option value="8" selected>8 secondes</option><option value="15">15 secondes</option></select></label>
+</div>
+<div class="voice-mix-row">
+<label class="voice-all"><input id="voiceMatch" type="checkbox" checked>Équilibrer le volume</label>
+<label class="voice-all" id="voiceLoopRow" hidden title="Répéter l’extrait pour comparer les voix A et B"><input type="checkbox" id="voiceABLoop">Boucle A/B</label>
+</div>
+</details>
+<details id="voiceMixTools" hidden>
+<summary>Volume et calage du chant</summary>
+<div class="voice-sliders">
+<label class="voice-slider" for="voiceGain"><span>Gain du chant <output id="voiceGainValue" for="voiceGain"></output></span><input id="voiceGain" type="range" min="-18" max="9" step=".5" value="0"></label>
+<label class="voice-slider" for="voiceDelay"><span>Décalage <output id="voiceDelayValue" for="voiceDelay"></output></span><input id="voiceDelay" type="range" min="-500" max="500" step="5" value="0"></label>
+</div>
+<label class="voice-all" id="voicePolishRow"><input id="voicePolish" type="checkbox" checked>Recaler le chant et atténuer les résidus dans les silences</label>
+<div class="voice-mix-row"><span class="hint">Un décalage positif retarde le chant après le calage.</span><button type="button" class="textbtn" id="voiceMixDefault">Remettre à zéro</button></div>
+</details>
+</section>
+</fieldset>
+</div>
+<div class="voice-footer">
+<div class="voice-feedback">
+<p class="hint" id="voiceNext"></p>
+<div id="voiceProgress" hidden><label id="voiceProgressLabel" for="voiceProgressBar"></label><progress id="voiceProgressBar" value="0" max="1"></progress></div>
+<p id="voiceStatus" class="hint voice-status" role="status"></p>
+</div>
+<div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
+</div>
+</div></section>
+<div id="narrationDock"></div>
+</div>
 <div id="importStatus" role="status" class="import-notice" hidden></div>
 <div id="repairBox" class="notice" hidden><p id="missingMediaNames"></p><button id="repairPick" class="btn small"><i data-i="folderOpen"></i>Réassocier les fichiers</button><input id="repairFiles" type="file" multiple accept="audio/*,image/*,.hime,.mp4,.m4a,.flac,.webm" hidden></div>
 </aside>
@@ -3230,7 +3466,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <button class="iconbtn fullscreen" id="fullscreen" aria-label="Agrandir l’aperçu" title="Agrandir l’aperçu"><i data-i="expand"></i></button>
 </div>
 <div id="audioBar" role="group" aria-label="Voix et vitesse">
-  <button id="quickDeep" type="button" aria-haspopup="dialog" aria-controls="voiceDialog" title="Voix plus grave sans ralentir la musique">
+  <button id="quickDeep" type="button" aria-controls="voiceDialog" title="Voix plus grave sans ralentir la musique">
     <i data-i="wave"></i><span>Voix</span><strong>Deep</strong><i data-i="chevron"></i>
   </button>
   <div class="speedKeys" role="group" aria-label="Vitesse de toute la vidéo">
@@ -4136,122 +4372,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <input hidden id="imageFiles" type="file" multiple accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.avif,.gif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico">
 <input hidden id="audioFolder" type="file" webkitdirectory multiple><input hidden id="imageFolder" type="file" webkitdirectory multiple>
 <input hidden id="lyricFile" type="file" accept=".lrc,.srt,.vtt,.txt,text/plain,text/vtt"><input hidden id="projectFile" type="file" accept=".hime,.json,application/json,application/octet-stream">
-<input id="voiceImportFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.webm" multiple hidden>
-<dialog id="voiceDialog" aria-labelledby="voiceTitle">
-<div class="dialog-body">
-<div class="dialog-head voice-head"><div class="panel-title"><span class="dialogicon"><i data-i="wave"></i></span><h2 id="voiceTitle">Remplacer la voix du morceau</h2></div><button id="closeVoice" class="iconbtn" aria-label="Fermer le changeur de voix" autofocus><i data-i="close"></i></button></div>
-<div id="voiceEmpty" class="voice-empty" hidden><p>Ajoute un son pour essayer l’effet et l’appliquer.</p><button id="voiceImport" class="btn tint"><i data-i="musicPlus"></i>Importer des sons</button></div>
-<p class="hint" id="voicePending" role="status" hidden>Préparation des morceaux…</p>
-<div id="voiceEditor">
-<div id="voiceWorkspace">
-<fieldset id="voiceControls" class="voice-controls">
-<section id="voiceTrackList">
-  <div class="voice-section-head"><h3 class="voice-step"><span aria-hidden="true">1</span>Morceaux à modifier</h3><span id="voiceCount"></span>
-    <label class="voice-all"><input id="voiceAll" type="checkbox">Tout sélectionner</label>
-  </div>
-  <div id="voiceTracks" class="voice-tracks" role="group" aria-label="Morceaux à modifier"></div>
-  <div class="voice-method"><label class="field voice-mode">Transformation<select id="voiceMode"><optgroup label="Changer de voix"><option value="clone">IA sur cet appareil · OpenVoice</option><option value="neural">Seed-VC · en ligne sur Hugging Face</option><option value="external">Mixer un chant déjà converti</option></optgroup><optgroup label="Modifier la voix actuelle"><option value="quick">Rapprocher le timbre · rapide</option><option value="color">Colorer le timbre d’un extrait · léger</option><option value="studio">Deep, Velours et Grave intense</option></optgroup></select></label>
-    <label class="field" id="refMixRow">Audio du morceau<select id="refMix"><option value="mix">Chant et musique · isoler le chant</option><option value="isolated">Piste de chant déjà isolée</option></select></label>
-    <label class="field" id="externalBaseRow" hidden>Audio du morceau<select id="externalBase"><option value="mix">Voix et musique · isoler la voix d’origine</option><option value="backing">Instrumental seul · aucun modèle requis</option></select></label>
-  </div>
-  <label class="field" id="hfTokenBox" hidden>Jeton Hugging Face · gratuit, conseillé pour Seed-VC<input id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="hf_…"><span class="hint">Sans compte, le quota gratuit du service est épuisé presque aussitôt. Crée un compte gratuit puis un jeton « Read » sur <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a> et colle-le ici. Il reste dans ce navigateur, jamais dans le projet ni dans les fichiers exportés.</span></label>
-</section>
-<section class="ref-box" id="voiceExternal" hidden>
-<h3 class="voice-step"><span aria-hidden="true">2</span>Chant à mixer</h3>
-<button id="externalPick" type="button" class="btn small"><i data-i="upload"></i>Importer le chant déjà converti</button>
-<input id="externalFile" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus" hidden>
-<p id="externalName" class="hint" role="status"></p>
-<p class="hint">Choisis un morceau et importe le chant seul, silences de début inclus. Hime ajuste la durée et enregistre le mix. Réimporte le chant pour modifier ce mix plus tard.</p>
-</section>
-<section id="refBox" class="ref-box" hidden>
-<h3 class="voice-step"><span aria-hidden="true">2</span>Voix de référence</h3>
-<div class="voice-refs">
-  <select id="refChoice" aria-label="Voix de référence"></select>
-  <audio id="refPlayer" aria-label="Écouter la voix de référence" controls preload="none" hidden></audio>
-<div class="hint voice-credit"><span id="refCredit"></span> <a id="refSourceLink" target="_blank" rel="noopener noreferrer" hidden>Source</a></div>
-  <div class="voice-sources">
-    <button id="refPick" type="button" class="btn small tint" aria-label="Importer un extrait de voix"><i data-i="upload"></i>Importer un extrait</button>
-    <button id="refFromTrack" type="button" class="btn small" aria-label="Utiliser un son de la playlist">Depuis la playlist</button>
-    <button id="refExample" type="button" class="textbtn">Essayer le narrateur</button>
-    <button id="refEdit" type="button" class="textbtn" hidden>Redécouper</button>
-    <button id="removeRef" type="button" class="textbtn" hidden>Retirer</button>
-  </div>
-  <details class="voice-search"><summary>Chercher une voix sur Openverse</summary><p class="hint">Tape « narrateur » pour essayer la voix intégrée. Les autres recherches transmettent le texte à Openverse. Vérifie la licence de l’extrait avant de l’utiliser.</p><div class="ref-search"><input id="refQuery" aria-label="Nom de personnage ou description de la voix" placeholder="Nom du personnage ou type de voix"><button id="refFind" type="button" class="btn small">Rechercher</button></div><div id="refResults"></div><a id="refBrowseLink" target="_blank" rel="noopener noreferrer" hidden>Voir les résultats sur Openverse</a></details>
-</div>
-<input id="refFile" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.webm,.mp4" hidden>
-<div id="refTrackPicker" hidden><label class="field">Son à découper<select id="refTrackChoice"></select></label><button id="refTrackOpen" type="button" class="btn small">Ouvrir pour découper</button></div>
-<section id="refTrim" class="ref-trim" aria-labelledby="refTrimTitle" hidden>
-<div class="trim-head"><h3 id="refTrimTitle">Découper la référence</h3><span id="refTrimDuration"></span></div>
-<p class="hint" id="refTrimName"></p>
-<canvas id="refWave" height="84" width="540" aria-label="Forme d’onde et passage sélectionné"></canvas>
-<p class="hint">Déplace les bords pour garder entre 0,5 et 25 s de voix.</p>
-<div class="two-fields"><label class="field">Début (s)<input id="refStart" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field">Fin (s)<input id="refEnd" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
-<div class="voice-isolate"><button id="refIsolate" type="button" class="btn small" aria-pressed="false">Isoler la voix</button><span id="refIsolateNote" class="hint" role="status">Pour un extrait avec musique. Séparation locale, sans envoi du son.</span></div>
-<div class="voice-trim-actions"><button id="refSuggest" type="button" class="btn small">Proposer un passage</button><button id="refTrimPlay" type="button" class="btn small">Écouter la sélection</button><button id="refTrimSave" type="button" class="btn small tint">Garder cet extrait</button><button id="refTrimCancel" type="button" class="textbtn">Annuler</button></div>
-</section>
-<p id="refStatus" class="hint" role="status">Privilégie une voix seule, sans musique ni écho.</p>
-<details id="voiceDetail"><summary>Réglages du timbre et de la hauteur</summary><div class="fold-body">
-<label class="field" id="refEraseBox">Effacer la voix d’origine<select id="refErase"><option value="normal">Normal · accompagnement intact</option><option value="strong" selected>Fort · atténuation renforcée</option><option value="max">Maximal · si le chanteur d’origine s’entend encore</option></select></label><label class="field" id="refPitchBox">Hauteur du chant<select id="refPitch"><option value="auto">Automatique · selon les deux voix</option><option value="0">Garder la hauteur d’origine</option><option value="12">Une octave plus haut</option><option value="-12">Une octave plus bas</option></select></label>
-<label id="refStrengthBox" class="voice-slider" for="refStrength"><span>Intensité du transfert de timbre <output id="refStrengthValue" for="refStrength"></output></span><input id="refStrength" type="range" min="60" max="160" step="5" value="100"></label>
-<label id="refAmountBox" class="voice-slider" hidden><span>Intensité du timbre <output id="refAmountValue" for="refAmount"></output></span><input id="refAmount" type="range" min="0" max="100" step="1" value="80"></label>
-</div></details>
-<label class="voice-all" id="voiceFidelityRow" hidden><input id="voiceFidelity" type="checkbox" checked aria-describedby="refNetwork">Fidélité renforcée</label>
-<p id="refNetwork" class="hint"></p>
-</section>
-<section id="studioVoiceSettings" hidden>
-<h3 class="voice-step" id="voicePresetLabel"><span aria-hidden="true">2</span>Timbre de la voix</h3>
-<div class="voice-presets" role="group" aria-labelledby="voicePresetLabel">
-<button type="button" data-voice-preset="deep" aria-pressed="true"><strong>Deep</strong><small>Grave doux</small></button>
-<button type="button" data-voice-preset="velvet" aria-pressed="false"><strong>Velours</strong><small>Chaud et intime</small></button>
-<button type="button" data-voice-preset="midnight" aria-pressed="false"><strong>Grave intense</strong><small>Bas et résonant</small></button>
-</div>
-<div class="voice-sliders">
-<label class="voice-slider" for="voiceDepth"><span>Profondeur <output id="voiceDepthValue" for="voiceDepth"></output></span><input id="voiceDepth" type="range" min="0" max="9" step="0.5" value="4"></label>
-<label class="voice-slider" for="voiceWarmth"><span>Chaleur <output id="voiceWarmthValue" for="voiceWarmth"></output></span><input id="voiceWarmth" type="range" min="0" max="100" step="1" value="40"></label>
-</div>
-<div class="voice-focus"><label for="voiceFocus">Partie à traiter</label><select id="voiceFocus"><option value="vocal">Chant uniquement</option><option value="center">Centre stéréo</option><option value="full">Piste entière</option></select><p class="hint" id="voiceFocusHint"></p></div>
-</section>
-<section class="voice-audition" id="voiceAuditionPanel">
-<h3 class="voice-step"><span aria-hidden="true">3</span>Écouter un extrait</h3>
-<select id="voiceListenTrack" aria-label="Morceau à écouter"></select>
-<div class="voice-trial">
-<label class="field" for="voiceStart">Début de l’essai (s)<input id="voiceStart" type="number" step=".1" min="0" placeholder="Auto" inputmode="decimal"></label>
-<label class="field" for="voiceLength">Durée<select id="voiceLength"><option value="4">4 secondes</option><option value="8" selected>8 secondes</option><option value="15">15 secondes</option></select></label>
-</div>
-<div id="voicePermissions">
-<label class="voice-all"><input id="voiceConsent" type="checkbox">C’est ma voix ou j’ai l’autorisation explicite de la reproduire.</label>
-<label class="voice-all" id="seedConsentRow" hidden><input id="seedConsent" type="checkbox">J’autorise l’envoi à Seed-VC sur Hugging Face de cette référence et du chant sélectionné.</label>
-</div>
-<div class="toolrow" id="voiceComparisons"><button id="voiceListenDry" type="button" class="btn small"><i data-i="play"></i>Écouter l’original</button><button id="voiceListenWet" type="button" class="btn small tint"><i data-i="play"></i>Écouter l’effet</button><button type="button" class="btn small" id="voiceListenBand" hidden>Écouter l’instrumental</button><button type="button" class="btn small" id="voiceListenSolo" hidden>Écouter le chant seul</button></div>
-<div id="voiceAB" hidden role="group" aria-label="Comparer au même instant">
-  <button type="button" class="btn small" id="voiceA" aria-pressed="false">A · Original</button>
-  <button type="button" class="btn small" id="voiceB" aria-pressed="true">B · Nouveau mix</button>
-</div>
-<div class="voice-mix-row">
-<label class="voice-all"><input id="voiceMatch" type="checkbox" checked>Équilibrer le volume</label>
-<label class="voice-all" id="voiceLoopRow" hidden title="Répéter l’extrait pour comparer les voix A et B"><input type="checkbox" id="voiceABLoop">Boucle A/B</label>
-</div>
-<details id="voiceMixTools" hidden>
-<summary>Volume et calage du chant</summary>
-<div class="voice-sliders">
-<label class="voice-slider" for="voiceGain"><span>Gain du chant <output id="voiceGainValue" for="voiceGain"></output></span><input id="voiceGain" type="range" min="-18" max="9" step=".5" value="0"></label>
-<label class="voice-slider" for="voiceDelay"><span>Décalage <output id="voiceDelayValue" for="voiceDelay"></output></span><input id="voiceDelay" type="range" min="-500" max="500" step="5" value="0"></label>
-</div>
-<label class="voice-all" id="voicePolishRow"><input id="voicePolish" type="checkbox" checked>Recaler le chant et atténuer les résidus dans les silences</label>
-<div class="voice-mix-row"><span class="hint">Un décalage positif retarde le chant après le calage.</span><button type="button" class="textbtn" id="voiceMixDefault">Remettre à zéro</button></div>
-</details>
-</section>
-</fieldset>
-</div>
-<div class="voice-footer">
-<div class="voice-feedback">
-<p class="hint" id="voiceNext"></p>
-<div id="voiceProgress" hidden><label id="voiceProgressLabel" for="voiceProgressBar"></label><progress id="voiceProgressBar" value="0" max="1"></progress></div>
-<p id="voiceStatus" class="hint voice-status" role="status"></p>
-</div>
-<div class="voice-actions"><button type="button" id="voiceReset" class="textbtn">Rétablir l’original</button><button type="button" id="voiceCancel" class="btn" hidden>Annuler le traitement</button><button type="button" id="voiceApply" class="btn accent">Appliquer</button></div>
-</div>
-</div></div></dialog>
 <dialog id="videoCropDialog" aria-labelledby="videoCropTitle"><div class="dialog-body">
   <div class="dialog-head"><h2 id="videoCropTitle">Recadrer la vidéo</h2><button class="iconbtn" id="closeVideoCrop" aria-label="Fermer le recadrage"><i data-i="close"></i></button></div>
   <div class="crop-panes">
@@ -13719,6 +13839,21 @@ const HimeProjects=(()=>{
   const idFrom=name=>name===""?"main":name.slice(1);
   const unavailable="Le stockage local est indisponible. Vérifie les autorisations du navigateur.";
   const inUse="Ce projet est ouvert dans un autre onglet. Reviens à l’accueil dans cet onglet pour le libérer.";
+  // Warm the negative lookup cache with the project list. Only keep keys
+  // in memory. The existing per-project fallback entry doubles as a revision
+  // so another tab can invalidate it without broadcasting any link or hash.
+  const videoKeys=new Map();
+  function revision(id){
+    try{return localStorage.getItem(index+id)}catch{return null}
+  }
+  function invalidateLinks(id){
+    videoKeys.delete(id);
+    try{localStorage.setItem(index+id,uid())}catch{
+      // Old fallback entries contain only "1". On a full device an empty
+      // marker still lists the project, without trusting a stale revision.
+      try{localStorage.setItem(index+id,"")}catch{}
+    }
+  }
   function pending(id){
     try{
       const data=JSON.parse(localStorage.getItem(key(id)));
@@ -13761,7 +13896,7 @@ const HimeProjects=(()=>{
       if(!db)throw Error("Projet introuvable sur cet appareil.");
       // Fallback for browsers without indexedDB.databases(). The entry is
       // independent of project titles and doesn't store any media.
-      try{localStorage.setItem(index+id,"1")}catch{}
+      invalidateLinks(id);
       return {id,db,writer:uid(),base:0,journalKey:key(id),close(){db.close();release()}}
     }catch(error){release();throw error}
   }
@@ -13785,8 +13920,15 @@ const HimeProjects=(()=>{
     const db=await connect(id,false);
     if(!db)return newer(draft,null)?{id,...summary(draft.p)}:null;
     try{
-      const store=db.transaction("project").objectStore("project");
-      let [row,thumb]=await Promise.all([reqResult(store.get("summary")),reqResult(store.get("preview"))]);
+      const store=db.transaction("project").objectStore("project"),rev=revision(id);
+      let links;
+      if(rev&&videoKeys.get(id)?.rev!==rev&&store.getAllKeys&&window.IDBKeyRange){
+        const range=IDBKeyRange.bound("video-source/","video-source/\uffff");
+        links=reqResult(store.getAllKeys(range,1024))
+      }
+      let [row,thumb,keys]=await Promise.all([reqResult(store.get("summary")),reqResult(store.get("preview")),links]);
+      if(keys&&keys.length<1024)videoKeys.set(id,{rev,keys:new Set(keys)});
+      else if(!rev||keys)videoKeys.delete(id);
       if(!row){
         const p=await reqResult(db.transaction("project").objectStore("project").get("current"));
         if(p?.tracks)row=summary(p)
@@ -13857,6 +13999,7 @@ const HimeProjects=(()=>{
       store.put(ref,videoKey(hash));
       store.delete(originalKey(hash));
       await txDone(tx);
+      invalidateLinks(session.id);
       // Quota pressure must not undo the project save or its usable edit
       // reference. Store a separate optional source only after conversion.
       const source=meta.original;
@@ -13925,7 +14068,10 @@ const HimeProjects=(()=>{
   async function findVideo(hash,edit,signal){
     signal?.throwIfAborted();
     if(!validHash(hash))return null;
-    const ids=await projectIds().catch(()=>[]),matches=[];
+    const ids=(await projectIds().catch(()=>[])).filter(id=>{
+      const hint=videoKeys.get(id);
+      return !hint||hint.rev!==revision(id)||hint.keys.has(videoKey(hash))
+    }),matches=[];
     // Read only a tiny index entry until an exact digest matches. Never open
     // a project in the editor or load the rest of its media during lookup.
     for(let i=0;i<ids.length;i+=6){
@@ -13958,6 +14104,7 @@ const HimeProjects=(()=>{
       tx.objectStore("media").clear();
       tx.objectStore("project").clear();
       await done;
+      videoKeys.delete(row.id);
       try{localStorage.removeItem(key(row.id));localStorage.removeItem(index+row.id)}catch{}
       session.db.close();
       // The records were removed atomically above. No other project ever
@@ -14780,27 +14927,44 @@ function discardParts(store, record) {
   if (record?.encoding !== mediaEncoding) return;
   for (let i=0;i<record.count;i++) store.delete(record.prefix+i)
 }
+// Two independent batches at most, including read-back. If one fails, wait
+// for its neighbour before removing staged data so a late write cannot leak.
+async function mediaBatches(count,step,work) {
+  let next=0,failure,stopped=false;
+  async function run(){
+    while(!failure&&!stopped&&next<count){
+      const start=next;next+=step;
+      try{if(await work(start)===false)stopped=true}
+      catch(error){failure=error||Error("Lecture du média interrompue.")}
+    }
+  }
+  await Promise.all([run(),run()]);
+  if(failure)throw failure;
+  return !stopped
+}
 async function stageMedia(db, file) {
-  const record = {encoding:mediaEncoding,prefix:"part/"+uid()+"/",count:Math.ceil(file.size/mediaChunkSize),size:file.size,name:file.name || "",type:file.type || ""};
+  // Existing versions read by count and concatenate base64 parts in order.
+  // Group large videos into fewer IDB entries, keeping a 3 MiB batch limit.
+  const large=file.size>=16*mediaChunkSize && !!Uint8Array.prototype.toBase64;
+  const part=large?4*mediaChunkSize:mediaChunkSize,step=large?1:4;
+  const record={encoding:mediaEncoding,prefix:"part/"+uid()+"/",count:Math.ceil(file.size/part),size:file.size,name:file.name||"",type:file.type||""};
+  if(large)record.partSize=part;
   try {
-    for (let i=0;i<record.count;i+=4) {
-      const batch = [];
-      // One bounded read per transaction. Keep the existing chunk format so
-      // that projects written by previous versions remain interchangeable.
-      const data=new Uint8Array(await file.slice(i*mediaChunkSize,(i+4)*mediaChunkSize).arrayBuffer());
-      for (let j=i;j<Math.min(i+4,record.count);j++) {
-        const offset=(j-i)*mediaChunkSize;
-        const chunk=data.subarray(offset,offset+mediaChunkSize);
-        if(chunk.length!==Math.min(mediaChunkSize,file.size-j*mediaChunkSize))throw Error("Lecture incomplète du média.");
+    await mediaBatches(record.count,step,async i=>{
+      const batch=[];
+      const data=new Uint8Array(await file.slice(i*part,(i+step)*part).arrayBuffer());
+      for(let j=i;j<Math.min(i+step,record.count);j++){
+        const offset=(j-i)*part,chunk=data.subarray(offset,offset+part);
+        if(chunk.length!==Math.min(part,file.size-j*part))throw Error("Lecture incomplète du média.");
         batch.push([record.prefix+j,packBytes(chunk)])
       }
-      const tx = db.transaction("media","readwrite"), done = txDone(tx), store = tx.objectStore("media");
+      const tx=db.transaction("media","readwrite"),store=tx.objectStore("media");
       batch.forEach(([key,data])=>store.put(data,key));
-      await done;
-      const check = db.transaction("media").objectStore("media");
-      const actual = await Promise.all(batch.map(([key])=>reqResult(check.get(key))));
-      if (batch.some((entry,k)=>entry[1]!==actual[k])) throw Error("Échec de la vérification des octets enregistrés.")
-    }
+      await txDone(tx);
+      const check=db.transaction("media").objectStore("media");
+      const actual=await Promise.all(batch.map(([key])=>reqResult(check.get(key))));
+      if(batch.some((entry,k)=>entry[1]!==actual[k]))throw Error("Échec de la vérification des octets enregistrés.")
+    });
     return record
   } catch (error) {
     const tx = db.transaction("media","readwrite"); discardParts(tx.objectStore("media"),record);
@@ -14811,13 +14975,15 @@ async function stageMedia(db, file) {
 async function storedFile(db, value, name) {
   if (!value) return null;
   if (value.encoding === mediaEncoding) {
-    const chunks = [];
-    for (let i=0;i<value.count;i+=4) {
+    if(!Number.isSafeInteger(value.count)||value.count<0||value.count>value.size)return null;
+    const chunks=[],step=value.partSize===4*mediaChunkSize?1:4;
+    const complete=await mediaBatches(value.count,step,async i=>{
       const read = db.transaction("media").objectStore("media");
-      const values = await Promise.all(Array.from({length:Math.min(4,value.count-i)},(_,k)=>reqResult(read.get(value.prefix+(i+k)))));
-      if (values.some(v=>typeof v!=="string")) return null;
-      chunks.push(...values.map(v=>new Blob([unpackBytes(v)])))
-    }
+      const values = await Promise.all(Array.from({length:Math.min(step,value.count-i)},(_,k)=>reqResult(read.get(value.prefix+(i+k)))));
+      if (values.some(v=>typeof v!=="string"))return false;
+      chunks[i/step]=new Blob(values.map(unpackBytes))
+    });
+    if(!complete)return null;
     const file = new File(chunks,value.name || name,{type:value.type || ""});
     return file.size===value.size ? file : null
   }
@@ -23255,7 +23421,15 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
 // always drawn at full definition.
 let previewScale = 1, previewCost = 0, previewQueued = 0;
 let previewMode="auto",previewBox=null,previewDeadline=0,previewLastTime=-1,previewAdjustAt=0;
-let previewScrubbing=false;
+let previewScrubbing=false, pendingPreviewSeek=null;
+// Keep the newest pointer position until the next preview frame. Seeking
+// every intermediate position restarts the decoder and switches inspectors
+// even for songs we cross without displaying a single frame.
+function flushPreviewSeek(){
+  const pending=pendingPreviewSeek;
+  pendingPreviewSeek=null;
+  if(pending && pending.owner===project && pending.seq===lineup && !exporting)seekTo(pending.time)
+}
 // While paused, many settings change at once (a slider drag fires dozens of events):
 // draw the still preview once per screen refresh, not once per event.
 function previewFrame(t) {
@@ -23266,7 +23440,9 @@ function previewFrame(t) {
   if (playing && t===undefined) return;
   if (playing || exporting) return drawPreview(t);
   if (!previewQueued) previewQueued = requestAnimationFrame(() => {
-    previewQueued=0;
+    // Keep this frame marked as queued while seekTo updates the inspector.
+    try { if(!playing && pendingPreviewSeek)flushPreviewSeek() }
+    finally { previewQueued=0 }
     if(!playing && !exporting)drawPreview(position)
   });
 }
@@ -24557,8 +24733,7 @@ function drawMediaList(kind) {
   if(!sameLength)box.replaceChildren(frag);
   mediaRowState.set(box,next);
   if (audio) {
-    $("emptyTracks").hidden = !!(arr.length||project.images.length);
-    $("openVoice").hidden = !arr.length
+    $("quickDeep").hidden = !arr.length
   } else {
     $("imageActions").hidden = !arr.length || project.tracks.length<2;
     $("imageDragHint").hidden=!arr.length||!chosen;
@@ -24826,21 +25001,28 @@ function showPreviewVolume() {
   }
 }
 
-function rebuildTimeline(keep=true) {
+function rebuildTimeline(keep=true, fadeOnly=false) {
   if(typeof wordLoop!=="undefined" && wordLoop)endWordLoop(true);
+  const before=fadeOnly && playing && atTime(position);
   lineup = makeTimeline();
   position = clamp(keep ? position : 0, 0, lineup.duration);
   $("seek").max = String(lineup.duration || 1);
   if (previewAudio) {
     previewAudio.seq = lineup;
-    if (lineup.parts.length) previewAudio.set(position, playing, true); else previewAudio.pause()
+    // A paused preview is always primed by playPlaylist. While playing,
+    // changing a future transition must not interrupt the current song.
+    const after=before && atTime(position);
+    const sameSong=after && !before.prev && !after.prev &&
+      before.now.track===after.now.track && before.now.start===after.now.start;
+    if (!lineup.parts.length) previewAudio.pause();
+    else if (!fadeOnly || (playing && !sameSong)) previewAudio.set(position, playing, true)
   }
   if (playing && previewCtx) anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
   updatePosition()
 }
 
 function paintSeek() {
-  if(lineup.card)highlightSequence();
+  if(lineup.card && $("sequence").lastElementChild?.getAttribute("aria-current")!==String(position>=lineup.card.start))highlightSequence();
   if(typeof himeShotClock==="function")himeShotClock();
   if(typeof paintWordCursor==='function')paintWordCursor();
   const seek = $("seek"), end = lineup.duration || 1;
@@ -24919,6 +25101,7 @@ function outputDelay() {
 
 function playLoop() {
   if (!playing) return;
+  if(typeof flushPreviewSeek==="function")flushPreviewSeek();
   const speed=lineup.speed||1;
   position = Math.max(0, (previewCtx.currentTime - anchorTime)*speed);
   const repeat=typeof wordLoop==="undefined"?null:wordLoop;
@@ -24962,13 +25145,14 @@ function playLoop() {
 }
 
 async function playPlaylist() {
+  if(voiceAudition)stopVoiceAudition();
   if (playing) {
     stopPlay();
     return
   }
   if (startingPlay || exporting) return;
   if (!lineup.parts.length) {
-    notify("Ajoute un son ou essaie la démo pour lire la playlist.");
+    notify("Ajoute un son ou une vidéo pour lancer la lecture.");
     return
   }
   if (lineup.parts.some(p => !files.has(playbackFileId(p.track)))) {
@@ -25446,7 +25630,7 @@ const syncQueue = new Map(), alignmentVersion = 7, attemptedSpeech = new WeakSet
 
 function nextSync() {
   clearTimeout(syncTimer); syncTimer = 0;
-  if (activeSync || songListening || $("voiceDialog").open || exporting) return;
+  if (activeSync || songListening || $("voiceDialog").hasAttribute("data-processing") || exporting) return;
   if (!syncQueue.size) {
     if($("exportDialog").open && !$("exportOptions").hidden)probeExport();
     return
@@ -25465,14 +25649,15 @@ function nextSync() {
 
 // Give the foreground conversion or export the decoder and inference budget.
 const lyricDialogChanges = new MutationObserver(() => {
-  if ($("voiceDialog").open || exporting) {
+  if ($("voiceDialog").hasAttribute("data-processing") || exporting) {
+    clearTimeout(upgradeTimer);upgradeTimer=0;upgradeController?.abort();
     clearTimeout(syncTimer); syncTimer=0;
     if (activeSync) {
       const id=activeSync.id; cancelSync(id); syncQueue.set(id,Date.now()); refreshLyrics();
     }
-  } else nextSync();
+  } else {nextSync();queueVoiceUpgrade()}
 });
-for(const id of ["voiceDialog"]) lyricDialogChanges.observe($(id),{attributes:true,attributeFilter:["open"]});
+for(const id of ["voiceDialog"]) lyricDialogChanges.observe($(id),{attributes:true,attributeFilter:["data-processing"]});
 
 function queueLyricSync(tr, delay=0, schedule=true) {
   if(project.lightSync && !tr?.lyrics?.trim())return;
@@ -27960,7 +28145,7 @@ function activeReference() {return referenceItems().find(item=>item.id===$("refC
 function releaseReferenceAnalysis(id){
   localVoiceTakes=new WeakMap();
   if(id && typeof currentProjectStore!=="undefined" && currentProjectStore?.db){
-    globalThis.HimeSpeechCache?.clear(currentProjectStore.db,id).catch(()=>notify("Reprises vocales à effacer dans Studio vocal."));
+    globalThis.HimeSpeechCache?.clear(currentProjectStore.db,id).catch(()=>notify("Reprises à effacer dans Voix off."));
   }
   const blob=files.get(id);
   for(let i=singerProfiles.length-1;i>=0;i--)if(singerProfiles[i].ref===blob)singerProfiles.splice(i,1);
@@ -27991,7 +28176,8 @@ function refreshReferences(preferred) {
   const source=$("refSourceLink");source.hidden=!ref?.source;
   if(ref?.source)source.href=ref.source;
   $("refExample").hidden=items.some(item=>item.example);
-  $("refEdit").hidden=$("removeRef").hidden=!ref
+  $("refEdit").hidden=$("removeRef").hidden=!ref;
+  globalThis.refreshNarrationDock?.()
 }
 function optionalWebURL(value) {
   try {const u=new URL(value);return u.protocol==="https:" ? u.href : ""} catch {return ""}
@@ -28058,7 +28244,7 @@ async function searchReferences() {
           if(!onlineLyricsReachable())throw Error();
           const r=await fetch(url,{signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw Error();
           const file=await r.blob();
-          if(controller.signal.aborted || !$("voiceDialog").open)return;
+          if(controller.signal.aborted || $("voiceDialog").hidden)return;
           await addReference(new File([file],item.title || "Extrait"),{name:item.title,credit,source})
         }catch(e){if(!controller.signal.aborted)$("refStatus").textContent="Ce fournisseur réserve le téléchargement à sa page source. Tu peux y récupérer l’extrait puis l’importer."}
         finally{use.disabled=false}
@@ -29280,7 +29466,7 @@ function voiceTracksChosen() {
 }
 
 function syncVoiceButtons(chosen=voiceTracksChosen()) {
-  const n=chosen.length, suffix=n>1 ? " aux "+n+" morceaux" : n ? " au morceau" : "";
+  const n=chosen.length, suffix=n>1 ? " aux "+n+" morceaux" : "";
   $("voiceControls").disabled = !!voiceJob;
   const settings=voiceSettings(),referenceOK=!settings.mode || (!!settings.referenceId && !referenceBusy);
   const replacing=settings.mode==="clone" || settings.mode==="neural", external=settings.mode==="external";
@@ -29295,21 +29481,25 @@ function syncVoiceButtons(chosen=voiceTracksChosen()) {
     !referenceOK?(external?"Importe le chant à mixer.":"Choisis une voix de référence."):
     settings.mode && !external && !$("voiceConsent").checked?"Confirme ton autorisation pour essayer la voix.":
     settings.mode==="neural" && !$("seedConsent").checked?"Confirme l’envoi à Seed-VC pour essayer la voix.":
-    "L’original reste disponible après application.";
+    "";
   $("voiceApply").disabled = !n || !referenceOK || (external && n!==1);
   $("voiceApply").hidden = $("voiceReset").hidden = !!voiceJob;
   $("voiceReset").textContent = n > 1 ? "Rétablir les originaux" : "Rétablir l’original";
   $("voiceReset").disabled = !chosen.some(t => t.voice);
-  $("closeVoice").disabled = !!voiceJob;
+  $("voiceDialog").toggleAttribute("data-processing",!!(voiceJob || voiceAudition));
+  $("voiceListenTrack").hidden=n<2;
   $("voiceCancel").hidden = $("voiceProgress").hidden = !voiceJob;
   for (const [mode, id, label] of [["dry","voiceListenDry","l’original"], ["wet","voiceListenWet",replacing||external?"le mix":"l’effet"], ["band","voiceListenBand","l’instrumental"], ["solo","voiceListenSolo","le chant seul"]]) {
     const active = voiceAudition?.mode === mode, button = $(id);
     const prepared=mode==="wet" || mode==="solo";
     button.disabled = !n || (prepared && (!referenceOK || (external && n!==1)));
     const text=!active && prepared && settings.mode==="neural" ? "Envoyer et écouter "+label : (active ? "Arrêter " : "Écouter ") + label;
-    if(button.getAttribute("aria-pressed")!==String(active) || button.textContent!==text){
+    const short=active?"Arrêter":settings.mode==="neural"&&prepared?text:
+      mode==="dry"?"Original":mode==="band"?"Musique":mode==="solo"?"Chant":replacing||external?"Mix":"Effet";
+    if(button.getAttribute("aria-pressed")!==String(active) || button.getAttribute("aria-label")!==text){
+      button.setAttribute("aria-label",text);button.title=text;
       button.setAttribute("aria-pressed",String(active));
-      button.replaceChildren(icon(active ? "pause" : "play"),document.createTextNode(text))
+      button.replaceChildren(icon(active ? "pause" : "play"),document.createTextNode(short))
     }
   }
 }
@@ -29320,7 +29510,7 @@ function syncVoiceSelection(eligible=project.tracks.filter(t => files.has(t.file
   master.checked = !!eligible.length && eligible.length === chosen.length;
   master.indeterminate = chosen.length > 0 && !master.checked;
   master.disabled = !eligible.length;
-  $("voiceCount").textContent = chosen.length + " sur " + eligible.length;
+  $("voiceCount").textContent = chosen.length===1 ? "· "+(chosen[0].title||chosen[0].fileName) : chosen.length+" sur "+eligible.length;
   // A settings refresh should not recreate the selector or interrupt playback.
   const options=listen.options;
   if(!chosen.length || options.length!==chosen.length ||
@@ -29337,14 +29527,13 @@ function syncVoiceSelection(eligible=project.tracks.filter(t => files.has(t.file
 }
 
 function drawVoiceTracks() {
-  if(!$("voicePending").hidden)return;
+
   const eligible = project.tracks.filter(t => files.has(t.fileId));
   if (!voiceHadAudio && eligible.length) {
     voiceSelection.add((eligible.find(t => t.id === project.selected) || eligible[0]).id)
   }
   voiceHadAudio = eligible.length > 0;
-  $("voiceEmpty").hidden = !!project.tracks.length;
-  $("voiceEditor").hidden = !project.tracks.length;
+  $("voiceTargets").hidden=project.tracks.length===1;
   $("voiceAuditionPanel").hidden = $("refFromTrack").hidden = !eligible.length;
   const rows=$("voiceTracks");
   // Keep the focused checkbox and the list's scroll position on a background refresh.
@@ -29384,12 +29573,20 @@ function drawVoiceTracks() {
     if(existing)existing.replaceWith(row);else rows.append(row)
   }
   while(rows.childElementCount>project.tracks.length)rows.lastElementChild.remove();
+  // A single track needs neither a checklist nor a second track selector.
+  const wav=project.tracks.length===1 && rows.querySelector("a[download]");
+  const box=$("voiceDownload");
+  if(!wav)box.replaceChildren();
+  else if(wav.href!==box.firstChild?.href || wav.download!==box.firstChild?.download)box.replaceChildren(wav.cloneNode(true));
   syncVoiceSelection(eligible)
 }
 
 function showVoiceSettings() {
   const s = voiceSettings();
   const reference=!!s.mode && s.mode!=="external";
+  $("voiceTone").setAttribute("aria-pressed",String(!s.mode));
+  $("voiceReplace").setAttribute("aria-pressed",String(!!s.mode));
+  $("voiceMethod").hidden=!s.mode;
   $("voiceExternal").hidden=$("externalBaseRow").hidden=s.mode!=="external";
   $("refMixRow").hidden=!reference;
   $("voiceMixTools").hidden=!["clone","neural","external"].includes(s.mode);
@@ -29399,7 +29596,6 @@ function showVoiceSettings() {
     const label=(value>0?"+":"")+value.toLocaleString("fr-FR")+" "+unit;
     $(id+"Value").value=label;$(id).setAttribute("aria-valuetext",label)
   }
-  $("voiceTitle").textContent=s.mode?"Remplacer la voix":"Modifier le timbre de la voix";
   $("studioVoiceSettings").hidden=!!s.mode;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
   $("voiceDetail").hidden=s.mode==="quick";
@@ -29424,6 +29620,7 @@ function showVoiceSettings() {
   $("voiceFocusHint").textContent = s.focus==="vocal" ? "En stéréo, le studio isole le chant. En mono, toute la piste devient plus grave." : s.focus === "center"
     ? "Sur un mix, la voix et les instruments placés au centre sont modifiés. Les côtés restent en place. En mono, toute la piste est traitée."
     : "L’effet s’applique à toute la piste, accompagnement compris.";
+  $("voiceFocus").title=$("voiceFocusHint").textContent;
   for (const button of document.querySelectorAll("[data-voice-preset]")) {
     const p = voicePresets[button.dataset.voicePreset];
     button.setAttribute("aria-pressed", String(s.depth === p.depth && s.warmth === p.warmth))
@@ -29554,7 +29751,8 @@ async function listenToVoice(mode) {
   stopTrimPlayback();$("refPlayer").pause();
   stopVoiceAudition();
   if (togglingOff) { $("voiceStatus").textContent = ""; return }
-  if (!track || voiceJob || !$("voiceDialog").open) return;
+  if (!track || voiceJob || $("voiceDialog").hidden || exporting) return;
+  if(playing)stopPlay();
   if (["wet","solo"].includes(mode) && !referenceAuthorized()) return;
   const controller = new AbortController(), audition = {mode, controller};
   voiceAudition = audition;
@@ -29650,7 +29848,8 @@ function editVoiceSettings() {
 }
 
 async function applyVoice(restore = false) {
-  if (voiceJob || (!restore && !referenceAuthorized())) return;
+  if (voiceJob || exporting || (!restore && !referenceAuthorized())) return;
+  if(playing)stopPlay();
   const chosen = voiceTracksChosen(), settings = voiceSettings();
   if (!chosen.length || (!restore && settings.mode && (!settings.referenceId || referenceBusy || (settings.mode==="external" && chosen.length!==1)))) return;
   stopVoiceAudition();stopTrimPlayback();$("refPlayer").pause();
@@ -29718,7 +29917,8 @@ async function applyVoice(restore = false) {
       : "Traitement interrompu pour « " + (current?.title || "") + " ». " + error.message + voiceRecovery(settings)
   } finally {
     voiceJob = null;
-    syncVoiceButtons()
+    if(!$("voiceDialog").hidden){refreshVoiceDock();syncVoiceButtons()}
+    else $("voiceDialog").removeAttribute("data-processing")
   }
 }
 
@@ -29727,11 +29927,11 @@ async function applyVoice(restore = false) {
 let upgradingVoice=false, upgradeTimer=0, upgradeController=null;
 const upgradeFailed=new WeakSet();
 function queueVoiceUpgrade() {
-  if(upgradingVoice || upgradeTimer || voiceJob || exporting || $("voiceDialog").open)return;
+  if(upgradingVoice || upgradeTimer || voiceJob || exporting || $("voiceDialog").hasAttribute("data-processing"))return;
   const tr=project.tracks.find(t=>t.voice && !t.voice.mode && t.voice.revision!==2 && files.has(t.fileId) && !upgradeFailed.has(t.voice));
   if(!tr)return;
   upgradeTimer=setTimeout(async()=>{
-    upgradeTimer=0;if(voiceJob || exporting || $("voiceDialog").open)return;
+    upgradeTimer=0;if(voiceJob || exporting || $("voiceDialog").hasAttribute("data-processing"))return;
     const owner=project,old=tr.voice,original=files.get(tr.fileId),controller=new AbortController();
     if(!old || !original || !owner.tracks.includes(tr))return;
     upgradingVoice=true;upgradeController=controller;
@@ -29751,28 +29951,49 @@ function queueVoiceUpgrade() {
 // that already declare the option, without adding it twice.
 const voiceModeMenu=$("voiceMode");
 if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Rapprocher le timbre · rapide","quick"));
-$("openVoice").onclick=()=>openVoiceEditor();
+// The sidebar follows the selected track. Changing an unrelated setting must
+// never reset an audition, a manual multi-selection or a reference in progress.
+let voiceOwner, voiceTarget, voiceListStamp;
+function showVoiceDock(){
+  $("workspace").classList.remove("library-folded");
+  if(compactStudio.matches)showMedia(true)
+}
 $("quickDeep").onclick=()=>openVoiceEditor("studio");
-let voiceOpening=0;
-async function openVoiceEditor(mode){
-  const dialog=$("voiceDialog");
-  if(dialog.open || exporting)return;
-  const request=++voiceOpening;
-  // Show the close button immediately, even if a large import is still decoding.
-  $("voiceEditor").hidden=$("voiceEmpty").hidden=true;
-  $("voicePending").hidden=false;
-  $("voiceTitle").textContent=mode==="studio"?"Modifier le timbre de la voix":"Remplacer la voix";
-  dialog.showModal();
-  clearTimeout(upgradeTimer);upgradeTimer=0;upgradeController?.abort();
-  stopPlay();
-  await studioReady;
-  await importChain;
-  if(!dialog.open || request!==voiceOpening)return;
-  $("voicePending").hidden=true;
-  voiceSelection.clear(); voiceHadAudio = false;
+function openVoiceEditor(mode){
+  if(exporting || voiceJob)return;
+  showVoiceDock();
+  refreshVoiceDock();
+  if($("voiceDialog").hidden){$("pickAudio").focus();return}
+  if(mode && voiceModeMenu.value!==mode){
+    voiceModeMenu.value=mode;
+    voiceModeMenu.onchange()
+  }
+  (voiceModeMenu.value==="studio"?$("voiceTone"):voiceModeMenu).focus({preventScroll:true});
+  $("voiceDialog").scrollIntoView({block:"start"});
+  if(voiceModeMenu.value==="studio")$("voiceApply").scrollIntoView({block:"nearest"})
+}
+function refreshVoiceDock(){
+  const target=selected(),dock=$("voiceDialog");
+  dock.hidden=!project.tracks.length;
+  if(dock.hidden){
+    if(voiceOwner)leaveVoiceDock();
+    return
+  }
+  if(voiceJob)return;
+  const stamp=project.tracks.map(t=>[t.id,t.title,t.voice?.fileId,files.has(t.fileId)].join("|")).join("\n");
+  if(voiceOwner===project && voiceTarget===target){
+    if(stamp!==voiceListStamp){voiceListStamp=stamp;drawVoiceTracks()}
+    return
+  }
+  if(voiceOwner){
+    cancelVoiceAudition();discardReferenceDraft(false);$("refPlayer").pause();
+    externalTake=voicePreviewCache=voiceDecoded=null;
+  }
+  voiceOwner=project;voiceTarget=target;voiceListStamp=stamp;
+  voiceSelection.clear();voiceHadAudio=false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
-  $("voiceMode").value=mode || (previous ? previous.mode || "studio" : "clone");
+  $("voiceMode").value=previous?.mode || "studio";
   $("voiceStart").value="";$("voiceLength").value=$("voiceMode").value==="clone"?"4":"8";
   $("voiceFidelity").checked=previous?.fidelity??true;
   $("voicePolish").checked=previous?.polish??true;
@@ -29790,8 +30011,7 @@ async function openVoiceEditor(mode){
   $("voiceStatus").textContent = "";
   showVoiceSettings();
   drawVoiceTracks();
-  $("voiceTracks").querySelector("input:checked")?.scrollIntoView({block:"nearest"});
-  $("voiceWorkspace").scrollTop=0
+
 }
 $("voiceAll").onchange = e => {
   voiceSelection.clear();
@@ -29810,12 +30030,12 @@ for (const button of document.querySelectorAll("[data-voice-preset]")) {
     editVoiceSettings()
   }
 }
-voiceModeMenu.querySelector('[value="neural"]').textContent="Seed-VC · en ligne sur Hugging Face";
+voiceModeMenu.querySelector('[value="neural"]').textContent="Seed-VC · en ligne";
 $("refErase").querySelector('[value="strong"]').textContent="Fort · atténuation renforcée";
 const tokenHint=$("hfTokenBox").querySelector(".hint");
 $("hfTokenBox").firstChild.textContent="Jeton Hugging Face · facultatif";
 tokenHint.firstChild.textContent="Envoyé à Seed-VC avec tes demandes. ";
-tokenHint.lastChild.textContent=" · Effacé du champ à la fermeture de l’atelier.";
+tokenHint.lastChild.textContent=" · Effacé au retour aux projets.";
 const legacyKey=himeExample==="atelier"?"hime.practice.legacy":"hime.hfToken";
 try{
   const legacyStore=himeExample==="atelier"?sessionStorage:localStorage;
@@ -29839,7 +30059,7 @@ $("voicePolish").onchange=$("voiceGain").oninput=$("voiceDelay").oninput=editVoi
 $("voiceMixDefault").onclick=()=>{$("voiceGain").value="0";$("voiceDelay").value="0";editVoiceSettings()};
 $("externalPick").onclick=()=>$("externalFile").click();
 nativeFile("externalFile",list=>{
-  if(voiceJob || !$("voiceDialog").open)return;
+  if(voiceJob || $("voiceDialog").hidden)return;
   stopVoiceAudition();voicePreviewCache=null;
   externalTake={file:list[0],id:uid()};
   editVoiceSettings()
@@ -29855,7 +30075,12 @@ $("refTrimSave").addEventListener("click",()=>{
     $("voiceAuditionPanel").scrollIntoView({block:"nearest"})
   }
 });
+$("voiceTone").onclick=()=>openVoiceEditor("studio");
+$("voiceReplace").onclick=()=>{
+  if(voiceModeMenu.value==="studio")openVoiceEditor("clone")
+};
 $("voiceMode").onchange=()=>{
+  $("voiceLength").value=voiceModeMenu.value==="clone"?"4":"8";
   $("seedConsent").checked=false;
   cancelVoiceAudition();discardReferenceDraft(false);$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
 };
@@ -29877,33 +30102,21 @@ $("voiceCancel").onclick = () => {
   $("voiceCancel").disabled = true;
   $("voiceProgressLabel").textContent = "Annulation en cours…"
 };
-$("voiceDialog").addEventListener("cancel", e => {
-  if (voiceJob) { e.preventDefault(); $("voiceCancel").click() }
-});
-$("voiceDialog").addEventListener("close", () => {
+function leaveVoiceDock(){
+  voiceOwner=voiceTarget=voiceListStamp=null;
+  voiceJob?.abort();
+  $("voiceDialog").hidden=true;
+  $("voiceDownload").replaceChildren();
+  for(const fold of $("voiceDialog").querySelectorAll("details[open]"))fold.open=false;
   cancelVoiceAudition();discardReferenceDraft(false);refSearchController?.abort();releaseCloneWorker();releaseClonePool();clearSingerAnalysis();$("hfToken").value="";
   $("refPlayer").pause?.();
   $("refResults").replaceChildren();$("refBrowseLink").hidden=true;
   externalTake = voiceDecoded = voicePreviewCache = null;
   voiceContext?.close().catch(() => {});
-  voiceContext = null;queueVoiceUpgrade()
-});
-$("closeVoice").onclick = () => $("voiceDialog").close();
-$("voiceImport").onclick = () => { if (!voiceJob) $("voiceImportFiles").click() };
-nativeFile("voiceImportFiles",async list => {
-  const owner = project;
-  await queueImport(list,"audio");
-  if (owner !== project || !$("voiceDialog").open) return;
-  const imported = new Set(list);
-  const added = project.tracks.filter(t => imported.has(files.get(t.fileId)));
-  if (added.length) {
-    voiceSelection.clear();
-    added.forEach(t => voiceSelection.add(t.id));
-    drawVoiceTracks();
-    $("voiceListenTrack").value = added[0].id;
-    $("voiceStatus").textContent = added.length === 1 ? "Le son importé est prêt à régler." : "Les sons importés sont sélectionnés."
-  } else notify("Le navigateur n’a pas pu lire ces fichiers audio.")
-});
+  voiceContext = null;
+  $("voiceConsent").checked=$("seedConsent").checked=false;
+  $("voiceDialog").removeAttribute("data-processing")
+}
 
 // The library is shared across projects, including the demo workspaces. Never
 // persist a project media id here. Each applied logo gets its own project file.
@@ -30539,7 +30752,7 @@ async function probeExport() {
     project.title+" · "+(tracks.length===1&&tracks[0].directVideo?"1 vidéo":tracks.length+" morceau"+(tracks.length>1?"x":""));
   $("exportSummary").textContent = scope+" · "+timeLabel(duration)+(seq.speed!==1?" · "+$("speedValue").textContent:"");
   if (!tracks.length) {
-    $("exportInfo").textContent = "Ajoute au moins un morceau, ou essaie la démo, pour créer une vidéo.";
+    $("exportInfo").textContent = "Ajoute un son ou une vidéo avant l’export.";
     return
   }
   if(typeof HimeBatch!=="undefined"&&HimeBatch.busy()){
@@ -31126,6 +31339,7 @@ async function startExport() {
   try {
     const estimatedBytes = (p.bitrate + (p.audio?.bitrate ?? 256000)) * (seq.outputDuration??seq.duration) / 8;
     sink = await makeSink(picker, filename, type, estimatedBytes);
+    await studioTypefaceReady;
     aborted(sig);
     if (usesRhythm(s)||seq.parts.some(p=>p.track.photoEdit?.enabled||himeHasEdit(p.track))) { $("progressText").textContent="Analyse du rythme des morceaux…"; await prepareRhythm(seq,s,sig); }
     for(const part of seq.parts){
@@ -31306,7 +31520,7 @@ function configureOffline() {
   };
   navigator.serviceWorker?.addEventListener("controllerchange",connection);
   connection();window.addEventListener("online",connection);window.addEventListener("offline",connection);
-  new MutationObserver(()=>{if($("voiceDialog").open)connection()}).observe($("voiceDialog"),{attributes:true,attributeFilter:["open"]});
+  $("voiceMode").addEventListener("change",connection);
   $("offlineMenu").onclick=()=>$("offlineDialog").showModal();
   $("closeOffline").onclick=()=>$("offlineDialog").close();$("downloadKit").onclick=getOfflineKit;$("kitCancel").onclick=()=>kitJob?.abort();
   if(location.protocol==="file:"||document.getElementById("demoSounds")){
@@ -31440,6 +31654,7 @@ async function installProject(payload,session=null) {
       attachProjectStore(session)
     }
   }catch(e){session.close();throw e}
+  leaveVoiceDock();window.leaveNarrationDock?.();
   project=payload.p;files=payload.blobs;
   lastStamp=finite(project.savedAt);
   dirtyBlobs.clear();
@@ -31634,10 +31849,10 @@ $("clearArt").onclick = () => {
     updateUI()
   }
 };
-$("demo").onclick = async() => {
+async function importPracticeSounds() {
   if (importing || project.tracks.length) return;
   const owner=project;
-  $("demo").disabled = true;
+
   try {
     const sounds=await demoSounds();
     if(project!==owner || importing || project.tracks.length)return;
@@ -31661,10 +31876,8 @@ $("demo").onclick = async() => {
     notify("Démo chargée. Lance la lecture pour écouter les deux morceaux.")
   } catch {
     notify("Impossible de charger la démo. Réessaie en ligne ou utilise la version autonome.")
-  } finally {
-    $("demo").disabled = false
   }
-};
+}
 $("play").onclick = playPlaylist;
 // The spatial mix travels with the project. Mute and monitor volume remain
 // downstream of the effect and never change exported audio.
@@ -31757,7 +31970,12 @@ $("speedNight").onclick=()=>changePlaybackSpeed(1.25);
 
 $("prev").onclick = () => jumpTrack(-1);
 $("next").onclick = () => jumpTrack(1);
-$("seek").oninput = e => seekTo(Number(e.target.value));
+$("seek").oninput = e => {
+  const time=Number(e.target.value);
+  if(!previewScrubbing || exporting || (typeof HimeShorts!=="undefined" && HimeShorts.inView()))return seekTo(time);
+  pendingPreviewSeek={time,owner:project,seq:lineup};
+  if(!playing)previewFrame()
+};
 showPreviewVolume();
 $("previewVolume").oninput = e => {
   const value = clamp(Math.round(finite(e.target.value)), 0, 100);
@@ -31790,7 +32008,9 @@ $("fullscreen").onclick = async() => {
 $("seek").addEventListener("pointerdown",()=>{previewScrubbing=true});
 function finishPreviewSeek(){
   if(!previewScrubbing)return;
-  previewScrubbing=false;previewFrame()
+  previewScrubbing=false;
+  flushPreviewSeek();
+  previewFrame()
 }
 for(const name of ["pointerup","pointercancel","blur"])window.addEventListener(name,finishPreviewSeek);
 $("seek").addEventListener("lostpointercapture",finishPreviewSeek);
@@ -32009,6 +32229,9 @@ $("fxColorsReset").onclick=()=>{
 function liveMontageInput(id,s){
   const value=s[id];
   switch(id){
+    case "fade":
+      $("fadeValue").value=String(value).replace(".", ",")+" s";
+      scheduleInspector(refreshFadeTiming);break;
     case "fxOverlayInk": case "fxOverlayOpacity":
       scheduleInspector(refreshLyricPalette);break;
     case "fxNegativeTint": case "fxNegativeAmount":
@@ -32098,8 +32321,8 @@ for (const id of montageInputs) {
     if (id === "glowColor" || id === "glowPower") project.settings.glowOn = true;
     if (id === "signKind" && (project.settings.signText.trim() || project.settings.signImageId)) project.settings.signOn = true;
     if (id === "transition" || id === "fade") {
-      rebuildTimeline(true);
-      drawSequence();
+      rebuildTimeline(true,id==="fade");
+      if(id==="transition" || typeof requestAnimationFrame!=="function")drawSequence();
       $("totalDuration").textContent = timeLabel(lineup.outputDuration??lineup.duration)
     }
     dirty();
@@ -32840,26 +33063,40 @@ function updateSettings() {
   for (const b of $("swatches").children) b.setAttribute("aria-pressed", b.dataset.theme === s.theme)
 }
 
+function refreshFadeTiming(){
+  // Only the offsets and proportions change. Keep the buttons, focus
+  // and media inspectors intact while dragging the transition duration.
+  if(!$("cutPanel").hidden)himeRefresh();
+  if($("sequence").children.length!==lineup.parts.length+Number(!!lineup.card))return drawSequence();
+  updateSequenceTiming()
+}
+function updateSequenceTiming(){
+  const buttons=$("sequence").children;
+  for(const p of lineup.parts){
+    const b=buttons[p.index];
+    b.title = p.track.title + " · " + timeLabel(p.start/(lineup.speed||1));
+    b.style.flexGrow = String(Math.max(.25, p.track.duration / Math.max(1, lineup.duration) * lineup.parts.length))
+  }
+  if(lineup.card)buttons[lineup.parts.length].style.flexGrow=String(Math.max(.25,lineup.card.duration/lineup.outputDuration*lineup.parts.length));
+  if(typeof scheduleEnergy==="function")scheduleEnergy();
+  highlightSequence()
+}
 function drawSequence() {
   const frag = document.createDocumentFragment();
   for (const p of lineup.parts) {
     const b = el("button", "", String(p.index + 1).padStart(2, "0") + "  " + (p.track.title || "Sans titre"));
     b.dataset.id = p.track.id;
-    b.title = p.track.title + " · " + timeLabel(p.start/(lineup.speed||1));
-    b.style.flexGrow = String(Math.max(.25, p.track.duration / Math.max(1, lineup.duration) * lineup.parts.length));
     b.onclick = () => selectTrack(p.track.id);
     frag.append(b)
   }
   if(lineup.card){
     const end=el("button","signature-segment","Signature");
     end.title="Voir le final sur noir · "+lineup.card.duration+" s";
-    end.style.flexGrow=String(Math.max(.25,lineup.card.duration/lineup.outputDuration*lineup.parts.length));
     end.onclick=()=>{panel("signature");seekTo(lineup.card.start+lineup.speed*lineup.card.duration*.5)};
     frag.append(end)
   }
   $("sequence").replaceChildren(frag);
-  if(typeof scheduleEnergy==="function")scheduleEnergy();
-  highlightSequence()
+  updateSequenceTiming()
 }
 
 function updateUI() {
@@ -32896,7 +33133,7 @@ function updateUI() {
   refreshLyrics();
   updateSettings();
   updatePosition();
-  if ($("voiceDialog").open) drawVoiceTracks();
+  refreshVoiceDock();window.refreshNarrationDock?.();
   queueVoiceUpgrade();previewFrame()
 }
 document.addEventListener("visibilitychange", () => {
@@ -33034,8 +33271,9 @@ function practiceUI(){
       return result
     },true);
     $("compareDemo").onclick=async()=>{
+      if(!project.tracks.length)await importPracticeSounds();
       const tr=project.tracks.find(t=>t.fileName==="Afterglow.mp3");
-      if(!tr){notify("Choisis d’abord Essayer la démo dans Sons.");return}
+      if(!tr){notify("Cette comparaison nécessite le morceau Afterglow.");return}
       if(selected()!==tr)selectTrack(tr.id);
       try{
         const r=await fetch("./exemples/Afterglow.lrc",{credentials:"omit",redirect:"error",signal:AbortSignal.timeout(12000)});
@@ -33056,8 +33294,8 @@ function practiceUI(){
     $("songTry").onclick=async()=>{
       const tr=selected(),other=project.tracks.find(t=>t!==tr && Object.hasOwn(vocalExampleCues,t.fileName));
       if(!other||!Object.hasOwn(vocalExampleCues,tr?.fileName)||!files.has(other.fileId)){notify("Sélectionne une voix et conserve les deux pistes du chœur.");return}
-      await $("openVoice").onclick();
-      if(!$("voiceDialog").open||tr!==selected())return;
+      openVoiceEditor("clone");
+      if($("voiceDialog").hidden||tr!==selected())return;
       $("voiceMode").value="clone";$("voiceLength").value="4";$("voiceFidelity").checked=true;$("refMix").value="isolated";$("refPitch").value="0";$("voicePolish").checked=true;
       showVoiceSettings();syncVoiceButtons();$("refFromTrack").click();
       $("refTrackChoice").value=other.id;
@@ -33069,7 +33307,10 @@ function practiceUI(){
 async function initialise() {
   loading = true;
   try {
-    await Promise.all([loadStored(),studioFonts()]);
+    // The project list and URL transfers need no canvas fonts. Start them
+    // immediately and keep the rendering barrier for examples and export.
+    await loadStored();
+    if(storageSuffix)await studioTypefaceReady;
     if(practiceMode && !project.savedAt && !project.tracks.length && !project.images.length){
       const owner=project;
       try{
@@ -33507,7 +33748,7 @@ async function compareSongRecording(tr,found,signal,report){
   const blob=files.get(tr.fileId);
   if(!found?.ambiguous || !blob || tr.duration<3 || project.lightSync || himeSyncHold.has(tr) ||
      typeof recognizeWords!=="function" || typeof pcmFor!=="function" || signal.aborted ||
-     typeof speechRecognizer!=="function" || exporting || $("voiceDialog").open)return found;
+     typeof speechRecognizer!=="function" || exporting || $("voiceDialog").hasAttribute("data-processing"))return found;
   const lang=tr.lang||"auto",current=songSamples.get(blob);
   const unsure={...found,unverified:true};
   let sample=current?.lang===lang?current:null;
@@ -38118,6 +38359,9 @@ var HimeArtSlots=(()=>{
 })();
 
 HimeFinal.bind();
+const studioTypefaceReady=studioFonts().then(()=>{
+  if(!storageSuffix && !loading && $("homeHub").hidden)previewFrame()
+});
 const studioReady = initialise();
 cleanOldExports();
 
@@ -38173,8 +38417,8 @@ function bindSettingFinder(){
     ["speedToggle","Vitesse et hauteur","son audio pitch tempo vitesse personnalisée régler curseur"],
     ["speedNormal","Vitesse normale","original retourner rétablir tempo 1x"],
     ["spatialSummary","Son 3D et 8D","spatial casque audio"],
-    ["openNarration","Studio vocal","synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes doublage doubler vidéo srt vtt partition midi livre audio"],
-    ["openVoice","Remplacer la voix","copier clonage timbre chant"],
+    ["narrationDock","Voix off","studio vocal synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes doublage doubler vidéo srt vtt partition midi livre audio"],
+    ["voiceMode","Voix du morceau","remplacer la voix copier clonage timbre chant"],
     ["cinemaBars","Bandes cinéma","bordures bords barres noires cadre droites ondulées animer"],
     ["shakeOn","Vibrations du fond","vibration tremblement secouer bouger animer arrière plan mouvement shake doux énergique basses amplitude direction vitesse"],
     ["motion","Mouvement lent du fond","animer arrière plan zoom automatique"],
@@ -38245,7 +38489,7 @@ function bindSettingFinder(){
   const items=entries.map(([id,label,keys])=>{
     const node=$(id),pane=node.closest(".edit-body")?.id.slice(6);
     const group=document.querySelector('[data-panel="'+pane+'"]')?.textContent.trim()||
-      (["openNarration","openVoice"].includes(id)?"Sons":id==="exportRights"?"Description":"Aperçu");
+      (["narrationDock","voiceMode"].includes(id)?"Sons":id==="exportRights"?"Description":"Aperçu");
     return {node,pane,label,group,index:clean([label,keys,group].join(" "))}
   });
   // Direct matches land on the option without changing the project.
@@ -38275,7 +38519,7 @@ function bindSettingFinder(){
   optionsFor("autoStyles","edit",Object.entries(himeAutoProfiles).map(([id,profile])=>[id,profile.title]));
   function go({node,pane,selector}){
     clearSearch();
-    if(!selected()&&["openVoice","motionPick","lyricsText","pickLyrics","findLyrics","trackTitle","frameTarget","stagePick","stagePlace","particleVideoPick"].includes(node.id)){
+    if(!selected()&&["voiceMode","motionPick","lyricsText","pickLyrics","findLyrics","trackTitle","frameTarget","stagePick","stagePlace","particleVideoPick"].includes(node.id)){
       $("workspace").classList.remove("library-folded");
       showMedia(true);
       $("pickAudio").focus();
@@ -38302,7 +38546,9 @@ function bindSettingFinder(){
       const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
       $(tab).click()
     }
-    if(["openNarration","openVoice","quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
+    if(node.id==="narrationDock"){showVoiceDock();window.focusNarrationDock?.();return}
+    if(node.id==="voiceMode"){openVoiceEditor("clone");return}
+    if(["quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
     if(node.id==="photoBoard")node.open=true;
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
     if(node===speed){expandSpeed(true);node=$("playbackSpeed")}
@@ -39098,20 +39344,19 @@ const voices = {
   bf_emma:"English UK · Emma", ef_dora:"Español · Dora", em_alex:"Español · Alex",
   if_sara:"Italiano · Sara", im_nicola:"Italiano · Nicola", pf_dora:"Português BR · Dora", pm_alex:"Português BR · Alex"
 };
-const dialog = el("dialog");
+const dialog=el("section");
 dialog.id="narrationDialog";
 dialog.setAttribute("aria-labelledby","narrationTitle");
 dialog.innerHTML=`
-<div class="dialog-body">
-  <div class="dialog-head"><h2 id="narrationTitle">Studio vocal</h2><button class="iconbtn" data-n="close" aria-label="Fermer le studio vocal">✕</button></div>
-  <div class="talk-tabs" role="group" aria-label="Outils vocaux">
-    <button data-tab="say" aria-pressed="true">Voix off</button><button data-tab="profiles">Mes voix</button><button data-tab="stems">Pistes audio</button>
+  <div class="media-section"><h3 id="narrationTitle">Voix off</h3></div>
+  <div class="talk-tabs" role="group" aria-label="Outils de voix off">
+    <button data-tab="say" aria-pressed="true">Texte</button><button data-tab="profiles">Mes voix</button><button data-tab="stems">Pistes</button>
   </div>
   <fieldset data-n="controls">
     <section data-view="say">
-      <div class="talk-row"><label for="talkScript">Texte à lire</label><button class="textbtn" data-n="openDoc">Importer un texte ou des sous-titres</button>
+      <div class="talk-row talk-script"><label for="talkScript">Texte à lire</label><button class="textbtn" data-n="openDoc" title="Importer un texte ou des sous-titres" aria-label="Importer un texte ou des sous-titres">Importer</button>
         <input hidden data-n="document" type="file" accept=".txt,.srt,.vtt,.md,.docx,.pdf"></div>
-      <textarea data-n="text" id="talkScript" rows="5" placeholder="Écris ou colle ton texte ici…"></textarea>
+      <textarea data-n="text" id="talkScript" rows="3" placeholder="Écris ou colle ton texte ici…"></textarea>
       <div class="talk-row"><label class="talk-check"><input type="checkbox" data-n="dialogue">Dialogue</label>
         <span class="hint" data-n="count"></span></div>
       <div class="talk-row" data-n="dubRow" hidden>
@@ -39119,11 +39364,11 @@ dialog.innerHTML=`
         <span class="hint" data-n="dubHint"></span>
       </div>
       <p class="hint" data-n="speakers" hidden>Commence une ligne par A: ou B: pour changer de voix. Les préfixes C: et D: ajoutent deux autres rôles.</p>
-      <div class="talk-pair">
-        <label>Langue et voix <select data-n="voice"></select></label>
-        <label>Timbre <select data-n="profile"></select></label>
-        <label data-n="speakerB" hidden>Deuxième voix <select data-n="voiceB"></select></label>
-        <label data-n="timbreB" hidden>Deuxième timbre <select data-n="profileB"></select></label>
+      <div class="talk-pair talk-voices">
+        <label>Voix <select data-n="voice" aria-label="Langue et voix"></select></label>
+        <label data-n="timbre">Timbre <select data-n="profile"></select></label>
+        <label data-n="speakerB" hidden>Voix B <select data-n="voiceB"></select></label>
+        <label data-n="timbreB" hidden>Timbre B <select data-n="profileB"></select></label>
         <label data-n="speakerC" hidden>Voix C <select data-n="voiceC"></select></label>
         <label data-n="timbreC" hidden>Timbre C <select data-n="profileC"></select></label>
         <label data-n="speakerD" hidden>Voix D <select data-n="voiceD"></select></label>
@@ -39132,8 +39377,12 @@ dialog.innerHTML=`
       <label data-n="engineRow" hidden>Transfert du timbre<select data-n="transfer"><option value="auto">Automatique</option><option value="neural">OpenVoice · calcul approfondi</option><option value="quick">Couleur rapide · ajuster le spectre</option></select></label>
       <p class="hint" data-n="timbreInfo" hidden>Le timbre est une approximation. Écoute la version d’origine et la version transformée avant de publier.</p>
       <label data-n="permission" class="talk-check" hidden><input type="checkbox" data-n="authorized">J’ai l’autorisation explicite de reproduire chaque voix sélectionnée.</label>
+      <div class="talk-pair talk-actions">
+        <button class="btn" data-n="preview">Écouter</button>
+        <button class="btn accent" data-n="speak">Générer</button>
+      </div>
       <details>
-        <summary>Interprétation, débit et prononciation</summary>
+        <summary>Débit, ton et prononciation</summary>
         <label>Interprétation<select data-n="reading"><option value="neutral">Naturelle</option><option value="calm">Posée · lente et douce</option><option value="bright">Enjouée · plus vive</option><option value="story">Récit · pauses et accents</option></select></label>
         <p class="hint">Les interprétations modulent le débit, la hauteur, le niveau et les pauses selon la ponctuation.</p>
         <div class="talk-pair">
@@ -39147,13 +39396,9 @@ dialog.innerHTML=`
         <label class="talk-check"><input type="checkbox" data-n="chapters">Proposer aussi un WAV par ligne pour les chapitres</label>
         <label data-n="useNative" class="talk-check" hidden><input type="checkbox" data-n="native" checked>Accélération sur cet ordinateur</label>
       </details>
-      <div class="talk-pair talk-actions">
-        <button class="btn" data-n="preview">Écouter le début</button>
-        <button class="btn accent" data-n="speak">Générer la voix</button>
-      </div>
-      <p class="hint" data-n="resumeInfo"></p>
-      <p class="hint" data-n="info"></p>
       <details><summary>Reprise et confidentialité</summary>
+        <p class="hint" data-n="resumeInfo"></p>
+        <p class="hint" data-n="info"></p>
         <label class="talk-check"><input type="checkbox" data-n="resume" checked>Garder les passages audio dans ce projet sur cet appareil</label>
         <button data-n="clearResume" class="textbtn" hidden>Effacer les passages mémorisés</button>
         <p class="hint">Les passages restent dans le navigateur jusqu’à leur effacement. Les archives .hime incluent uniquement les rendus ajoutés au projet. Sur un appareil partagé, utilise un compte personnel.</p>
@@ -39183,7 +39428,7 @@ dialog.innerHTML=`
         <button class="textbtn" data-n="fromTrack">Doubler les paroles calées</button>
         <select data-n="dubLanguage" aria-label="Texte à doubler" hidden></select>
       </div>
-      <button class="textbtn" data-n="sing">Remplacer la voix du morceau</button>
+      <button class="textbtn" data-n="sing">Accéder à « Autre voix »</button>
       <p class="hint" data-n="setup">Le <a href="https://github.com/himehitmann/karaoke/blob/claude/great-ride-bo764p/STUDIO-VOCAL.md" target="_blank" rel="noopener noreferrer">serveur vocal local</a> ajoute les formats audio compressés, le débruitage et les esquisses musicales.</p>
     </section>
   </fieldset>
@@ -39220,8 +39465,9 @@ dialog.innerHTML=`
     </div>
   </fieldset>
   <details data-n="history" hidden><summary>Générations ajoutées au projet</summary><div data-n="saved"></div></details>
-</div>`;
-document.body.append(dialog);
+`;
+dialog.querySelector(".media-section").prepend(icon("wave"));
+$("narrationDock").append(dialog);
 const ui=Object.fromEntries(Array.from(dialog.querySelectorAll("[data-n]"),node=>[node.dataset.n,node]));
 const rate=24000;
 const labels={speed:" %",pitch:" demi-tons",gain:" %",pause:" ms"};
@@ -39231,13 +39477,14 @@ const read=node=>node.type==="checkbox"?node.checked:node.value;
 const defaults={...Object.fromEntries(fields.map(f=>[f,read(ui[f])])),voice:"ff_siwis",voiceB:"am_michael",voiceC:"af_heart",voiceD:"bf_emma"};
 let job, worker, recorder, owner, backend, last=[], takes=[], urls=[], reused=0, persistent=true, playbackURL;
 const passages=new Map();
-let midi, cacheDB, cacheFailure=false, checkingService=false, visit=0;
+let midi,cacheDB,cacheFailure=false,visit=0,active=false,probe,checking;
+let profileKey,sourceKey;
 const cache=globalThis.HimeSpeechCache;
 async function resumeInfo(){
-  const db=cacheDB;
+  const db=cacheDB,session=visit;
   let count=0;
-  try{if(db)count=await cache.count(db)}catch{cacheFailure=true}
-  if(!dialog.open || db!==cacheDB)return;
+  try{if(db)count=await cache.count(db)}catch{if(session===visit)cacheFailure=true}
+  if(session!==visit || owner!==project || db!==cacheDB)return;
   ui.clearResume.hidden=!count&&!cacheFailure;
   ui.resumeInfo.textContent=ui.resume.checked && (!db||cacheFailure)
     ?"Stockage local indisponible ou plein. Garde cette fenêtre ouverte pour réutiliser les nouveaux passages."
@@ -39245,12 +39492,13 @@ async function resumeInfo(){
     :count?("Reprise automatique · "+count.toLocaleString("fr-FR")+(count===1?" passage mémorisé":" passages mémorisés")+" dans ce projet.")
     :"Reprise automatique sur cet appareil.";
 }
-async function clearResume(){
+async function clearResume(signal){
   passages.clear();
   try{
     if(cacheDB)await cache.clear(cacheDB);
+    if(signal.aborted)return;
     cacheFailure=false;status("Passages effacés. Les pistes ajoutées au projet sont conservées.");
-  }catch{status("Impossible d’effacer les passages pour le moment.",true)}
+  }catch{if(signal.aborted)return;status("Impossible d’effacer les passages pour le moment.",true)}
   await resumeInfo();
 }
 ui.clearResume.onclick=()=>run(clearResume);
@@ -39259,12 +39507,20 @@ const status=(text="",error=false)=>{ui.notice.textContent=text;ui.notice.classL
 const showError=e=>status(e.name==="AbortError"?"Annulé. Tu peux reprendre en relançant la génération.":e.message||"Traitement impossible.",e.name!=="AbortError");
 function cleanupWorker(){worker?.terminate();worker=null}
 function url(blob){const value=URL.createObjectURL(blob);urls.push(value);return value}
-function releaseMedia(){if(playbackURL)URL.revokeObjectURL(playbackURL);playbackURL=null;ui.audio.pause();ui.audio.removeAttribute("src");urls.forEach(v=>URL.revokeObjectURL(v));urls=[]}
-dialog.addEventListener("play",event=>{for(const a of dialog.querySelectorAll("audio"))if(a!==event.target)a.pause()},true);
+function releaseProfiles(){
+  for(const a of ui.library.querySelectorAll("audio"))a.pause();
+  urls.forEach(v=>URL.revokeObjectURL(v));urls=[];ui.library.replaceChildren()
+}
+dialog.addEventListener("play",event=>{
+  if(exporting){event.target.pause();return}
+  if(playing)stopPlay();
+  for(const a of dialog.querySelectorAll("audio"))if(a!==event.target)a.pause()
+},true);
 function selectTab(name){
   for(const tab of dialog.querySelectorAll("[data-tab]"))tab.setAttribute("aria-pressed",tab.dataset.tab===name);
   for(const view of dialog.querySelectorAll("[data-view]"))view.hidden=view.dataset.view!==name;
-  dialog.scrollTop=0;
+  if(name==="stems")refreshSources();
+  if(name==="profiles")refreshProfiles();
 }
 dialog.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
 function options(node,entries,current){
@@ -39276,9 +39532,13 @@ function useQuick(){
   return (navigator.deviceMemory||8)<=4 || (navigator.hardwareConcurrency||8)<=2 || ui.text.value.length>600;
 }
 function reflect(){
-  ui.speakers.hidden=ui.timbreB.hidden=ui.speakerB.hidden=!ui.dialogue.checked;
+  const profiles=ui.profile.options.length>1;
+  ui.timbre.hidden=!profiles;
+  ui.speakers.hidden=ui.speakerB.hidden=!ui.dialogue.checked;
+  ui.timbreB.hidden=!profiles||!ui.dialogue.checked;
   for(const id of ["C","D"]){
-    ui["speaker"+id].hidden=ui["timbre"+id].hidden=!ui.dialogue.checked || !new RegExp("^\\s*"+id+"\\s*:","mi").test(ui.text.value);
+    ui["speaker"+id].hidden=!ui.dialogue.checked || !new RegExp("^\\s*"+id+"\\s*:","mi").test(ui.text.value);
+    ui["timbre"+id].hidden=!profiles||ui["speaker"+id].hidden;
   }
   const active=roles.filter(id=>!id||!ui["speaker"+id].hidden).map(id=>ui["profile"+id].value).filter(Boolean);
   if(ui.authorized.dataset.voices!==JSON.stringify(active))ui.authorized.checked=false;
@@ -39287,11 +39547,12 @@ function reflect(){
   for (const [k,v] of Object.entries(labels))ui[k+"Value"].value=ui[k].value+v;
   if(!ui.timbreInfo.hidden)ui.timbreInfo.textContent=(useQuick()?"Couleur rapide · le spectre se rapproche de ta référence. ":"OpenVoice · le timbre est une approximation. ")+"Compare avec l’original avant de publier.";
   ui.count.textContent=ui.text.value.length.toLocaleString("fr-FR")+" caractères";
-  ui.speak.disabled=checkingService||location.protocol==="file:"||!ui.text.value.trim()||(!ui.permission.hidden&&!ui.authorized.checked);
+  ui.speak.disabled=location.protocol==="file:"||!ui.text.value.trim()||(!ui.permission.hidden&&!ui.authorized.checked);
   ui.dubRow.hidden=!ui.text.value.includes("-->");
   ui.dubHint.textContent=ui.timed.checked?"Les silences sont conservés.":"Lecture libre, sans les codes de temps.";
   ui.preview.disabled=ui.speak.disabled;
-  ui.speak.textContent=ui.timed.checked&&!ui.dubRow.hidden?"Générer le doublage":"Générer la voix";
+  ui.speak.textContent=ui.timed.checked&&!ui.dubRow.hidden?"Doubler":"Générer";
+  ui.speak.title=ui.timed.checked&&!ui.dubRow.hidden?"Générer le doublage":"Générer la voix";
   previewLabel();
   ui.chapters.parentElement.hidden=!ui.dubRow.hidden&&ui.timed.checked;
   ui.resetTakes.hidden=!takes.length;
@@ -39299,7 +39560,7 @@ function reflect(){
   ui.takes.textContent=takes.length?takes.map(f=>f.name).join(" · "):"Choisis une ou plusieurs prises du même locuteur. Vise au moins 5 secondes de voix sans musique.";
 }
 function saveDraft(){
-  if(!dialog.open || project!==owner)return;
+  if(project!==owner)return;
   project.settings.narration=Object.fromEntries(fields.map(f=>[f,read(ui[f])]));
   reflect();dirty();
 }
@@ -39311,7 +39572,7 @@ ui.authorized.onchange=ui.consent.onchange=reflect;
 ui.resume.onchange=()=>ui.resume.checked?resumeInfo():run(clearResume);
 function previewLabel(){
   const range=ui.dubRow.hidden&&ui.text.selectionEnd>ui.text.selectionStart;
-  ui.preview.textContent=!ui.dubRow.hidden?"Écouter la réplique":range?"Écouter la sélection":"Écouter le début";
+  ui.preview.textContent=!ui.dubRow.hidden?"Écouter la réplique":range?"Écouter la sélection":"Écouter";
   ui.preview.title=ui.dubRow.hidden?"Sélectionne un extrait pour l’écouter seul.":"Place le curseur dans une réplique pour l’écouter seule.";
 }
 ui.text.onselect=ui.text.onselectionchange=ui.text.onkeyup=ui.text.onclick=previewLabel;
@@ -39326,18 +39587,29 @@ ui.text.addEventListener("beforeinput",event=>{
   saveDraft();
 });
 function clearOutput(){
-  releaseMedia();last=[];ui.result.hidden=true;ui.choice.replaceChildren();
+  if(playbackURL)URL.revokeObjectURL(playbackURL);
+  playbackURL=null;ui.audio.pause();ui.audio.removeAttribute("src");
+  last=[];ui.result.hidden=true;ui.choice.replaceChildren();
 }
-function refresh(){
-  releaseMedia();
-  const refs=referenceItems().filter(r=>files.has(r.id));
+// Source and profile lists are independent from the text and the last
+// audition. Refreshing the library must not interrupt listening or typing.
+function refreshProfiles(){
+  const refs=(project.settings.voiceRefs||[]).filter(r=>files.has(r.id));
+  const visible=!dialog.querySelector('[data-view="profiles"]').hidden;
+  const key=JSON.stringify([visible,refs.map(r=>[r.id,r.name,r.credit])]);
+  if(profileKey===key)return;
+  profileKey=key;releaseProfiles();
   const entries=[["","Voix d’origine"],...refs.map(r=>[r.id,r.name])];
   for(const id of roles){const node=ui["profile"+id];options(node,entries,node.value)}
-  ui.library.replaceChildren();
+  reflect();
+  if(!visible)return;
   for(const r of refs){
     const row=el("div","talk-profile"),input=el("input"),audio=el("audio");
     input.maxLength=80;input.value=r.name;input.setAttribute("aria-label","Renommer le profil");
-    input.onchange=()=>{r.name=input.value.trim()||r.name;dirty();refresh()};
+    input.onchange=()=>{
+      r.name=input.value.trim()||r.name;dirty();refreshProfiles();
+      if(project.tracks.length)refreshReferences($("refChoice").value)
+    };
     audio.controls=true;audio.preload="none";audio.src=url(files.get(r.id));
     const use=el("button","textbtn","Utiliser"),remove=el("button","textbtn","Supprimer");
     use.onclick=()=>{ui.profile.value=r.id;ui.authorized.checked=false;saveDraft();selectTab("say");ui.text.focus()};
@@ -39346,15 +39618,21 @@ function refresh(){
       releaseReferenceAnalysis(r.id);
       project.settings.voiceRefs=referenceItems().filter(item=>item.id!==r.id);
       if(project.settings.lastReference===r.id)delete project.settings.lastReference;
-      ui.authorized.checked=false;passages.clear();clearOutput();releaseUnusedMedia();refresh();saveDraft();flushSave();
+      if(project.tracks.length)refreshReferences($("refChoice").value);
+      ui.authorized.checked=false;passages.clear();clearOutput();releaseUnusedMedia();refreshProfiles();saveDraft();flushSave();
       resumeInfo();status("Profil supprimé du projet.");
     };
     row.append(input,use,remove,audio);
     if(r.credit)row.append(el("small","hint",r.credit));
     ui.library.append(row);
   }
+}
+function refreshSources(){
   const sources=project.tracks.filter(t=>files.has(t.fileId));
-  options(ui.source,sources.map(t=>[t.id,t.title]),selected()?.id);
+  const key=JSON.stringify([project.selected,sources.map(t=>[t.id,t.title,t.fileId,t.duration,t.syntheticVoice?.engine,!!t.cues?.length,!!t.translation,!!t.translation2])]);
+  if(key===sourceKey)return;
+  sourceKey=key;
+  options(ui.source,sources.map(t=>[t.id,t.title]),project.selected);
   trackOptions();
   ui.separate.disabled=ui.sing.disabled=ui.mix.disabled=!sources.length;
   ui.stemHint.textContent=sources.length?"Le séparateur local extrait le chant du mix d’origine. Pour des harmonies, traite ensuite la piste vocale seule.":"Ajoute un son dans la médiathèque ou génère une voix off.";
@@ -39365,22 +39643,23 @@ function refresh(){
     ui.saved.append(btn);
   }
   ui.history.hidden=!ui.saved.children.length;
-  if(last.length)playable();
-  reflect();
 }
 async function run(action){
-  if(job||recorder)return;
+  if(job||recorder||exporting||owner!==project)return;
   for(const a of dialog.querySelectorAll("audio"))a.pause();
   const controller=job=new AbortController(),signal=controller.signal;
   ui.controls.disabled=ui.result.disabled=true;
   ui.history.inert=true;ui.busy.hidden=false;
   const report=(message,progress=0)=>{voiceAborted(signal);status(message);ui.busy.querySelector("progress").value=progress};
   try{
-    report("Préparation…");ui.notice.scrollIntoView({block:"nearest"});await action(signal,report);
+    report("Préparation…");ui.notice.scrollIntoView({block:"nearest"});
+    if(checking)await checking;
+    voiceAborted(signal);await action(signal,report);
   }catch(e){if(job===controller){showError(e);ui.notice.scrollIntoView({block:"nearest"})}}
   finally{
     if(job===controller){
-      ui.busy.hidden=true;ui.controls.disabled=ui.result.disabled=ui.history.inert=false;job=null;reflect();resumeInfo();
+      ui.busy.hidden=true;ui.controls.disabled=ui.result.disabled=ui.history.inert=false;job=null;
+      refreshProfiles();refreshSources();reflect();resumeInfo();
     }
   }
 }
@@ -39388,11 +39667,18 @@ function cancel(){
   job?.abort();cleanupWorker();
 }
 ui.cancel.onclick=cancel;
-ui.close.onclick=()=>dialog.close();
-dialog.onclose=()=>{
-  cancel();stopRecording(true);passages.clear();midi=cacheDB=null;ui.midiInfo.textContent="";clearOutput();ui.library.replaceChildren();
-  takes=[];owner=null;ui.text.value=ui.dictionary.value=ui.name.value="";ui.saved.replaceChildren();
-  releaseClonePool();clearSingerAnalysis();
+window.leaveNarrationDock=()=>{
+  if(!owner)return;
+  ++visit;active=false;owner=null;probe?.abort();probe=checking=null;
+  cancel();job=null;stopRecording(true);passages.clear();
+  ui.controls.disabled=ui.result.disabled=ui.history.inert=false;
+  ui.busy.hidden=ui.history.hidden=ui.clearResume.hidden=true;ui.mic.disabled=false;
+  midi=cacheDB=backend=profileKey=sourceKey=null;
+  ui.midiInfo.textContent=ui.resumeInfo.textContent="";
+  clearOutput();releaseProfiles();ui.saved.replaceChildren();ui.source.replaceChildren();
+  takes=[];ui.text.value=ui.dictionary.value=ui.name.value="";
+  ui.authorized.checked=ui.consent.checked=false;status();
+  releaseClonePool();clearSingerAnalysis()
 };
 function modelInfo(){
   ui.info.textContent=location.protocol==="file:"?"La synthèse nécessite Hime en HTTPS ou le serveur vocal local. Les profils et la séparation restent accessibles.":
@@ -39401,31 +39687,51 @@ function modelInfo(){
     onlineLyricsReachable()?"Première génération · environ 99 Mo depuis Hugging Face et jsDelivr. Ton texte reste sur ton appareil.":
     "Synthèse hors ligne avec les modèles déjà en cache. Pour les installer, utilise le serveur vocal local ou autorise les services en ligne.";
 }
-$("openNarration").onclick=async()=>{
-  await studioReady;await importChain;
-  if(exporting || job || dialog.open)return;
-  stopPlay();owner=project;backend=null;persistent=true;
-  const session=++visit;
-  checkingService=local;
-  cacheDB=currentProjectStore?.db;cacheFailure=false;
+// Mount the lightweight controls immediately. Only an explicit interaction
+// may read the speech cache or probe the optional loopback service.
+window.refreshNarrationDock=()=>{
+  if(owner===project){
+    if(!job){refreshProfiles();refreshSources()}
+    return
+  }
+  window.leaveNarrationDock();
+  owner=project;persistent=true;cacheFailure=false;
   ui.videoDub.hidden=true;
   ui.advanced.open=false;ui.melody.hidden=true;
   ui.controls.querySelectorAll("details").forEach(d=>d.open=false);
   ui.authorized.checked=ui.consent.checked=ui.isolate.checked=false;
   ui.setup.hidden=false;ui.native.checked=true;ui.advanced.hidden=ui.useNative.hidden=true;
   for(const id of roles)options(ui["voice"+id],Object.entries(voices));
-  refresh();
+  selectTab("say");refreshProfiles();refreshSources();
   const draft=project.settings.narration||{};
   for(const f of fields){
     const node=ui[f],value=Object.hasOwn(draft,f)&&typeof draft[f]===typeof defaults[f]?draft[f]:defaults[f];
     if(node.type==="checkbox")node.checked=value;
     else{node.value=value;if(node.tagName==="SELECT"&&!node.value)node.value=defaults[f]}
   }
-  selectTab("say");reflect();status();modelInfo();dialog.showModal();ui.text.focus();resumeInfo();
+  reflect();status();modelInfo()
+};
+window.focusNarrationDock=()=>{
+  window.refreshNarrationDock();
+  if(job||recorder){(job?ui.cancel:ui.mic).focus();return}
+  selectTab("say");ui.text.focus({preventScroll:true});
+  dialog.scrollIntoView({block:"start"})
+};
+function activate(){
+  if(owner!==project)window.refreshNarrationDock();
+  if(active)return;
+  active=true;cacheDB=currentProjectStore?.db;resumeInfo();
   if(local){
+    probe=new AbortController();
+    checking=checkLocalService(visit,probe)
+  }
+}
+for(const type of ["focusin","pointerdown","click","input","change"])dialog.addEventListener(type,activate,true);
+async function checkLocalService(session,controller){
+    const timeout=setTimeout(()=>controller.abort(),6000);
     try{
-      const data=await (await fetch("./voice-api/info",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)})).json();
-      if(dialog.open && session===visit && data.service==="hime-voice-1"){
+      const data=await (await fetch("./voice-api/info",{redirect:"error",cache:"no-store",signal:controller.signal})).json();
+      if(session===visit && owner===project && data.service==="hime-voice-1"){
         backend=data;ui.useNative.hidden=!data.native;
         ui.advanced.hidden=!last.length||!data.formats?.includes("wav");ui.setup.hidden=!!data.score?.ballad;
         options(ui.format,data.formats.map(k=>[k,k==="mp4"?"MP4 audio":k.toUpperCase()]),"wav");
@@ -39441,9 +39747,12 @@ $("openNarration").onclick=async()=>{
         ui.effect.onchange();ui.format.onchange();modelInfo();
       }
     }catch{/* Standalone kit or ordinary static web server. */}
-    finally{if(session===visit){checkingService=false;reflect()}}
-  }
-};
+    finally{
+      clearTimeout(timeout);
+      if(session===visit)checking=probe=null
+    }
+}
+studioReady.then(()=>{if(!owner)window.refreshNarrationDock()});
 
 function speechQueue(draft){
   const words=draft.dictionary.split(/\r?\n/).map(line=>line.split("=").map(t=>t.trim())).filter(p=>p.length===2&&p[0]&&p[1]);
@@ -39808,25 +40117,25 @@ ui.mic.onclick=async()=>{
   if(recorder){stopRecording();return}
   if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)return status("Micro indisponible. Importe un enregistrement.",true);
   let stream;
-  const current=owner;
+  const current=owner,session=visit;
   try{
     ui.mic.disabled=true;
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
-    if(!dialog.open || current!==owner || job){stream.getTracks().forEach(t=>t.stop());return}
+    if(session!==visit || current!==owner || job){stream.getTracks().forEach(t=>t.stop());return}
     const rec=recorder=new MediaRecorder(stream),pieces=[];
     rec.ondataavailable=ev=>{if(ev.data.size)pieces.push(ev.data)};
     rec.onstop=()=>{
       if(recorder===rec)stopRecording();
-      if(!rec.discard && pieces.length && current===owner && dialog.open){
+      if(!rec.discard && pieces.length && current===owner && session===visit){
         takes.push(new File(pieces,"Micro "+(takes.length+1),{type:rec.mimeType}));reflect();status("Prise ajoutée.");
       }
     };
-    rec.onerror=()=>{stopRecording(true);status("Enregistrement interrompu.",true)};
+    rec.onerror=()=>{if(recorder!==rec)return;stopRecording(true);status("Enregistrement interrompu.",true)};
     rec.start();
     for(const node of [ui.pick,ui.save,...dialog.querySelectorAll("[data-tab]")])node.disabled=true;
     ui.mic.textContent="Arrêter la prise";status("Micro actif · parle à volume régulier.");
-  }catch{stream?.getTracks().forEach(t=>t.stop());recorder=null;status("Micro inaccessible. Vérifie les permissions ou importe un fichier.",true)}
-  finally{ui.mic.disabled=false}
+  }catch{stream?.getTracks().forEach(t=>t.stop());if(session!==visit)return;recorder=null;status("Micro inaccessible. Vérifie les permissions ou importe un fichier.",true)}
+  finally{if(session===visit)ui.mic.disabled=false}
 };
 ui.resetTakes.onclick=()=>{takes=[];ui.consent.checked=false;reflect();status()};
 ui.pick.onclick=()=>ui.files.click();
@@ -39875,7 +40184,8 @@ ui.save.onclick=()=>run(async(signal,report)=>{
   files.set(id,sampleWav(joined,rate));dirtyBlobs.add(id);
   referenceItems().push({id,name,credit,start:0,end:length/rate,isolated:ui.isolate.checked});
   project.settings.lastReference=id;ui.name.value="";takes=[];ui.consent.checked=false;
-  refresh();ui.profile.value=id;ui.authorized.checked=false;saveDraft();
+  if(project.tracks.length)refreshReferences(id);
+  refreshProfiles();ui.profile.value=id;ui.authorized.checked=false;saveDraft();
   status("Profil ajouté · "+credit);
 });
 
@@ -39991,7 +40301,7 @@ ui.insert.onclick=()=>run(async(signal)=>{
     tr.cueKind="timed";tr.cueMode="manual";
   }
   files.set(tr.fileId,file);dirtyBlobs.add(tr.fileId);project.tracks.push(tr);
-  item.inserted=true;rebuildTimeline(true);selectTrack(tr.id);dirty();refresh();status("Ajouté dans Sons · "+tr.title);
+  item.inserted=true;rebuildTimeline(true);selectTrack(tr.id);dirty();refreshSources();playable();status("Ajouté dans Sons · "+tr.title);
 });
 ui.process.onclick=()=>run(async(signal,report)=>{
   const t=last[Number(ui.choice.value)],effect=ui.effect.value,format=ui.format.value;
@@ -40041,7 +40351,7 @@ function source(separate){
   });
 }
 ui.separate.onclick=()=>source(true);ui.mix.onclick=()=>source(false);
-ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor("clone")};
+ui.sing.onclick=()=>{selectTrack(ui.source.value);openVoiceEditor("clone")};
 })();
 </script>
 <script>/* Hime · local start screen, example projects and interactive sound mark. */
@@ -40111,7 +40421,7 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     open.title="Reprendre "+row.title;
     const art=el("span","project-art");
     if(/^data:image\/(webp|png|jpeg);base64,/.test(row.thumb||"")){
-      const img=el("img");img.alt="";img.src=row.thumb;art.append(img)
+      const img=el("img");img.alt="";img.loading="lazy";img.decoding="async";img.src=row.thumb;art.append(img)
     }else art.append(icon(row.videos?"videoPlus":row.songs?"music":row.pictures?"image":"folder"));
     const text=el("span","project-text"),info=[];
     if(row.songs)info.push(row.songs+" morceau"+(row.songs>1?"x":""));
@@ -40151,18 +40461,33 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     try{
       const data=await HimeProjects.list();
       if(n!==listVersion||hub.hidden)return;
+      // Returning to this tab should keep unchanged thumbnails and focused
+      // buttons alive. Replace changed rows, including their delete snapshot.
+      const list=$("projectHistory"),old=new Map(rows.map((row,i)=>[row.id,{row,node:list.children[i]}]));
+      const items=data.rows.map(row=>{
+        const prev=old.get(row.id);
+        const same=prev?.node&&["base","savedAt","title","first","songs","pictures","videos","format","thumb"]
+          .every(key=>prev.row[key]===row[key]);
+        if(same)old.delete(row.id);
+        return same?prev.node:historyRow(row)
+      });
+      for(const {node} of old.values())node?.remove();
+      items.forEach((item,i)=>{
+        if(item!==list.children[i])list.insertBefore(item,list.children[i]||null)
+      });
       rows=data.rows;
-      $("projectHistory").replaceChildren(...rows.map(historyRow));
       $("historyState").hidden=!!rows.length;
       $("historyState").textContent="Tes prochains projets apparaîtront ici.";
       if(data.incomplete)warning("Certains projets n’ont pas pu être lus. Vérifie le stockage de ce navigateur.")
     }catch{
+      if(n!==listVersion||hub.hidden)return;
       $("historyState").hidden=true;
       warning("Impossible de lire les projets sur cet appareil. Vérifie les autorisations de stockage.")
     }
   }
   function home(){
     reset();closeMenu();warning();
+    window.leaveVoiceDock?.();window.leaveNarrationDock?.();
     body.setAttribute("data-hub","");hub.hidden=false;hub.scrollTop=0;
     $("toast").hidden=true;
     if(location.search.includes("essai=")){
@@ -40173,6 +40498,7 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
   }
   function enter(){
     reset();hub.hidden=true;body.removeAttribute("data-hub");
+    window.refreshVoiceDock?.();window.refreshNarrationDock?.();
     $("toast").hidden=true;
     if(compactStudio.matches)showMedia(!selected());
     requestAnimationFrame(()=>{if(hub.hidden)previewFrame()})
@@ -40217,12 +40543,12 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
   }
   // Opening one source from a montage is non-destructive. Flush and keep the
   // current project, then reuse the file and its crop in a separate project.
-  window.himeOpenVideoFile=async(file,clip=null)=>{
+  window.himeOpenVideoFile=async(file,clip=null,forceNew=false)=>{
     if(busy())throw Error("Attends la fin du traitement en cours.");
     preparing=true;
     try{
       const preset=clip&&project.settings.signOn?await signaturePreset(project.settings,files).catch(()=>null):null;
-      if(hasMedia()||!hub.hidden)await create();
+      if(forceNew||hasMedia()||!hub.hidden)await create();
       await himeAddClips([file],false,clip||{});
       if(!selected()?.directVideo)throw Error("Cette vidéo est illisible dans ce navigateur.");
       if(preset)await loadSignaturePreset(preset,project)
@@ -40462,24 +40788,36 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     if(!res.ok)throw Error();
     const data=await res.arrayBuffer();
     if(!await verified(data,ext))throw Error();
-    if(cache)try{await cache.put(url,new Response(data))}catch{}
+    // Response snapshots the verified bytes synchronously. Do not block
+    // worker startup on the optional 31 MiB write to persistent storage.
+    if(cache)try{cache.put(url,new Response(data)).catch(()=>{})}catch{}
     return data
   }
   function playable(file,signal){
     if(signal?.aborted)throw abort();
     return new Promise((resolve,reject)=>{
       const video=document.createElement("video"),url=URL.createObjectURL(file);
+      let retry,noPicture,attempt=0,done=false;
       const timer=setTimeout(()=>complete(false),12000);
       const cancel=()=>complete(false,true);
       function complete(ok,stop=false){
-        clearTimeout(timer);
-        video.onerror=video.onloadeddata=null;signal?.removeEventListener("abort",cancel);
+        if(done)return;
+        done=true;clearTimeout(timer);clearTimeout(retry);clearTimeout(noPicture);
+        video.onerror=video.onloadedmetadata=video.onloadeddata=null;
+        signal?.removeEventListener("abort",cancel);
         video.removeAttribute("src");video.load();URL.revokeObjectURL(url);
         if(stop)reject(abort());else resolve(ok)
       }
       video.muted=true;video.playsInline=true;video.preload="auto";
       video.onerror=()=>complete(false);
-      video.onloadeddata=()=>{
+      video.onloadedmetadata=()=>{
+        // A browser that only recognises the audio track may never send
+        // loadeddata. Give delayed video dimensions time to settle.
+        if(!video.videoWidth&&!video.videoHeight)noPicture=setTimeout(()=>{
+          if(!video.videoWidth&&!video.videoHeight)complete(false)
+        },1000)
+      };
+      video.onloadeddata=function checkFrame(){
         // HEVC files sometimes emit loadeddata for the audio track alone.
         if(!video.videoWidth || !video.videoHeight || video.readyState<2)return complete(false);
         try{
@@ -40488,8 +40826,13 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
           const c=canvas.getContext("2d",{willReadFrequently:true});
           c.drawImage(video,0,0,4,4);
           // Pure black is a valid intro. Test alpha instead of brightness.
-          complete(c.getImageData(0,0,4,4).data.some((v,i)=>i%4===3&&v>0))
-        }catch{complete(false)}
+          if(c.getImageData(0,0,4,4).data.some((v,i)=>i%4===3&&v>0))return complete(true)
+        }catch{ /* A frame may not yet be available to the compositor. */ }
+        // loadeddata can precede the first drawable frame, even at readyState
+        // 4. Retry the *same* video instead of converting a playable original.
+        const delay=[20,60,160][attempt++];
+        if(delay===undefined)return complete(false);
+        retry=setTimeout(checkFrame,delay)
       };
       signal?.addEventListener("abort",cancel,{once:true});video.src=url
     })
@@ -40563,13 +40906,25 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
       clearTimeout(timer);worker?.terminate();URL.revokeObjectURL(url)
     }
   }
+  // Only the last verified conversion is reusable. Match File identity,
+  // never names or sizes. Do not retain the source or cache a failed job.
+  let converted=new WeakMap();
+  window.addEventListener("pagehide",()=>{converted=new WeakMap()});
   window.himeCompatibleVideo=async(file,signal,onStatus=()=>{})=>{
+    const cached=converted.get(file);
+    if(cached){
+      await Promise.resolve();
+      if(signal?.aborted)throw abort();
+      return cached
+    }
     if(await playable(file,signal))return file;
     if(signal?.aborted)throw abort();
     if(file.size>256*1024*1024)throw Error("Fichier trop lourd pour la conversion dans le navigateur. Utilise Télécharger pour garder l’original.");
     onStatus("Préparation du convertisseur H.264 · 31 Mo au premier usage…");
     const output=await transcode(file,signal,onStatus);
     if(!await playable(output,signal))throw Error("Ce navigateur ne lit pas le MP4 H.264. Utilise Télécharger pour garder l’original.");
+    if(signal?.aborted)throw abort();
+    converted=new WeakMap([[file,output]]);
     return output
   }
 })();
@@ -40975,7 +41330,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
   const options={credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store"};
   const limit=1024**3;
   const unavailable=()=>Error("Le service vidéo ne répond pas. Réessaie dans un instant.");
-  const expired=()=>Error("Le fichier temporaire a expiré. Relance le transfert.");
+  const expired=()=>Object.assign(Error("Le fichier temporaire a expiré. Relance le transfert."),{expired:true});
   const quota=()=>Error("Limite horaire du service vidéo atteinte. Réessaie plus tard ou importe ton fichier.");
   const refused=site=>Error(site+" ne fournit pas de fichier pour ce lien. Vérifie que cette vidéo est publique et téléchargeable.");
   function sleep(ms,signal){
@@ -41011,58 +41366,104 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
     try{return JSON.parse(text+decoder.decode())}catch{throw unavailable()}
   }
   const transient=e=>e instanceof TypeError||e.name==="TimeoutError";
-  // A second click while a file is ready should not consume another quota
-  // slot. Only keep the last job in this tab, including after a network error.
-  let last;
-  window.addEventListener("pagehide",()=>{last=null});
-  async function prepare(body,site,signal,report){
-    if(last?.body===body&&last.expires>Date.now())return last;
-    report("Préparation de la vidéo "+site+"…");
+  // Keep the last few task IDs in this tab only. A reload, a cancel or a
+  // second link must not consume another quota slot. Never persist URLs,
+  // filenames, media or signed attachments. Nothing resumes without a click.
+  const store="hime:video:tasks:v1",jobs=new Map(),validId=id=>typeof id==="string"&&/^[-a-zA-Z0-9_]{8,80}$/.test(id);
+  const ttl=30*60000,maxJobs=6;
+  function saveJobs(){
+    for(const [key,job] of jobs)if(job.expires<=Date.now())jobs.delete(key);
+    while(jobs.size>maxJobs)jobs.delete(jobs.keys().next().value);
+    try{
+      const data=Array.from(jobs,([key,{id,expires}])=>({key,id,expires}));
+      if(data.length)sessionStorage.setItem(store,JSON.stringify(data));
+      else sessionStorage.removeItem(store)
+    }catch{} // In-memory reuse still works with storage disabled.
+  }
+  try{
+    const raw=sessionStorage.getItem(store);
+    if(raw&&raw.length<4096)for(const {key,id,expires} of JSON.parse(raw)){
+      if(!/^[a-f0-9]{64}$/.test(key)||!validId(id)||!Number.isSafeInteger(expires)||
+         expires<=Date.now()||expires>Date.now()+ttl)continue;
+      jobs.set(key,{id,expires,url:api+"tasks/"+id})
+    }
+    saveJobs()
+  }catch{}
+  window.addEventListener("pagehide",()=>{
+    for(const job of jobs.values())delete job.ready
+  });
+  async function prepare(body,site,signal,report,key){
+    report("Envoi du lien · "+site+"…");
     const start=await request(api+"download",site,signal,{
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({url:body,format:"best",audio_only:false,delivery:"merge",option_id:""})
     });
     const id=start?.task_id;
-    if(typeof id!=="string"||!/^[-a-zA-Z0-9_]{8,80}$/.test(id))throw unavailable();
-    return last={body,url:api+"tasks/"+id,expires:Date.now()+25*60000}
+    if(!validId(id))throw unavailable();
+    const job={id,url:api+"tasks/"+id,expires:Date.now()+ttl};
+    if(key){jobs.set(key,job);saveJobs()}
+    return job
   }
   async function wait(job,site,signal,report){
-    let misses=0;
-    for(let n=0;!job.ready;n++){
-      if(n)await sleep(misses?4500:n<8?1800:3500,signal);
+    let misses=0,poll=0,stale=0,prior="";
+    while(!job.ready){
+      if(poll)await sleep(poll,signal);
       let result;
+      const start=performance.now();
       try{result=await request(job.url,site,signal)}
       catch(e){
         signal.throwIfAborted();
         if(!transient(e)||++misses>2)throw e;
+        poll=2000*misses;
         report("Reprise du suivi du transfert…");continue
       }
+      signal.throwIfAborted();
       misses=0;
-      if(result?.task_id&&job.url!==api+"tasks/"+result.task_id)throw unavailable();
+      if(result?.task_id&&job.id!==result.task_id)throw unavailable();
       const p=result?.progress;
-      // The total can be a moving estimate on segmented video.
+      // Do not reject an early estimate (segmented streams often fluctuate).
       if(p?.downloaded_bytes>limit||result?.filesize>limit)
         throw Error("Vidéo de plus de 1 Gio. Importe le fichier depuis ton appareil.");
-      // A playlist of separate audio/video streams restarts its percentage
-      // for each stream. Count bytes instead of showing a backwards progress bar.
-      const bytes=Number(p?.downloaded_bytes);
+      const bytes=Number(p?.downloaded_bytes),total=Number(p?.total_bytes);
+      // The service reports video, then audio, each starting from zero.
+      // Keep the track's progress separate from the final local transfer.
       if(Number.isSafeInteger(bytes)&&bytes>0){
-        if(bytes<(job.bytes||0))job.before=(job.before||0)+job.bytes;
-        job.bytes=bytes
+        if(job.bytes&&bytes<job.bytes&&total<job.total)job.track=2;
+        job.bytes=bytes;job.total=total
       }
-      const suffix=job.bytes?" · "+prettySize((job.before||0)+job.bytes):"";
+      const suffix=job.bytes?" · "+prettySize(job.bytes):"";
+      const part=job.track===2?"Deuxième piste":"Préparation "+site;
+      const progress=bytes>0&&total>=bytes&&Number.isFinite(total)?{bytes,total}:null;
+      const current=result?.status+"/"+bytes;
+      stale=current===prior?stale+1:0;prior=current;
+      // Poll promptly at startup and near completion, back off on a long
+      // transfer. Account for the request itself without overlapping polls.
+      const close=p?.percent>=93||result?.status==="merging"||result?.status==="uploading";
+      const delay=document.hidden?4500:stale>=5?3500:close||!bytes||bytes<8000000?1050:2800;
+      poll=Math.max(300,delay-(performance.now()-start));
       switch(result?.status){
         case "success":
           job.ready={filename:result.filename,result_url:result.result_url};
           job.expires=Date.now()+15*60000;
-          return;
-        case "pending":case "queued":report("Vidéo en attente de traitement…");break;
+          saveJobs();return;
+        case "pending":case "queued":report("En attente chez SaveVideoKit…");break;
         case "downloading":case "processing":case "running":case "started":
-          report((p?.percent===100?"Finalisation du fichier":"Préparation de la vidéo "+site)+suffix+"…");break;
+          if(p?.percent===100)report("Assemblage et finalisation…");
+          else if(bytes>0)report(part+suffix,progress);
+          else report("Recherche des pistes sur "+site+"…");
+          break;
         case "merging":case "uploading":case "converting":case "finalizing":
           report("Assemblage de l’image et du son…");break;
         case "expired":throw expired();
-        case "failed":case "error":case "canceled":case "cancelled":throw refused(site);
+        case "failed":case "error":
+          // A completed first track does not imply a usable file. Never
+          // return a silent video or expose the provider's raw error/URLs.
+          if(job.bytes){
+            const detail=/\bHTTP Error 403\b/i.test(result.error||"")?" (accès refusé)":"";
+            throw Error("Préparation interrompue après "+prettySize(job.bytes)+detail+". Le service n’a pas pu réunir la vidéo et le son. Réessaie plus tard.")
+          }
+          throw refused(site);
+        case "canceled":case "cancelled":throw Error("Le service a annulé la préparation.");
         default:throw unavailable()
       }
     }
@@ -41070,7 +41471,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
   // The provider can return an attachment on a temporary CDN instead of
   // sending the MP4 through its API. Accept only this provider's exact
   // storage account and attachment layout. Never open a URL from a failed job.
-  function attachment(job,site){
+  function attachment(job,site,body){
     try{
       const raw=job.ready.result_url;
       if(typeof raw!=="string"||raw.length>4096||/[\s\\]/.test(raw))return;
@@ -41079,31 +41480,33 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
       const match=/^\/downvideo\/dl\/(\d{10})\/[a-f0-9]{32}\/([a-zA-Z0-9._-]{1,140}\.(?:mp4|webm|mkv|mov))$/i.exec(u.pathname);
       if(!match||q.get("response-content-disposition")!=='attachment; filename="'+match[2]+'"' ||
          q.get("X-Amz-Algorithm")!=="AWS4-HMAC-SHA256"||!/^[a-f0-9]{64}$/.test(q.get("X-Amz-Signature")||""))return;
-      if(site==="YouTube"&&match[2].split(".")[0]!==new URL(job.body).searchParams.get("v"))return;
+      if(site==="YouTube"&&match[2].split(".")[0]!==new URL(body).searchParams.get("v"))return;
       return {url:u.href,name:match[2],expires:Math.min(job.expires,Number(match[1])*1000)}
     }catch{}
   }
-  async function fetchPublic(body,site,signal,report,edit){
-    let job;
+  async function fetchPublic(body,site,signal,report,edit,key){
+    let job=key&&jobs.get(key);
+    if(job?.expires<=Date.now()){jobs.delete(key);job=null}
+    const reuse=!!job;
     try{
-      job=await prepare(body,site,signal,report);
+      if(job)report("Reprise de la préparation "+site+"…");
+      else job=await prepare(body,site,signal,report,key);
       await wait(job,site,signal,report);
       signal.throwIfAborted();
       report("Réception de la vidéo "+site+"…");
-      const native=attachment(job,site);
+      const native=attachment(job,site,body);
       if(native&&native.expires<=Date.now())throw expired();
-      // /file either streams the video or redirects. Never follow unknown
-      // hosts. A signed attachment may allow download but deny script access.
-      let media=await fetch(job.url+"/file",{...options,redirect:"manual",signal});
-      if(media.type==="opaqueredirect"&&native){
-        if(!edit)return {native};
-        try{
-          media=await fetch(native.url,{...options,signal})
-        }catch(e){
-          signal.throwIfAborted();
-          if(e instanceof TypeError)return {native};
-          throw e
-        }
+      // The trusted attachment already is the destination. Avoid a redirect
+      // and, for downloads, a duplicate cross-origin media request.
+      if(native&&!edit)return {native};
+      let media;
+      try{
+        media=native?await fetch(native.url,{...options,signal}):
+          await fetch(job.url+"/file",{...options,redirect:"manual",signal})
+      }catch(e){
+        signal.throwIfAborted();
+        if(native&&e instanceof TypeError)return {native};
+        throw e
       }
       if(!media.ok){
         await media.body?.cancel();
@@ -41119,7 +41522,12 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
     }catch(error){
       signal.throwIfAborted();
       if(transient(error))throw unavailable();
-      if(last===job)last=null;
+      if(job&&jobs.get(key)===job){
+        jobs.delete(key);saveJobs();
+        // Only a definitive expiry of a previous task can justify a new
+        // request. Never repeat a refused, rate-limited or ambiguous POST.
+        if(reuse&&error.expired)return fetchPublic(body,site,signal,report,edit,key)
+      }
       throw error
     }
   }
@@ -41320,7 +41728,25 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
   }
   const browse=$("videoLinkBrowse"),picker=$("videoLinkFile");
   const alternativeButton=$("videoLinkAlternative");
-  let attach="",pendingFile,expiryTimer;
+  let attach="",pendingFile,expiryTimer,prepared;
+  const openPrepared=$("videoLinkOpen"),elapsed=$("videoLinkElapsed");
+  function resetProgress(){
+    if(progress.hasAttribute("value"))progress.removeAttribute("value")
+  }
+  function reportTransfer(msg,part){
+    if(status.textContent!==msg)status.textContent=msg;
+    if(part){
+      progress.max=part.total;progress.value=part.bytes
+    }else resetProgress()
+  }
+  function timer(){
+    const started=performance.now();
+    function tick(){
+      const seconds=Math.floor((performance.now()-started)/1000);
+      elapsed.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")
+    }
+    tick();return setInterval(tick,1000)
+  }
   const ready=$("videoLinkReady");
   function nativeDownload(file,body,edit){
     // Unlike fetch, the browser download manager can save a cross-origin
@@ -41351,7 +41777,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
       "Retrouve "+file.name+" dans les téléchargements de ton navigateur."
   }
   function recovery(body=""){
-    clearTimeout(expiryTimer);pendingFile=null;
+    clearTimeout(expiryTimer);pendingFile=prepared=null;openPrepared.hidden=true;
     browse.classList.remove("accent");browse.textContent="Associer mon fichier à ce lien";
     attach=body;browse.hidden=!body;alternativeButton.hidden=true;
     for(const id of ["videoLinkReady","videoLinkBackup","videoLinkNative"]){
@@ -41425,13 +41851,17 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
     const split=online?Number(response.headers.get("X-Hime-Split")):0;
     if(size>maxBytes){await response.body?.cancel();throw Error(sizeError)}
     if(!response.body)throw Error("Aucun fichier reçu.");
-    let received=0;
+    let received=0,nextPaint=0;
     progress.removeAttribute("value");
     if(size>0){progress.max=size;progress.value=0}
     const stream=response.body.pipeThrough(new TransformStream({transform(chunk,controller){
       received+=chunk.length;
       if(received>maxBytes)throw Error(sizeError);
-      if(size>0)progress.value=received;
+      // Each chunk can be just a few kilobytes. Never lay out the panel
+      // thousands of times per second while editing another project.
+      if(size>0&&(received===size||performance.now()>=nextPaint)){
+        progress.value=received;nextPaint=performance.now()+100
+      }
       controller.enqueue(chunk)
     }}),{signal});
     const blob=await new Response(stream).blob();
@@ -41644,7 +42074,8 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
         if(!combined){
           const hit=recent&&recent.body===body&&recent.until>Date.now();
           if(hit&&!edit)return {file:recent.original,format:recent.format,combined:false,converted:false};
-          if(key){
+          if(key&&(!hit||navigator.onLine===false||document.documentElement.hasAttribute("data-hime-offline")||
+              (navigator.serviceWorker?.controller&&document.documentElement.dataset.himeRemote!=="on"))){
             report("Recherche dans tes projets…");
             const stored=await HimeProjects.findVideo(key,edit,signal);
             signal.throwIfAborted();
@@ -41679,7 +42110,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
         if(!active?.url&&platform(url.hostname)==="TikTok")
           directPost=await publicTikTok(body,signal,report,combined);
         if(!active?.url&&!directPost&&["YouTube","Bilibili","RedNote"].includes(platform(url.hostname)))
-          directPost=await window.himePublicVideo(body,platform(url.hostname),signal,report,edit);
+          directPost=await window.himePublicVideo(body,platform(url.hostname),signal,report,edit,key);
         if(directPost?.native)return directPost;
         if(!directPost){
           if(!active?.url)throw Error("Vidéo inaccessible depuis ce navigateur.");
@@ -41746,6 +42177,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
   alternativeButton.onclick=()=>{
     try{if(attach&&attach===canonical(link(field.value)))transfer(false,null,true)}catch{}
   };
+  openPrepared.onclick=()=>transfer(true);
   async function transfer(edit,supplied=null,allowAlternative=false){
     if(job)return;
     let url;
@@ -41757,19 +42189,23 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
     if(!supplied&&pendingFile&&attach&&edit&&pendingFile.expires>Date.now()){
       browse.click();return
     }
+    const waiting=prepared?.input===field.value&&edit?prepared.media:null;
     recovery();
-    const owner=project, inEditor=$("homeHub").hidden, task=job=new AbortController();
+    const owner=project,inEditor=hub.hidden,task=job=new AbortController();
+    task.input=field.value;
+    const clock=timer();
     const timeout=setTimeout(()=>task.abort("timeout"),1800000);
     field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=true;
     $("videoLinkActions").hidden=true;$("videoLinkBusy").hidden=false;
     $("videoLinkCancel").hidden=false;progress.removeAttribute("value");
     status.textContent=server?"Recherche de la vidéo…":"Récupération de la vidéo…";
     try{
-      const report=msg=>{if(!task.signal.aborted)status.textContent=msg};
+      const report=(msg,part)=>{if(!task.signal.aborted)reportTransfer(msg,part)};
       body=server?canonical(url):"";
       const key=!local?await sourceKey(body):"";
       let media;
-      if(supplied){
+      if(waiting)media=waiting;
+      else if(supplied){
         if(supplied.size>maxBytes)throw Error(sizeError);
         // Keep a manually matched file local. Never label it as the original
         // offered by the platform and never use it to answer Download.
@@ -41792,13 +42228,25 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
       }
       const {file,format,converted,combined,original,reused}=media;
       task.signal.throwIfAborted();
-      if(owner!==project||inEditor!==hub.hidden)return;
-      if(media.native)return nativeDownload(media.native,body,edit);
+      if(media.native){
+        nativeDownload(media.native,body,edit);
+        if(hub.hidden)notify("Téléchargement dans le navigateur · Médiathèque → Lien vidéo");
+        return
+      }
       if(media.backup)return restoreBackup(media.backup,edit,report);
+      if(edit&&(owner!==project||inEditor!==hub.hidden||task.moved||exporting)){
+        // The user started editing elsewhere. Do not steal focus or replace
+        // their work when a slow transfer finally finishes.
+        prepared={input:task.input,media};
+        openPrepared.hidden=false;
+        report("Vidéo prête. Ton montage reste ouvert.");
+        if(hub.hidden)notify("Vidéo prête · Médiathèque → Lien vidéo");
+        return
+      }
       if(edit){
         $("videoLinkCancel").hidden=true;
         report("Ouverture dans l’éditeur…");
-        await window.himeOpenVideoFile(file);
+        await window.himeOpenVideoFile(file,null,!!waiting);
         const clipId=selected()?.clips?.[0]?.id;
         if(key&&clipId)await HimeProjects.rememberVideo(key,clipId,{format,converted,combined,original});
         const info=(reused?"Vidéo retrouvée sur cet appareil":supplied?"Fichier vidéo importé":combined?"Version de repli importée":converted?"Copie H.264 importée":"Vidéo importée")+format;
@@ -41806,6 +42254,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
         if(form.hidden)notify(info)
       }else{
         downloadBlob(file,file.name);
+        if(task.moved||form.hidden)notify("Téléchargement lancé");
         report((combined?"Version de repli téléchargée":"Téléchargement lancé")+format+" · "+prettySize(file.size)+" · Sans réencodage")
       }
     }catch(error){
@@ -41822,9 +42271,9 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
         error instanceof TypeError?(server?(local?"Vérifie que le serveur Hime local fonctionne.":"Service vidéo inaccessible. Réessaie ici ou dépose le fichier dans Hime."):"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message;
       if(form.hidden)notify(status.textContent)
     }finally{
-      clearTimeout(timeout);job=null;
+      clearTimeout(timeout);clearInterval(clock);job=null;
       field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=false;
-      $("videoLinkBusy").hidden=true;$("videoLinkActions").hidden=!!pendingFile
+      $("videoLinkBusy").hidden=true;$("videoLinkActions").hidden=!!pendingFile||!!prepared
     }
   }
   // Dropping the expected download anywhere on Home should also associate
@@ -41842,11 +42291,13 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
   form.onsubmit=e=>{e.preventDefault();transfer(true)};
   $("videoLinkSave").onclick=()=>transfer(false);
   function place(){
-    if(job && !$("videoLinkCancel").hidden)job.abort();
-    toggle.setAttribute("aria-expanded","false");
-    field.value="";update();
+    const ongoing=job&&!$("videoLinkCancel").hidden;
+    if(ongoing)job.moved=true;
+    const keep=!!(ongoing||pendingFile||prepared);
+    toggle.setAttribute("aria-expanded",String(keep&&hub.hidden));
+    if(!keep){field.value="";update()}
     if(hub.hidden){
-      $("videoHelp").before(form);form.hidden=true
+      $("videoHelp").before(form);form.hidden=!keep
     }else{
       $("homeVideo").append(form);form.hidden=false
     }

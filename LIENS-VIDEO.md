@@ -40,7 +40,13 @@ Pour une vidéo publique que tu as le droit de télécharger, colle le lien et c
 
 En l’absence de service personnel, ce clic transmet l’adresse de la vidéo à [SaveVideoKit](https://www.savevideokit.com/terms/). Le service voit ton adresse IP et l’adresse du média, y compris les paramètres de partage nécessaires à RedNote. Hime ne transmet ni identifiant GitHub, ni cookie de connexion, ni projet. Le traitement peut avoir lieu aux États-Unis. Les fichiers préparés sont temporaires, avec suppression prévue après environ 30 minutes selon le service. N’utilise que des liens publics autorisés. Pour éviter ce traitement externe, dépose le fichier vidéo sur l’accueil.
 
-Hime demande la meilleure qualité disponible avec le son. La définition dépend de la source et du service. Le fichier reçu peut différer de l’original mis en ligne. L’assemblage peut prendre plusieurs minutes. Laisse l’onglet ouvert. Si le réseau se coupe, relance le même bouton dans cet onglet pour reprendre le suivi. En cas de quota horaire atteint, attends son renouvellement. Ce service tiers peut changer ou devenir indisponible.
+Hime demande la meilleure qualité disponible avec le son. La définition dépend de la source et du service. Le fichier reçu peut différer de l’original mis en ligne. L’assemblage peut prendre plusieurs minutes. La barre suit la piste en cours, puis la réception du fichier. Elle peut repartir de zéro quand le service passe de la vidéo au son. Le compteur indique le temps écoulé depuis ta dernière demande.
+
+Pendant ce temps, tu peux commencer ou reprendre un autre projet. Le suivi passe dans **Médiathèque → Vidéos**. Hime te laisse ouvrir le résultat dans un nouveau projet quand tu es disponible. En cas de téléchargement géré par le navigateur, utilise le fichier terminé.
+
+Si tu recharges la page, annules le suivi ou perds la connexion, recolle le même lien dans cet onglet et relance le transfert. Pour éviter une double préparation, Hime garde dans la session de cet onglet jusqu’à six références temporaires pendant 30 minutes. Elles contiennent une empreinte de l’adresse, le numéro de tâche et son échéance. Fermer l’onglet peut effacer ces références. Annuler arrête le suivi dans Hime, le service peut finir le traitement de son côté.
+
+En cas de quota horaire atteint, attends son renouvellement. Ce service tiers peut changer ou devenir indisponible.
 
 ### Si tu as déjà un service personnel
 

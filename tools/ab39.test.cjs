@@ -29,7 +29,7 @@ function rig(track=audio(wave(.2,8*rate)),options={}){
   const settings={mode:"clone",revision:12,referenceId:"r",focus:"isolated",delayMs:0};
   const payloads=[],project={tracks:[{id:"t",fileId:"f"}]};
   const convert=async v=>{payloads.push(v.length);return v.slice()};
-  const deps={$,project,window:{},files:new Map([["f",{}],["r",{}]]),decodeVoiceSource:async()=>track,
+  const deps={$,project,exporting:false,playing:false,window:{},files:new Map([["f",{}],["r",{}]]),decodeVoiceSource:async()=>track,
     decodeBlob,voiceSettings:()=>({...settings}),voiceName:()=>"Test",timeLabel:String,
     cloneVocal:convert,neuralSinging:convert,voiceContext:context,syncVoiceButtons:()=>{},stopTrimPlayback:()=>{},voiceRecovery:()=>"",
     clamp:(n,min,max)=>Math.min(max,Math.max(min,n)),...options};

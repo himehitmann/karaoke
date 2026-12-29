@@ -579,27 +579,44 @@ function discardParts(store, record) {
   if (record?.encoding !== mediaEncoding) return;
   for (let i=0;i<record.count;i++) store.delete(record.prefix+i)
 }
+// Two independent batches at most, including read-back. If one fails, wait
+// for its neighbour before removing staged data so a late write cannot leak.
+async function mediaBatches(count,step,work) {
+  let next=0,failure,stopped=false;
+  async function run(){
+    while(!failure&&!stopped&&next<count){
+      const start=next;next+=step;
+      try{if(await work(start)===false)stopped=true}
+      catch(error){failure=error||Error("Lecture du média interrompue.")}
+    }
+  }
+  await Promise.all([run(),run()]);
+  if(failure)throw failure;
+  return !stopped
+}
 async function stageMedia(db, file) {
-  const record = {encoding:mediaEncoding,prefix:"part/"+uid()+"/",count:Math.ceil(file.size/mediaChunkSize),size:file.size,name:file.name || "",type:file.type || ""};
+  // Existing versions read by count and concatenate base64 parts in order.
+  // Group large videos into fewer IDB entries, keeping a 3 MiB batch limit.
+  const large=file.size>=16*mediaChunkSize && !!Uint8Array.prototype.toBase64;
+  const part=large?4*mediaChunkSize:mediaChunkSize,step=large?1:4;
+  const record={encoding:mediaEncoding,prefix:"part/"+uid()+"/",count:Math.ceil(file.size/part),size:file.size,name:file.name||"",type:file.type||""};
+  if(large)record.partSize=part;
   try {
-    for (let i=0;i<record.count;i+=4) {
-      const batch = [];
-      // One bounded read per transaction. Keep the existing chunk format so
-      // that projects written by previous versions remain interchangeable.
-      const data=new Uint8Array(await file.slice(i*mediaChunkSize,(i+4)*mediaChunkSize).arrayBuffer());
-      for (let j=i;j<Math.min(i+4,record.count);j++) {
-        const offset=(j-i)*mediaChunkSize;
-        const chunk=data.subarray(offset,offset+mediaChunkSize);
-        if(chunk.length!==Math.min(mediaChunkSize,file.size-j*mediaChunkSize))throw Error("Lecture incomplète du média.");
+    await mediaBatches(record.count,step,async i=>{
+      const batch=[];
+      const data=new Uint8Array(await file.slice(i*part,(i+step)*part).arrayBuffer());
+      for(let j=i;j<Math.min(i+step,record.count);j++){
+        const offset=(j-i)*part,chunk=data.subarray(offset,offset+part);
+        if(chunk.length!==Math.min(part,file.size-j*part))throw Error("Lecture incomplète du média.");
         batch.push([record.prefix+j,packBytes(chunk)])
       }
-      const tx = db.transaction("media","readwrite"), done = txDone(tx), store = tx.objectStore("media");
+      const tx=db.transaction("media","readwrite"),store=tx.objectStore("media");
       batch.forEach(([key,data])=>store.put(data,key));
-      await done;
-      const check = db.transaction("media").objectStore("media");
-      const actual = await Promise.all(batch.map(([key])=>reqResult(check.get(key))));
-      if (batch.some((entry,k)=>entry[1]!==actual[k])) throw Error("Échec de la vérification des octets enregistrés.")
-    }
+      await txDone(tx);
+      const check=db.transaction("media").objectStore("media");
+      const actual=await Promise.all(batch.map(([key])=>reqResult(check.get(key))));
+      if(batch.some((entry,k)=>entry[1]!==actual[k]))throw Error("Échec de la vérification des octets enregistrés.")
+    });
     return record
   } catch (error) {
     const tx = db.transaction("media","readwrite"); discardParts(tx.objectStore("media"),record);
@@ -610,13 +627,15 @@ async function stageMedia(db, file) {
 async function storedFile(db, value, name) {
   if (!value) return null;
   if (value.encoding === mediaEncoding) {
-    const chunks = [];
-    for (let i=0;i<value.count;i+=4) {
+    if(!Number.isSafeInteger(value.count)||value.count<0||value.count>value.size)return null;
+    const chunks=[],step=value.partSize===4*mediaChunkSize?1:4;
+    const complete=await mediaBatches(value.count,step,async i=>{
       const read = db.transaction("media").objectStore("media");
-      const values = await Promise.all(Array.from({length:Math.min(4,value.count-i)},(_,k)=>reqResult(read.get(value.prefix+(i+k)))));
-      if (values.some(v=>typeof v!=="string")) return null;
-      chunks.push(...values.map(v=>new Blob([unpackBytes(v)])))
-    }
+      const values = await Promise.all(Array.from({length:Math.min(step,value.count-i)},(_,k)=>reqResult(read.get(value.prefix+(i+k)))));
+      if (values.some(v=>typeof v!=="string"))return false;
+      chunks[i/step]=new Blob(values.map(unpackBytes))
+    });
+    if(!complete)return null;
     const file = new File(chunks,value.name || name,{type:value.type || ""});
     return file.size===value.size ? file : null
   }
@@ -9054,7 +9073,15 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
 // always drawn at full definition.
 let previewScale = 1, previewCost = 0, previewQueued = 0;
 let previewMode="auto",previewBox=null,previewDeadline=0,previewLastTime=-1,previewAdjustAt=0;
-let previewScrubbing=false;
+let previewScrubbing=false, pendingPreviewSeek=null;
+// Keep the newest pointer position until the next preview frame. Seeking
+// every intermediate position restarts the decoder and switches inspectors
+// even for songs we cross without displaying a single frame.
+function flushPreviewSeek(){
+  const pending=pendingPreviewSeek;
+  pendingPreviewSeek=null;
+  if(pending && pending.owner===project && pending.seq===lineup && !exporting)seekTo(pending.time)
+}
 // While paused, many settings change at once (a slider drag fires dozens of events):
 // draw the still preview once per screen refresh, not once per event.
 function previewFrame(t) {
@@ -9065,7 +9092,9 @@ function previewFrame(t) {
   if (playing && t===undefined) return;
   if (playing || exporting) return drawPreview(t);
   if (!previewQueued) previewQueued = requestAnimationFrame(() => {
-    previewQueued=0;
+    // Keep this frame marked as queued while seekTo updates the inspector.
+    try { if(!playing && pendingPreviewSeek)flushPreviewSeek() }
+    finally { previewQueued=0 }
     if(!playing && !exporting)drawPreview(position)
   });
 }
@@ -10356,8 +10385,7 @@ function drawMediaList(kind) {
   if(!sameLength)box.replaceChildren(frag);
   mediaRowState.set(box,next);
   if (audio) {
-    $("emptyTracks").hidden = !!(arr.length||project.images.length);
-    $("openVoice").hidden = !arr.length
+    $("quickDeep").hidden = !arr.length
   } else {
     $("imageActions").hidden = !arr.length || project.tracks.length<2;
     $("imageDragHint").hidden=!arr.length||!chosen;
@@ -10625,21 +10653,28 @@ function showPreviewVolume() {
   }
 }
 
-function rebuildTimeline(keep=true) {
+function rebuildTimeline(keep=true, fadeOnly=false) {
   if(typeof wordLoop!=="undefined" && wordLoop)endWordLoop(true);
+  const before=fadeOnly && playing && atTime(position);
   lineup = makeTimeline();
   position = clamp(keep ? position : 0, 0, lineup.duration);
   $("seek").max = String(lineup.duration || 1);
   if (previewAudio) {
     previewAudio.seq = lineup;
-    if (lineup.parts.length) previewAudio.set(position, playing, true); else previewAudio.pause()
+    // A paused preview is always primed by playPlaylist. While playing,
+    // changing a future transition must not interrupt the current song.
+    const after=before && atTime(position);
+    const sameSong=after && !before.prev && !after.prev &&
+      before.now.track===after.now.track && before.now.start===after.now.start;
+    if (!lineup.parts.length) previewAudio.pause();
+    else if (!fadeOnly || (playing && !sameSong)) previewAudio.set(position, playing, true)
   }
   if (playing && previewCtx) anchorTime = previewCtx.currentTime - position/(lineup.speed||1);
   updatePosition()
 }
 
 function paintSeek() {
-  if(lineup.card)highlightSequence();
+  if(lineup.card && $("sequence").lastElementChild?.getAttribute("aria-current")!==String(position>=lineup.card.start))highlightSequence();
   if(typeof himeShotClock==="function")himeShotClock();
   if(typeof paintWordCursor==='function')paintWordCursor();
   const seek = $("seek"), end = lineup.duration || 1;
@@ -10718,6 +10753,7 @@ function outputDelay() {
 
 function playLoop() {
   if (!playing) return;
+  if(typeof flushPreviewSeek==="function")flushPreviewSeek();
   const speed=lineup.speed||1;
   position = Math.max(0, (previewCtx.currentTime - anchorTime)*speed);
   const repeat=typeof wordLoop==="undefined"?null:wordLoop;
@@ -10761,13 +10797,14 @@ function playLoop() {
 }
 
 async function playPlaylist() {
+  if(voiceAudition)stopVoiceAudition();
   if (playing) {
     stopPlay();
     return
   }
   if (startingPlay || exporting) return;
   if (!lineup.parts.length) {
-    notify("Ajoute un son ou essaie la démo pour lire la playlist.");
+    notify("Ajoute un son ou une vidéo pour lancer la lecture.");
     return
   }
   if (lineup.parts.some(p => !files.has(playbackFileId(p.track)))) {
@@ -11245,7 +11282,7 @@ const syncQueue = new Map(), alignmentVersion = 7, attemptedSpeech = new WeakSet
 
 function nextSync() {
   clearTimeout(syncTimer); syncTimer = 0;
-  if (activeSync || songListening || $("voiceDialog").open || exporting) return;
+  if (activeSync || songListening || $("voiceDialog").hasAttribute("data-processing") || exporting) return;
   if (!syncQueue.size) {
     if($("exportDialog").open && !$("exportOptions").hidden)probeExport();
     return
@@ -11264,14 +11301,15 @@ function nextSync() {
 
 // Give the foreground conversion or export the decoder and inference budget.
 const lyricDialogChanges = new MutationObserver(() => {
-  if ($("voiceDialog").open || exporting) {
+  if ($("voiceDialog").hasAttribute("data-processing") || exporting) {
+    clearTimeout(upgradeTimer);upgradeTimer=0;upgradeController?.abort();
     clearTimeout(syncTimer); syncTimer=0;
     if (activeSync) {
       const id=activeSync.id; cancelSync(id); syncQueue.set(id,Date.now()); refreshLyrics();
     }
-  } else nextSync();
+  } else {nextSync();queueVoiceUpgrade()}
 });
-for(const id of ["voiceDialog"]) lyricDialogChanges.observe($(id),{attributes:true,attributeFilter:["open"]});
+for(const id of ["voiceDialog"]) lyricDialogChanges.observe($(id),{attributes:true,attributeFilter:["data-processing"]});
 
 function queueLyricSync(tr, delay=0, schedule=true) {
   if(project.lightSync && !tr?.lyrics?.trim())return;
@@ -13759,7 +13797,7 @@ function activeReference() {return referenceItems().find(item=>item.id===$("refC
 function releaseReferenceAnalysis(id){
   localVoiceTakes=new WeakMap();
   if(id && typeof currentProjectStore!=="undefined" && currentProjectStore?.db){
-    globalThis.HimeSpeechCache?.clear(currentProjectStore.db,id).catch(()=>notify("Reprises vocales à effacer dans Studio vocal."));
+    globalThis.HimeSpeechCache?.clear(currentProjectStore.db,id).catch(()=>notify("Reprises à effacer dans Voix off."));
   }
   const blob=files.get(id);
   for(let i=singerProfiles.length-1;i>=0;i--)if(singerProfiles[i].ref===blob)singerProfiles.splice(i,1);
@@ -13790,7 +13828,8 @@ function refreshReferences(preferred) {
   const source=$("refSourceLink");source.hidden=!ref?.source;
   if(ref?.source)source.href=ref.source;
   $("refExample").hidden=items.some(item=>item.example);
-  $("refEdit").hidden=$("removeRef").hidden=!ref
+  $("refEdit").hidden=$("removeRef").hidden=!ref;
+  globalThis.refreshNarrationDock?.()
 }
 function optionalWebURL(value) {
   try {const u=new URL(value);return u.protocol==="https:" ? u.href : ""} catch {return ""}
@@ -13857,7 +13896,7 @@ async function searchReferences() {
           if(!onlineLyricsReachable())throw Error();
           const r=await fetch(url,{signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw Error();
           const file=await r.blob();
-          if(controller.signal.aborted || !$("voiceDialog").open)return;
+          if(controller.signal.aborted || $("voiceDialog").hidden)return;
           await addReference(new File([file],item.title || "Extrait"),{name:item.title,credit,source})
         }catch(e){if(!controller.signal.aborted)$("refStatus").textContent="Ce fournisseur réserve le téléchargement à sa page source. Tu peux y récupérer l’extrait puis l’importer."}
         finally{use.disabled=false}
@@ -15079,7 +15118,7 @@ function voiceTracksChosen() {
 }
 
 function syncVoiceButtons(chosen=voiceTracksChosen()) {
-  const n=chosen.length, suffix=n>1 ? " aux "+n+" morceaux" : n ? " au morceau" : "";
+  const n=chosen.length, suffix=n>1 ? " aux "+n+" morceaux" : "";
   $("voiceControls").disabled = !!voiceJob;
   const settings=voiceSettings(),referenceOK=!settings.mode || (!!settings.referenceId && !referenceBusy);
   const replacing=settings.mode==="clone" || settings.mode==="neural", external=settings.mode==="external";
@@ -15094,21 +15133,25 @@ function syncVoiceButtons(chosen=voiceTracksChosen()) {
     !referenceOK?(external?"Importe le chant à mixer.":"Choisis une voix de référence."):
     settings.mode && !external && !$("voiceConsent").checked?"Confirme ton autorisation pour essayer la voix.":
     settings.mode==="neural" && !$("seedConsent").checked?"Confirme l’envoi à Seed-VC pour essayer la voix.":
-    "L’original reste disponible après application.";
+    "";
   $("voiceApply").disabled = !n || !referenceOK || (external && n!==1);
   $("voiceApply").hidden = $("voiceReset").hidden = !!voiceJob;
   $("voiceReset").textContent = n > 1 ? "Rétablir les originaux" : "Rétablir l’original";
   $("voiceReset").disabled = !chosen.some(t => t.voice);
-  $("closeVoice").disabled = !!voiceJob;
+  $("voiceDialog").toggleAttribute("data-processing",!!(voiceJob || voiceAudition));
+  $("voiceListenTrack").hidden=n<2;
   $("voiceCancel").hidden = $("voiceProgress").hidden = !voiceJob;
   for (const [mode, id, label] of [["dry","voiceListenDry","l’original"], ["wet","voiceListenWet",replacing||external?"le mix":"l’effet"], ["band","voiceListenBand","l’instrumental"], ["solo","voiceListenSolo","le chant seul"]]) {
     const active = voiceAudition?.mode === mode, button = $(id);
     const prepared=mode==="wet" || mode==="solo";
     button.disabled = !n || (prepared && (!referenceOK || (external && n!==1)));
     const text=!active && prepared && settings.mode==="neural" ? "Envoyer et écouter "+label : (active ? "Arrêter " : "Écouter ") + label;
-    if(button.getAttribute("aria-pressed")!==String(active) || button.textContent!==text){
+    const short=active?"Arrêter":settings.mode==="neural"&&prepared?text:
+      mode==="dry"?"Original":mode==="band"?"Musique":mode==="solo"?"Chant":replacing||external?"Mix":"Effet";
+    if(button.getAttribute("aria-pressed")!==String(active) || button.getAttribute("aria-label")!==text){
+      button.setAttribute("aria-label",text);button.title=text;
       button.setAttribute("aria-pressed",String(active));
-      button.replaceChildren(icon(active ? "pause" : "play"),document.createTextNode(text))
+      button.replaceChildren(icon(active ? "pause" : "play"),document.createTextNode(short))
     }
   }
 }
@@ -15119,7 +15162,7 @@ function syncVoiceSelection(eligible=project.tracks.filter(t => files.has(t.file
   master.checked = !!eligible.length && eligible.length === chosen.length;
   master.indeterminate = chosen.length > 0 && !master.checked;
   master.disabled = !eligible.length;
-  $("voiceCount").textContent = chosen.length + " sur " + eligible.length;
+  $("voiceCount").textContent = chosen.length===1 ? "· "+(chosen[0].title||chosen[0].fileName) : chosen.length+" sur "+eligible.length;
   // A settings refresh should not recreate the selector or interrupt playback.
   const options=listen.options;
   if(!chosen.length || options.length!==chosen.length ||
@@ -15136,14 +15179,13 @@ function syncVoiceSelection(eligible=project.tracks.filter(t => files.has(t.file
 }
 
 function drawVoiceTracks() {
-  if(!$("voicePending").hidden)return;
+
   const eligible = project.tracks.filter(t => files.has(t.fileId));
   if (!voiceHadAudio && eligible.length) {
     voiceSelection.add((eligible.find(t => t.id === project.selected) || eligible[0]).id)
   }
   voiceHadAudio = eligible.length > 0;
-  $("voiceEmpty").hidden = !!project.tracks.length;
-  $("voiceEditor").hidden = !project.tracks.length;
+  $("voiceTargets").hidden=project.tracks.length===1;
   $("voiceAuditionPanel").hidden = $("refFromTrack").hidden = !eligible.length;
   const rows=$("voiceTracks");
   // Keep the focused checkbox and the list's scroll position on a background refresh.
@@ -15183,12 +15225,20 @@ function drawVoiceTracks() {
     if(existing)existing.replaceWith(row);else rows.append(row)
   }
   while(rows.childElementCount>project.tracks.length)rows.lastElementChild.remove();
+  // A single track needs neither a checklist nor a second track selector.
+  const wav=project.tracks.length===1 && rows.querySelector("a[download]");
+  const box=$("voiceDownload");
+  if(!wav)box.replaceChildren();
+  else if(wav.href!==box.firstChild?.href || wav.download!==box.firstChild?.download)box.replaceChildren(wav.cloneNode(true));
   syncVoiceSelection(eligible)
 }
 
 function showVoiceSettings() {
   const s = voiceSettings();
   const reference=!!s.mode && s.mode!=="external";
+  $("voiceTone").setAttribute("aria-pressed",String(!s.mode));
+  $("voiceReplace").setAttribute("aria-pressed",String(!!s.mode));
+  $("voiceMethod").hidden=!s.mode;
   $("voiceExternal").hidden=$("externalBaseRow").hidden=s.mode!=="external";
   $("refMixRow").hidden=!reference;
   $("voiceMixTools").hidden=!["clone","neural","external"].includes(s.mode);
@@ -15198,7 +15248,6 @@ function showVoiceSettings() {
     const label=(value>0?"+":"")+value.toLocaleString("fr-FR")+" "+unit;
     $(id+"Value").value=label;$(id).setAttribute("aria-valuetext",label)
   }
-  $("voiceTitle").textContent=s.mode?"Remplacer la voix":"Modifier le timbre de la voix";
   $("studioVoiceSettings").hidden=!!s.mode;$("refBox").hidden=!reference;
   $("refAmountBox").hidden=s.mode!=="color";$("refAmountValue").value=$("refAmount").value+" %";
   $("voiceDetail").hidden=s.mode==="quick";
@@ -15223,6 +15272,7 @@ function showVoiceSettings() {
   $("voiceFocusHint").textContent = s.focus==="vocal" ? "En stéréo, le studio isole le chant. En mono, toute la piste devient plus grave." : s.focus === "center"
     ? "Sur un mix, la voix et les instruments placés au centre sont modifiés. Les côtés restent en place. En mono, toute la piste est traitée."
     : "L’effet s’applique à toute la piste, accompagnement compris.";
+  $("voiceFocus").title=$("voiceFocusHint").textContent;
   for (const button of document.querySelectorAll("[data-voice-preset]")) {
     const p = voicePresets[button.dataset.voicePreset];
     button.setAttribute("aria-pressed", String(s.depth === p.depth && s.warmth === p.warmth))
@@ -15353,7 +15403,8 @@ async function listenToVoice(mode) {
   stopTrimPlayback();$("refPlayer").pause();
   stopVoiceAudition();
   if (togglingOff) { $("voiceStatus").textContent = ""; return }
-  if (!track || voiceJob || !$("voiceDialog").open) return;
+  if (!track || voiceJob || $("voiceDialog").hidden || exporting) return;
+  if(playing)stopPlay();
   if (["wet","solo"].includes(mode) && !referenceAuthorized()) return;
   const controller = new AbortController(), audition = {mode, controller};
   voiceAudition = audition;
@@ -15449,7 +15500,8 @@ function editVoiceSettings() {
 }
 
 async function applyVoice(restore = false) {
-  if (voiceJob || (!restore && !referenceAuthorized())) return;
+  if (voiceJob || exporting || (!restore && !referenceAuthorized())) return;
+  if(playing)stopPlay();
   const chosen = voiceTracksChosen(), settings = voiceSettings();
   if (!chosen.length || (!restore && settings.mode && (!settings.referenceId || referenceBusy || (settings.mode==="external" && chosen.length!==1)))) return;
   stopVoiceAudition();stopTrimPlayback();$("refPlayer").pause();
@@ -15517,7 +15569,8 @@ async function applyVoice(restore = false) {
       : "Traitement interrompu pour « " + (current?.title || "") + " ». " + error.message + voiceRecovery(settings)
   } finally {
     voiceJob = null;
-    syncVoiceButtons()
+    if(!$("voiceDialog").hidden){refreshVoiceDock();syncVoiceButtons()}
+    else $("voiceDialog").removeAttribute("data-processing")
   }
 }
 
@@ -15526,11 +15579,11 @@ async function applyVoice(restore = false) {
 let upgradingVoice=false, upgradeTimer=0, upgradeController=null;
 const upgradeFailed=new WeakSet();
 function queueVoiceUpgrade() {
-  if(upgradingVoice || upgradeTimer || voiceJob || exporting || $("voiceDialog").open)return;
+  if(upgradingVoice || upgradeTimer || voiceJob || exporting || $("voiceDialog").hasAttribute("data-processing"))return;
   const tr=project.tracks.find(t=>t.voice && !t.voice.mode && t.voice.revision!==2 && files.has(t.fileId) && !upgradeFailed.has(t.voice));
   if(!tr)return;
   upgradeTimer=setTimeout(async()=>{
-    upgradeTimer=0;if(voiceJob || exporting || $("voiceDialog").open)return;
+    upgradeTimer=0;if(voiceJob || exporting || $("voiceDialog").hasAttribute("data-processing"))return;
     const owner=project,old=tr.voice,original=files.get(tr.fileId),controller=new AbortController();
     if(!old || !original || !owner.tracks.includes(tr))return;
     upgradingVoice=true;upgradeController=controller;
@@ -15550,28 +15603,49 @@ function queueVoiceUpgrade() {
 // that already declare the option, without adding it twice.
 const voiceModeMenu=$("voiceMode");
 if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new Option("Rapprocher le timbre · rapide","quick"));
-$("openVoice").onclick=()=>openVoiceEditor();
+// The sidebar follows the selected track. Changing an unrelated setting must
+// never reset an audition, a manual multi-selection or a reference in progress.
+let voiceOwner, voiceTarget, voiceListStamp;
+function showVoiceDock(){
+  $("workspace").classList.remove("library-folded");
+  if(compactStudio.matches)showMedia(true)
+}
 $("quickDeep").onclick=()=>openVoiceEditor("studio");
-let voiceOpening=0;
-async function openVoiceEditor(mode){
-  const dialog=$("voiceDialog");
-  if(dialog.open || exporting)return;
-  const request=++voiceOpening;
-  // Show the close button immediately, even if a large import is still decoding.
-  $("voiceEditor").hidden=$("voiceEmpty").hidden=true;
-  $("voicePending").hidden=false;
-  $("voiceTitle").textContent=mode==="studio"?"Modifier le timbre de la voix":"Remplacer la voix";
-  dialog.showModal();
-  clearTimeout(upgradeTimer);upgradeTimer=0;upgradeController?.abort();
-  stopPlay();
-  await studioReady;
-  await importChain;
-  if(!dialog.open || request!==voiceOpening)return;
-  $("voicePending").hidden=true;
-  voiceSelection.clear(); voiceHadAudio = false;
+function openVoiceEditor(mode){
+  if(exporting || voiceJob)return;
+  showVoiceDock();
+  refreshVoiceDock();
+  if($("voiceDialog").hidden){$("pickAudio").focus();return}
+  if(mode && voiceModeMenu.value!==mode){
+    voiceModeMenu.value=mode;
+    voiceModeMenu.onchange()
+  }
+  (voiceModeMenu.value==="studio"?$("voiceTone"):voiceModeMenu).focus({preventScroll:true});
+  $("voiceDialog").scrollIntoView({block:"start"});
+  if(voiceModeMenu.value==="studio")$("voiceApply").scrollIntoView({block:"nearest"})
+}
+function refreshVoiceDock(){
+  const target=selected(),dock=$("voiceDialog");
+  dock.hidden=!project.tracks.length;
+  if(dock.hidden){
+    if(voiceOwner)leaveVoiceDock();
+    return
+  }
+  if(voiceJob)return;
+  const stamp=project.tracks.map(t=>[t.id,t.title,t.voice?.fileId,files.has(t.fileId)].join("|")).join("\n");
+  if(voiceOwner===project && voiceTarget===target){
+    if(stamp!==voiceListStamp){voiceListStamp=stamp;drawVoiceTracks()}
+    return
+  }
+  if(voiceOwner){
+    cancelVoiceAudition();discardReferenceDraft(false);$("refPlayer").pause();
+    externalTake=voicePreviewCache=voiceDecoded=null;
+  }
+  voiceOwner=project;voiceTarget=target;voiceListStamp=stamp;
+  voiceSelection.clear();voiceHadAudio=false;
   const previous = selected()?.voice;
   const s = previous && !previous.mode ? previous : voicePresets.deep;
-  $("voiceMode").value=mode || (previous ? previous.mode || "studio" : "clone");
+  $("voiceMode").value=previous?.mode || "studio";
   $("voiceStart").value="";$("voiceLength").value=$("voiceMode").value==="clone"?"4":"8";
   $("voiceFidelity").checked=previous?.fidelity??true;
   $("voicePolish").checked=previous?.polish??true;
@@ -15589,8 +15663,7 @@ async function openVoiceEditor(mode){
   $("voiceStatus").textContent = "";
   showVoiceSettings();
   drawVoiceTracks();
-  $("voiceTracks").querySelector("input:checked")?.scrollIntoView({block:"nearest"});
-  $("voiceWorkspace").scrollTop=0
+
 }
 $("voiceAll").onchange = e => {
   voiceSelection.clear();
@@ -15609,12 +15682,12 @@ for (const button of document.querySelectorAll("[data-voice-preset]")) {
     editVoiceSettings()
   }
 }
-voiceModeMenu.querySelector('[value="neural"]').textContent="Seed-VC · en ligne sur Hugging Face";
+voiceModeMenu.querySelector('[value="neural"]').textContent="Seed-VC · en ligne";
 $("refErase").querySelector('[value="strong"]').textContent="Fort · atténuation renforcée";
 const tokenHint=$("hfTokenBox").querySelector(".hint");
 $("hfTokenBox").firstChild.textContent="Jeton Hugging Face · facultatif";
 tokenHint.firstChild.textContent="Envoyé à Seed-VC avec tes demandes. ";
-tokenHint.lastChild.textContent=" · Effacé du champ à la fermeture de l’atelier.";
+tokenHint.lastChild.textContent=" · Effacé au retour aux projets.";
 const legacyKey=himeExample==="atelier"?"hime.practice.legacy":"hime.hfToken";
 try{
   const legacyStore=himeExample==="atelier"?sessionStorage:localStorage;
@@ -15638,7 +15711,7 @@ $("voicePolish").onchange=$("voiceGain").oninput=$("voiceDelay").oninput=editVoi
 $("voiceMixDefault").onclick=()=>{$("voiceGain").value="0";$("voiceDelay").value="0";editVoiceSettings()};
 $("externalPick").onclick=()=>$("externalFile").click();
 nativeFile("externalFile",list=>{
-  if(voiceJob || !$("voiceDialog").open)return;
+  if(voiceJob || $("voiceDialog").hidden)return;
   stopVoiceAudition();voicePreviewCache=null;
   externalTake={file:list[0],id:uid()};
   editVoiceSettings()
@@ -15654,7 +15727,12 @@ $("refTrimSave").addEventListener("click",()=>{
     $("voiceAuditionPanel").scrollIntoView({block:"nearest"})
   }
 });
+$("voiceTone").onclick=()=>openVoiceEditor("studio");
+$("voiceReplace").onclick=()=>{
+  if(voiceModeMenu.value==="studio")openVoiceEditor("clone")
+};
 $("voiceMode").onchange=()=>{
+  $("voiceLength").value=voiceModeMenu.value==="clone"?"4":"8";
   $("seedConsent").checked=false;
   cancelVoiceAudition();discardReferenceDraft(false);$("refPlayer").pause?.();showVoiceSettings();syncVoiceButtons();$("voiceStatus").textContent=""
 };
@@ -15676,33 +15754,21 @@ $("voiceCancel").onclick = () => {
   $("voiceCancel").disabled = true;
   $("voiceProgressLabel").textContent = "Annulation en cours…"
 };
-$("voiceDialog").addEventListener("cancel", e => {
-  if (voiceJob) { e.preventDefault(); $("voiceCancel").click() }
-});
-$("voiceDialog").addEventListener("close", () => {
+function leaveVoiceDock(){
+  voiceOwner=voiceTarget=voiceListStamp=null;
+  voiceJob?.abort();
+  $("voiceDialog").hidden=true;
+  $("voiceDownload").replaceChildren();
+  for(const fold of $("voiceDialog").querySelectorAll("details[open]"))fold.open=false;
   cancelVoiceAudition();discardReferenceDraft(false);refSearchController?.abort();releaseCloneWorker();releaseClonePool();clearSingerAnalysis();$("hfToken").value="";
   $("refPlayer").pause?.();
   $("refResults").replaceChildren();$("refBrowseLink").hidden=true;
   externalTake = voiceDecoded = voicePreviewCache = null;
   voiceContext?.close().catch(() => {});
-  voiceContext = null;queueVoiceUpgrade()
-});
-$("closeVoice").onclick = () => $("voiceDialog").close();
-$("voiceImport").onclick = () => { if (!voiceJob) $("voiceImportFiles").click() };
-nativeFile("voiceImportFiles",async list => {
-  const owner = project;
-  await queueImport(list,"audio");
-  if (owner !== project || !$("voiceDialog").open) return;
-  const imported = new Set(list);
-  const added = project.tracks.filter(t => imported.has(files.get(t.fileId)));
-  if (added.length) {
-    voiceSelection.clear();
-    added.forEach(t => voiceSelection.add(t.id));
-    drawVoiceTracks();
-    $("voiceListenTrack").value = added[0].id;
-    $("voiceStatus").textContent = added.length === 1 ? "Le son importé est prêt à régler." : "Les sons importés sont sélectionnés."
-  } else notify("Le navigateur n’a pas pu lire ces fichiers audio.")
-});
+  voiceContext = null;
+  $("voiceConsent").checked=$("seedConsent").checked=false;
+  $("voiceDialog").removeAttribute("data-processing")
+}
 
 // The library is shared across projects, including the demo workspaces. Never
 // persist a project media id here. Each applied logo gets its own project file.
@@ -16338,7 +16404,7 @@ async function probeExport() {
     project.title+" · "+(tracks.length===1&&tracks[0].directVideo?"1 vidéo":tracks.length+" morceau"+(tracks.length>1?"x":""));
   $("exportSummary").textContent = scope+" · "+timeLabel(duration)+(seq.speed!==1?" · "+$("speedValue").textContent:"");
   if (!tracks.length) {
-    $("exportInfo").textContent = "Ajoute au moins un morceau, ou essaie la démo, pour créer une vidéo.";
+    $("exportInfo").textContent = "Ajoute un son ou une vidéo avant l’export.";
     return
   }
   if(typeof HimeBatch!=="undefined"&&HimeBatch.busy()){
@@ -16925,6 +16991,7 @@ async function startExport() {
   try {
     const estimatedBytes = (p.bitrate + (p.audio?.bitrate ?? 256000)) * (seq.outputDuration??seq.duration) / 8;
     sink = await makeSink(picker, filename, type, estimatedBytes);
+    await studioTypefaceReady;
     aborted(sig);
     if (usesRhythm(s)||seq.parts.some(p=>p.track.photoEdit?.enabled||himeHasEdit(p.track))) { $("progressText").textContent="Analyse du rythme des morceaux…"; await prepareRhythm(seq,s,sig); }
     for(const part of seq.parts){
@@ -17105,7 +17172,7 @@ function configureOffline() {
   };
   navigator.serviceWorker?.addEventListener("controllerchange",connection);
   connection();window.addEventListener("online",connection);window.addEventListener("offline",connection);
-  new MutationObserver(()=>{if($("voiceDialog").open)connection()}).observe($("voiceDialog"),{attributes:true,attributeFilter:["open"]});
+  $("voiceMode").addEventListener("change",connection);
   $("offlineMenu").onclick=()=>$("offlineDialog").showModal();
   $("closeOffline").onclick=()=>$("offlineDialog").close();$("downloadKit").onclick=getOfflineKit;$("kitCancel").onclick=()=>kitJob?.abort();
   if(location.protocol==="file:"||document.getElementById("demoSounds")){
@@ -17239,6 +17306,7 @@ async function installProject(payload,session=null) {
       attachProjectStore(session)
     }
   }catch(e){session.close();throw e}
+  leaveVoiceDock();window.leaveNarrationDock?.();
   project=payload.p;files=payload.blobs;
   lastStamp=finite(project.savedAt);
   dirtyBlobs.clear();
@@ -17433,10 +17501,10 @@ $("clearArt").onclick = () => {
     updateUI()
   }
 };
-$("demo").onclick = async() => {
+async function importPracticeSounds() {
   if (importing || project.tracks.length) return;
   const owner=project;
-  $("demo").disabled = true;
+
   try {
     const sounds=await demoSounds();
     if(project!==owner || importing || project.tracks.length)return;
@@ -17460,10 +17528,8 @@ $("demo").onclick = async() => {
     notify("Démo chargée. Lance la lecture pour écouter les deux morceaux.")
   } catch {
     notify("Impossible de charger la démo. Réessaie en ligne ou utilise la version autonome.")
-  } finally {
-    $("demo").disabled = false
   }
-};
+}
 $("play").onclick = playPlaylist;
 // The spatial mix travels with the project. Mute and monitor volume remain
 // downstream of the effect and never change exported audio.
@@ -17556,7 +17622,12 @@ $("speedNight").onclick=()=>changePlaybackSpeed(1.25);
 
 $("prev").onclick = () => jumpTrack(-1);
 $("next").onclick = () => jumpTrack(1);
-$("seek").oninput = e => seekTo(Number(e.target.value));
+$("seek").oninput = e => {
+  const time=Number(e.target.value);
+  if(!previewScrubbing || exporting || (typeof HimeShorts!=="undefined" && HimeShorts.inView()))return seekTo(time);
+  pendingPreviewSeek={time,owner:project,seq:lineup};
+  if(!playing)previewFrame()
+};
 showPreviewVolume();
 $("previewVolume").oninput = e => {
   const value = clamp(Math.round(finite(e.target.value)), 0, 100);
@@ -17589,7 +17660,9 @@ $("fullscreen").onclick = async() => {
 $("seek").addEventListener("pointerdown",()=>{previewScrubbing=true});
 function finishPreviewSeek(){
   if(!previewScrubbing)return;
-  previewScrubbing=false;previewFrame()
+  previewScrubbing=false;
+  flushPreviewSeek();
+  previewFrame()
 }
 for(const name of ["pointerup","pointercancel","blur"])window.addEventListener(name,finishPreviewSeek);
 $("seek").addEventListener("lostpointercapture",finishPreviewSeek);
@@ -17808,6 +17881,9 @@ $("fxColorsReset").onclick=()=>{
 function liveMontageInput(id,s){
   const value=s[id];
   switch(id){
+    case "fade":
+      $("fadeValue").value=String(value).replace(".", ",")+" s";
+      scheduleInspector(refreshFadeTiming);break;
     case "fxOverlayInk": case "fxOverlayOpacity":
       scheduleInspector(refreshLyricPalette);break;
     case "fxNegativeTint": case "fxNegativeAmount":
@@ -17897,8 +17973,8 @@ for (const id of montageInputs) {
     if (id === "glowColor" || id === "glowPower") project.settings.glowOn = true;
     if (id === "signKind" && (project.settings.signText.trim() || project.settings.signImageId)) project.settings.signOn = true;
     if (id === "transition" || id === "fade") {
-      rebuildTimeline(true);
-      drawSequence();
+      rebuildTimeline(true,id==="fade");
+      if(id==="transition" || typeof requestAnimationFrame!=="function")drawSequence();
       $("totalDuration").textContent = timeLabel(lineup.outputDuration??lineup.duration)
     }
     dirty();
@@ -18639,26 +18715,40 @@ function updateSettings() {
   for (const b of $("swatches").children) b.setAttribute("aria-pressed", b.dataset.theme === s.theme)
 }
 
+function refreshFadeTiming(){
+  // Only the offsets and proportions change. Keep the buttons, focus
+  // and media inspectors intact while dragging the transition duration.
+  if(!$("cutPanel").hidden)himeRefresh();
+  if($("sequence").children.length!==lineup.parts.length+Number(!!lineup.card))return drawSequence();
+  updateSequenceTiming()
+}
+function updateSequenceTiming(){
+  const buttons=$("sequence").children;
+  for(const p of lineup.parts){
+    const b=buttons[p.index];
+    b.title = p.track.title + " · " + timeLabel(p.start/(lineup.speed||1));
+    b.style.flexGrow = String(Math.max(.25, p.track.duration / Math.max(1, lineup.duration) * lineup.parts.length))
+  }
+  if(lineup.card)buttons[lineup.parts.length].style.flexGrow=String(Math.max(.25,lineup.card.duration/lineup.outputDuration*lineup.parts.length));
+  if(typeof scheduleEnergy==="function")scheduleEnergy();
+  highlightSequence()
+}
 function drawSequence() {
   const frag = document.createDocumentFragment();
   for (const p of lineup.parts) {
     const b = el("button", "", String(p.index + 1).padStart(2, "0") + "  " + (p.track.title || "Sans titre"));
     b.dataset.id = p.track.id;
-    b.title = p.track.title + " · " + timeLabel(p.start/(lineup.speed||1));
-    b.style.flexGrow = String(Math.max(.25, p.track.duration / Math.max(1, lineup.duration) * lineup.parts.length));
     b.onclick = () => selectTrack(p.track.id);
     frag.append(b)
   }
   if(lineup.card){
     const end=el("button","signature-segment","Signature");
     end.title="Voir le final sur noir · "+lineup.card.duration+" s";
-    end.style.flexGrow=String(Math.max(.25,lineup.card.duration/lineup.outputDuration*lineup.parts.length));
     end.onclick=()=>{panel("signature");seekTo(lineup.card.start+lineup.speed*lineup.card.duration*.5)};
     frag.append(end)
   }
   $("sequence").replaceChildren(frag);
-  if(typeof scheduleEnergy==="function")scheduleEnergy();
-  highlightSequence()
+  updateSequenceTiming()
 }
 
 function updateUI() {
@@ -18695,7 +18785,7 @@ function updateUI() {
   refreshLyrics();
   updateSettings();
   updatePosition();
-  if ($("voiceDialog").open) drawVoiceTracks();
+  refreshVoiceDock();window.refreshNarrationDock?.();
   queueVoiceUpgrade();previewFrame()
 }
 document.addEventListener("visibilitychange", () => {
@@ -18833,8 +18923,9 @@ function practiceUI(){
       return result
     },true);
     $("compareDemo").onclick=async()=>{
+      if(!project.tracks.length)await importPracticeSounds();
       const tr=project.tracks.find(t=>t.fileName==="Afterglow.mp3");
-      if(!tr){notify("Choisis d’abord Essayer la démo dans Sons.");return}
+      if(!tr){notify("Cette comparaison nécessite le morceau Afterglow.");return}
       if(selected()!==tr)selectTrack(tr.id);
       try{
         const r=await fetch("./exemples/Afterglow.lrc",{credentials:"omit",redirect:"error",signal:AbortSignal.timeout(12000)});
@@ -18855,8 +18946,8 @@ function practiceUI(){
     $("songTry").onclick=async()=>{
       const tr=selected(),other=project.tracks.find(t=>t!==tr && Object.hasOwn(vocalExampleCues,t.fileName));
       if(!other||!Object.hasOwn(vocalExampleCues,tr?.fileName)||!files.has(other.fileId)){notify("Sélectionne une voix et conserve les deux pistes du chœur.");return}
-      await $("openVoice").onclick();
-      if(!$("voiceDialog").open||tr!==selected())return;
+      openVoiceEditor("clone");
+      if($("voiceDialog").hidden||tr!==selected())return;
       $("voiceMode").value="clone";$("voiceLength").value="4";$("voiceFidelity").checked=true;$("refMix").value="isolated";$("refPitch").value="0";$("voicePolish").checked=true;
       showVoiceSettings();syncVoiceButtons();$("refFromTrack").click();
       $("refTrackChoice").value=other.id;
@@ -18868,7 +18959,10 @@ function practiceUI(){
 async function initialise() {
   loading = true;
   try {
-    await Promise.all([loadStored(),studioFonts()]);
+    // The project list and URL transfers need no canvas fonts. Start them
+    // immediately and keep the rendering barrier for examples and export.
+    await loadStored();
+    if(storageSuffix)await studioTypefaceReady;
     if(practiceMode && !project.savedAt && !project.tracks.length && !project.images.length){
       const owner=project;
       try{
@@ -19306,7 +19400,7 @@ async function compareSongRecording(tr,found,signal,report){
   const blob=files.get(tr.fileId);
   if(!found?.ambiguous || !blob || tr.duration<3 || project.lightSync || himeSyncHold.has(tr) ||
      typeof recognizeWords!=="function" || typeof pcmFor!=="function" || signal.aborted ||
-     typeof speechRecognizer!=="function" || exporting || $("voiceDialog").open)return found;
+     typeof speechRecognizer!=="function" || exporting || $("voiceDialog").hasAttribute("data-processing"))return found;
   const lang=tr.lang||"auto",current=songSamples.get(blob);
   const unsure={...found,unverified:true};
   let sample=current?.lang===lang?current:null;
@@ -23917,6 +24011,9 @@ var HimeArtSlots=(()=>{
 })();
 
 HimeFinal.bind();
+const studioTypefaceReady=studioFonts().then(()=>{
+  if(!storageSuffix && !loading && $("homeHub").hidden)previewFrame()
+});
 const studioReady = initialise();
 cleanOldExports();
 
@@ -23972,8 +24069,8 @@ function bindSettingFinder(){
     ["speedToggle","Vitesse et hauteur","son audio pitch tempo vitesse personnalisée régler curseur"],
     ["speedNormal","Vitesse normale","original retourner rétablir tempo 1x"],
     ["spatialSummary","Son 3D et 8D","spatial casque audio"],
-    ["openNarration","Studio vocal","synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes doublage doubler vidéo srt vtt partition midi livre audio"],
-    ["openVoice","Remplacer la voix","copier clonage timbre chant"],
+    ["narrationDock","Voix off","studio vocal synthèse texte audio narration podcast voix off lire document micro dictionnaire bibliothèque clonage timbre isoler pistes doublage doubler vidéo srt vtt partition midi livre audio"],
+    ["voiceMode","Voix du morceau","remplacer la voix copier clonage timbre chant"],
     ["cinemaBars","Bandes cinéma","bordures bords barres noires cadre droites ondulées animer"],
     ["shakeOn","Vibrations du fond","vibration tremblement secouer bouger animer arrière plan mouvement shake doux énergique basses amplitude direction vitesse"],
     ["motion","Mouvement lent du fond","animer arrière plan zoom automatique"],
@@ -24044,7 +24141,7 @@ function bindSettingFinder(){
   const items=entries.map(([id,label,keys])=>{
     const node=$(id),pane=node.closest(".edit-body")?.id.slice(6);
     const group=document.querySelector('[data-panel="'+pane+'"]')?.textContent.trim()||
-      (["openNarration","openVoice"].includes(id)?"Sons":id==="exportRights"?"Description":"Aperçu");
+      (["narrationDock","voiceMode"].includes(id)?"Sons":id==="exportRights"?"Description":"Aperçu");
     return {node,pane,label,group,index:clean([label,keys,group].join(" "))}
   });
   // Direct matches land on the option without changing the project.
@@ -24074,7 +24171,7 @@ function bindSettingFinder(){
   optionsFor("autoStyles","edit",Object.entries(himeAutoProfiles).map(([id,profile])=>[id,profile.title]));
   function go({node,pane,selector}){
     clearSearch();
-    if(!selected()&&["openVoice","motionPick","lyricsText","pickLyrics","findLyrics","trackTitle","frameTarget","stagePick","stagePlace","particleVideoPick"].includes(node.id)){
+    if(!selected()&&["voiceMode","motionPick","lyricsText","pickLyrics","findLyrics","trackTitle","frameTarget","stagePick","stagePlace","particleVideoPick"].includes(node.id)){
       $("workspace").classList.remove("library-folded");
       showMedia(true);
       $("pickAudio").focus();
@@ -24101,7 +24198,9 @@ function bindSettingFinder(){
       const tab=node.closest("#lyricsLookPanel")?"lyricsLook":node.id==="lyricsTiming"?"lyricsTiming":"lyricsWords";
       $(tab).click()
     }
-    if(["openNarration","openVoice","quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
+    if(node.id==="narrationDock"){showVoiceDock();window.focusNarrationDock?.();return}
+    if(node.id==="voiceMode"){openVoiceEditor("clone");return}
+    if(["quickDeep","exportRights"].includes(node.id)){query.focus();node.click();return}
     if(node.id==="photoBoard")node.open=true;
     if(node.id==="showTemplateTitle")$("compositionList").open=false;
     if(node===speed){expandSpeed(true);node=$("playbackSpeed")}

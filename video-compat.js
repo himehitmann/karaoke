@@ -33,24 +33,36 @@
     if(!res.ok)throw Error();
     const data=await res.arrayBuffer();
     if(!await verified(data,ext))throw Error();
-    if(cache)try{await cache.put(url,new Response(data))}catch{}
+    // Response snapshots the verified bytes synchronously. Do not block
+    // worker startup on the optional 31 MiB write to persistent storage.
+    if(cache)try{cache.put(url,new Response(data)).catch(()=>{})}catch{}
     return data
   }
   function playable(file,signal){
     if(signal?.aborted)throw abort();
     return new Promise((resolve,reject)=>{
       const video=document.createElement("video"),url=URL.createObjectURL(file);
+      let retry,noPicture,attempt=0,done=false;
       const timer=setTimeout(()=>complete(false),12000);
       const cancel=()=>complete(false,true);
       function complete(ok,stop=false){
-        clearTimeout(timer);
-        video.onerror=video.onloadeddata=null;signal?.removeEventListener("abort",cancel);
+        if(done)return;
+        done=true;clearTimeout(timer);clearTimeout(retry);clearTimeout(noPicture);
+        video.onerror=video.onloadedmetadata=video.onloadeddata=null;
+        signal?.removeEventListener("abort",cancel);
         video.removeAttribute("src");video.load();URL.revokeObjectURL(url);
         if(stop)reject(abort());else resolve(ok)
       }
       video.muted=true;video.playsInline=true;video.preload="auto";
       video.onerror=()=>complete(false);
-      video.onloadeddata=()=>{
+      video.onloadedmetadata=()=>{
+        // A browser that only recognises the audio track may never send
+        // loadeddata. Give delayed video dimensions time to settle.
+        if(!video.videoWidth&&!video.videoHeight)noPicture=setTimeout(()=>{
+          if(!video.videoWidth&&!video.videoHeight)complete(false)
+        },1000)
+      };
+      video.onloadeddata=function checkFrame(){
         // HEVC files sometimes emit loadeddata for the audio track alone.
         if(!video.videoWidth || !video.videoHeight || video.readyState<2)return complete(false);
         try{
@@ -59,8 +71,13 @@
           const c=canvas.getContext("2d",{willReadFrequently:true});
           c.drawImage(video,0,0,4,4);
           // Pure black is a valid intro. Test alpha instead of brightness.
-          complete(c.getImageData(0,0,4,4).data.some((v,i)=>i%4===3&&v>0))
-        }catch{complete(false)}
+          if(c.getImageData(0,0,4,4).data.some((v,i)=>i%4===3&&v>0))return complete(true)
+        }catch{ /* A frame may not yet be available to the compositor. */ }
+        // loadeddata can precede the first drawable frame, even at readyState
+        // 4. Retry the *same* video instead of converting a playable original.
+        const delay=[20,60,160][attempt++];
+        if(delay===undefined)return complete(false);
+        retry=setTimeout(checkFrame,delay)
       };
       signal?.addEventListener("abort",cancel,{once:true});video.src=url
     })
@@ -134,13 +151,25 @@
       clearTimeout(timer);worker?.terminate();URL.revokeObjectURL(url)
     }
   }
+  // Only the last verified conversion is reusable. Match File identity,
+  // never names or sizes. Do not retain the source or cache a failed job.
+  let converted=new WeakMap();
+  window.addEventListener("pagehide",()=>{converted=new WeakMap()});
   window.himeCompatibleVideo=async(file,signal,onStatus=()=>{})=>{
+    const cached=converted.get(file);
+    if(cached){
+      await Promise.resolve();
+      if(signal?.aborted)throw abort();
+      return cached
+    }
     if(await playable(file,signal))return file;
     if(signal?.aborted)throw abort();
     if(file.size>256*1024*1024)throw Error("Fichier trop lourd pour la conversion dans le navigateur. Utilise Télécharger pour garder l’original.");
     onStatus("Préparation du convertisseur H.264 · 31 Mo au premier usage…");
     const output=await transcode(file,signal,onStatus);
     if(!await playable(output,signal))throw Error("Ce navigateur ne lit pas le MP4 H.264. Utilise Télécharger pour garder l’original.");
+    if(signal?.aborted)throw abort();
+    converted=new WeakMap([[file,output]]);
     return output
   }
 })();

@@ -33,7 +33,23 @@ const hash=file=>ffmpeg("-i",file,"-map","0:a:0","-c","copy","-f","hash","-").to
       c.abort();return promise.catch(e=>e.name)
     }),"AbortError");
     assert.equal(requests.length,0);
-    console.log("OK · lecture native sans CDN, première image noire et annulation");
+    // loadeddata is not a guarantee of a drawable frame. Leave the first
+    // canvas transparent, then let Chromium draw the actual black video.
+    const race=await p.evaluate(async()=>{
+      const f=document.querySelector("input").files[0];
+      const proto=CanvasRenderingContext2D.prototype,draw=proto.drawImage;
+      let attempts=0;
+      try{
+        proto.drawImage=function(...args){
+          if(++attempts>1)return draw.apply(this,args)
+        };
+        const file=await himeCompatibleVideo(f);
+        return {original:file===f,attempts}
+      }finally{proto.drawImage=draw}
+    });
+    assert.ok(race.original&&race.attempts>=2);
+    assert.equal(requests.length,0);
+    console.log("OK · lecture native sans CDN, première image noire, première image tardive et annulation");
     const cdn="https://cdn.jsdelivr.net/**";
     await p.route(cdn,r=>r.fulfill({headers:{"access-control-allow-origin":"*"},body:"invalid code"}));
     const message=await p.evaluate(()=>himeCompatibleVideo(new File(["?"],"invalid.mp4")).catch(e=>e.message));
@@ -66,6 +82,22 @@ const hash=file=>ffmpeg("-i",file,"-map","0:a:0","-c","copy","-f","hash","-").to
     assert.equal(requests.length,2);
     assert.ok(requests.every(([method,url])=>method==="GET"&&url.startsWith("https://cdn.jsdelivr.net/npm/@ffmpeg/core@")));
     assert.ok(result.status.some(s=>s.includes("%")));
+    const repeat=await p.evaluate(async()=>{
+      const f=document.querySelector("input").files[0],status=[];
+      const file=await himeCompatibleVideo(f,null,msg=>status.push(msg));
+      const c=new AbortController();
+      const pending=himeCompatibleVideo(f,c.signal);
+      c.abort();
+      const cancelled=await pending.catch(e=>e.name);
+      // A different File with the same name and size cannot use this result.
+      const duplicate=new File([f],f.name,{type:f.type});
+      const ctl=new AbortController();
+      const distinct=await himeCompatibleVideo(duplicate,ctl.signal,()=>ctl.abort()).catch(e=>e.name);
+      return {same:file===window.result,status,cancelled,distinct}
+    });
+    assert.deepEqual(repeat,{same:true,status:[],cancelled:"AbortError",distinct:"AbortError"});
+    assert.equal(requests.length,2);
+    console.log("OK · réutilisation de la copie H.264 vérifiée, annulation et isolation des fichiers homonymes");
     const pending=p.waitForEvent("download");
     await p.evaluate(()=>{
       const a=document.createElement("a");
@@ -80,6 +112,11 @@ const hash=file=>ffmpeg("-i",file,"-map","0:a:0","-c","copy","-f","hash","-").to
     await p.unroute(cdn);
     await p.route(cdn,r=>r.abort());
     await p.context().setOffline(true);
+    // The optional asynchronous cache write may still be in flight.
+    await p.waitForFunction(async urls=>{
+      const cache=await caches.open("hime-converter-0.12.10");
+      return (await Promise.all(urls.map(url=>cache.match(url)))).every(Boolean)
+    },requests.map(([,url])=>url),{timeout:10000});
     // A bad video still reaches the local decoder, without a CDN request.
     const resultOffline=await p.evaluate(()=>himeCompatibleVideo(new File(["?"],"invalid.mp4")).catch(e=>e.message));
     assert.match(resultOffline,/Conversion vidéo impossible/);

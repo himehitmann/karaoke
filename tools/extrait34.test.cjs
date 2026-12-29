@@ -182,7 +182,7 @@ for(const disk of [false,true])test("Export isolé, partage après relecture et 
     HimePublish:{reset(){events.push("reset")},ready(info){events.push(info)}},
     chooseEncoder:async s=>({bitrate:1800000,container:s.container,mode:"fast",width:108,height:192,fps:30}),
     stopPlay:noop,resetReview:noop,window:{showSaveFilePicker:()=>({})},usesRhythm:()=>false,prepareAssets:noop,
-    makeSink:async picker=>({finish:async()=>picker?{review,saved:true,name:"choisi.mp4"}:{blob:review}}),
+    studioTypefaceReady:Promise.resolve(),makeSink:async picker=>({finish:async()=>picker?{review,saved:true,name:"choisi.mp4"}:{blob:review}}),
     motionEntry:m=>{events.push(m.id);return {ready:true}},motionReady:noop,pauseMotion:noop,
     renderFast:async seq=>events.push(seq.outputDuration),releaseDownload:noop,dirty:()=>events.push("dirty"),
     motionExact:false,rebuildTimeline:noop,updateUI:noop,reviewObjectURL:null,URL:{createObjectURL:()=>"blob:test"},

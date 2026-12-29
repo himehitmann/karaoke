@@ -65,7 +65,7 @@
     open.title="Reprendre "+row.title;
     const art=el("span","project-art");
     if(/^data:image\/(webp|png|jpeg);base64,/.test(row.thumb||"")){
-      const img=el("img");img.alt="";img.src=row.thumb;art.append(img)
+      const img=el("img");img.alt="";img.loading="lazy";img.decoding="async";img.src=row.thumb;art.append(img)
     }else art.append(icon(row.videos?"videoPlus":row.songs?"music":row.pictures?"image":"folder"));
     const text=el("span","project-text"),info=[];
     if(row.songs)info.push(row.songs+" morceau"+(row.songs>1?"x":""));
@@ -105,18 +105,33 @@
     try{
       const data=await HimeProjects.list();
       if(n!==listVersion||hub.hidden)return;
+      // Returning to this tab should keep unchanged thumbnails and focused
+      // buttons alive. Replace changed rows, including their delete snapshot.
+      const list=$("projectHistory"),old=new Map(rows.map((row,i)=>[row.id,{row,node:list.children[i]}]));
+      const items=data.rows.map(row=>{
+        const prev=old.get(row.id);
+        const same=prev?.node&&["base","savedAt","title","first","songs","pictures","videos","format","thumb"]
+          .every(key=>prev.row[key]===row[key]);
+        if(same)old.delete(row.id);
+        return same?prev.node:historyRow(row)
+      });
+      for(const {node} of old.values())node?.remove();
+      items.forEach((item,i)=>{
+        if(item!==list.children[i])list.insertBefore(item,list.children[i]||null)
+      });
       rows=data.rows;
-      $("projectHistory").replaceChildren(...rows.map(historyRow));
       $("historyState").hidden=!!rows.length;
       $("historyState").textContent="Tes prochains projets apparaîtront ici.";
       if(data.incomplete)warning("Certains projets n’ont pas pu être lus. Vérifie le stockage de ce navigateur.")
     }catch{
+      if(n!==listVersion||hub.hidden)return;
       $("historyState").hidden=true;
       warning("Impossible de lire les projets sur cet appareil. Vérifie les autorisations de stockage.")
     }
   }
   function home(){
     reset();closeMenu();warning();
+    window.leaveVoiceDock?.();window.leaveNarrationDock?.();
     body.setAttribute("data-hub","");hub.hidden=false;hub.scrollTop=0;
     $("toast").hidden=true;
     if(location.search.includes("essai=")){
@@ -127,6 +142,7 @@
   }
   function enter(){
     reset();hub.hidden=true;body.removeAttribute("data-hub");
+    window.refreshVoiceDock?.();window.refreshNarrationDock?.();
     $("toast").hidden=true;
     if(compactStudio.matches)showMedia(!selected());
     requestAnimationFrame(()=>{if(hub.hidden)previewFrame()})
@@ -171,12 +187,12 @@
   }
   // Opening one source from a montage is non-destructive. Flush and keep the
   // current project, then reuse the file and its crop in a separate project.
-  window.himeOpenVideoFile=async(file,clip=null)=>{
+  window.himeOpenVideoFile=async(file,clip=null,forceNew=false)=>{
     if(busy())throw Error("Attends la fin du traitement en cours.");
     preparing=true;
     try{
       const preset=clip&&project.settings.signOn?await signaturePreset(project.settings,files).catch(()=>null):null;
-      if(hasMedia()||!hub.hidden)await create();
+      if(forceNew||hasMedia()||!hub.hidden)await create();
       await himeAddClips([file],false,clip||{});
       if(!selected()?.directVideo)throw Error("Cette vidéo est illisible dans ce navigateur.");
       if(preset)await loadSignaturePreset(preset,project)

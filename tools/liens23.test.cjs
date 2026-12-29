@@ -61,7 +61,7 @@ async function boot(url,{saved=false,unavailable=false}={}){
     'let loading,position,project=source,files=new Map();const dirtyBlobs=new Set(),currentProjectStore={};',
     part('async function initialise()','// Identification is optional.'),
     'return {initialise,storageSuffix,read:()=>({files,project,dirtyBlobs})}'
-  ],{source,location:url,document,loadStored:noop,studioFonts:noop,importing:false,
+  ],{source,location:url,document,loadStored:noop,studioTypefaceReady:Promise.resolve(),importing:false,
     // Settings migrations and browser decoding are exercised in the dedicated suites.
     normalize:v=>v,rebuildTimeline:noop,lineup:{parts:[],duration:0},clamp:v=>v,updateUI:noop,
     storageLabel:m=>notes.push(m),notify:m=>notes.push(m),dirty:noop,queueProjectLyrics:noop,

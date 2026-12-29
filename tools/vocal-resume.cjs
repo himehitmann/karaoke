@@ -26,7 +26,9 @@ fs.mkdirSync(out,{recursive:true});
     return fs.readFileSync(file);
   };
   const open=async()=>{
-    await p.click("#openNarration");
+    await p.locator("#mediaLibrary #narrationDock > section#narrationDialog #talkScript").waitFor({state:"visible"});
+    assert.equal(await p.locator("dialog[open]").count(),0);
+    await p.locator("#talkScript").focus();
     await p.waitForFunction(()=>!document.querySelector('[data-n="useNative"]').hidden);
     assert.equal(await ui("native").isChecked(),true);
   };
@@ -139,7 +141,7 @@ fs.mkdirSync(out,{recursive:true});
     assert.ok(Math.abs((await duration())-source)<.01);
     await save("midi-rythme");await click("insert");await ready();
     assert.equal(await p.evaluate(()=>selected().cues.length),3);
-    await p.setViewportSize({width:320,height:740});await ui("choice").selectOption("2");await ui("effect").selectOption("score");
+    await p.setViewportSize({width:320,height:740});await p.evaluate(()=>showVoiceDock());await ui("choice").selectOption("2");await ui("effect").selectOption("score");
     await capture("telephone");assert.ok(await p.locator("#narrationDialog").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
     if(process.env.HIME_BOOK){
       await p.setViewportSize({width:1366,height:840});

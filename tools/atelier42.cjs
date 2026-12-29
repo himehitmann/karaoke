@@ -10,8 +10,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
   await p.evaluate(()=>studioReady);
   if(!new URL(p.url()).searchParams.has("essai"))await p.click("#startProject");
   await p.locator("#homeHub").waitFor({state:"hidden"});
-  await p.click("#demo");
-  await p.waitForFunction(()=>project.tracks.length===2&&!$("demo").disabled);
+  await p.evaluate(()=>importPracticeSounds());
+  await p.waitForFunction(()=>project.tracks.length===2);
   await p.click("#quickLyrics");
   for(const id of ["lyricsWords","lyricsTiming","lyricsLook","lyricsScene"]){
     await p.click("#"+id);

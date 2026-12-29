@@ -32,7 +32,9 @@ const origin="http://127.0.0.1:"+(process.env.HIME_PORT||48192);
       return dest;
     };
     const open=async()=>{
-      await p.click("#openNarration");
+      await p.locator("#mediaLibrary #narrationDock > section#narrationDialog #talkScript").waitFor({state:"visible"});
+      assert.equal(await p.locator("dialog[open]").count(),0);
+      await p.locator("#talkScript").focus();
       await p.waitForFunction(()=>!document.querySelector('[data-n="useNative"]').hidden);
     };
     const inspect=async()=>{
@@ -92,13 +94,13 @@ const origin="http://127.0.0.1:"+(process.env.HIME_PORT||48192);
       await click("process");await ready();await inspect();
       const mp3=await download("download","choeur.mp3");
       assert.match(execFileSync("ffprobe",["-v","error","-show_entries","stream=codec_name",mp3],{encoding:"utf8"}),/mp3/);
-      await click("close");await p.waitForTimeout(800);
+      await p.evaluate(()=>flushSave());
       await p.reload();await p.evaluate(()=>studioReady);
       if(await p.locator("[data-open-project]").first().isVisible())await p.locator("[data-open-project]").first().click();
       await open();
       assert.equal(await node("text").inputValue(),"Un petit mot sur la musique.");
       assert.equal(await node("authorized").isChecked(),false);
-      assert.equal(await node("library").locator("audio").count(),1);
+      await tab("profiles");assert.equal(await node("library").locator("audio").count(),1);await tab("say");
       assert.equal(await node("saved").locator("button").count(),2);
       assert.ok(await node("speak").isDisabled());
       const checkpoint=()=>p.evaluate(async()=>{
@@ -122,7 +124,7 @@ const origin="http://127.0.0.1:"+(process.env.HIME_PORT||48192);
       assert.equal(await node("choice").locator("option").count(),5);
       await node("text").fill("Ceci est une longue phrase qui doit être interrompue en cours de génération.");
       await click("speak");await click("cancel");await ready();assert.match(await message(),/Annulé/);
-      await p.setViewportSize({width:390,height:830});await capture("mobile");
+      await p.setViewportSize({width:390,height:830});await p.evaluate(()=>showVoiceDock());await capture("mobile");
       for(const section of ["say","stems","profiles"]){
         await tab(section);
         assert.equal(await p.locator("#narrationDialog").evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);

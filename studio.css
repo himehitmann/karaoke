@@ -2183,7 +2183,15 @@ body .topbar{background:var(--panel)}
 #videoLinkForm p{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
 #videoLinkForm p:empty{display:none}
 #videoLinkStatus{font-weight:550;color:var(--ink)}
-#videoLinkProject,#videoLinkNative,#videoLinkReady,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
+#videoLinkElapsed{font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--ink)}
+#homeHub #videoLinkElapsed{color:#243c73}
+#videoLinkProgress{border:0;appearance:none;background:var(--line);border-radius:8px;overflow:hidden;height:7px}
+#videoLinkProgress::-webkit-progress-bar{background:transparent}
+#videoLinkProgress::-webkit-progress-value{background:var(--primary);border-radius:8px}
+#videoLinkProgress:indeterminate{background:linear-gradient(90deg,transparent 0%,var(--primary) 50%,transparent 100%) 0 0/55% 100% no-repeat,var(--line);animation:himeLinkLoading 1.5s ease-in-out infinite alternate}
+@keyframes himeLinkLoading{from{background-position:-80% 0}to{background-position:180% 0}}
+@media(prefers-reduced-motion:reduce){#videoLinkProgress:indeterminate{animation:none;background-position:center}}
+#videoLinkOpen,#videoLinkProject,#videoLinkNative,#videoLinkReady,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
 #homeVideo{max-width:405px;margin-top:18px;pointer-events:auto}
 #homeHub #videoLinkForm{margin:0;padding:0;border:0;text-align:left;background:none}
 #homeHub #videoLink{font-size:16px;min-height:44px;background:#ffffffb8;border:1px solid #718ab940;color:#1b3056;padding:10px 14px;border-radius:12px}
@@ -2202,3 +2210,108 @@ body .topbar{background:var(--panel)}
 @container (max-width:245px){#openVideoLink{padding-inline:1px}#openVideoLink svg{display:none}}
 @container (max-width:213px){#openVideoLink span{display:none}}
 @media(min-width:1040px){#directCrop{display:none}}
+
+/* Left rail: one scrolling surface for media, track voice and narration. */
+#mediaLibrary #voiceDialog{
+  --voice-pad:0px;width:100%;max-height:none;min-width:0;overflow:visible;
+  scroll-margin-top:6px;overscroll-behavior:auto
+}
+#mediaLibrary #voiceWorkspace{overflow:visible;overscroll-behavior:auto}
+#voiceDialog #voiceEditor{max-height:none}
+#mediaLibrary #voiceControls,#mediaLibrary #voiceTrackList{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:0;border:0
+}
+#voiceDialog .voice-method{grid-area:auto}
+#mediaLibrary #voiceDialog :is(.field,.voice-all,.hint,details>summary,.voice-slider,.voice-focus label){
+  font-size:12px;line-height:1.4
+}
+#mediaLibrary #voiceDialog details{margin:0;padding:0;border:0;min-width:0}
+#mediaLibrary #voiceDialog details>summary{
+  display:flex;align-items:center;gap:6px;color:var(--muted);background:none;padding:4px 0;
+  min-height:26px;list-style:none;font-weight:550;letter-spacing:0;border:none
+}
+#mediaLibrary #voiceDialog details>summary::after{
+  content:"";height:6px;width:6px;flex:none;border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 3px auto
+}
+#mediaLibrary #voiceDialog details[open]>summary::after{transform:rotate(225deg);margin-block:3px 0}
+#mediaLibrary #voiceDialog details[open]>summary,#mediaLibrary #voiceDialog details>summary:hover{color:var(--lav)}
+#voiceCount{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#voiceDialog #voiceTargets .voice-section-head{justify-content:start}
+#voiceDialog #voiceTargets .voice-all{margin:0}
+#voiceDialog #voiceTargets .voice-track{padding:4px;font-size:12px;min-height:32px;gap:5px}
+#mediaLibrary #voiceDialog :is(select,input:not([type=checkbox])){font-size:12px;min-width:0;font-weight:500}
+#mediaLibrary #voiceDialog :is(select,input[type=number],input[type=text]){padding-block:5px;min-height:32px}
+#mediaLibrary #voiceDialog :is(.voice-sliders,.voice-method,.ref-box,.voice-audition,.voice-refs,#studioVoiceSettings){gap:6px}
+#mediaLibrary #voiceDialog .voice-focus{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px}
+#voiceDialog .voice-sliders{grid-template-columns:1fr}
+#voiceDialog .voice-presets{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#mediaLibrary #voiceDialog .voice-presets button{height:32px;padding:3px 0;text-align:center;border-radius:6px;font-size:12px}
+#voiceDialog .voice-presets small,#voiceDialog .voice-step>span,#voiceDialog .hint:empty{display:none}
+#voiceDialog .voice-step{font-size:13px}
+#voiceDialog #voiceAuditionPanel{padding:0;border:none}
+#voiceDialog #voiceComparisons,#voiceDialog #voiceAB{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#mediaLibrary #voiceDialog :is(.btn,.textbtn){min-height:32px;line-height:1.3;font-size:12px;white-space:normal;overflow-wrap:anywhere;gap:4px;padding:5px 6px}
+#mediaLibrary #voiceDialog .voice-footer{display:block;padding:0;border:none;background:none;position:static;margin-top:5px}
+#voiceDialog .voice-feedback{max-height:none;overflow:visible}
+#voiceDialog .voice-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+#voiceDialog .voice-actions .btn{flex:1}
+#voiceDialog .voice-actions #voiceReset{max-width:45%;white-space:normal}
+#voiceDialog .voice-sources{gap:4px}
+#voiceDialog .voice-sources .btn{flex:1}
+#voiceDialog :is(.voice-isolate,.voice-mix-row,.ref-search){flex-wrap:wrap}
+#voiceDialog :is(.voice-refs audio,#refWave){max-width:100%;width:100%}
+#voiceDialog #refTrackPicker:not([hidden]){display:grid;grid-template-columns:1fr}
+#mediaLibrary #voiceDialog #refNetwork{margin:0}
+#voiceDialog #voiceProgressLabel{font-size:12px}
+#mediaLibrary #voiceDialog #voiceApply{font-weight:620;min-height:35px}
+#voiceDialog :is(#voiceStatus,#voiceNext):not(:empty){margin:5px 0}
+@media (pointer:coarse){
+  #mediaLibrary #voiceDialog :is(.btn,.voice-presets button,select,details>summary){min-height:39px}
+}
+#mediaLibrary #voiceDialog .voice-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 6px}
+#mediaLibrary #voiceDialog .voice-sources #refExample{grid-column:1/-1;justify-self:start;padding:0;min-height:26px}
+@media(max-height:740px) and (max-width:540px){
+  #mediaLibrary #voiceDialog .media-section{min-height:26px}
+  #mediaLibrary #voiceDialog{padding-top:4px;scroll-margin:0}
+  #mediaLibrary #voiceDialog :is(#voiceControls,#studioVoiceSettings,#voiceAuditionPanel){gap:4px}
+  #mediaLibrary #voiceDialog details>summary{min-height:32px}
+  #mediaLibrary #voiceDialog .voice-actions{margin-top:0}
+}
+
+/* Voix off — intégrée au même défilement que les médias. */
+#narrationDock{min-width:0;border-top:1px solid var(--line);padding-top:8px}
+#narrationDialog{width:100%;margin:0;padding:0;max-height:none;scroll-margin-top:8px;overflow-wrap:anywhere}
+#narrationDialog :is(fieldset,section,.talk-pair,.talk-tabs,.talk-profile,[data-n=videoDub],details,.talk-row)>*{min-width:0;max-width:100%}
+#narrationDialog :is(section,.talk-pair,[data-n=videoDub],[data-n=result]){grid-template-columns:minmax(0,1fr);gap:7px}
+#narrationDialog .talk-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:2px 0 7px;padding:3px;border-radius:9px}
+#narrationDialog .talk-tabs button{min-height:32px;padding:4px 1px;border-radius:7px;font-size:13px}
+#narrationDialog :is(.btn,.textbtn,label,summary,[data-n=notice]){font-size:13px;line-height:1.35}
+#narrationDialog .hint{font-size:12px}
+#narrationDialog .talk-check{gap:6px;min-height:24px}
+#narrationDialog input[type=checkbox]{width:15px;height:15px;margin:0}
+#narrationDialog :is(textarea,select,input[type=text],.talk-profile input){padding:6px 8px;min-height:34px;border-radius:8px;line-height:1.4;font-size:13px}
+#narrationDialog .talk-profile input{grid-column:1/-1;color:var(--ink);border:1px solid var(--line);background:var(--panel)}
+#narrationDialog :is(.talk-actions,.talk-profile){grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#narrationDialog .talk-voices label{display:grid;align-items:center;grid-template-columns:55px minmax(0,1fr);gap:5px}
+#narrationDialog .talk-voices select{margin:0}
+#narrationDialog .btn{min-height:36px;padding:7px 5px}
+#narrationDialog summary{padding:9px 0}
+#narrationDialog details+details{margin-top:-6px}
+#narrationDialog details[open]+details{margin-top:0}
+#mediaLibrary #narrationDialog .textbtn{min-height:30px;text-align:left;overflow-wrap:anywhere}
+#narrationDialog .talk-script{margin-block:-4px}
+#narrationDialog [data-n=busy] progress{width:0}
+#narrationDialog [data-n=result]{padding-block:10px}
+#narrationDialog [data-n=saved]{grid-template-columns:minmax(0,1fr)}
+@media(pointer:coarse){
+  #narrationDialog :is(.talk-tabs button,.btn,select){min-height:40px}
+  #narrationDialog :is(textarea,input[type=text],.talk-profile input){font-size:16px}
+}
+#narrationDialog label input[type=range]{margin-inline:0;max-width:100%}
+#voiceDownload{margin-left:auto}
+#voiceKind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--soft);border-radius:8px;padding:3px}
+#voiceKind button{color:var(--muted);background:none;border:none;border-radius:6px;min-height:30px;font:inherit;font-weight:600;cursor:pointer}
+#voiceKind button[aria-pressed=true]{background:var(--panel);color:var(--lav);box-shadow:0 1px 5px #17203e1a}
+#voiceKind button:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
+#voiceDialog #voiceDownload:empty{display:none}

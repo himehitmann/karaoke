@@ -192,7 +192,25 @@
   }
   const browse=$("videoLinkBrowse"),picker=$("videoLinkFile");
   const alternativeButton=$("videoLinkAlternative");
-  let attach="",pendingFile,expiryTimer;
+  let attach="",pendingFile,expiryTimer,prepared;
+  const openPrepared=$("videoLinkOpen"),elapsed=$("videoLinkElapsed");
+  function resetProgress(){
+    if(progress.hasAttribute("value"))progress.removeAttribute("value")
+  }
+  function reportTransfer(msg,part){
+    if(status.textContent!==msg)status.textContent=msg;
+    if(part){
+      progress.max=part.total;progress.value=part.bytes
+    }else resetProgress()
+  }
+  function timer(){
+    const started=performance.now();
+    function tick(){
+      const seconds=Math.floor((performance.now()-started)/1000);
+      elapsed.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")
+    }
+    tick();return setInterval(tick,1000)
+  }
   const ready=$("videoLinkReady");
   function nativeDownload(file,body,edit){
     // Unlike fetch, the browser download manager can save a cross-origin
@@ -223,7 +241,7 @@
       "Retrouve "+file.name+" dans les téléchargements de ton navigateur."
   }
   function recovery(body=""){
-    clearTimeout(expiryTimer);pendingFile=null;
+    clearTimeout(expiryTimer);pendingFile=prepared=null;openPrepared.hidden=true;
     browse.classList.remove("accent");browse.textContent="Associer mon fichier à ce lien";
     attach=body;browse.hidden=!body;alternativeButton.hidden=true;
     for(const id of ["videoLinkReady","videoLinkBackup","videoLinkNative"]){
@@ -297,13 +315,17 @@
     const split=online?Number(response.headers.get("X-Hime-Split")):0;
     if(size>maxBytes){await response.body?.cancel();throw Error(sizeError)}
     if(!response.body)throw Error("Aucun fichier reçu.");
-    let received=0;
+    let received=0,nextPaint=0;
     progress.removeAttribute("value");
     if(size>0){progress.max=size;progress.value=0}
     const stream=response.body.pipeThrough(new TransformStream({transform(chunk,controller){
       received+=chunk.length;
       if(received>maxBytes)throw Error(sizeError);
-      if(size>0)progress.value=received;
+      // Each chunk can be just a few kilobytes. Never lay out the panel
+      // thousands of times per second while editing another project.
+      if(size>0&&(received===size||performance.now()>=nextPaint)){
+        progress.value=received;nextPaint=performance.now()+100
+      }
       controller.enqueue(chunk)
     }}),{signal});
     const blob=await new Response(stream).blob();
@@ -516,7 +538,8 @@
         if(!combined){
           const hit=recent&&recent.body===body&&recent.until>Date.now();
           if(hit&&!edit)return {file:recent.original,format:recent.format,combined:false,converted:false};
-          if(key){
+          if(key&&(!hit||navigator.onLine===false||document.documentElement.hasAttribute("data-hime-offline")||
+              (navigator.serviceWorker?.controller&&document.documentElement.dataset.himeRemote!=="on"))){
             report("Recherche dans tes projets…");
             const stored=await HimeProjects.findVideo(key,edit,signal);
             signal.throwIfAborted();
@@ -551,7 +574,7 @@
         if(!active?.url&&platform(url.hostname)==="TikTok")
           directPost=await publicTikTok(body,signal,report,combined);
         if(!active?.url&&!directPost&&["YouTube","Bilibili","RedNote"].includes(platform(url.hostname)))
-          directPost=await window.himePublicVideo(body,platform(url.hostname),signal,report,edit);
+          directPost=await window.himePublicVideo(body,platform(url.hostname),signal,report,edit,key);
         if(directPost?.native)return directPost;
         if(!directPost){
           if(!active?.url)throw Error("Vidéo inaccessible depuis ce navigateur.");
@@ -618,6 +641,7 @@
   alternativeButton.onclick=()=>{
     try{if(attach&&attach===canonical(link(field.value)))transfer(false,null,true)}catch{}
   };
+  openPrepared.onclick=()=>transfer(true);
   async function transfer(edit,supplied=null,allowAlternative=false){
     if(job)return;
     let url;
@@ -629,19 +653,23 @@
     if(!supplied&&pendingFile&&attach&&edit&&pendingFile.expires>Date.now()){
       browse.click();return
     }
+    const waiting=prepared?.input===field.value&&edit?prepared.media:null;
     recovery();
-    const owner=project, inEditor=$("homeHub").hidden, task=job=new AbortController();
+    const owner=project,inEditor=hub.hidden,task=job=new AbortController();
+    task.input=field.value;
+    const clock=timer();
     const timeout=setTimeout(()=>task.abort("timeout"),1800000);
     field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=true;
     $("videoLinkActions").hidden=true;$("videoLinkBusy").hidden=false;
     $("videoLinkCancel").hidden=false;progress.removeAttribute("value");
     status.textContent=server?"Recherche de la vidéo…":"Récupération de la vidéo…";
     try{
-      const report=msg=>{if(!task.signal.aborted)status.textContent=msg};
+      const report=(msg,part)=>{if(!task.signal.aborted)reportTransfer(msg,part)};
       body=server?canonical(url):"";
       const key=!local?await sourceKey(body):"";
       let media;
-      if(supplied){
+      if(waiting)media=waiting;
+      else if(supplied){
         if(supplied.size>maxBytes)throw Error(sizeError);
         // Keep a manually matched file local. Never label it as the original
         // offered by the platform and never use it to answer Download.
@@ -664,13 +692,25 @@
       }
       const {file,format,converted,combined,original,reused}=media;
       task.signal.throwIfAborted();
-      if(owner!==project||inEditor!==hub.hidden)return;
-      if(media.native)return nativeDownload(media.native,body,edit);
+      if(media.native){
+        nativeDownload(media.native,body,edit);
+        if(hub.hidden)notify("Téléchargement dans le navigateur · Médiathèque → Lien vidéo");
+        return
+      }
       if(media.backup)return restoreBackup(media.backup,edit,report);
+      if(edit&&(owner!==project||inEditor!==hub.hidden||task.moved||exporting)){
+        // The user started editing elsewhere. Do not steal focus or replace
+        // their work when a slow transfer finally finishes.
+        prepared={input:task.input,media};
+        openPrepared.hidden=false;
+        report("Vidéo prête. Ton montage reste ouvert.");
+        if(hub.hidden)notify("Vidéo prête · Médiathèque → Lien vidéo");
+        return
+      }
       if(edit){
         $("videoLinkCancel").hidden=true;
         report("Ouverture dans l’éditeur…");
-        await window.himeOpenVideoFile(file);
+        await window.himeOpenVideoFile(file,null,!!waiting);
         const clipId=selected()?.clips?.[0]?.id;
         if(key&&clipId)await HimeProjects.rememberVideo(key,clipId,{format,converted,combined,original});
         const info=(reused?"Vidéo retrouvée sur cet appareil":supplied?"Fichier vidéo importé":combined?"Version de repli importée":converted?"Copie H.264 importée":"Vidéo importée")+format;
@@ -678,6 +718,7 @@
         if(form.hidden)notify(info)
       }else{
         downloadBlob(file,file.name);
+        if(task.moved||form.hidden)notify("Téléchargement lancé");
         report((combined?"Version de repli téléchargée":"Téléchargement lancé")+format+" · "+prettySize(file.size)+" · Sans réencodage")
       }
     }catch(error){
@@ -694,9 +735,9 @@
         error instanceof TypeError?(server?(local?"Vérifie que le serveur Hime local fonctionne.":"Service vidéo inaccessible. Réessaie ici ou dépose le fichier dans Hime."):"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message;
       if(form.hidden)notify(status.textContent)
     }finally{
-      clearTimeout(timeout);job=null;
+      clearTimeout(timeout);clearInterval(clock);job=null;
       field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=false;
-      $("videoLinkBusy").hidden=true;$("videoLinkActions").hidden=!!pendingFile
+      $("videoLinkBusy").hidden=true;$("videoLinkActions").hidden=!!pendingFile||!!prepared
     }
   }
   // Dropping the expected download anywhere on Home should also associate
@@ -714,11 +755,13 @@
   form.onsubmit=e=>{e.preventDefault();transfer(true)};
   $("videoLinkSave").onclick=()=>transfer(false);
   function place(){
-    if(job && !$("videoLinkCancel").hidden)job.abort();
-    toggle.setAttribute("aria-expanded","false");
-    field.value="";update();
+    const ongoing=job&&!$("videoLinkCancel").hidden;
+    if(ongoing)job.moved=true;
+    const keep=!!(ongoing||pendingFile||prepared);
+    toggle.setAttribute("aria-expanded",String(keep&&hub.hidden));
+    if(!keep){field.value="";update()}
     if(hub.hidden){
-      $("videoHelp").before(form);form.hidden=true
+      $("videoHelp").before(form);form.hidden=!keep
     }else{
       $("homeVideo").append(form);form.hidden=false
     }
