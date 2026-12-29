@@ -2,9 +2,9 @@
 
 Colle le lien dans le champ de l’accueil. Dans l’éditeur, ouvre **Médiathèque → Vidéos → Lien vidéo**. Tu peux aussi coller un lien TikTok, YouTube, Bilibili, X (Twitter), RedNote, MP4, MOV ou WebM directement avec Ctrl+V ou ⌘V en dehors d’un champ de texte.
 
-- **Importer** ouvre la vidéo avec son audio dans l’éditeur. Si le projet contient déjà des médias, Hime le garde et ouvre la vidéo dans un nouveau projet.
-- **Télécharger** enregistre le fichier fourni par la plateforme, sans réencodage de l’image ou du son.
-- **Annuler** interrompt le transfert. Aucun téléchargement ne démarre au simple collage du lien.
+- **Importer** ouvre la vidéo avec son audio dans l’éditeur. Si le serveur autorise uniquement le téléchargement, choisis le fichier reçu pour terminer l’import. Si le projet contient déjà des médias, Hime le garde et ouvre la vidéo dans un nouveau projet.
+- **Télécharger** enregistre le fichier reçu. Hime ne réencode ni l’image ni le son pendant cette opération.
+- **Annuler** arrête le transfert dans ce navigateur. Un traitement externe déjà lancé peut se terminer. Aucun téléchargement ne démarre au simple collage du lien.
 
 Le site web lit directement les fichiers vidéo HTTPS quand leur hébergeur accepte la lecture par le navigateur (CORS). Une page web, un lien privé ou une adresse qui redirige ne sont pas des liens directs. Si l’hôte refuse la lecture, importe le fichier depuis ton appareil.
 
@@ -15,9 +15,9 @@ Tu peux coller le texte d’un partage contenant un seul lien. La reconnaissance
 | Plateforme | Formats reconnus | Accès |
 | --- | --- | --- |
 | TikTok | Vidéo du profil, liens courts vm, vt et /t/ | Navigateur via TikWM sans compte, ou service Hime déjà connecté |
-| YouTube | Vidéo, Short, youtu.be et rediffusion | Service Hime |
-| Bilibili | BV, av et b23.tv, avec le numéro de partie p | Service Hime |
-| RedNote | Xiaohongshu, RedNote et xhslink | Service Hime |
+| YouTube | Vidéo, Short, youtu.be et rediffusion | SaveVideoKit sans compte ou service personnel déjà connecté |
+| Bilibili | BV, av et b23.tv, avec le numéro de partie p | SaveVideoKit sans compte ou service personnel déjà connecté |
+| RedNote | Xiaohongshu, RedNote et xhslink | SaveVideoKit sans compte ou service personnel déjà connecté |
 | X ou Twitter | Publication, version mobile et numéro de vidéo dans /video/2 par exemple | Navigateur, puis service Hime en cas de problème réseau |
 
 ### TikTok sans compte
@@ -32,9 +32,19 @@ L’accès dépend de TikWM, de TikTok et du réseau. La définition maximale es
 
 Pour X, le navigateur envoie uniquement le numéro de la publication publique à [FxTwitter](https://docs.fxembed.com/), puis lit le MP4 sur le serveur vidéo de X. Aucun cookie de connexion ni accès personnel à Hime n’est transmis à ces deux sites. La disponibilité dépend des deux services. Pour RedNote, Hime garde les paramètres de partage nécessaires à la lecture de la page. Pour Bilibili, une partie différente est traitée comme une vidéo différente.
 
-## Service personnel pour YouTube, Bilibili et RedNote
+## YouTube, Bilibili et RedNote sur le site
 
-Ouvre une fois ton **lien personnel d’activation** dans le navigateur où tu fais tes montages. Tu peux ensuite utiliser directement le lien habituel du studio. Le code d’accès reste dans ce navigateur et ne fait pas partie des projets. Si tu effaces les données du site ou si tu changes d’appareil, rouvre le lien personnel. Garde-le privé. Pour de nouvelles vidéos qui exigent un service, ouvre le service Vercel déployé sur ton compte et clique sur **Connecter à Hime**. Les anciennes adresses d’essai sont désactivées. Un ancien accès personnel reste valable pour les sauvegardes privées.
+Pour une vidéo publique que tu as le droit de télécharger, colle le lien et clique sur **Importer** ou **Télécharger**. Hime vérifie d’abord les vidéos déjà présentes dans tes projets. Sur le site, ces boutons fonctionnent sans installation et sans activation depuis GitHub.
+
+**Si le navigateur gère le téléchargement**, attends que le fichier soit complet, puis glisse-le depuis la liste des téléchargements sur l’accueil ou clique sur **Choisir la vidéo téléchargée**. Le navigateur exige cette sélection avant de laisser une page lire ton fichier. Une fois la vidéo enregistrée dans tes projets sur cet appareil, recoller la même adresse et cliquer sur **Importer** permet de la rouvrir sans transfert.
+
+En l’absence de service personnel, ce clic transmet l’adresse de la vidéo à [SaveVideoKit](https://www.savevideokit.com/terms/). Le service voit ton adresse IP et l’adresse du média, y compris les paramètres de partage nécessaires à RedNote. Hime ne transmet ni identifiant GitHub, ni cookie de connexion, ni projet. Le traitement peut avoir lieu aux États-Unis. Les fichiers préparés sont temporaires, avec suppression prévue après environ 30 minutes selon le service. N’utilise que des liens publics autorisés. Pour éviter ce traitement externe, dépose le fichier vidéo sur l’accueil.
+
+Hime demande la meilleure qualité disponible avec le son. La définition dépend de la source et du service. Le fichier reçu peut différer de l’original mis en ligne. L’assemblage peut prendre plusieurs minutes. Laisse l’onglet ouvert. Si le réseau se coupe, relance le même bouton dans cet onglet pour reprendre le suivi. En cas de quota horaire atteint, attends son renouvellement. Ce service tiers peut changer ou devenir indisponible.
+
+### Si tu as déjà un service personnel
+
+Une adresse permanente vérifiée reste prioritaire pour ces trois plateformes. Une ancienne adresse d’essai donne uniquement accès à la bibliothèque privée et laisse la voie sans compte disponible.
 
 1. Colle un lien vers une seule vidéo publique. Les liens de partage TikTok et les Shorts YouTube sont acceptés.
 2. Choisis **Importer** ou **Télécharger**. Le studio traite la demande dans le même onglet et indique les dimensions reçues lorsqu’elles sont connues.
@@ -48,7 +58,7 @@ Quand une vidéo figure dans ta bibliothèque GitHub privée, Hime peut proposer
 
 Une fois le projet ouvert, Hime compare son média aux empreintes de ta bibliothèque. La prochaine fois que tu colles ce lien, le studio peut récupérer le média correspondant sur cet appareil, même hors connexion. Un fichier renommé garde son empreinte. Un montage recompressé ne remplace jamais l’original.
 
-Pour les plateformes qui exigent un service personnel, le bouton **Connecter le service vidéo** mène à la configuration privée. Tu peux aussi déposer ton propre fichier ou utiliser un lien direct vers un MP4, MOV ou WebM accessible au navigateur.
+Tu peux aussi déposer ton propre fichier ou utiliser un lien direct vers un MP4, MOV ou WebM accessible au navigateur.
 
 ### Reprendre un lien déjà importé
 

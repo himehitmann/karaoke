@@ -69,7 +69,7 @@ async function main(){
       assert(await p.isVisible("#videoLinkBackup"));
       await p.fill("#videoLink",link+"2");await click("Save");
       assert(await p.isHidden("#videoLinkBackup"));
-      assert(await p.isHidden("#videoLinkSetup"));
+      assert.equal(await p.locator("#videoLinkSetup").count(),0);
       await p.evaluate(()=>localStorage.clear())
     }
     await open("#acces-video="+key+"&service-video=library");

@@ -32,6 +32,12 @@ async function main(){
   try{
     await context.route("**/*",route=>{
       const req=route.request(), url=new URL(req.url());
+      if(url.origin==="https://www.savevideokit.com"){
+        if(req.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"content-type","access-control-allow-methods":"POST"}});
+        assert.equal(req.method(),"POST");
+        assert.equal(req.postDataJSON().url,youtube);
+        return route.fulfill({headers:{"access-control-allow-origin":"*"},status:429,json:{}})
+      }
       if(url.href===direct){assert.equal(req.headers().authorization,undefined);downloads++;return route.fulfill({headers,body:video})}
       if(url.origin==="https://media.test")return route.fulfill({headers,body:"<html>not a video</html>"});
       if(url.origin===localSite && url.pathname==="/voice-api/video"){
@@ -84,11 +90,11 @@ async function main(){
     const source=publicSite+"/karaoke/";
     await page.goto(source);await page.evaluate(()=>studioReady);
     await page.fill("#videoLink",youtube);await page.click("#videoLinkSave");
-    await status("Activer les liens vidéo");assert.equal(requests.length,0);
+    await status("Limite horaire");assert.equal(requests.length,0);
     await page.goto(source+"?v=test"+trial);
     await status("bibliothèque privée");assert.equal(new URL(page.url()).hash,"");
     await page.fill("#videoLink",youtube);await page.click("#videoLinkSave");
-    await status("nouveau lien");assert.equal(requests.length,0);
+    await status("Limite horaire");assert.equal(requests.length,0);
     assert.equal(await page.evaluate(()=>localStorage.getItem("hime:video:host")),"library");
     await page.goto(source+"?v=bad"+stable.replace("hime-test","unknown"));
     await status("invalide");assert.equal(requests.length,0);

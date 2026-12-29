@@ -22,7 +22,8 @@ test('Publication · les guides et les quatre raccourcis du README ouvrent la ve
   }
   const links=markdown=>[...markdown.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)]
     .map(([,label,url])=>[label,new URL(url)]);
-  const shortcuts=links(read('README.md').toString().split('\n\n')[0]);
+  const shortcuts=links(read('README.md').toString().split('\n').find(line=>line.includes('Ouvrir le studio'))||'')
+    .map(([label,url])=>[label.replace(/^\*\*(.*)\*\*$/,'$1'),url]);
   assert.deepEqual(shortcuts.map(([label,location])=>{
     assert.equal(location.origin+location.pathname,base);
     const suffix=app([part('const himeExample =','function blankProject('),'return storageSuffix'],{location});

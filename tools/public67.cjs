@@ -8,8 +8,11 @@ const {createHash}=require("node:crypto");
 const root=path.resolve(__dirname,".."),home="https://himehitmann.github.io/karaoke/";
 const bytes=fs.readFileSync(path.join(root,"exemples/Styles-Hime.mp4"));
 const id="7777777771111111111",canonical="https://www.tiktok.com/@studio/video/"+id;
+const byId="https://www.tiktok.com/@/video/"+id;
 const media="https://v16-notes.tiktokcdn-us.com/"+"a".repeat(32)+"/1234abcd/video/tos/foo/bar";
 const mirror=media.replace("v16-notes","v19-clip").replace("1234abcd","7654abcd");
+const eu="https://v58.tiktokcdn-eu.com/video/tos/no1a/tos-no1a-v-0068c001-no/"+"b".repeat(38)+"/?x=sample";
+const signedEU=eu.replace("v58","v77").replace("/video/tos/","/"+"c".repeat(32)+"/1234abcd/video/tos/");
 const alt=mirror.replace("/foo/bar","/foo/other");
 const other=fs.readFileSync(path.join(root,"exemples/Styles-Hime-2.mp4"));
 const good={id,author:{unique_id:"studio"},hdplay:media,hd_size:bytes.length,title:"Démo"};
@@ -37,17 +40,20 @@ async function main(){
         for(const h of ["cookie","authorization","referer"])assert.equal(headers[h],undefined);
         if(u.origin==="https://www.tikwm.com"){
           const standard=!u.searchParams.has("hd");
-          calls.push(standard?"lookup":"api");
+          const renewed=expected===canonical&&calls.length>=3&&u.searchParams.get("url")===byId;
+          calls.push(renewed?"renew":standard?"lookup":"api");
           assert.equal(u.pathname,"/api/");
-          assert.equal(u.searchParams.get("url"),expected);
+          assert.equal(u.searchParams.get("url"),renewed?byId:expected);
+          if(renewed)assert.equal(standard,false);
           if(!standard)assert.equal(u.searchParams.get("hd"),"1");
           assert.deepEqual([...u.searchParams.keys()].sort(),standard?["url"]:["hd","url"]);
           const status=apiStatus||200;
           apiStatus=undefined;
           return route.fulfill({headers:cors,status,contentType:"application/json",body:Array.isArray(result)?result.shift():result})
         }
-        assert.ok([media,mirror,alt].includes(u.href));
-        calls.push(u.href===media?"cdn":u.href===mirror?"mirror":"other");
+        assert.ok([media,mirror,alt,eu,signedEU].includes(u.href));
+        calls.push(u.href===media?"cdn":u.href===mirror?"mirror":u.href===eu?"eu":u.href===signedEU?"eu-cors":"other");
+        if(u.href===signedEU)return route.fulfill({headers:{"access-control-allow-origin":"https://unrelated.example"},contentType:"video/mp4",body:bytes});
         if(cdnStatus==="network")return route.abort();
         if(u.href===media&&cdnStatus)return route.fulfill({headers:cors,status:cdnStatus,body:"Unavailable"});
         if(block){
@@ -75,6 +81,7 @@ async function main(){
     await open();
     for(const [name,response] of [
       ["foreign CDN",metadata({...good,hdplay:media.replace(".com/",".com.example.org/")})],
+      ["unrecognized EU path",metadata({...good,hdplay:eu.replace("/tos-no1a-","/other-")})],
       ["different video",metadata({...good,id:"7777777771111111112"})],
       ["downloads disabled",metadata({...good,item_control:{can_download:false}})],
       ["invalid JSON","{"],["empty result",metadata({})],["provider error",JSON.stringify({code:-1,data:good})]
@@ -130,6 +137,26 @@ async function main(){
     await download();
     assert.deepEqual(calls.splice(0),["api","api","cdn"]);
     await open();
+    const limited=JSON.stringify({code:-1,msg:"Rate limit: 1 request per second"});
+    result=[limited,metadata(good)];
+    await download();
+    assert.deepEqual(calls.splice(0),["api","api","cdn"]);
+    await open();
+    // Test a real CORS rejection (HTTP 200 with a mismatched origin) and a throttled
+    // second lookup. Only the same video object via a fresh HD link is OK.
+    const blocked=metadata({...good,hdplay:signedEU,play:signedEU,size:bytes.length});
+    result=[blocked,limited,metadata({...good,hdplay:eu})];
+    await download();
+    assert.deepEqual(calls.splice(0),["api","eu-cors","lookup","renew","eu"]);
+    await open();
+    result=[blocked,limited,limited];
+    assert.match(await click("Save"),/import direct/);
+    assert.equal(await p.getAttribute("#videoLinkNative","href"),signedEU);
+    assert.deepEqual(calls.splice(0),["api","eu-cors","lookup","renew"]);
+    result=[blocked,limited,metadata({...good,privateItem:true})];
+    assert.doesNotMatch(await click("Save"),/import direct/);
+    assert.equal(await p.getAttribute("#videoLinkNative","href"),null);
+    assert.deepEqual(calls.splice(0),["api","eu-cors","lookup","renew"]);
     result=metadata({...good,hd_size:bytes.length+1});
     assert.doesNotMatch(await click("Save"),/Sans réencodage/);
     assert.deepEqual(calls.splice(0),["api","cdn"]);
@@ -138,7 +165,7 @@ async function main(){
     result=metadata(good);
     assert.match(await click("Import"),/import direct/);
     assert.equal(await p.getAttribute("#videoLinkNative","href"),media);
-    assert.deepEqual(calls.splice(0),["api","cdn","api"]);
+    assert.deepEqual(calls.splice(0),["api","cdn","api","renew"]);
     await p.fill("#videoLink",canonical);
     assert.equal(await p.getAttribute("#videoLinkNative","href"),null);
     cdnStatus=503;
@@ -168,7 +195,7 @@ async function main(){
       alternate=file;
       result=metadata({...good,play,size:file.length});
       assert.match(await click("Save"),/autre version/);
-      assert.deepEqual(calls.splice(0),["api","cdn","api"]);
+      assert.deepEqual(calls.splice(0),["api","cdn","api","renew"]);
       assert.equal(downloads.length,0);
       assert.ok(await p.isVisible("#videoLinkAlternative"));
       await download("Alternative",file);
@@ -184,7 +211,9 @@ async function main(){
     cdnStatus=undefined;
     await open();
     await context.setOffline(true);
+    await p.fill("#videoLink",byId);
     await download();
+    await p.fill("#videoLink","https://m.tiktok.com/share/video/"+id+"/?track=no");
     await edit();
     assert.deepEqual(calls,[]);
     // Start with Import on a new URL too. A successful download from this

@@ -36,6 +36,6 @@ code{overflow-wrap:anywhere}a{display:inline-block;background:#3251d4;color:whit
   }
   const signed=host+".0";
   const proof=createHmac("sha256",secret).update("hime-video/"+signed).digest("base64url");
-  res.writeHead(302,{Location:"https://himehitmann.github.io/karaoke/?v=8cd1afdf90cd#service-video="+signed+"."+proof});
+  res.writeHead(302,{Location:"https://himehitmann.github.io/karaoke/?v=90b8c9af8957#service-video="+signed+"."+proof});
   res.end()
 }
