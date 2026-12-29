@@ -26,6 +26,7 @@ function setup(quota={}){
     assets['exemples/Les-heures-bleues.hime']='démo';
     assets['studio.js']='const a=1;'.repeat(1500);
   }
+  Object.assign(assets,quota.files);
   const files=Object.entries(assets).map(([path,data])=>({
     path,bytes:Buffer.byteLength(data),sha256:sha(data),mime:path==='index.html'?'text/html':'application/octet-stream'
   }));
@@ -33,11 +34,11 @@ function setup(quota={}){
   const manifest=JSON.stringify({format:1,workerTemplate:sha(template),bytes,files});
   const release=sha(manifest),script=template.replace('__MANIFEST_SHA256__',release);
   assets['sw.js']=script;assets['offline-assets.json']=manifest;
-  const slots=new Map(),calls=[];
+  const slots=quota.slots||new Map(),calls=[];
   const caches={
     keys:()=>[...slots.keys()],delete:name=>slots.delete(name),
     match:(url,{cacheName})=>slots.get(cacheName)?.get(String(url))?.clone(),
-    open(name){
+    async open(name){
       if(!slots.has(name))slots.set(name,new Map());
       const rows=slots.get(name);
       return {
@@ -55,6 +56,7 @@ function setup(quota={}){
     assert(href.href.startsWith(scope));
     const key=href.href.slice(scope.length);calls.push(key);
     assert(Object.hasOwn(assets,key),key);
+    if(quota.beforeFetch)await quota.beforeFetch(key);
     return new Response(typeof assets[key]==="function"?assets[key]():assets[key])
   };
   const sw=vm.runInNewContext(script+'\n;({populate,status,cached,activeSlot})',{
@@ -76,6 +78,92 @@ test('Hors ligne · installation puis vérification intégrale du lot',async()=>
   const result=await sw.status(true,noop);
   assert.deepEqual({...result},{state:'ready',release,bytes,total:2});
   assert.equal(await (await read(null,'?essai=1')).text(),'<p>Démo</p>')
+});
+
+test('Mise à jour · seuls les octets conformes de la version active du même studio sont réutilisés',async()=>{
+  const stable='recognition/identique.bin',changed='voice-model/version.bin';
+  const missing='voice-model/absent.bin',short='recognition/court.bin',bad='recognition/corrompu.bin';
+  const files={[stable]:'conservé',[changed]:'version1',[missing]:'absent',[short]:'complet',[bad]:'0123456789'};
+  const prior=setup({files});
+  await prior.sw.populate(noop);
+  const slot=await prior.sw.activeSlot();
+  const family='hime-assets|'+encodeURIComponent(scope)+'|'+prior.release+'|';
+  const cache=prior.slots.get(family+slot);
+  prior.slots.set(family+(slot==='a'?'b':'a'),new Map([[scope+missing,new Response(files[missing])]]));
+  cache.delete(scope+missing);
+  cache.set(scope+short,new Response('court'));
+  cache.set(scope+bad,new Response('012345678X')); // Same length, wrong SHA-256.
+  // Another application under this origin must never be a repair source.
+  const sibling='hime-assets|'+encodeURIComponent(scope+'autre/')+'|'+'a'.repeat(64)+'|';
+  prior.slots.set(sibling+'a',new Map([[scope+missing,new Response(files[missing])]]));
+  prior.slots.set(sibling+'meta',new Map([[scope+'offline-assets.json',new Response('a')]]));
+  const next=setup({slots:prior.slots,files:{...files,[changed]:'version2','index.html':'<p>Site</p>'}});
+  assert.notEqual(prior.release,next.release);
+  await next.sw.populate(noop);
+  assert.deepEqual([...next.calls].sort(),['sw.js','offline-assets.json','index.html',changed,missing,short,bad].sort());
+  assert.equal((await next.sw.status(true,noop)).state,'ready');
+  for(const name of Object.keys(files))assert.equal(await (await next.read(null,name)).text(),next.assets[name]);
+  assert.equal(await (await prior.read(null,'index.html')).text(),'<p>Démo</p>');
+  assert.ok(prior.slots.has(sibling+'a'))
+});
+
+test('Hors ligne · jusqu’à quatre petits fichiers en parallèle, gros fichiers seuls et publication atomique',async()=>{
+  const files=Object.fromEntries(Array.from({length:10},(_,i)=>['source'+i+'.js','ligne '+i]));
+  const large=2*1024**2+1;
+  files['moyen1.bin']=Buffer.alloc(1024**2+1,1);
+  files['moyen2.bin']=Buffer.alloc(1024**2+1,2);
+  files['gros.bin']=Buffer.alloc(large,7);
+  files['autre.bin']=Buffer.alloc(large+1,19);
+  files['voice-model/fin.bin']='dernier';
+  const started=Promise.withResolvers(),resume=Promise.withResolvers();
+  const active=new Set(),overlaps=[],progress=[];
+  let peak=0;
+  const {sw,bytes,calls}=setup({files,async beforeFetch(key){
+    if(key==='offline-assets.json'||key==='sw.js')return;
+    active.add(key);
+    const bytesInFlight=[...active].reduce((sum,name)=>sum+Buffer.byteLength(files[name]||''),0);
+    if(active.size>1&&bytesInFlight>=large)overlaps.push([...active]);
+    peak=Math.max(peak,active.size);
+    if(key==='voice-model/fin.bin'){started.resolve();await resume.promise}
+    await new Promise(resolve=>setImmediate(resolve));
+    active.delete(key)
+  }});
+  const install=sw.populate(p=>progress.push(p.loaded));
+  await Promise.race([started.promise,install.then(()=>assert.fail('Dernier fichier ignoré'))]);
+  try{
+    assert.equal(await sw.activeSlot(),null);
+    assert.equal((await sw.status(false,noop)).state,'missing')
+  }finally{resume.resolve()}
+  await install;
+  assert.equal(peak,4);assert.deepEqual(overlaps,[]);
+  assert.equal(new Set(calls).size,calls.length);
+  assert.equal(progress.length,Object.keys(files).length+2);
+  assert.equal(progress.at(-1),bytes);
+  assert.ok(progress.every((n,i)=>i===0||n>progress[i-1]));
+  assert.equal((await sw.status(true,noop)).state,'ready')
+});
+
+test('Hors ligne · une réparation attend le dernier transfert avant de retirer le lot en échec',async()=>{
+  const started=Promise.withResolvers(),resume=Promise.withResolvers();
+  const options={}, {sw,slots,read}=setup(options);
+  await sw.populate(noop);
+  const before=await sw.activeSlot(),keys=[...slots.keys()];
+  options.beforeFetch=async key=>{
+    if(key==='model.bin'){started.resolve();await resume.promise}
+    if(key==='index.html')throw Object.assign(Error('interrompu'),{name:'TimeoutError'})
+  };
+  let settled=false;
+  const attempt=sw.populate(noop).catch(error=>error).finally(()=>{settled=true});
+  await Promise.race([started.promise,attempt]);
+  try{
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(settled,false);
+    assert.equal(await sw.activeSlot(),before);
+    assert.equal(await (await read()).text(),'0123456789')
+  }finally{resume.resolve()}
+  assert.match((await attempt).message,/index\.html/);
+  assert.deepEqual([...slots.keys()],keys);
+  assert.equal((await sw.status(true,noop)).state,'ready')
 });
 
 test('Liens du studio · les packs allégés ne récupèrent que les exemples exclus, avec vérification',async()=>{

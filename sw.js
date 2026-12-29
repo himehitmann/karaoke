@@ -1,5 +1,5 @@
 /* Le build lie ce worker à un seul inventaire et à son périmètre d'installation. */
-const RELEASE = "73ac7b5ef9dcc87ef1d5c5116c2f2a3a55dbfa96fedb3f8dd530af4778f39366";
+const RELEASE = "4f52097a46c49f624f1ae9f6cc40a9bebe6f3af3ae5946d95fe1bad1431d5327";
 const ROOT = new URL(self.registration.scope);
 const PREFIX = 'hime-assets|' + encodeURIComponent(ROOT.href) + '|';
 const FAMILY = PREFIX + RELEASE + '|';
@@ -98,16 +98,16 @@ async function readAsset(cache,url,file,pack,source) {
     try { if (await verified(await unpack(part).arrayBuffer(),file)) return; } catch {}
   }
   let data;
-  // An interrupted optional download must not trigger a second network request
-  // for the editor. Only copy exact files from the same verified release.
+  // A previous installation can supply unchanged bytes. Always verify them
+  // against the NEW manifest, even when the path and size are unchanged.
   if (source) {
-    const saved=await source.match(url);
-    if (saved) {
-      try {
+    try {
+      const saved=await source.match(url);
+      if (saved) {
         const bytes=await unpack(saved).arrayBuffer();
         if (await verified(bytes,file)) data=bytes;
-      } catch {}
-    }
+      }
+    } catch {} // Evicted or unreadable cache entry. Fetch the asset instead.
   }
   for (let attempt=0;!data && attempt<3;attempt++) {
     try {
@@ -148,7 +148,7 @@ function contentFor(m,slot) {
 async function clearAbandoned() {
   // A worker that never activated may have staged files but no pointer.
   // Never touch the active set, project databases or another application's cache.
-  let previousFull=false;
+  let previousFull=false,previousName;
   for (const name of await caches.keys()) {
     if (!name.startsWith(PREFIX)||name.startsWith(FAMILY)) continue;
     const suffix=name.slice(PREFIX.length);
@@ -156,14 +156,38 @@ async function clearAbandoned() {
     const meta=name.slice(0,name.lastIndexOf('|')+1)+'meta';
     const pointer=await caches.match(MANIFEST,{cacheName:meta});
     if (!pointer) await caches.delete(name);
-    else if (['a','b'].includes(await pointer.text())) previousFull=true;
+    else if (await pointer.text()===suffix.split('|')[1]) {
+      const full=/\|(a|b)$/.test(suffix);
+      if (full || !previousName) previousName=name;
+      if (full) previousFull=true;
+    }
   }
-  return previousFull;
+  return {previousFull,previousName};
+}
+
+// Group small assets to hide network latency. Never overlap large models,
+// or start optional files before the entire lower tier has been verified.
+function* batches(files) {
+  let group=[],bytes=0;
+  for (const file of [...files].sort((a,b)=>priority(a)-priority(b))) {
+    if (group.length && (group.length===4 || bytes+file.bytes>2*1024*1024 ||
+                         priority(file)!==priority(group[0]))) {
+      yield group;
+      group=[];bytes=0;
+    }
+    group.push(file);
+    bytes+=file.bytes;
+  }
+  if (group.length) yield group;
 }
 
 async function populate(report) {
   const before=await activeSlot();
-  const previousFull=await clearAbandoned();
+  const {previousFull,previousName}=await clearAbandoned();
+  let previous;
+  if (!before && previousName) {
+    try { previous=await caches.open(previousName); } catch {}
+  }
   const next=before==='a'?'b':'a';
   const bytes=await (await download(MANIFEST)).arrayBuffer();
   const m=await parseManifest(bytes);
@@ -175,20 +199,21 @@ async function populate(report) {
     const cache=await caches.open(name),set=contentFor(m,slot);
     let loaded=0,count=0;
     try {
-      // Always finish the editor first, then demos and finally optional models.
-      for (const f of [...set.files].sort((a,b)=>priority(a)-priority(b))) {
-        try { await readAsset(cache,urlFor(f.path),f,slot==='core',source); }
-        catch (error) {
-          // A first install can settle for a smaller *complete* verified set.
-          // A repair or an update may never downgrade a working full set.
-          if (!error.assetUnavailable || before || previousFull || !priority(f)) throw error;
-          const fallback=priority(f)===2?'compact':'core';
-          try { await stage(fallback,cache); }
-          finally { await caches.delete(name); }
-          return;
-        }
-        loaded+=f.bytes;
-        try { await report({count:++count,total:set.files.length,loaded,bytes:set.bytes}); } catch {}
+      for (const group of batches(set.files)) {
+        // Drain all writes before a rollback, cleanup or smaller installation.
+        const results=await Promise.allSettled(group.map(async f=>{
+          await readAsset(cache,urlFor(f.path),f,slot==='core',source);
+          loaded+=f.bytes;
+          try { await report({count:++count,total:set.files.length,loaded,bytes:set.bytes}); } catch {}
+        }));
+        const failures=results.filter(r=>r.status==='rejected').map(r=>r.reason);
+        if (!failures.length) continue;
+        const tier=priority(group[0]);
+        const error=failures.find(e=>!e.assetUnavailable) || failures[0];
+        if (!error.assetUnavailable || before || previousFull || !tier) throw error;
+        try { await stage(tier===2?'compact':'core',cache); }
+        finally { await caches.delete(name); }
+        return;
       }
       await cache.put(SCRIPT,assetResponse(worker,'text/javascript'));
       await cache.put(MANIFEST,assetResponse(bytes,'application/json'));
@@ -207,15 +232,15 @@ async function populate(report) {
       await caches.delete(FAMILY+next);
       throw Object.assign(Error('Espace insuffisant'),{name:'QuotaExceededError'});
     }
-    await stage(next,isLight(before)?await caches.open(FAMILY+before):null);
+    await stage(next,isLight(before)?await caches.open(FAMILY+before):previous);
   } catch (error) {
     if (error.name!=='QuotaExceededError') throw error;
     // Do not replace a working installation by a smaller one on update.
     if (before||previousFull) throw Error('Espace insuffisant pour le pack complet. La version installée est conservée. Libère de la place ou utilise le ZIP.');
-    try { await stage('compact'); }
+    try { await stage('compact',previous); }
     catch (e) {
       if (e.name!=='QuotaExceededError') throw e;
-      try { await stage('core'); }
+      try { await stage('core',previous); }
       catch (last) {
         if (last.name!=='QuotaExceededError') throw last;
         throw Error('Espace insuffisant même pour le studio seul. Les installations précédentes sont conservées. Libère de la place ou télécharge le ZIP.');
