@@ -36,11 +36,12 @@ async function main(){
         assert.equal(req.method(),"GET");
         for(const h of ["cookie","authorization","referer"])assert.equal(headers[h],undefined);
         if(u.origin==="https://www.tikwm.com"){
-          calls.push("api");
+          const standard=!u.searchParams.has("hd");
+          calls.push(standard?"lookup":"api");
           assert.equal(u.pathname,"/api/");
           assert.equal(u.searchParams.get("url"),expected);
-          assert.equal(u.searchParams.get("hd"),"1");
-          assert.deepEqual([...u.searchParams.keys()].sort(),["hd","url"]);
+          if(!standard)assert.equal(u.searchParams.get("hd"),"1");
+          assert.deepEqual([...u.searchParams.keys()].sort(),standard?["url"]:["hd","url"]);
           const status=apiStatus||200;
           apiStatus=undefined;
           return route.fulfill({headers:cors,status,contentType:"application/json",body:Array.isArray(result)?result.shift():result})
@@ -150,6 +151,17 @@ async function main(){
     alternate=other;
     await download("Alternative",other);
     assert.deepEqual(calls.splice(0),["api","other"]);
+    // When both references point to the same object but a server is
+    // blocked by CORS, the second listing can provide another host.
+    alternate=undefined;
+    result=[metadata({...good,play:media,size:bytes.length}),metadata({id,play:mirror,size:bytes.length})];
+    await download();
+    assert.deepEqual(calls.splice(0),["api","cdn","lookup","mirror"]);
+    await open();
+    result=[metadata({...good,play:media,size:bytes.length}),metadata({id,play:alt,size:bytes.length})];
+    assert.match(await click("Save"),/autre version/);
+    assert.deepEqual(calls.splice(0),["api","cdn","lookup"]);
+    assert.equal(downloads.length,0);
     // A changed file size OR changed object path requires explicit approval.
     // Use real MP4 bytes for the offered lower-quality alternative.
     for(const [play,file] of [[mirror,other],[alt,bytes]]){

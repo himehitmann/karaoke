@@ -330,11 +330,14 @@
        !/^\/[a-f0-9]{32}\/[a-f0-9]{8}\/video\/tos\/[\w.-]+\/[\w./-]+$/i.test(u.pathname))return;
     return u
   }
-  async function tiktokInfo(body,signal,retry){
+  async function tiktokInfo(body,signal,mirror){
     const fail=()=>Error("Le lien TikTok n’a pas donné de vidéo publique vérifiable.");
-    const api="https://www.tikwm.com/api/?"+new URLSearchParams({url:body,hd:"1"});
+    // When the HD and regular listings already pointed to the same file,
+    // a separate regular lookup can yield another CDN for this exact object.
+    const params=mirror?{url:body}:{url:body,hd:"1"};
+    const api="https://www.tikwm.com/api/?"+new URLSearchParams(params);
     const res=await fetch(api,{signal,credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",
-      headers:{Accept:retry?"*/*":"application/json"}});
+      headers:{Accept:"application/json"}});
     if(!res.ok||!res.body||!/^application\/json\b/i.test(res.headers.get("content-type")||"")){
       await res.body?.cancel();
       if([502,503,504].includes(res.status))throw new TypeError();
@@ -369,14 +372,14 @@
       return e
     }
     const seen=new Set();
-    let id,object,other=false;
+    let id,object,other=false,mirror=false;
     for(let attempt=0;attempt<2;attempt++){
       signal.throwIfAborted();
       report(attempt?"Nouvel essai à qualité égale…":"Recherche de la vidéo TikTok…");
       let v;
       try{
         const deadline=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(22000)]):signal;
-        v=await tiktokInfo(body,deadline,attempt)
+        v=await tiktokInfo(body,deadline,mirror)
       }catch(e){
         signal.throwIfAborted();
         if(!(e instanceof TypeError)&&e.name!=="TimeoutError")throw e;
@@ -398,6 +401,7 @@
       if(!Number.isSafeInteger(bytes)||bytes<0)throw failed();
       const selected=(alternative?play:best).pathname.split("/video/tos/")[1]+"@"+bytes;
       if(object&&selected!==object)throw alternative?failed():lowerQuality();
+      mirror=!!(same&&bytes>0&&!alternative);
       object=selected;
       for(const src of alternative?[play]:same?[best,play]:[best]){
         if(seen.has(src.href))continue;
