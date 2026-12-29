@@ -199,10 +199,12 @@
       return {url:u.href,name:match[2],expires:Math.min(job.expires,Number(match[1])*1000)}
     }catch{}
   }
-  // The Cloudflare edition streams validated attachments under its own
-  // origin. GitHub Pages is static and can still use CORS-enabled sources.
+  // The public studio and existing GitHub Pages projects share one
+  // streaming endpoint. Do not send signed URLs there from copies.
   function bridge(){
     if(location.protocol==="https:"&&location.hostname.endsWith(".workers.dev"))return "/api/import";
+    if(location.origin==="https://himehitmann.github.io"&&location.pathname.startsWith("/karaoke/"))
+      return "https://hime-lyrics-studio.formaskills-examens.workers.dev/api/import";
     return ""
   }
   async function fetchPublic(body,site,signal,report,edit,key,retry=false){

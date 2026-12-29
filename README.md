@@ -1,6 +1,8 @@
 # Hime · Lyrics Studio
 
-[**Ouvrir le studio**](https://himehitmann.github.io/karaoke/?v=4f52097a46c4) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=4f52097a46c4) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=4f52097a46c4) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=4f52097a46c4)
+[**Ouvrir le studio**](https://hime-lyrics-studio.formaskills-examens.workers.dev/?v=f1ba98f98a4b) · [Essayer le glisser-déposer](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=atelier&v=f1ba98f98a4b) · [Tester les paroles](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=1&v=f1ba98f98a4b) · [Comparer deux voix chantées](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=f1ba98f98a4b)
+
+Tes projets restent dans le navigateur où tu les as créés. [Retrouver mes anciens projets sur GitHub Pages](https://himehitmann.github.io/karaoke/?v=f1ba98f98a4b). Utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur Cloudflare pour transférer un montage.
 
 Monte tes clips, synchronise les paroles et ajoute ta signature dans le navigateur.
 
@@ -27,7 +29,7 @@ Tu peux régler le montage dès l’ouverture de l’éditeur. **Retour**, la to
 
 Si le traitement est encore disponible, Hime reprend la demande après un rechargement ou depuis un deuxième onglet du même site. La durée estimée concerne la piste en cours. L’assemblage du son et de la vidéo peut prendre un peu plus de temps.
 
-Le [paquet Cloudflare](cloudflare/README.md) réunit le studio et le relais vidéo. Sur GitHub Pages, certains hébergeurs autorisent seulement le téléchargement. Hime le signale et attend ton choix. Pour transférer un projet entre les deux adresses, utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur l’autre accueil.
+Le [paquet Cloudflare](cloudflare/README.md) réunit le studio et le relais vidéo. Les deux adresses du studio utilisent le même relais pour les fichiers temporaires compatibles. Certains hébergeurs autorisent seulement le téléchargement. Hime le signale et attend ton choix. Pour transférer un projet entre les deux adresses, utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur l’autre accueil.
 
 ## Voix du morceau et voix off
 
@@ -51,7 +53,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=4f52097a46c4), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=clip&v=f1ba98f98a4b), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -364,8 +366,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=4f52097a46c4)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=4f52097a46c4)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime.mp4?v=f1ba98f98a4b)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime-2.mp4?v=f1ba98f98a4b)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -375,7 +377,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Dans la colonne de gauche, choisis **Voix du morceau → Timbre**. Compare **Original** et **Effet** avec **Deep**, **Velours** ou **Intense**, puis clique sur **Appliquer**. Le tempo reste constant. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. **Rétablir l’original** annule l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=4f52097a46c4), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=f1ba98f98a4b), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 La section **Voix du morceau** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 
@@ -417,7 +419,7 @@ Après le rendu d’un projet ou d’un extrait, clique sur **Publier ou partage
 
 Cette option nécessite une connexion, un fichier vidéo accessible au studio et un identifiant client Google OAuth. Tu peux utiliser la copie et l’ouverture de la plateforme sans configurer OAuth.
 
-1. Déplie **Envoyer directement sur YouTube**. Utilise **Créer un client Web** dans un projet Google avec YouTube Data API v3 activée. Ajoute l’origine JavaScript indiquée dans le studio. Pour le studio hébergé, c’est `https://himehitmann.github.io`, sans chemin. Saisis uniquement l’identifiant client public. Ne colle jamais de clé secrète.
+1. Déplie **Envoyer directement sur YouTube**. Utilise **Créer un client Web** dans un projet Google avec YouTube Data API v3 activée. Ajoute l’origine JavaScript indiquée dans le studio. Pour le studio hébergé, c’est `https://hime-lyrics-studio.formaskills-examens.workers.dev`, sans chemin. Saisis uniquement l’identifiant client public. Ne colle jamais de clé secrète.
 2. Clique sur **Activer la connexion Google**. Vérifie le titre, la description, le public visé et la déclaration de contenu modifié. La visibilité est **Privée** par défaut. Vérifie tes droits sur le son et les images.
 3. Le bouton d’envoi indique la visibilité choisie. En cliquant dessus, tu choisis le compte Google de ta chaîne et autorises l’envoi de la vidéo et des informations affichées. Vérifie ensuite la visibilité effective dans YouTube Studio. Si tu utilises **Annuler l’envoi**, vérifie aussi la chaîne avant de réessayer pour éviter un doublon.
 
@@ -438,13 +440,11 @@ Pour produire le comparatif de 32 secondes des quatre premiers montages automati
 
 ## Déploiement
 
-[**Publier Hime sur Cloudflare**](https://deploy.workers.cloudflare.com/?url=https://github.com/himehitmann/karaoke) · [Relier ce dépôt pour les mises à jour automatiques](cloudflare/README.md)
+Le [déploiement Cloudflare](cloudflare/README.md) réunit les fichiers publics et le relais d’import. Pour mettre à jour le site, lance `npx wrangler deploy` depuis la racine du dépôt avec le compte Cloudflare propriétaire. Pour automatiser les publications, relie le Worker existant à ce dépôt dans **Settings → Builds**. L’utilisation du studio ne nécessite aucun compte Cloudflare.
 
-Le premier lien ouvre l’assistant de Cloudflare et crée une copie du dépôt lors du déploiement. Pour publier chaque mise à jour depuis ce dépôt, choisis **Connect to Git** dans Cloudflare. Seul le propriétaire du site autorise la publication. Le studio fonctionne sans compte Cloudflare pour le montage.
+Pour les projets déjà enregistrés à l’ancienne adresse, GitHub Pages publie aussi la racine de la branche `claude/great-ride-bo764p`. Pour reproduire cette configuration, ouvre **Settings → Pages**, sélectionne **Deploy from a branch**, la branche concernée et **/ (root)**, puis valide avec **Save**.
 
-GitHub Pages publie la racine de la branche `claude/great-ride-bo764p`. Pour reproduire cette configuration, ouvre **Settings → Pages**, sélectionne **Deploy from a branch**, la branche concernée et **/ (root)**, puis valide avec **Save**.
-
-Après une modification des sources, lance `python3 tools/build.py` dans une copie complète du dépôt. Le script actualise les liens versionnés dans `index.html`, puis reconstruit `Hime-Lyrics-Studio.html`, `offline-assets.json` et la version de `sw.js`. Le script met aussi à jour les liens du studio et des essais dans les guides Markdown. Le paramètre `v` reprend les 12 premiers caractères de l’empreinte de la version. Le paramètre `essai` continue de choisir la démonstration. Publie les guides et les fichiers générés avec les sources, puis contrôle le déploiement GitHub Pages et le kit hors connexion.
+Après une modification des sources, lance `python3 tools/build.py` dans une copie complète du dépôt. Le script actualise les liens versionnés dans `index.html`, puis reconstruit `Hime-Lyrics-Studio.html`, `offline-assets.json` et la version de `sw.js`. Le script met aussi à jour les liens du studio et des essais dans les guides Markdown. Le paramètre `v` reprend les 12 premiers caractères de l’empreinte de la version. Le paramètre `essai` continue de choisir la démonstration. Publie les guides et les fichiers générés avec les sources, puis contrôle les versions Cloudflare et GitHub Pages ainsi que le kit hors connexion.
 
 Pour une copie partielle sans les modèles binaires, `python3 tools/build.py --reuse-models` réutilise les tailles et empreintes des modèles absents. Utilise cette option uniquement si les modèles du dépôt restent ceux de la version de départ. Le mode normal relit tous les fichiers. Le navigateur vérifie chaque téléchargement lors de la préparation hors connexion.
 

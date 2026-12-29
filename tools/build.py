@@ -28,6 +28,7 @@ WORKERS = [
 ]
 PLACEHOLDER = 'const RELEASE = "__MANIFEST_SHA256__";'
 PAGES = "https://himehitmann.github.io/karaoke/"
+STUDIO = "https://hime-lyrics-studio.formaskills-examens.workers.dev/"
 
 
 def text(name):
@@ -182,7 +183,7 @@ def manifest(reuse_models=False):
 
 def version_studio_links(release):
     # Keep the guides outside the inventory so their URLs cannot change their own digest.
-    links = re.compile(r"(?<=\]\()" + re.escape(PAGES) + r"[^\s)]*(?=\))")
+    links = re.compile(r"(?<=\]\()" + "(?:" + re.escape(PAGES) + "|" + re.escape(STUDIO) + ")" + r"[^\s)]*(?=\))")
 
     def update(match):
         url = urlsplit(match.group())

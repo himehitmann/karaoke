@@ -8,7 +8,7 @@ const {execFileSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
 const root=path.dirname(process.env.HIME_STUDIO||path.join(__dirname,'..','studio.js'));
 const src=fs.readFileSync(path.join(root,'studio.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const base='https://himehitmann.github.io/karaoke/';
+const base='https://hime-lyrics-studio.formaskills-examens.workers.dev/';
 test('Publication · les guides et les quatre raccourcis du README ouvrent la version construite',()=>{
   const read=name=>fs.readFileSync(path.join(root,name));
   const sha=data=>createHash('sha256').update(data).digest('hex');
@@ -34,7 +34,7 @@ test('Publication · les guides et les quatre raccourcis du README ouvrent la ve
   ]);
   for(const guide of fs.readdirSync(root).filter(name=>name.endsWith('.md'))){
     for(const [,url] of links(read(guide).toString())){
-      if(url.href.startsWith(base))assert.deepEqual(url.searchParams.getAll('v'),[release.slice(0,12)],guide+' · '+url);
+      if(url.href.startsWith(base)||url.href.startsWith("https://himehitmann.github.io/karaoke/"))assert.deepEqual(url.searchParams.getAll('v'),[release.slice(0,12)],guide+' · '+url);
     }
   }
 });

@@ -46,6 +46,11 @@ async function exercise(browser,mode){
         assert.equal(url,api+"tasks/"+job+"/file");
         return r.fulfill({status:307,headers:{...cors,location:result.href}})
       }
+      if(url==="https://hime-lyrics-studio.formaskills-examens.workers.dev/api/import"){
+        assert.equal(req.method(),"POST");
+        assert.equal(req.postDataJSON().url,result.href);
+        return r.abort() // Simulate an unavailable bridge. Import must never download.
+      }
       assert.equal(url,result.href);
       const h=await req.allHeaders();
       assert.equal(h.referer,undefined);

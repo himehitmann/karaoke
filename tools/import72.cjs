@@ -4,7 +4,9 @@
 // against the sample MP4, including abort, retry and browser Back.
 const assert=require("node:assert/strict"),fs=require("fs"),path=require("path");
 const {chromium}=require("playwright");
-const root=path.resolve(__dirname,".."),site="https://hime.test.workers.dev";
+const root=path.resolve(__dirname,".."),pages=process.argv.includes("--pages");
+const workerOrigin=pages?"https://hime-lyrics-studio.formaskills-examens.workers.dev":"https://hime.test.workers.dev";
+const site=pages?"https://himehitmann.github.io":workerOrigin, prefix=pages?"/karaoke":"";
 const api="https://www.savevideokit.com/api/v1/",yt="lZbbH7zZvNQ";
 const bytes=fs.readFileSync(path.join(root,"exemples/Styles-Hime.mp4"));
 const provider=fs.readFileSync(path.join(root,"video-public.js"),"utf8");
@@ -39,16 +41,17 @@ function signed({name="test.mp4",age=15,ttl=1800,pathTTL=1700}={}){
  await c.route("**/*",async route=>{
    const req=route.request(),u=new URL(req.url());
    try{
-     if(u.origin===site){
-       if(u.pathname==="/api/import"){
+     if(u.origin===workerOrigin&&u.pathname==="/api/import"){
          calls.workers++;
          const h=await req.allHeaders();
          assert.equal(h.origin,site);assert.equal(h.cookie,undefined);assert.equal(req.method(),"POST");
          const r=await worker.fetch(new Request(u,{method:req.method(),headers:h,body:req.postDataBuffer()}),{});
          assert.equal(r.status,200);
          return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())})
-       }
-       const f=path.resolve(root,"."+u.pathname+(u.pathname==="/"?"index.html":""));
+     }
+     if(u.origin===site&&u.pathname.startsWith(prefix+"/")){
+       const local=u.pathname.slice(prefix.length);
+       const f=path.resolve(root,"."+local+(local==="/"?"index.html":""));
        assert.ok(f.startsWith(root+path.sep));
        return route.fulfill({path:f})
      }
@@ -69,7 +72,7 @@ function signed({name="test.mp4",age=15,ttl=1800,pathTTL=1700}={}){
    const p=await c.newPage();p.setDefaultTimeout(18000);
    if(width)await p.setViewportSize({width,height:844});
    p.on("pageerror",e=>errors.push(String(e)));p.on("download",d=>downloads.push(d));
-   await p.goto(site);await p.evaluate(()=>studioReady);
+   await p.goto(site+prefix+"/");await p.evaluate(()=>studioReady);
    return p
  }
  async function start(p,address=link){
