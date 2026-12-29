@@ -101,8 +101,11 @@ async function main(){
       await Promise.race([started.promise,p.waitForFunction(()=>$("videoLinkBusy").hidden)]);
       assert.deepEqual(calls.splice(0),["api","cdn"]);
       await p.click("#videoLinkCancel");
-      assert.match(await finish(),/annulé/i);
-      assert.ok(await p.isVisible("#homeHub"));
+      await finish();
+      await p.waitForSelector("#homeHub");
+      assert.equal(await p.inputValue("#videoLink"),"");
+      assert.ok(await p.isEnabled("#videoLink"));
+      await p.fill("#videoLink",canonical);
       assert.equal(downloads.length,0)
     }finally{hold.resolve();block=null}
     async function download(button="Save",body=bytes){

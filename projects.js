@@ -146,15 +146,24 @@ const HimeProjects=(()=>{
     return {rows,incomplete}
   }
 
-  // Only link a confirmed web import to the exact chunks committed by this
+  // Only link a confirmed web import to the exact media committed by this
   // editor. The private index is never serialized into a .hime or a journal.
   const videoKey=hash=>"video-source/"+hash;
   const originalKey=hash=>"video-original/"+hash;
   const originalLimit=128*1024**2;
   const validHash=hash=>typeof hash==="string"&&/^[a-f0-9]{64}$/.test(hash);
   const hasClip=(p,id)=>p?.tracks?.some(t=>t.clips?.some(c=>c.id===id&&c.kind==="video"));
-  async function rememberVideo(hash,clipId,meta={}){
-    if(!validHash(hash)||!clipId)return false;
+  // Imports can release the UI immediately. Only another request for this
+  // same link should wait for its pending local save, never unrelated URLs.
+  const indexing=new Map();
+  function rememberVideo(hash,clipId,meta={}){
+    if(!validHash(hash)||!clipId)return Promise.resolve(false);
+    const pending=saveVideoLink(hash,clipId,meta);
+    indexing.set(hash,pending);
+    pending.then(()=>{if(indexing.get(hash)===pending)indexing.delete(hash)});
+    return pending
+  }
+  async function saveVideoLink(hash,clipId,meta){
     try{
       const session=currentProjectStore,file=files.get(clipId);
       if(!session||!file||!hasClip(project,clipId))return false;
@@ -165,8 +174,9 @@ const HimeProjects=(()=>{
       const tx=session.db.transaction(["project","media"],"readwrite"),store=tx.objectStore("project");
       const [saved,record]=await Promise.all([reqResult(store.get("current")),
         reqResult(tx.objectStore("media").get(clipId))]);
+      const binary=record?.encoding===videoBlobEncoding&&record.blob?.size===file.size;
       if(!same()||!hasClip(saved,clipId)||saved.savedAt!==session.base||
-          record?.encoding!==mediaEncoding||record.size!==file.size||!record.prefix)return false;
+          (!binary&&record?.encoding!==mediaEncoding)||record.size!==file.size||!record.prefix)return false;
       const ref={clipId,prefix:record.prefix,converted:meta.converted===true,combined:meta.combined===true,
         format:typeof meta.format==="string"?meta.format.slice(0,40):"",time:Date.now()};
       store.put(ref,videoKey(hash));
@@ -241,6 +251,17 @@ const HimeProjects=(()=>{
   async function findVideo(hash,edit,signal){
     signal?.throwIfAborted();
     if(!validHash(hash))return null;
+    const pending=indexing.get(hash);
+    if(pending){
+      if(!signal)await pending;
+      else{
+        let cancel;
+        const aborted=new Promise(resolve=>{cancel=resolve;signal.addEventListener("abort",cancel,{once:true})});
+        try{await Promise.race([pending,aborted])}
+        finally{signal.removeEventListener("abort",cancel)}
+        signal.throwIfAborted()
+      }
+    }
     const ids=(await projectIds().catch(()=>[])).filter(id=>{
       const hint=videoKeys.get(id);
       return !hint||hint.rev!==revision(id)||hint.keys.has(videoKey(hash))

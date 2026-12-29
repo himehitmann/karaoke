@@ -432,15 +432,17 @@ function parseLyrics(raw, duration = Infinity) {
   const stamp = s => parseStamp(s.replace(/^(\d+:\d+):(\d+)$/, "$1.$2"));
   // Karaoke word timestamps are absolute. Repeated LRC lines share the same offsets.
   function add(rawText, t, e, shift=0){
-    const pieces = rawText.split(/<((?:\d{1,3}:)?\d{1,3}:[0-5]?\d(?:[.,]\d+)?)>/g);
+    // Most lines have no embedded word markers or escaped entities.
+    const pieces = rawText.includes("<") ? rawText.split(/<((?:\d{1,3}:)?\d{1,3}:[0-5]?\d(?:[.,]\d+)?)>/g) : null;
     const clean = s => s.replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");
-    const cue={text:pieces.filter((_,k)=>!(k%2)).map(clean).join("").trim(),t};
+    const body=pieces ? pieces.filter((_,k)=>!(k%2)).map(clean).join("") : rawText.includes("&") ? clean(rawText) : rawText;
+    const cue={text:body.trim(),t};
     if(e!=null){
       if(!Number.isFinite(e)||e<=t){invalid++;return}
       cue.e=Math.min(e,duration)
     }
     if(!Number.isFinite(t)||t<0||t>=duration){if(cue.text)invalid++;return}
-    if(pieces.length>1){
+    if(pieces && pieces.length>1){
       cue.groups=[];
       for(let j=0;j<pieces.length;j+=2){
         const start=j ? Math.max(t,parseStamp(pieces[j-1])+shift) : t;
@@ -462,13 +464,14 @@ function parseLyrics(raw, duration = Infinity) {
       if(!m || j+1===lines.length){invalid++;continue}
       add(lines.slice(j+1).join(" "),parseStamp(m[1]),parseStamp(m[2]))
     }
-  }else{
+  }else if(text.includes("[")){
     const offset=Number(text.match(/\[offset:\s*([+-]?\d+)\s*\]/i)?.[1]||0)/1000;
     const tag=/\[(\d{1,3}:[0-5]?\d(?:[.,:]\d{1,3})?)\]/g;
     for(const line of text.split("\n")){
-      const tags=[...line.matchAll(tag)];
-      if(!tags.length){if(line.trim() && !/^\s*\[[^\]]+\]\s*$/.test(line))missing++;continue}
-      const base=stamp(tags[0][1]), words=line.replace(tag,"").trim();
+      const tags=line.matchAll(tag),first=tags.next().value;
+      if(!first){if(line.trim() && !/^\s*\[[^\]]+\]\s*$/.test(line))missing++;continue}
+      const base=stamp(first[1]), words=line.replace(tag,"").trim();
+      add(words,Math.max(0,base-offset),null,-offset);
       for(const m of tags){const when=stamp(m[1]);add(words,Math.max(0,when-offset),null,when-base-offset)}
     }
   }
@@ -476,7 +479,7 @@ function parseLyrics(raw, duration = Infinity) {
     if(invalid)notes.push(invalid+" repère(s) invalide(s) ou hors du morceau.");
     if(missing)notes.push(missing+" ligne(s) sans horaire dans le texte source. Recale pour les inclure.");
     cues.sort((a,b)=>a.t-b.t);
-    const wordCues=cues.map((cue,i)=>{
+    const wordCues=!text.includes("<") ? [] : cues.map((cue,i)=>{
       const groups=cue.groups;delete cue.groups;
       if(!groups?.length)return null;
       const end=Math.min(cue.e??duration,cues[i+1]?.t??duration);
@@ -563,6 +566,7 @@ function demoSounds(){
 // Store portable byte strings. Some browser storage adapters cannot restore
 // native File objects after the tab that imported them is closed.
 const mediaEncoding = "hime-bytes-1", mediaChunkSize = 768*1024;
+const videoBlobEncoding="hime-blob-1";
 function packBytes(bytes) {
   if (bytes.toBase64) return bytes.toBase64();
   const pieces = [];
@@ -594,7 +598,41 @@ async function mediaBatches(count,step,work) {
   if(failure)throw failure;
   return !stopped
 }
-async function stageMedia(db, file) {
+// A plain, immutable Blob (not the user's File handle) is already readable
+// by older studios. Test the actual storage adapter across two transactions
+// first. Never send the complete movie through JS to check Blob support.
+async function stageVideoBlob(db,file){
+  if(file.size<16*1024**2||!(file instanceof Blob)||
+     (!/^video\//i.test(file.type)&&!(/\.(mp4|webm|mov|m4v|mkv)$/i.test(file.name)))||
+     typeof IDBDatabase==="undefined"||!(db instanceof IDBDatabase))return null;
+  const prefix="part/"+uid()+"/",probe=prefix+"probe",n=4096,mid=Math.floor(file.size/2);
+  let written=false;
+  try{
+    const blob=file.slice(0,file.size,file.type);
+    if(blob.size!==file.size||blob instanceof File)return null;
+    const sample=new Blob([blob.slice(0,n),blob.slice(mid,mid+n),blob.slice(-n)],{type:blob.type});
+    const tx=db.transaction("media","readwrite");
+    tx.objectStore("media").put({blob:sample},probe);
+    await txDone(tx);
+    written=true;
+    const saved=await reqResult(db.transaction("media").objectStore("media").get(probe));
+    if(!(saved?.blob instanceof Blob)||saved.blob.size!==3*n||saved.blob.type!==blob.type)return null;
+    const [a,b]=await Promise.all([sample,saved.blob].map(async part=>new Uint8Array(await part.arrayBuffer())));
+    if(a.length!==3*n||b.length!==a.length||!a.every((byte,i)=>byte===b[i]))return null;
+    return {encoding:videoBlobEncoding,prefix,blob,name:file.name||"",type:blob.type,size:blob.size}
+  }catch{return null}
+  finally{
+    if(written)try{
+      const tx=db.transaction("media","readwrite");
+      tx.objectStore("media").delete(probe);await txDone(tx)
+    }catch{}
+  }
+}
+async function stageMedia(db, file, portable=false) {
+  if(!portable){
+    const video=await stageVideoBlob(db,file);
+    if(video)return video
+  }
   // Existing versions read by count and concatenate base64 parts in order.
   // Group large videos into fewer IDB entries, keeping a 3 MiB batch limit.
   const large=file.size>=16*mediaChunkSize && !!Uint8Array.prototype.toBase64;
@@ -626,6 +664,7 @@ async function stageMedia(db, file) {
 
 async function storedFile(db, value, name) {
   if (!value) return null;
+  if(value.encoding===videoBlobEncoding&&(!value.size||value.blob?.size!==value.size))return null;
   if (value.encoding === mediaEncoding) {
     if(!Number.isSafeInteger(value.count)||value.count<0||value.count>value.size)return null;
     const chunks=[],step=value.partSize===4*mediaChunkSize?1:4;
@@ -788,13 +827,20 @@ function flushSave() {
     for (const [id,file] of pending) {
       if (keep.has(id) && (dirtyBlobs.has(id) || files.get(id)!==file)) staged.set(id,await stageMedia(db,file))
     }
-    const tx = db.transaction(["project", "media"], "readwrite"), done = txDone(tx), media = tx.objectStore("media"), meta = tx.objectStore("project");
-    const existing = await reqResult(meta.get("current"));
-    // Also protect editors without Web Locks. A later wall-clock time
-    // alone does not mean this tab has seen the latest committed edit.
-    if (finite(existing?.savedAt) !== session.base) {
-      for (const record of staged.values()) discardParts(media,record);
-      await done;
+    let committed;
+    try{committed=await commitSnapshot(db,session,keep,staged,snap)}
+    catch(error){
+      // Some adapters accept a small Blob but reject a movie during clone.
+      // Retry once with portable parts, checking the same base revision.
+      if(error.name!=="DataCloneError")throw error;
+      let retried=false;
+      for(const [id,record] of staged)if(record.encoding===videoBlobEncoding){
+        staged.set(id,await stageMedia(db,pending.get(id),true));retried=true
+      }
+      if(!retried)throw error;
+      committed=await commitSnapshot(db,session,keep,staged,snap)
+    }
+    if(!committed){
       if(v===saveVersion){
         journalVersion=-1;
         try{if(localStorage.getItem(journalKey)===journal)localStorage.removeItem(journalKey)}catch{}
@@ -803,18 +849,6 @@ function flushSave() {
       }
       return
     }
-    {
-      const release = new Set([...(existing ? neededIds(existing).filter(id=>!keep.has(id)) : []),...staged.keys()]);
-      const old = await Promise.all([...release].map(async id=>[id,await reqResult(media.get(id))]));
-      for (const [id,record] of old) {
-        discardParts(media,record);
-        if (!keep.has(id)) media.delete(id)
-      }
-    }
-    for (const [id,record] of staged) media.put(record,id);
-    meta.put({...HimeProjects.summary(snap),writer:session.writer},"summary");
-    meta.put(snap,"current");
-    await done;
     for (const [id,b] of pending) if (files.get(id) === b) dirtyBlobs.delete(id);
     staged.clear();
     session.base=finite(snap.savedAt);
@@ -839,6 +873,37 @@ function flushSave() {
     }
   });
   return saveQueue
+}
+
+async function commitSnapshot(db,session,keep,staged,snap){
+  const tx=db.transaction(["project","media"],"readwrite"),done=txDone(tx);
+  const media=tx.objectStore("media"),meta=tx.objectStore("project");
+  try{
+    const existing=await reqResult(meta.get("current"));
+    // Also protect editors without Web Locks. A later wall-clock time
+    // alone does not mean this tab has seen the latest committed edit.
+    if(finite(existing?.savedAt)!==session.base){
+      for(const record of staged.values())discardParts(media,record);
+      await done;
+      return false
+    }
+    const release=new Set([...(existing?neededIds(existing).filter(id=>!keep.has(id)):[]),...staged.keys()]);
+    const old=await Promise.all([...release].map(async id=>[id,await reqResult(media.get(id))]));
+    for(const [id,record] of old){
+      discardParts(media,record);
+      if(!keep.has(id))media.delete(id)
+    }
+    for(const [id,record] of staged)media.put(record,id);
+    meta.put({...HimeProjects.summary(snap),writer:session.writer},"summary");
+    meta.put(snap,"current");
+    await done;
+    return true
+  }catch(error){
+    // Synchronous clone failures don't automatically roll back queued deletes.
+    try{tx.abort()}catch{}
+    await done.catch(()=>{});
+    throw error
+  }
 }
 
 async function loadStored() {
@@ -1443,8 +1508,20 @@ function measureRhythm(pcm, rate) {
   let envelope=0;
   for (let frame=0;frame<frames;frame++) {
     const start=frame*hop-size/2;
-    for (let j=0;j<size;j++) {re[order[j]]=(pcm[start+j]||0)*window[j];im[j]=0;}
-    for (let length=2;length<=size;length*=2) {
+    // Real input: fuse the window and the first two FFT stages. Retain the
+    // Float32 rounding at every stage, including the pi/2 twiddle factor.
+    const q=size/4, twiddle=cos[q];
+    for(let j=0;j<q;j++){
+      const a=Math.fround((pcm[start+j]||0)*window[j]);
+      const b=Math.fround((pcm[start+j+2*q]||0)*window[j+2*q]);
+      const c=Math.fround((pcm[start+j+q]||0)*window[j+q]);
+      const d=Math.fround((pcm[start+j+3*q]||0)*window[j+3*q]);
+      const x=Math.fround(a+b),y=Math.fround(c+d),u=Math.fround(a-b),v=Math.fround(c-d);
+      const k=order[j];
+      re[k]=x+y;re[k+2]=x-y;im[k]=im[k+2]=0;
+      re[k+1]=u+twiddle*v;re[k+3]=u-twiddle*v;im[k+1]=-v;im[k+3]=v;
+    }
+    for (let length=8;length<=size;length*=2) {
       const half=length>>1, step=size/length;
       for (let k=0;k<size;k+=length) for(let j=0;j<half;j++) {
         const a=k+j,b=a+half,c=cos[j*step],s=sin[j*step];
@@ -1483,6 +1560,61 @@ function measureRhythm(pcm, rate) {
 
 const rhythmFiles=new WeakMap();
 let rhythmQueue=Promise.resolve(), rhythmWorkerURL;
+// Keep the full mono signal in the worker. Stream channel blocks through two
+// recycled buffers so a long stereo recording never needs a second
+// full stereo copy and no AudioBuffer owned by another reader is detached.
+function rhythmWorker() {
+  let beats, mono, rate, weight;
+  onmessage=({data})=>{
+    if(data.sampleRate){
+      beats=himeBeatMap(data,true);
+      mono=new Float32Array(data.length);
+      rate=data.sampleRate;weight=1/data.numberOfChannels;
+      const size=Math.min(data.length,beats.hop*2048);
+      for(let i=0;i<Math.min(2,Math.ceil(data.length/size)*data.numberOfChannels);i++){
+        const block=new Float32Array(size);
+        postMessage({block},[block.buffer])
+      }
+      return
+    }
+    const {block,offset,last}=data;
+    const samples=block.subarray(0,mono.length-offset);
+    beats.feed(samples,offset);
+    for(let i=0;i<samples.length;i++)mono[offset+i]+=samples[i]*weight;
+    if(!last){postMessage({block},[block.buffer]);return}
+    postMessage({map:beats.finish()});
+    const curve=measureRhythm(mono,rate);
+    postMessage({curve},[curve.bass.buffer,curve.spectrum.buffer,curve.wave.buffer])
+  }
+}
+function analyseRhythm(buffer,entry) {
+  if(!rhythmWorkerURL){
+    const code=[measureRhythm,himeBeatMap,rhythmWorker,"rhythmWorker()"].join("\n");
+    rhythmWorkerURL=URL.createObjectURL(new Blob([code],{type:"text/javascript"}))
+  }
+  const worker=new Worker(rhythmWorkerURL);
+  return new Promise((ok,no)=>{
+    const {length,sampleRate,numberOfChannels}=buffer;
+    if(!length)throw Error("La piste est vide.");
+    let offset=0,channel=0;
+    worker.onerror=e=>no(Error(e.message||"Analyse audio interrompue."));
+    worker.onmessage=({data})=>{
+      if(data.map){entry.map=data.map;return}
+      if(data.curve){ok(data.curve);return}
+      if(!buffer)return;
+      try{
+        const {block}=data,start=offset;
+        buffer.copyFromChannel(block,channel,start);
+        offset+=block.length;
+        if(offset>=length){channel++;offset=0}
+        const last=channel===numberOfChannels;
+        worker.postMessage({block,offset:start,last},[block.buffer]);
+        if(last)buffer=null
+      }catch(error){no(error)}
+    };
+    worker.postMessage({length,sampleRate,numberOfChannels})
+  }).finally(()=>worker.terminate())
+}
 function rhythmFor(track) {
   if(track?.silentVideo&&!track.voice)return null;
   const file=track?.fileId && files.get(playbackFileId(track));
@@ -1496,23 +1628,7 @@ function rhythmFor(track) {
   entry={curve:null, error:null};
   rhythmFiles.set(file,entry);
   entry.ready=rhythmQueue.then(async()=>{
-    const buffer=await decodeBlob(file,12000);
-    entry.map=himeBeatMap(buffer);
-    const mono=new Float32Array(buffer.length);
-    for(let i=0;i<buffer.numberOfChannels;i++) {
-      const channel=buffer.getChannelData(i), weight=1/buffer.numberOfChannels;
-      for(let j=0;j<mono.length;j++) mono[j]+=channel[j]*weight;
-    }
-    if(!rhythmWorkerURL) {
-      const code=measureRhythm.toString()+"\nonmessage=e=>{const r=measureRhythm(e.data.pcm,e.data.rate);postMessage(r,[r.bass.buffer,r.spectrum.buffer,r.wave.buffer])}";
-      rhythmWorkerURL=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
-    }
-    entry.curve=await new Promise((ok,no)=>{
-      const worker=new Worker(rhythmWorkerURL);
-      worker.onmessage=e=>{worker.terminate();ok(e.data)};
-      worker.onerror=e=>{worker.terminate();no(Error(e.message||"Analyse audio interrompue."))};
-      worker.postMessage({pcm:mono,rate:buffer.sampleRate},[mono.buffer]);
-    });
+    entry.curve=await analyseRhythm(await decodeBlob(file,12000),entry)
   }).catch(e=>{entry.error=e}).finally(()=>{
     if(typeof scheduleEnergy==="function")scheduleEnergy();
     if(track===selected()){
@@ -10480,13 +10596,21 @@ function himeQueueDrop(dt,kind) {
   }).catch(err=>{if(project===owner)notify("Import interrompu. "+err.message)});
   return himeDropChain
 }
-const decodeContexts = new Map();
+const decodeContexts = new Map(), decodingAudio=new WeakMap();
 
 async function decodeBlob(blob, rate) {
   const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!AC) throw Error("Décodage audio local indisponible.");
   if (!decodeContexts.has(rate)) decodeContexts.set(rate, new AC(1, 1, rate));
-  return decodeContexts.get(rate).decodeAudioData(await blob.arrayBuffer())
+  // Only coalesce concurrent read-only decodes of the same file at the
+  // same rate. Do not retain decoded albums or cache failed attempts.
+  let pending=decodingAudio.get(blob);
+  if(!pending)decodingAudio.set(blob,pending=new Map());
+  if(pending.has(rate))return pending.get(rate);
+  const request=blob.arrayBuffer().then(bytes=>decodeContexts.get(rate).decodeAudioData(bytes));
+  pending.set(rate,request);
+  try{return await request}
+  finally{pending.delete(rate);if(!pending.size)decodingAudio.delete(blob)}
 }
 
 class AudioTransport {
@@ -11434,7 +11558,12 @@ function refreshLyrics() {
   $("lightSync").checked=project.lightSync===true;
   $("lyricSelection").textContent = tr ? "Morceau " + (project.tracks.indexOf(tr) + 1) + " · " + tr.title : "Sélectionne un morceau dans la médiathèque.";
   $("lyricControls").hidden = !tr;
-  himeDetectionUI(tr);himeSelectionNote(tr);himeTranslationUI(tr);refreshWordEditor(tr);
+  himeDetectionUI(tr);himeSelectionNote(tr);himeTranslationUI(tr);
+  // An open fold may belong to a hidden inspector. Defer the full list
+  // until panel("lyrics") brings it back, including after a playlist seek.
+  if($("wordEditor").open && $("panel-lyrics").hidden){
+    wordView=null;endWordLoop(true)
+  }else refreshWordEditor(tr);
   if(typeof HimeBatch!=="undefined")HimeBatch.refresh();
   if (!tr) return;
   for (const [key, val] of [["trackTitle", tr.title], ["trackArtist", tr.artist], ["lyricsText", tr.lyrics], ["language", tr.lang || "auto"]]) if ($(key).value !== val) $(key).value = val;
@@ -11455,7 +11584,7 @@ function refreshLyrics() {
       if(!himePending)himeAutoUI(tr,himeClips(tr),files.has(playbackFileId(tr)))
     }
   }
-  if ($("cueDetails").open) drawCues()
+  if ($("cueDetails").open && !$("panel-lyrics").hidden) drawCues()
 }
 
 // Send only the title and artist to LRCLIB. Duration, album, edits and audio
@@ -12414,6 +12543,13 @@ async function lookupOnlineLyrics(tr, signal, report = () => {}) {
 }
 
 function storeText(track, text, auto=true, typing=false) {
+  // Keep the text, edit history and cues immediately available to playback
+  // and export. Several edits in one frame only need one inspector update.
+  function repaint(){
+    if(typing && typeof scheduleInspector==="function")scheduleInspector(refreshLyrics);
+    else refreshLyrics();
+    previewFrame()
+  }
   cancelSync(track.id); himeSyncHold.delete(track);himeDetection.get(track)?.abort();
   const oldText=track.lyrics,hadLyrics=!!track.cues?.length;
   const prior=typing && track.cueMode==="manual" ? parseLyrics(track.lyrics,track.duration) : null;
@@ -12441,7 +12577,7 @@ function storeText(track, text, auto=true, typing=false) {
       }
       return {...old,text:c.text}
     });
-    dirty();refreshLyrics();previewFrame();return
+    dirty();repaint();return
   }
   track.cues = p.cues;
   track.wordCues = p.wordCues;
@@ -12455,8 +12591,7 @@ function storeText(track, text, auto=true, typing=false) {
   // Typing only changes the playlist badge when the first or last line changes.
   if(!typing || hadLyrics!==!!p.cues.length)drawMediaList("audio");
   if(auto && p.kind==="draft" && p.cues.length)queueLyricSync(track,480);
-  refreshLyrics();
-  previewFrame();
+  repaint()
 }
 
 // Lines the decoder clearly read in the voice. Estimate a common offset and
@@ -12898,7 +13033,14 @@ function syncMessage(job, text) {
 
 async function pcmFor(tr) {
   const blob = files.get(tr.fileId);
-  if (pcmCache?.blob === blob) return pcmCache;
+  if (pcmCache && pcmCache.blob === blob) return pcmCache.ready;
+  // Automatic recognition and the lyric editor can request this track
+  // together. An earlier track finishing late must not replace the new one.
+  const slot=pcmCache={blob,ready:decodeLyricPCM(blob)};
+  try{return await slot.ready}
+  catch(error){if(pcmCache===slot)pcmCache=null;throw error}
+}
+async function decodeLyricPCM(blob) {
   const b=await decodeBlob(blob,16000),left=b.getChannelData(0);
   const right=b.numberOfChannels>1 ? b.getChannelData(1) : null;
   const speech=new Float32Array(left.length),pcm=new Float32Array(left.length>>1);
@@ -12934,7 +13076,7 @@ async function pcmFor(tr) {
     if(side)for(let i=start;i+1<end;i+=2)side[i>>1]=(speechSide[i]+speechSide[i+1])*.5;
     if(end<left.length && performance.now()-last>=8)await yieldUI()
   }
-  return pcmCache={blob,pcm,side,speech,speechSide}
+  return {blob,pcm,side,speech,speechSide}
 }
 
 // Speech models stretch the first word of a phrase back over the preceding rest. On the
@@ -13408,9 +13550,10 @@ function cueWarning(tr,i){
   return length>=6 && length/duration>22 ? "Lecture rapide · "+Math.round(length/duration)+" car./s" : ""
 }
 
+const cuePageState=new WeakMap();
 function drawCues(jump) {
   const tr = selected(), box = $("cueList");
-  if (!tr){box.replaceChildren();$("cuePages").hidden=true;return}
+  if (!tr){cuePageState.delete(box);box.replaceChildren();$("cuePages").hidden=true;return}
   tapIndex = clamp(tapIndex, 0, tr.cues.length);
   $("tap").disabled = tapIndex >= tr.cues.length;
   $("tapHint").textContent = tapIndex < tr.cues.length ? "À marquer · " + (tapIndex + 1) + ". " + tr.cues[tapIndex].text : "Toutes les lignes ont un repère.";
@@ -13431,6 +13574,18 @@ function drawCues(jump) {
   const length=onlyIssues?count:total;
   const page=clamp(target!==null?Math.floor(target/size):same?Number(box.dataset.page)||0:0,0,Math.max(0,Math.ceil(length/size)-1));
   const start=page*size,stop=Math.min(length,start+size);
+  // Reparse all warnings above but preserve the visible inputs when an
+  // edit only affects another page. Include timings and manual accents:
+  // these can change in place without replacing the array of cues.
+  const rows=[];
+  for(let j=start;j<stop;j++){
+    const i=onlyIssues?flagged[j]:j,c=tr.cues[i];
+    rows.push([i,c.text,c.t,c.e,c.estimated,tr.cues[i+1]?.t,issues[i],tr.wordCues?.[i],tr.lyricKeys?.[i]])
+  }
+  const key=JSON.stringify([tapIndex,tr.duration,tr.cueKind,project.settings.lyricMotion,project.settings.lyricsOn,
+    total,count,page,filtering,rows]);
+  const previous=cuePageState.get(box);
+  if(!jump && target===null && same && previous?.tr===tr && previous.key===key)return;
   const scroll=!same || jump || Number(box.dataset.page)!==page ? 0 : box.scrollTop;
   box.dataset.tap=String(tapIndex);box.dataset.page=String(page);
   let destination;
@@ -13485,6 +13640,7 @@ function drawCues(jump) {
     frag.append(row)
   }
   box.replaceChildren();box.append(frag);
+  cuePageState.set(box,{tr,key});
   $("cuePages").hidden=!paged;
   if(paged){
     const turn=next=>{
@@ -14489,6 +14645,9 @@ keepRef.parentNode.after(refGuide);
 // Timeline survey. Cache one cell every 40 ms rather than rescanning the
 // complete recording on each pointer move. Loudness alone is not a voice test.
 function voiceSurvey(samples,rate,stereo=null){
+  return scanVoiceCells(samples,rate,stereo,false).next().value
+}
+function* scanVoiceCells(samples,rate,stereo,interactive){
   const hop=Math.max(1,Math.round(rate*.04)),n=Math.ceil(samples.length/hop),cells=[];
   const stride=Math.max(1,Math.round(rate/4000)),hz=rate/stride;
   const work=new Float32Array(Math.ceil(hop/stride)),interval=Math.max(1,Math.ceil(n/2400));
@@ -14538,7 +14697,8 @@ function voiceSurvey(samples,rate,stereo=null){
         }
       }
     }
-    cells.push({rms,peak,clipped,turns:turns*rate/(to-from),tone,spread,period})
+    cells.push({rms,peak,clipped,turns:turns*rate/(to-from),tone,spread,period});
+    if(interactive && f%64===63)yield
   }
   const floor=Math.max(.0008,Math.min(.0015,maximum*.015));
   // A loud held chord or a synthetic intro can have near-perfect
@@ -14658,12 +14818,13 @@ function discardReferenceDraft(refresh=true) {
   $('refTrim').hidden=$('refTrackPicker').hidden=true;
   if(refresh)syncVoiceButtons()
 }
-function referencePeaks(samples) {
+function* referencePeaks(samples) {
   const peaks=new Float32Array(Math.min(samples.length,1536)); let max=.001;
   for(let b=0;b<peaks.length;b++) {
     const lo=Math.floor(b*samples.length/peaks.length),hi=Math.floor((b+1)*samples.length/peaks.length);
     let peak=0;for(let i=lo;i<hi;i++)peak=Math.max(peak,Math.abs(samples[i]));
-    peaks[b]=peak;max=Math.max(max,peak)
+    peaks[b]=peak;max=Math.max(max,peak);
+    if(b%16===15)yield
   }
   return peaks.map(x=>Math.sqrt(x/max))
 }
@@ -14761,6 +14922,44 @@ function commitTrimFields() {
   showTrimBounds();return true
 }
 window.addEventListener('resize',paintReferenceWave);
+// Keep the full signal for isolation and trimming. Split the timeline
+// survey into small blocks so playback, cancellation and editing can run
+// while scanning a long reference. Short takes finish in a single turn.
+function* referenceScan(buffer){
+  const {length,sampleRate:rate,numberOfChannels}=buffer;
+  const left=buffer.getChannelData(0),last=buffer.getChannelData(numberOfChannels-1);
+  const right=numberOfChannels>1?buffer.getChannelData(1):null;
+  const samples=new Float32Array(length);
+  let stereo=null,mid=0,l=0,r=0;
+  const chunk=262144;
+  for(let start=0;start<length;start+=chunk){
+    const end=Math.min(start+chunk,length);
+    for(let i=start;i<end;i++)samples[i]=(left[i]+last[i])*.5;
+    if(right)for(let i=start;i<end;i+=16){mid+=samples[i]**2;l+=left[i]**2;r+=right[i]**2}
+    yield
+  }
+  // An inverted stereo channel must not cancel an audible reference.
+  if(right && mid<Math.max(l,r)*.05){
+    const source=l>=r?left:right;
+    for(let i=0;i<length;i+=chunk){samples.set(source.subarray(i,i+chunk),i);yield}
+  }else if(right)stereo=[left,right];
+  const survey=yield* scanVoiceCells(samples,rate,stereo,true);
+  const peaks=yield* referencePeaks(samples);
+  return {samples,stereo,survey,peaks}
+}
+async function scanReference(buffer,current){
+  let start=performance.now();
+  const scan=referenceScan(buffer);
+  while(current()){
+    const step=scan.next();
+    if(step.done)return step.value;
+    if(performance.now()-start<7)continue;
+    // Unboosted tasks also leave room for ordinary timers and progress.
+    if(globalThis.scheduler?.postTask)await globalThis.scheduler.postTask(()=>{});
+    else await new Promise(resolve=>setTimeout(resolve,0));
+    start=performance.now()
+  }
+}
 async function addReference(file, info={}, previous=null) {
   discardReferenceDraft(false);$('refPlayer').pause();
   const owner=project,id=refImportId;referenceBusy=true;stopVoiceAudition();
@@ -14769,19 +14968,13 @@ async function addReference(file, info={}, previous=null) {
     const buffer=await decodeBlob(file,44100);
     if(owner!==project||id!==refImportId)return;
     if(buffer.duration<minReferenceSeconds)throw Error('Choisis au moins une demi-seconde de voix.');
-    let samples=monoSamples(buffer),stereo=null;
-    // An inverted stereo channel must not cancel an otherwise audible reference.
-    if(buffer.numberOfChannels>1) {
-      const left=buffer.getChannelData(0),right=buffer.getChannelData(1);let mid=0,l=0,r=0;
-      for(let i=0;i<samples.length;i+=16){mid+=samples[i]**2;l+=left[i]**2;r+=right[i]**2}
-      if(mid<Math.max(l,r)*.05)samples=new Float32Array(l>=r?left:right)
-      else stereo=[left,right]
-    }
+    const scanned=await scanReference(buffer,()=>owner===project&&id===refImportId);
+    if(!scanned||owner!==project||id!==refImportId)return;
+    const {samples,stereo,survey,peaks}=scanned;
     const duration=samples.length/buffer.sampleRate;
     const start=clamp(previous?.start??referenceStart(samples,buffer.sampleRate),0,duration-minReferenceSeconds);
     const end=clamp(previous?.end || (previous?duration:start+12),start+minReferenceSeconds,Math.min(duration,start+maxReferenceSeconds));
     const name=String(info.name || file.name?.replace(/\.[^.]+$/,'') || 'Extrait vocal').slice(0,100);
-    const survey=voiceSurvey(samples,buffer.sampleRate,stereo);
     const best=!previous && duration>4 ? suggestedVoiceRange(survey) : null;
     let restored=null;
     if(previous?.isolated && previous.sourceId){
@@ -14794,7 +14987,7 @@ async function addReference(file, info={}, previous=null) {
       const stats=voiceSelectionStats(voiceSurvey(saved,buffer.sampleRate),0,saved.length/buffer.sampleRate);
       restored={from,to,active:true,retained:true,samples:saved,stats}
     }
-    trimDraft={owner,file,previous,name,info,samples,stereo,rate:buffer.sampleRate,duration,start,end,peaks:referencePeaks(samples),survey};
+    trimDraft={owner,file,previous,name,info,samples,stereo,rate:buffer.sampleRate,duration,start,end,peaks,survey};
     if(restored)trimDraft.clean=restored;
     if(best && (Math.abs(best.start-start)>.15 || Math.abs(best.end-end)>.15)){
       trimDraft.lastRange={start,end};Object.assign(trimDraft,best)
@@ -17326,7 +17519,8 @@ async function installProject(payload,session=null) {
   if(!practiceMode || !session.id.startsWith("practice-"))$("practice").hidden=true;
   $("mediaLibrary").scrollTop=0;
   rebuildTimeline(true);
-  if(!restoring || payload.recover || dirtyBlobs.size)dirty();
+  if(!restoring && payload.awaitingLink && !saveVersion)storageLabel("En attente de la vidéo");
+  else if(!restoring || payload.recover || dirtyBlobs.size)dirty();
   else storageLabel("Enregistré sur cet appareil");
   updateUI();
   queueProjectLyrics();
@@ -17698,6 +17892,8 @@ const compactStudio=window.matchMedia("(max-width: 1039px)");
 compactStudio.addEventListener?.("change",()=>{showMedia(false);himeVideoLibrary(selected())});
 if(compactStudio.matches)showMedia(true);
 function panel(name) {
+  // Reset the old panel before visibility writes invalidate its geometry.
+  $("inspectorScroll").scrollTop=0;
   if(name!=="lyrics"){
     if(typeof HimeStage!=="undefined")HimeStage.cancel();
     endWordLoop(true);
@@ -17710,7 +17906,6 @@ function panel(name) {
   $("cutPanel").hidden=name!=="clips";
   if(name!=="clips" && himeRail){himeRail.job?.abort();himeRail=null;scheduleEnergy()}
   else if(typeof HimePhotos!=="undefined"&&HimePhotos.markers())scheduleEnergy();
-  $("inspectorScroll").scrollTop=0;
   for (const b of document.querySelectorAll("[data-panel]")) {
     const yes = b.dataset.panel === name;
     b.setAttribute("aria-pressed", yes);
@@ -17718,7 +17913,11 @@ function panel(name) {
   }
   $("screen").classList.toggle("framing", name === "framing" && !!selected());
   if (name === "framing") { refreshFraming();refreshQuality();previewFrame() }
-  if(name==="lyrics"&&typeof HimeBatch!=="undefined")HimeBatch.refresh();
+  if(name==="lyrics"){
+    if(typeof HimeBatch!=="undefined")HimeBatch.refresh();
+    if($("wordEditor").open)refreshWordEditor(selected());
+    if($("cueDetails").open)drawCues()
+  }
   if(name==="lyrics" && $("sceneLyrics").open && typeof HimeStage!=="undefined"){HimeStage.refresh();previewFrame()}
   refreshVisualEditor()
 }
@@ -17729,7 +17928,7 @@ for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => {
   const scroll=$("inspectorScroll"),next=b.dataset.panel;
   if(active)inspectorOffsets.set(active,scroll.scrollTop);
   panel(next);
-  if(active!==next)scroll.scrollTop=inspectorOffsets.get(next)||0;
+  if(active!==next && inspectorOffsets.get(next))scroll.scrollTop=inspectorOffsets.get(next);
   if(next==="lyrics" && !scroll.scrollTop && $("lyricsWords").getAttribute("aria-pressed")!=="true")HimeBatch.show("words")
 };
 $("editThumbnail").onclick=()=>panel("thumbnail");
@@ -17968,7 +18167,7 @@ for (const id of montageInputs) {
       dirty();previewFrame();return
     }
     if((id==="subjectBehind" && value) || (id==="sceneInk" && value!=="solid"))project.settings.lyricsOn=true;
-    if((id==="lyricMotion" || id==="lyricsOn") && $("cueDetails").open)drawCues();
+    if((id==="lyricMotion" || id==="lyricsOn") && $("cueDetails").open && !$("panel-lyrics").hidden)drawCues();
     if (id === "signText" && value.trim()) project.settings.signOn = true;
     if (id === "glowColor" || id === "glowPower") project.settings.glowOn = true;
     if (id === "signKind" && (project.settings.signText.trim() || project.settings.signImageId)) project.settings.signOn = true;
@@ -18110,7 +18309,7 @@ $("tapReset").onclick = () => {
 $("earlier").onclick = () => shiftCues(-Number($("timingStep").value));
 $("later").onclick = () => shiftCues(Number($("timingStep").value));
 $("cueDetails").ontoggle = () => {
-  if ($("cueDetails").open) drawCues()
+  if ($("cueDetails").open && !$("panel-lyrics").hidden) drawCues()
 };
 $("skipWait").onchange=probeExport;
 $("exportDialog").addEventListener("close",()=>{
@@ -18259,7 +18458,8 @@ function refreshWordEditor(tr,requested){
   const editor=$("wordEditor");
   if(!editor)return;
   const old=wordView;
-  editor.hidden=!tr?.cues?.some(c=>c.text?.match(karaokeWord));
+  const hasWord=new RegExp(karaokeWord.source,"u");
+  editor.hidden=!tr?.cues?.some(c=>c.text && hasWord.test(c.text));
   if(editor.hidden || !editor.open || old?.tr!==tr){
     wordView=null;endWordLoop(true);
     if(editor.hidden){editor.open=false;$("wordLine").replaceChildren();$("wordChips").replaceChildren()}
@@ -18267,16 +18467,24 @@ function refreshWordEditor(tr,requested){
   }
   const list=$("wordLine"),rows=[];
   for(const [j,c] of tr.cues.entries()){
-    if(wordRowEnd(tr,j)>c.t && c.text?.match(karaokeWord))rows.push(j)
+    if(wordRowEnd(tr,j)>c.t && c.text && hasWord.test(c.text))rows.push(j)
   }
   if(!rows.length){editor.hidden=true;editor.open=false;wordView=null;endWordLoop(true);return}
   const index=requested??wordPreviewRow(tr),i=rows.includes(index)?index:rows.find(j=>j>=index)??rows.at(-1);
   const row=wordRow(tr,i),interval=wordInterval(lineup.parts,tr,i);
   if(wordLoop && (!interval||i!==old?.i||wordLoop.start!==interval.start||wordLoop.end!==interval.end))endWordLoop(true);
   if(requested===undefined){
-    const labels=rows.map(j=>timeLabel(tr.cues[j].t)+" · "+tr.cues[j].text);
-    if(list.options.length!==rows.length || labels.some((label,k)=>list.options[k].textContent!==label||+list.options[k].value!==rows[k]))
-      list.replaceChildren(...labels.map((label,k)=>new Option(label,rows[k])))
+    const label=j=>timeLabel(tr.cues[j].t)+" · "+tr.cues[j].text;
+    if(list.options.length!==rows.length || old?.tr!==tr){
+      list.replaceChildren(...rows.map(j=>new Option(label(j),j)))
+    }else{
+      // Changing one word must not recreate every option in a long script.
+      for(const [k,j] of rows.entries()){
+        const option=list.options[k],text=label(j);
+        if(+option.value!==j)option.value=String(j);
+        if(option.textContent!==text)option.textContent=text
+      }
+    }
   }
   list.value=String(i);
   const same=old?.tr===tr && i===old.i;
@@ -19867,7 +20075,7 @@ function himeMoveWords(tr,index,delta) {
 }
 
 // One 10 ms envelope per band. Sum channel powers so stereo phase cannot cancel hits.
-function himeBeatMap(audioBuffer) {
+function himeBeatMap(audioBuffer, streaming=false) {
   const {sampleRate: sr, length, numberOfChannels} = audioBuffer;
   const hop = Math.max(1, Math.round(sr / 100)), dt = hop / sr;
   const frames = Math.ceil(length / hop);
@@ -19876,12 +20084,14 @@ function himeBeatMap(audioBuffer) {
   // total power hardly changes. Keep each channel separate through analysis.
   const treble = new Float32Array(frames);
   const alpha = 1 - Math.exp(-2 * Math.PI * 150 / sr);
-  for (let c = 0; c < numberOfChannels; c++) {
-    const samples = audioBuffer.getChannelData(c);
-    let low = 0, lastSample = 0;
-    for (let i = 0, k = 0; k < frames; k++) {
+  // The worker receives one channel at a time in whole 10 ms frames.
+  // Keep the filter and derivative state across blocks, never across channels.
+  let low = 0, lastSample = 0;
+  function feed(samples, offset) {
+    if (!offset) low = lastSample = 0;
+    for (let i = 0, k = offset / hop; i < samples.length; k++) {
       let e = 0, b = 0, h = 0;
-      const end = Math.min(i + hop, length);
+      const end = Math.min(i + hop, samples.length);
       for (; i < end; i++) {
         const s = samples[i];
         low += alpha * (s - low);
@@ -19896,131 +20106,137 @@ function himeBeatMap(audioBuffer) {
     }
   }
 
-  // Positive changes only, with extra weight on kick attacks.
-  const flux = new Float32Array(frames), sum = new Float64Array(frames + 1);
-  let prev = 0, prevBass = 0, prevHigh = 0;
-  const scale = 1 / (numberOfChannels * hop);
-  for (let i = 0; i < frames; i++) {
-    const e = Math.sqrt(energy[i] * scale), b = Math.sqrt(bass[i] * scale);
-    const high = Math.sqrt(treble[i] * scale);
-    flux[i] = Math.max(0, e - prev) + 1.4 * Math.max(0, b - prevBass) + .42 * Math.max(0, high - prevHigh);
-    prevHigh = high;
-    prev = e;
-    prevBass = b;
-    sum[i + 1] = sum[i] + flux[i];
-  }
-  const peaks = [];
-  for (let i = 0; i < frames; i++) {
-    const x = flux[i];
-    if (x < .001 || x < flux[i - 1] || x <= flux[i + 1]) continue;
-    const a = Math.max(0, i - 30), z = Math.min(frames, i + 31);
-    if (x <= 2.4 * (sum[z] - sum[a]) / Math.max(10, z - a)) continue;
-    // Test a real rise across the attack, ignoring periodic ripple from long notes.
-    let e = 0, b = 0, h = 0, before = 0, beforeBass = 0, beforeHigh = 0;
-    for (let j = 0; j < 4; j++) {
-      e += energy[i + j] || 0;
-      b += bass[i + j] || 0;
-      h += treble[i + j] || 0;
-      beforeHigh += treble[i - 1 - j] || 0;
-      before += energy[i - 1 - j] || 0;
-      beforeBass += bass[i - 1 - j] || 0;
-    }
-    if (e <= before * 1.18 && b <= beforeBass * 1.3 + .04 * before &&
-        h <= beforeHigh * 1.95 + .0015 * before) continue;
-    const last = peaks[peaks.length - 1];
-    if (last && i - last.i < 16) {
-      if (flux[last.i] >= x) continue;
-      peaks.pop();
-    }
-    // Integrate over 40 ms to reduce sensitivity to frame boundaries.
-    peaks.push({i, x: .18 * x + Math.sqrt(e * scale) + 1.4 * Math.sqrt(b * scale)});
-  }
-  if (!peaks.length) return {bpm: 0, beats: [], confidence: 0};
+  if (streaming) return {hop, feed, finish};
+  for (let c = 0; c < numberOfChannels; c++) feed(audioBuffer.getChannelData(c), 0);
+  return finish();
 
-  // Sparse autocorrelation of detected attacks, allowing small timing deviations.
-  const lags = new Float64Array(106);
-  let weight = 0;
-  for (let i = 0; i < peaks.length; i++) {
-    const p = peaks[i];
-    weight += p.x;
-    for (let j = i + 1; j < peaks.length; j++) {
-      const q = peaks[j], gap = q.i - p.i;
-      if (gap > 104) break;
-      const w = Math.sqrt(p.x * q.x);
-      for (let d = -4; d <= 4; d++) {
-        const lag = gap + d;
-        if (lag >= 31 && lag <= 100) lags[lag] += w * (1 - d * d / 25);
+  function finish() {
+    // Positive changes only, with extra weight on kick attacks.
+    const flux = new Float32Array(frames), sum = new Float64Array(frames + 1);
+    let prev = 0, prevBass = 0, prevHigh = 0;
+    const scale = 1 / (numberOfChannels * hop);
+    for (let i = 0; i < frames; i++) {
+      const e = Math.sqrt(energy[i] * scale), b = Math.sqrt(bass[i] * scale);
+      const high = Math.sqrt(treble[i] * scale);
+      flux[i] = Math.max(0, e - prev) + 1.4 * Math.max(0, b - prevBass) + .42 * Math.max(0, high - prevHigh);
+      prevHigh = high;
+      prev = e;
+      prevBass = b;
+      sum[i + 1] = sum[i] + flux[i];
+    }
+    const peaks = [];
+    for (let i = 0; i < frames; i++) {
+      const x = flux[i];
+      if (x < .001 || x < flux[i - 1] || x <= flux[i + 1]) continue;
+      const a = Math.max(0, i - 30), z = Math.min(frames, i + 31);
+      if (x <= 2.4 * (sum[z] - sum[a]) / Math.max(10, z - a)) continue;
+      // Test a real rise across the attack, ignoring periodic ripple from long notes.
+      let e = 0, b = 0, h = 0, before = 0, beforeBass = 0, beforeHigh = 0;
+      for (let j = 0; j < 4; j++) {
+        e += energy[i + j] || 0;
+        b += bass[i + j] || 0;
+        h += treble[i + j] || 0;
+        beforeHigh += treble[i - 1 - j] || 0;
+        before += energy[i - 1 - j] || 0;
+        beforeBass += bass[i - 1 - j] || 0;
+      }
+      if (e <= before * 1.18 && b <= beforeBass * 1.3 + .04 * before &&
+          h <= beforeHigh * 1.95 + .0015 * before) continue;
+      const last = peaks[peaks.length - 1];
+      if (last && i - last.i < 16) {
+        if (flux[last.i] >= x) continue;
+        peaks.pop();
+      }
+      // Integrate over 40 ms to reduce sensitivity to frame boundaries.
+      peaks.push({i, x: .18 * x + Math.sqrt(e * scale) + 1.4 * Math.sqrt(b * scale)});
+    }
+    if (!peaks.length) return {bpm: 0, beats: [], confidence: 0};
+
+    // Sparse autocorrelation of detected attacks, allowing small timing deviations.
+    const lags = new Float64Array(106);
+    let weight = 0;
+    for (let i = 0; i < peaks.length; i++) {
+      const p = peaks[i];
+      weight += p.x;
+      for (let j = i + 1; j < peaks.length; j++) {
+        const q = peaks[j], gap = q.i - p.i;
+        if (gap > 104) break;
+        const w = Math.sqrt(p.x * q.x);
+        for (let d = -4; d <= 4; d++) {
+          const lag = gap + d;
+          if (lag >= 31 && lag <= 100) lags[lag] += w * (1 - d * d / 25);
+        }
       }
     }
-  }
-  let lag = 0;
-  for (let i = 31; i <= 100; i++) {
-    if (lags[i] >= lags[i - 1] && lags[i] > lags[i + 1] && lags[i] > lags[lag] * 1.035) lag = i;
-  }
-  // A sparse intro and an alternating kick/snare can make the strongest
-  // correlation one full second. Only promote the subdivision if it also
-  // has strong independent support over many successive attacks.
-  if(lag>=80 && peaks.length>=8){
-    const half=Math.round(lag/2);
-    let step=half;
-    for(const i of [half-1,half+1])if(lags[i]>lags[step])step=i;
-    if(lags[step]>=.77*lags[lag] && lags[step]>=.47*weight)lag=step
-  }
-  const confidence = peaks.length < 3 ? 0 : Math.min(1, lags[lag] / weight);
-  if (lag > 31 && lag < 100) {
-    const a = lags[lag - 1], b = lags[lag], c = lags[lag + 1];
-    lag += .5 * (c - a) / (2 * b - a - c);
-  }
-  const bpm = confidence >= .28 ? Math.round(60 / (lag * dt)) : 0;
+    let lag = 0;
+    for (let i = 31; i <= 100; i++) {
+      if (lags[i] >= lags[i - 1] && lags[i] > lags[i + 1] && lags[i] > lags[lag] * 1.035) lag = i;
+    }
+    // A sparse intro and an alternating kick/snare can make the strongest
+    // correlation one full second. Only promote the subdivision if it also
+    // has strong independent support over many successive attacks.
+    if(lag>=80 && peaks.length>=8){
+      const half=Math.round(lag/2);
+      let step=half;
+      for(const i of [half-1,half+1])if(lags[i]>lags[step])step=i;
+      if(lags[step]>=.77*lags[lag] && lags[step]>=.47*weight)lag=step
+    }
+    const confidence = peaks.length < 3 ? 0 : Math.min(1, lags[lag] / weight);
+    if (lag > 31 && lag < 100) {
+      const a = lags[lag - 1], b = lags[lag], c = lags[lag + 1];
+      lag += .5 * (c - a) / (2 * b - a - c);
+    }
+    const bpm = confidence >= .28 ? Math.round(60 / (lag * dt)) : 0;
 
-  // Prefer peaks supported by a neighbouring beat. Keep isolated strong attacks
-  // and avoid substituting synthetic ticks for silence or irregular passages.
-  const beats = [];
-  for (let i = 0; i < peaks.length; i++) {
-    const p = peaks[i];
-    let max = 0, total = 0, count = 0, onGrid = false, nearby = 0;
-    for (let j = Math.max(0, i - 8); j <= Math.min(peaks.length - 1, i + 8); j++) {
-      const q = peaks[j];
-      if (Math.abs(Math.abs(q.i - p.i) - lag) < .1 * lag) onGrid = true;
-      if (Math.abs(q.i - p.i) < .65 * lag) nearby = Math.max(nearby, q.x);
-      max = Math.max(max, q.x);
-      total += q.x;
-      count++;
+    // Prefer peaks supported by a neighbouring beat. Keep isolated strong attacks
+    // and avoid substituting synthetic ticks for silence or irregular passages.
+    const beats = [];
+    for (let i = 0; i < peaks.length; i++) {
+      const p = peaks[i];
+      let max = 0, total = 0, count = 0, onGrid = false, nearby = 0;
+      for (let j = Math.max(0, i - 8); j <= Math.min(peaks.length - 1, i + 8); j++) {
+        const q = peaks[j];
+        if (Math.abs(Math.abs(q.i - p.i) - lag) < .1 * lag) onGrid = true;
+        if (Math.abs(q.i - p.i) < .65 * lag) nearby = Math.max(nearby, q.x);
+        max = Math.max(max, q.x);
+        total += q.x;
+        count++;
+      }
+      const strong = p.x >= Math.max(.72 * max, total / count * .98);
+      if (confidence >= .4 && !strong && (!onGrid || p.x < .67 * nearby)) continue;
+      beats.push({t: p.i * hop / sr, strength: p.x / max, strong});
     }
-    const strong = p.x >= Math.max(.72 * max, total / count * .98);
-    if (confidence >= .4 && !strong && (!onGrid || p.x < .67 * nearby)) continue;
-    beats.push({t: p.i * hop / sr, strength: p.x / max, strong});
-  }
-  if(beats.length>1){
-    // Use stereo power around each attack. Relative levels prevent a quieter
-    // master from forcing slow edits. A sustained rise differs from one kick.
-    sum.fill(0);
-    for(let i=0;i<frames;i++)sum[i+1]=sum[i]+energy[i]+.7*bass[i];
-    const power=(a,b)=>(sum[Math.min(frames,b)]-sum[Math.max(0,a)])/Math.max(1,Math.min(frames,b)-Math.max(0,a));
-    const at=beats.map(b=>Math.round(b.t/dt));
-    const bar=bpm>0?Math.round(240/bpm/dt):200;
-    const levels=at.map(i=>power(i-bar+12,i+12));
-    const sorted=levels.slice().sort((x,y)=>x-y);
-    const top=sorted[Math.floor(sorted.length*.9)],floor=sorted[Math.floor(sorted.length*.1)];
-    const range=Math.log((top+1e-12)/(floor+1e-12));
-    let last=-Infinity;
-    for(const [k,b] of beats.entries()){
-      const i=at[k],p=levels[k],before=power(i-120,i),after=power(i,i+120);
-      const level=range>.7?1+Math.log((p+1e-12)/(top+1e-12))/Math.min(range,6):.5;
-      b.energy=Math.max(0,Math.min(1,level));
-      // Compare attack sharpness with nearby transients rather than raw
-      // song volume. Energy describes the section, attack the actual hit.
-      let localPeak=0;
-      for(let j=Math.max(0,k-6);j<=Math.min(at.length-1,k+6);j++)localPeak=Math.max(localPeak,flux[at[j]]);
-      b.attack=localPeak?flux[i]/localPeak:0;
-      const restart=k>0 && b.t-beats[k-1].t>1.3;
-      const peak=b.strong && b.strength>=.85 && after>=top*.37;
-      b.drop=i>=90 && frames-i>=30 && b.t-last>=3 && peak && after>before*3.6 &&
-        (restart || k===0 || p>levels[k-1]*1.3) && power(i+22,i+110)>Math.max(after*.11,before*1.35);
-      if(b.drop)last=b.t
+    if(beats.length>1){
+      // Use stereo power around each attack. Relative levels prevent a quieter
+      // master from forcing slow edits. A sustained rise differs from one kick.
+      sum.fill(0);
+      for(let i=0;i<frames;i++)sum[i+1]=sum[i]+energy[i]+.7*bass[i];
+      const power=(a,b)=>(sum[Math.min(frames,b)]-sum[Math.max(0,a)])/Math.max(1,Math.min(frames,b)-Math.max(0,a));
+      const at=beats.map(b=>Math.round(b.t/dt));
+      const bar=bpm>0?Math.round(240/bpm/dt):200;
+      const levels=at.map(i=>power(i-bar+12,i+12));
+      const sorted=levels.slice().sort((x,y)=>x-y);
+      const top=sorted[Math.floor(sorted.length*.9)],floor=sorted[Math.floor(sorted.length*.1)];
+      const range=Math.log((top+1e-12)/(floor+1e-12));
+      let last=-Infinity;
+      for(const [k,b] of beats.entries()){
+        const i=at[k],p=levels[k],before=power(i-120,i),after=power(i,i+120);
+        const level=range>.7?1+Math.log((p+1e-12)/(top+1e-12))/Math.min(range,6):.5;
+        b.energy=Math.max(0,Math.min(1,level));
+        // Compare attack sharpness with nearby transients rather than raw
+        // song volume. Energy describes the section, attack the actual hit.
+        let localPeak=0;
+        for(let j=Math.max(0,k-6);j<=Math.min(at.length-1,k+6);j++)localPeak=Math.max(localPeak,flux[at[j]]);
+        b.attack=localPeak?flux[i]/localPeak:0;
+        const restart=k>0 && b.t-beats[k-1].t>1.3;
+        const peak=b.strong && b.strength>=.85 && after>=top*.37;
+        b.drop=i>=90 && frames-i>=30 && b.t-last>=3 && peak && after>before*3.6 &&
+          (restart || k===0 || p>levels[k-1]*1.3) && power(i+22,i+110)>Math.max(after*.11,before*1.35);
+        if(b.drop)last=b.t
+      }
     }
+    return {bpm, beats, confidence};
   }
-  return {bpm, beats, confidence};
 }
 
 // The same media time gives the same zoom after seeking and during export.

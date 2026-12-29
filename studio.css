@@ -2191,7 +2191,7 @@ body .topbar{background:var(--panel)}
 #videoLinkProgress:indeterminate{background:linear-gradient(90deg,transparent 0%,var(--primary) 50%,transparent 100%) 0 0/55% 100% no-repeat,var(--line);animation:himeLinkLoading 1.5s ease-in-out infinite alternate}
 @keyframes himeLinkLoading{from{background-position:-80% 0}to{background-position:180% 0}}
 @media(prefers-reduced-motion:reduce){#videoLinkProgress:indeterminate{animation:none;background-position:center}}
-#videoLinkOpen,#videoLinkProject,#videoLinkNative,#videoLinkReady,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
+#videoLinkOpen,#videoLinkProject,#videoLinkNative,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
 #homeVideo{max-width:405px;margin-top:18px;pointer-events:auto}
 #homeHub #videoLinkForm{margin:0;padding:0;border:0;text-align:left;background:none}
 #homeHub #videoLink{font-size:16px;min-height:44px;background:#ffffffb8;border:1px solid #718ab940;color:#1b3056;padding:10px 14px;border-radius:12px}
@@ -2202,8 +2202,6 @@ body .topbar{background:var(--panel)}
 
 #homeHub #videoLinkActions{flex-wrap:nowrap}
 #homeHub #videoLinkBrowse.accent{background:var(--primary);color:var(--on-primary);min-height:40px}
-#videoLinkReady{display:flex;align-items:center;justify-content:center;text-decoration:underline;text-underline-offset:3px}
-#homeHub #videoLinkReady{color:#243c73}
 #homeHub #videoLinkImport{background:var(--primary);color:var(--on-primary)}
 #homeHub #videoLinkSave{background:var(--soft);color:var(--ink)}
 #homeHub #videoLinkActions .btn{font-size:14px;font-weight:650;min-height:40px}
@@ -2315,3 +2313,30 @@ body .topbar{background:var(--panel)}
 #voiceKind button[aria-pressed=true]{background:var(--panel);color:var(--lav);box-shadow:0 1px 5px #17203e1a}
 #voiceKind button:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
 #voiceDialog #voiceDownload:empty{display:none}
+
+/* The import lives in the empty preview. The editor stays interactive. */
+#importStage:not([hidden]){position:absolute;inset:0;z-index:5;display:grid;place-items:center;overflow:auto;overscroll-behavior:contain;padding:clamp(10px,2.4vw,36px);background:#101526;color:#f5f7ff;text-align:left;cursor:auto}
+#importBody{width:min(100%,480px);min-width:0;margin:auto;user-select:text}
+.importCaption{display:flex;align-items:center;gap:10px;font-size:17px}
+.importCaption svg{color:#aac0ff}
+#importStage #videoLinkForm{margin:12px 0 0;padding:0;border:0;background:none}
+#importStage #videoLink{color:#eef2ff;background:#1f2842;border-color:#404c68;text-overflow:ellipsis}
+#importStage #videoLink:disabled{opacity:1;color:#c1cdea}
+#importStage #videoLinkHint{display:none}
+#importStage #videoLinkStatus{font-size:14px;color:#cdd8f6}
+#importStage #videoLinkProgress{height:6px;--line:#35415f;--primary:#90acff}
+#importStage #videoLinkElapsed{color:#e2ebff}
+#homeButton:has(#importBack:not([hidden])) :is(.wordmark,.onde){display:none}
+#homeButton:has(#importBack:not([hidden]))>.ico{display:block;color:var(--lav)}
+#importBack{font-size:14px;font-weight:650;color:var(--lav)}
+@media(max-width:420px){#importBack{font-size:12px}#homeButton:has(#importBack:not([hidden])){gap:0}}
+#importStage .textbtn{color:#b4caff;padding:7px 3px}
+#importStage #videoLinkBusy{margin-top:12px}
+#videoLinkReset{display:block;margin:6px auto 0;padding:6px}
+#homeHub #videoLinkReset{color:#284785}
+#screen:has(#importStage:not([hidden])) #emptyPrompt{display:none}
+@media(max-width:600px){
+  #screen:has(#importStage:not([hidden])){min-height:230px}
+  .importCaption{font-size:15px}
+  #importStage #videoLink{font-size:16px}
+}

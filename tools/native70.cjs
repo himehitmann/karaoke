@@ -1,7 +1,7 @@
 "use strict";
 // CHROMIUM=/usr/bin/chromium node tools/native70.cjs
 // Simulate a temporary cross-origin attachment that permits a browser download
-// but not fetch(). Require an actual browser download followed by a local import.
+// but not fetch(). Import must not create a download or a second window.
 const {chromium}=require("playwright"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const root=path.resolve(__dirname,".."),site="https://himehitmann.github.io/karaoke/";
 const yt="BaW_jenozKc",link="https://www.youtube.com/watch?v="+yt;
@@ -57,12 +57,20 @@ async function exercise(browser,mode){
     await p.goto(site);await p.evaluate(()=>studioReady);
     await p.fill("#videoLink",link);
     const valid=["Save","Import","Drop"].includes(mode);
-    const saved=valid?p.waitForEvent("download").catch(()=>null):null;
+    const saved=mode==="Save"?p.waitForEvent("download").catch(()=>null):null;
     if(mode==="Drop")await p.setViewportSize({width:390,height:844});
     await p.click("#videoLink"+(mode==="Import"||mode==="Drop"?"Import":"Save"));
     await p.waitForFunction(()=>$("videoLinkBusy").hidden);
     assert.equal(jobs,1);
     if(valid){
+      if(mode!=="Save"){
+        assert.equal(nav,0);assert.equal(downloads.length,0);
+        assert.ok(await p.isVisible("#importStage"));
+        assert.ok(await p.isVisible("#videoLinkReset"));
+        assert.ok(await p.isVisible("#videoLinkSave"));
+        assert.equal(await p.locator("#videoLinkForm a[href]").count(),0);
+        assert.match(await p.textContent("#videoLinkStatus"),/bloquée/);
+      }else{
       const d=await saved;
       assert.ok(d,await p.textContent("#videoLinkStatus"));
       assert.deepEqual(fs.readFileSync(await d.path()),bytes);
@@ -70,14 +78,15 @@ async function exercise(browser,mode){
       assert.equal(d.suggestedFilename(),yt+".mp4");
       assert.ok(await p.isVisible("#videoLinkBrowse"));
       assert.equal(nav,1);assert.equal(downloads.length,1);
+      }
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       if(mode==="Import"||mode==="Drop"){
         if(mode==="Drop")await p.evaluate(({data,name})=>{
           const transfer=new DataTransfer();
           transfer.items.add(new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],name,{type:"video/mp4"}));
-          $("startDrop").dispatchEvent(new DragEvent("drop",{dataTransfer:transfer,bubbles:true,cancelable:true}))
+          $("importStage").dispatchEvent(new DragEvent("drop",{dataTransfer:transfer,bubbles:true,cancelable:true}))
         },{data:bytes.toString("base64"),name:yt+" (1).mp4"});
-        else await p.setInputFiles("#videoLinkFile",{name:d.suggestedFilename(),mimeType:"video/mp4",buffer:bytes});
+        else await p.setInputFiles("#videoLinkFile",{name:yt+".mp4",mimeType:"video/mp4",buffer:bytes});
         await p.waitForFunction(()=>selected()?.directVideo&&$("videoLinkBusy").hidden);
         await p.reload();await p.evaluate(()=>studioReady);
         offline=true;await context.setOffline(true);
@@ -88,11 +97,11 @@ async function exercise(browser,mode){
         assert.match(await p.textContent("#videoLinkStatus"),/retrouvée/i)
       }else{
         await p.fill("#videoLink","https://youtu.be/aqz-KE-bpKQ");
-        assert.equal(await p.getAttribute("#videoLinkReady","href"),null)
+        assert.equal(await p.locator("#videoLinkForm a[href]").count(),0)
       }
     }else{
       assert.equal(nav,0);assert.equal(downloads.length,0);
-      assert.equal(await p.getAttribute("#videoLinkReady","href"),null)
+      assert.equal(await p.locator("#videoLinkForm a[href]").count(),0)
     }
     assert.deepEqual(errors,[]);
     console.log("OK",mode)

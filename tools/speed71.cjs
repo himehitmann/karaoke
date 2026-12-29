@@ -113,7 +113,8 @@ async function main(){
     await submit("Import","https://youtu.be/"+id+"?si=discard");
     await p.waitForFunction(()=>$("videoLinkProgress").value===700000);
     assert.equal(await p.evaluate(()=>$("videoLinkProgress").max),1000000);
-    await p.click("#startProject");
+    assert.ok(await p.isVisible("#importStage"));
+    await p.evaluate(()=>$("newProject").click());
     await p.waitForFunction(()=>$("homeHub").hidden&&!$("workspace").inert);
     await p.waitForFunction(()=>$("videoLinkProgress").value===13000);
     assert.equal(await p.evaluate(()=>$("videoLinkProgress").max),20000);

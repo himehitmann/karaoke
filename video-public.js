@@ -68,6 +68,41 @@
   window.addEventListener("pagehide",()=>{
     for(const job of jobs.values())delete job.ready
   });
+  // An import in a second editor tab can reuse a live job. Only share its
+  // short-lived handle after an explicit request with the same source hash.
+  // Never send the video address, signed file, project data or credentials.
+  let channel;
+  try{
+    if(location.protocol==="https:"){
+      channel=new BroadcastChannel("hime:video:v1:"+location.pathname);
+      channel.onmessage=({data})=>{
+        if(data?.ask!==true||typeof data.nonce!=="string"||data.nonce.length>64)return;
+        const entry=jobs.get(data.key);
+        if(entry?.expires>Date.now())channel.postMessage({nonce:data.nonce,id:entry.id,expires:entry.expires})
+      }
+    }
+  }catch{}
+  function otherTab(key,signal){
+    if(!channel||!crypto.randomUUID)return;
+    const nonce=crypto.randomUUID();
+    return new Promise(resolve=>{
+      function receive({data}){
+        if(data?.nonce!==nonce||!validId(data.id)||!Number.isSafeInteger(data.expires)||
+           data.expires<=Date.now()||data.expires>Date.now()+ttl)return;
+        finish({id:data.id,expires:data.expires,url:api+"tasks/"+data.id})
+      }
+      function finish(value){
+        clearTimeout(timer);
+        channel.removeEventListener("message",receive);
+        signal.removeEventListener("abort",stop);
+        resolve(value)
+      }
+      const stop=()=>finish(),timer=setTimeout(stop,55);
+      channel.addEventListener("message",receive);
+      signal.addEventListener("abort",stop,{once:true});
+      channel.postMessage({ask:true,key,nonce})
+    })
+  }
   async function prepare(body,site,signal,report,key){
     report("Envoi du lien · "+site+"…");
     const start=await request(api+"download",site,signal,{
@@ -107,7 +142,11 @@
         if(job.bytes&&bytes<job.bytes&&total<job.total)job.track=2;
         job.bytes=bytes;job.total=total
       }
-      const suffix=job.bytes?" · "+prettySize(job.bytes):"";
+      const percent=total>=bytes&&bytes>0?Math.min(99,Math.floor(bytes*100/total))+" % · ":"";
+      // ETA refers to one stream only. Muxing and the local transfer follow.
+      const seconds=Math.round(p?.eta);
+      const eta=seconds>0&&seconds<86400?" · piste ≈ "+(seconds>=60?Math.floor(seconds/60)+" min ":"")+seconds%60+" s":"";
+      const suffix=job.bytes?" · "+percent+prettySize(job.bytes)+eta:"";
       const part=job.track===2?"Deuxième piste":"Préparation "+site;
       const progress=bytes>0&&total>=bytes&&Number.isFinite(total)?{bytes,total}:null;
       const current=result?.status+"/"+bytes;
@@ -160,13 +199,30 @@
       return {url:u.href,name:match[2],expires:Math.min(job.expires,Number(match[1])*1000)}
     }catch{}
   }
-  async function fetchPublic(body,site,signal,report,edit,key){
+  // The Cloudflare edition streams validated attachments under its own
+  // origin. GitHub Pages is static and can still use CORS-enabled sources.
+  function bridge(){
+    if(location.protocol==="https:"&&location.hostname.endsWith(".workers.dev"))return "/api/import";
+    return ""
+  }
+  async function fetchPublic(body,site,signal,report,edit,key,retry=false){
     let job=key&&jobs.get(key);
     if(job?.expires<=Date.now()){jobs.delete(key);job=null}
-    const reuse=!!job;
+    let reuse=!!job;
     try{
-      if(job)report("Reprise de la préparation "+site+"…");
-      else job=await prepare(body,site,signal,report,key);
+      if(!job){
+        const launch=async()=>{
+          signal.throwIfAborted();
+          const shared=!retry&&key&&await otherTab(key,signal);
+          signal.throwIfAborted();
+          if(!shared)return prepare(body,site,signal,report,key);
+          reuse=true;jobs.set(key,shared);saveJobs();return shared
+        };
+        // Serialize only job creation, not the minutes of polling or playback.
+        job=key&&channel&&navigator.locks?
+          await navigator.locks.request("hime:prepare:"+key,{signal},launch):await launch()
+      }
+      if(reuse)report("Reprise de la préparation "+site+"…");
       await wait(job,site,signal,report);
       signal.throwIfAborted();
       report("Réception de la vidéo "+site+"…");
@@ -177,7 +233,16 @@
       if(native&&!edit)return {native};
       let media;
       try{
-        media=native?await fetch(native.url,{...options,signal}):
+        if(native&&bridge()){
+          media=await fetch(bridge(),{...options,method:"POST",signal,
+            body:JSON.stringify({name:native.name,url:native.url})});
+          if(!media.ok){
+            await media.body?.cancel();
+            if([404,410].includes(media.status))throw expired();
+            if(media.status===413)throw Error("Vidéo de plus de 1 Gio.");
+            return {native}
+          }
+        }else media=native?await fetch(native.url,{...options,signal}):
           await fetch(job.url+"/file",{...options,redirect:"manual",signal})
       }catch(e){
         signal.throwIfAborted();
@@ -192,7 +257,7 @@
       }
       const filename=String(job.ready.filename||"").split(/[\\/]/).pop().slice(0,150)||site;
       const headers=new Headers({"X-Hime-Title":encodeURIComponent(filename.toWellFormed())});
-      const length=media.headers.get("content-length");
+      const length=media.headers.get("X-Hime-Total")||media.headers.get("content-length");
       if(length)headers.set("X-Hime-Total",length);
       return new Response(media.body,{headers,status:media.status})
     }catch(error){
@@ -202,7 +267,7 @@
         jobs.delete(key);saveJobs();
         // Only a definitive expiry of a previous task can justify a new
         // request. Never repeat a refused, rate-limited or ambiguous POST.
-        if(reuse&&error.expired)return fetchPublic(body,site,signal,report,edit,key)
+        if(reuse&&error.expired)return fetchPublic(body,site,signal,report,edit,key,true)
       }
       throw error
     }

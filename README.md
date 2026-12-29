@@ -1,10 +1,10 @@
 # Hime · Lyrics Studio
 
-[**Ouvrir le studio**](https://himehitmann.github.io/karaoke/?v=2577d3ef3b32) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=2577d3ef3b32) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=2577d3ef3b32) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=2577d3ef3b32)
+[**Ouvrir le studio**](https://himehitmann.github.io/karaoke/?v=73ac7b5ef9dc) · [Essayer le glisser-déposer](https://himehitmann.github.io/karaoke/?essai=atelier&v=73ac7b5ef9dc) · [Tester les paroles](https://himehitmann.github.io/karaoke/?essai=1&v=73ac7b5ef9dc) · [Comparer deux voix chantées](https://himehitmann.github.io/karaoke/?essai=chant&v=73ac7b5ef9dc)
 
 Monte tes clips, synchronise les paroles et ajoute ta signature dans le navigateur.
 
-**Vidéo par lien, sans compte Hime** · Colle une adresse sur l’accueil. **Télécharger** récupère le fichier. **Importer** ouvre le montage. Si le navigateur impose le téléchargement, glisse le fichier reçu sur l’accueil pour terminer l’import. [Plateformes, traitement externe et limites](LIENS-VIDEO.md).
+**Vidéo par lien** · **Importer** ouvre directement l’éditeur. **Télécharger** enregistre un fichier sur ton appareil. Utilise **Annuler et revenir** pour corriger un lien pendant la préparation. [Plateformes, traitement externe et limites](LIENS-VIDEO.md).
 
 ## Recadrer ou signer une vidéo déjà montée
 
@@ -23,7 +23,11 @@ Après l’export, **Partage rapide → RedNote** ou **TikTok** propose le fichi
 
 ### Pendant la préparation
 
-Tu peux ouvrir un autre projet pendant le transfert. Le suivi se déplace dans **Médiathèque → Vidéos**. Si la vidéo est prête pendant que tu travailles, choisis quand ouvrir son projet. Après un rechargement, recolle le même lien dans cet onglet pour reprendre une préparation encore valide.
+Tu peux régler le montage dès l’ouverture de l’éditeur. **Retour**, la touche Échap pendant la préparation ou le bouton précédent du navigateur permettent de changer de lien. Un projet resté vide pendant cet import ne remplit pas ton historique. Les modifications que tu as faites sont enregistrées.
+
+Si le traitement est encore disponible, Hime reprend la demande après un rechargement ou depuis un deuxième onglet du même site. La durée estimée concerne la piste en cours. L’assemblage du son et de la vidéo peut prendre un peu plus de temps.
+
+Le [paquet Cloudflare](cloudflare/README.md) réunit le studio et le relais vidéo. Sur GitHub Pages, certains hébergeurs autorisent seulement le téléchargement. Hime le signale et attend ton choix. Pour transférer un projet entre les deux adresses, utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur l’autre accueil.
 
 ## Voix du morceau et voix off
 
@@ -47,7 +51,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=2577d3ef3b32), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://himehitmann.github.io/karaoke/?essai=clip&v=73ac7b5ef9dc), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -360,8 +364,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=2577d3ef3b32)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=2577d3ef3b32)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://himehitmann.github.io/karaoke/exemples/Styles-Hime.mp4?v=73ac7b5ef9dc)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://himehitmann.github.io/karaoke/exemples/Styles-Hime-2.mp4?v=73ac7b5ef9dc)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -371,7 +375,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Dans la colonne de gauche, choisis **Voix du morceau → Timbre**. Compare **Original** et **Effet** avec **Deep**, **Velours** ou **Intense**, puis clique sur **Appliquer**. Le tempo reste constant. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. **Rétablir l’original** annule l’effet.
 
-Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=2577d3ef3b32), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://himehitmann.github.io/karaoke/?essai=chant&v=73ac7b5ef9dc), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 La section **Voix du morceau** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 

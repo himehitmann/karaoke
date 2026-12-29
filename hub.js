@@ -167,13 +167,25 @@
     while(titles.has("Projet "+nextTitle))nextTitle++;
     return "Projet "+nextTitle++
   }
-  async function create(){
+  async function create(awaitingLink=false){
     const p=blankProject();p.title=freshTitle();
-    await installProject({p,blobs:new Map()});
+    await installProject({p,blobs:new Map(),awaitingLink});
     enter()
   }
+  // Show the actual editor while a link is preparing. Do not write an empty
+  // project to history on cancellation. Any real edit still saves normally.
+  window.himeBeginVideo=async()=>{
+    if(busy()||hub.hidden)throw Error("Un projet est déjà en cours d’ouverture.");
+    preparing=true;
+    try{
+      await create(true);
+      if(compactStudio.matches)showMedia(false);
+      return project
+    }finally{preparing=false}
+  };
   $("startProject").onclick=$("newProject").onclick=()=>run(create);
   $("allProjects").onclick=$("homeButton").onclick=()=>run(async()=>{
+    window.himeCancelLink?.();
     await closeProject();
     await home()
   });
@@ -208,6 +220,7 @@
     }
   },true);
   function sync(){
+    window.himeLinkSync?.(hasMedia());
     const tr=selected();
     $("starterActions").hidden=!tr?.himeStarter;
     $("swapSong").hidden=!tr?.exampleSound;

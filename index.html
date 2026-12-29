@@ -6,8 +6,8 @@
 <meta name="description" content="Compose ta playlist vidéo avec tes sons, tes images et tes paroles. Montage et export sur ton appareil.">
 <title>Hime — Lyrics Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23c9bbfa'/%3E%3Ctext x='12' y='49' fill='%231a1920' font-family='Georgia' font-style='italic' font-weight='bold' font-size='53'%3Eh%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="./studio.css?v=155a44403b98">
-<link rel="preload" href="./studio.js?v=58062d6b5dee" as="script">
+<link rel="stylesheet" href="./studio.css?v=4afdca9aabc3">
+<link rel="preload" href="./studio.js?v=5d523fc78c7f" as="script">
 <link rel="preload" href="./enhancement.js?v=efd2b9e93e36" as="script">
 <link rel="preload" href="./tracking.js?v=c7a7137571ca" as="script">
 <link rel="preload" href="./foreground.js?v=a2a546cc35ff" as="script">
@@ -23,6 +23,20 @@
 <link rel="preload" href="./spatial.js?v=aea9f03319bd" as="script">
 <link rel="preload" href="./photo-plan.js?v=d0a780c8cc18" as="script">
 <link rel="preload" href="./photo-studio.js?v=1a7337e0a9cc" as="script">
+<link rel="preload" href="./portrait-models.js?v=c2c43d2e9143" as="script">
+<link rel="preload" href="./portrait.js?v=3162d1c283c1" as="script">
+<link rel="preload" href="./projects.js?v=904b87d37509" as="script">
+<link rel="preload" href="./video-final.js?v=4570df817d0f" as="script">
+<link rel="preload" href="./read-document.js?v=c5def8fff697" as="script">
+<link rel="preload" href="./narration-cache.js?v=e93149aac81e" as="script">
+<link rel="preload" href="./dub-timeline.js?v=29b299383cfa" as="script">
+<link rel="preload" href="./narration.js?v=660b105dd610" as="script">
+<link rel="preload" href="./hub.js?v=1798155c6e72" as="script">
+<link rel="preload" href="./video-compat.js?v=312cb5fc2cdd" as="script">
+<link rel="preload" href="./video-join.js?v=c2050a321d86" as="script">
+<link rel="preload" href="./video-twitter.js?v=735026a8058e" as="script">
+<link rel="preload" href="./video-public.js?v=9a01b7f22e38" as="script">
+<link rel="preload" href="./video-link.js?v=78f2984d7f3e" as="script">
 <link id="studioCover" rel="preload" href="./exemples/pochette.webp?v=b382c65c13ab" as="image" type="image/webp">
 </head>
 <body>
@@ -41,7 +55,30 @@
         <div class="hub-actions">
           <button type="button" id="startProject"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Commencer un projet</button>
         </div>
-        <div id="homeVideo"></div>
+        <div id="homeVideo">
+  <form id="videoLinkForm" aria-label="Vidéo depuis un lien" novalidate hidden>
+    <input id="videoLink" type="url" aria-label="Lien HTTPS de la vidéo" aria-describedby="videoLinkHint" placeholder="Colle un lien vidéo…" title="TikTok, YouTube, Bilibili, X, RedNote ou fichier vidéo" autocomplete="off" spellcheck="false" maxlength="4096">
+    <div id="videoLinkActions" hidden>
+      <button type="submit" class="btn small accent" id="videoLinkImport">Importer</button>
+      <button type="button" class="btn small" id="videoLinkSave">Télécharger</button>
+    </div>
+    <div id="videoLinkBusy" hidden>
+      <progress aria-label="Récupération de la vidéo" id="videoLinkProgress"></progress>
+      <span id="videoLinkElapsed" aria-hidden="true"></span>
+      <button class="textbtn" type="button" id="videoLinkCancel">Annuler</button>
+    </div>
+    <p class="hint" id="videoLinkHint" hidden>Lien vidéo public · 1 Gio maximum</p>
+    <p class="hint" id="videoLinkStatus" role="status"></p>
+    <button type="button" class="btn small accent" id="videoLinkOpen" hidden>Ouvrir la vidéo dans un nouveau projet</button>
+    <button type="button" class="btn small accent" id="videoLinkProject" hidden>Ouvrir le fichier .hime</button>
+    <a class="btn small" id="videoLinkNative" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le MP4 sur TikTok</a>
+    <a class="btn small" id="videoLinkBackup" target="_blank" rel="noopener noreferrer" hidden>Télécharger sur GitHub</a>
+    <button class="btn small" id="videoLinkAlternative" type="button" hidden>Télécharger la version disponible</button>
+    <button class="btn small" id="videoLinkBrowse" type="button" hidden>Associer mon fichier à ce lien</button>
+    <input id="videoLinkFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" hidden>
+    <button class="textbtn" type="button" id="videoLinkReset" hidden>Changer de lien</button>
+  </form>
+        </div>
       </div>
       <div class="hub-art" aria-hidden="true">
         <svg class="orbit-lines" viewBox="0 0 640 360" fill="none">
@@ -70,9 +107,87 @@
   </div>
 </section>
 <input type="file" id="emptyImport" hidden multiple accept="audio/*,video/*,image/*,.mp4,.mov,.webm,.lrc,.srt,.vtt,.txt,.hime">
+<script>
+(()=>{
+  if(new URLSearchParams(location.search).has("essai"))return;
+  const byId=id=>document.getElementById(id);
+  const hub=byId("homeHub"),form=byId("videoLinkForm"),field=byId("videoLink");
+  const hero=byId("startDrop"),status=byId("videoLinkStatus"),loading="Démarrage du studio…";
+  const listeners=new AbortController(),on=(node,event,fn)=>node.addEventListener(event,fn,{capture:true,signal:listeners.signal});
+  try{document.documentElement.dataset.theme=localStorage.getItem("hime.ui.theme")==="night"?"night":"pearl"}catch{}
+  document.body.setAttribute("data-hub","");
+  hub.hidden=form.hidden=false;
+  // Retain one explicit action. Editing a submitted address cancels it, so
+  // typing, pasting or loading a shared link can never trigger a transfer.
+  let action;
+  function queue(next){
+    action=next;
+    status.textContent=next?loading:""
+  }
+  function stop(event){event.preventDefault();event.stopImmediatePropagation()}
+  function link(button){
+    const value=field.value;
+    queue(()=>{if(field.value===value)button.click()})
+  }
+  function update(){
+    byId("videoLinkActions").hidden=byId("videoLinkHint").hidden=!field.value.trim();
+    if(action)queue(null)
+  }
+  update();
+  on(field,"input",update);
+  on(hub,"keydown",event=>{if(action&&event.key==="Escape")queue(null)});
+  on(form,"submit",event=>{stop(event);link(byId("videoLinkImport"))});
+  on(hub,"click",event=>{
+    const button=event.target.closest("button");
+    if(!button)return;
+    if(button.id==="startOpen"){
+      stop(event);queue(null);
+      // The chooser must open while the original click is still trusted.
+      const picker=byId("projectFile")||byId("emptyImport");
+      picker.value="";picker.click()
+    }else if(button.id==="videoLinkSave"){
+      stop(event);link(button)
+    }else if(["startProject","hubMotion","hubHelp"].includes(button.id)){
+      stop(event);queue(()=>button.click())
+    }
+  });
+  on(document,"change",event=>{
+    const input=event.target;
+    if(!["emptyImport","projectFile"].includes(input.id)||!input.files.length)return;
+    stop(event);
+    queue(()=>input.dispatchEvent(new Event("change",{bubbles:true})))
+  });
+  on(hub,"dragover",event=>{
+    if(event.dataTransfer?.types.includes("Files")){stop(event);hero.classList.add("over")}
+  });
+  on(hub,"dragleave",event=>{if(!hub.contains(event.relatedTarget))hero.classList.remove("over")});
+  on(hub,"drop",event=>{
+    const dt=event.dataTransfer;
+    if(!dt?.types.includes("Files"))return;
+    stop(event);hero.classList.remove("over");
+    // Drag data becomes inaccessible when this event ends. Keep the File
+    // references and directory entries for the normal hub import handler.
+    const files=Array.from(dt.files),items=Array.from(dt.items||[]).filter(i=>i.kind==="file").map(item=>{
+      const entry=item.webkitGetAsEntry?.();
+      return {kind:"file",webkitGetAsEntry:()=>entry}
+    });
+    queue(()=>{
+      const drop=new Event("drop",{bubbles:true,cancelable:true});
+      Object.defineProperty(drop,"dataTransfer",{value:{types:["Files"],files,items}});
+      hub.dispatchEvent(drop)
+    })
+  });
+  window.himeHomeReady=()=>{
+    listeners.abort();delete window.himeHomeReady;
+    hero.classList.remove("over");
+    if(status.textContent===loading)status.textContent="";
+    if(!hub.hidden)action?.()
+  }
+})();
+</script>
 <template id="legacyArt"><img src="./exemples/collections.webp?v=ae138f68a4a9" id="albumArt" width="1254" height="1254" alt=""></template>
 <header class="topbar"><div class="topinner">
-<div class="brand"><button id="homeButton" aria-label="Accueil et projets" title="Accueil et projets"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span class="onde" aria-hidden="true"><img src="./exemples/onde.webp?v=39fd8187e47c" alt="" width="44" height="44"><span class="onde-face"><i></i><i></i></span></span><span class="wordmark">hime<span>.</span></span></button></div>
+<div class="brand"><button id="homeButton" aria-label="Accueil et projets" title="Accueil et projets"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="importBack" hidden>Retour</span><span class="onde" aria-hidden="true"><img src="./exemples/onde.webp?v=39fd8187e47c" alt="" width="44" height="44"><span class="onde-face"><i></i><i></i></span></span><span class="wordmark">hime<span>.</span></span></button></div>
 <section class="project-heading">
 <div><div class="title-row"><h1 id="projectTitle">Nouveau projet</h1><button id="renameProject" class="iconbtn quiet" aria-label="Renommer le projet" title="Renommer le projet"><i data-i="pencil"></i></button></div></div>
 <div class="project-meta"><span><i data-i="music"></i><span id="totalTracks">0 morceau</span></span><span class="meta-sep"></span><span><i data-i="clock"></i><span id="totalDuration">0:00</span></span></div>
@@ -155,28 +270,6 @@
     </button>
     <button class="iconbtn add-media" id="pickVideo" title="Ajouter une vidéo" aria-label="Ajouter une vidéo" aria-describedby="videoHelp"><i data-i="add"></i></button>
   </div>
-  <form id="videoLinkForm" aria-label="Vidéo depuis un lien" novalidate hidden>
-    <input id="videoLink" type="url" aria-label="Lien HTTPS de la vidéo" aria-describedby="videoLinkHint" placeholder="Colle un lien vidéo…" title="TikTok, YouTube, Bilibili, X, RedNote ou fichier vidéo" autocomplete="off" spellcheck="false" maxlength="4096">
-    <div id="videoLinkActions">
-      <button type="submit" class="btn small accent" id="videoLinkImport">Importer</button>
-      <button type="button" class="btn small" id="videoLinkSave">Télécharger</button>
-    </div>
-    <div id="videoLinkBusy" hidden>
-      <progress aria-label="Récupération de la vidéo" id="videoLinkProgress"></progress>
-      <span id="videoLinkElapsed" aria-hidden="true"></span>
-      <button class="textbtn" type="button" id="videoLinkCancel">Annuler</button>
-    </div>
-    <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
-    <p class="hint" id="videoLinkStatus" role="status"></p>
-    <button type="button" class="btn small accent" id="videoLinkOpen" hidden>Ouvrir la vidéo dans un nouveau projet</button>
-    <button type="button" class="btn small accent" id="videoLinkProject" hidden>Ouvrir le fichier .hime</button>
-    <a class="btn small" id="videoLinkNative" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le MP4 sur TikTok</a>
-    <a class="btn small" id="videoLinkBackup" target="_blank" rel="noopener noreferrer" hidden>Télécharger sur GitHub</a>
-    <button class="btn small" id="videoLinkAlternative" type="button" hidden>Télécharger la version disponible</button>
-    <button class="btn small" id="videoLinkBrowse" type="button" hidden>Associer mon fichier à ce lien</button>
-    <a class="textbtn" id="videoLinkReady" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" hidden>Télécharger à nouveau</a>
-    <input id="videoLinkFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" hidden>
-  </form>
   <small id="videoHelp" hidden></small>
   <label class="field image-target" id="videoTargetRow">Morceau<select id="videoTarget" aria-label="Morceau pour la vidéo"></select></label>
   <div id="videoSources"></div>
@@ -343,7 +436,9 @@
   </label>
 </div>
 <div id="customBox" class="custom-box" hidden><label>Largeur <input id="customW" type="number" min="64" max="4096" step="2" value="1920"></label><span>×</span><label>Hauteur <input id="customH" type="number" min="64" max="4096" step="2" value="1080"></label><span>px</span><button class="btn small" id="applySize">Appliquer</button></div>
-<div class="screen" id="screen"><div id="trialActions" hidden>
+<div class="screen" id="screen"><div id="importStage" hidden>
+  <div id="importBody"><div class="importCaption"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg><strong id="importLabel">Import de la vidéo</strong></div></div>
+</div><div id="trialActions" hidden>
   <span>Essai des paroles</span>
   <button type="button" id="trialCommit" class="btn small accent">Appliquer</button>
   <button type="button" id="trialCancel" aria-label="Quitter l’essai des paroles" class="btn small">×</button>
@@ -1534,17 +1629,17 @@
 <script src="./photo-studio.js?v=1a7337e0a9cc"></script>
 <script src="./portrait.js?v=3162d1c283c1"></script>
 <script src="./spatial.js?v=aea9f03319bd"></script>
-<script src="./projects.js?v=9ed680291ebd"></script>
+<script src="./projects.js?v=904b87d37509"></script>
 <script src="./video-final.js?v=4570df817d0f"></script>
-<script src="./studio.js?v=58062d6b5dee"></script>
+<script src="./studio.js?v=5d523fc78c7f"></script>
 <script src="./read-document.js?v=c5def8fff697"></script>
 <script src="./narration-cache.js?v=e93149aac81e"></script>
 <script src="./dub-timeline.js?v=29b299383cfa"></script>
 <script src="./narration.js?v=660b105dd610"></script>
-<script src="./hub.js?v=b3160da6882d"></script>
+<script src="./hub.js?v=1798155c6e72"></script>
 <script src="./video-compat.js?v=312cb5fc2cdd"></script>
 <script src="./video-join.js?v=c2050a321d86"></script>
 <script src="./video-twitter.js?v=735026a8058e"></script>
-<script src="./video-public.js?v=952e5b457f1e"></script>
-<script src="./video-link.js?v=cb744092dfef"></script>
+<script src="./video-public.js?v=9a01b7f22e38"></script>
+<script src="./video-link.js?v=78f2984d7f3e"></script>
 </body></html>

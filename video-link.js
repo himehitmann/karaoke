@@ -211,16 +211,12 @@
     }
     tick();return setInterval(tick,1000)
   }
-  const ready=$("videoLinkReady");
-  function nativeDownload(file,body,edit){
+  function nativeDownload(file,body){
     // Unlike fetch, the browser download manager can save a cross-origin
     // attachment. Restrict its context so even a failed request stays here.
     recovery(body);
     pendingFile=file;
-    ready.href=file.url;
-    ready.textContent="Télécharger à nouveau";
-    ready.hidden=false;
-    browse.textContent=edit?"Choisir la vidéo téléchargée":"Importer la vidéo téléchargée";
+    browse.textContent="Importer la vidéo téléchargée";
     browse.classList.add("accent");
     const frame=document.createElement("iframe");
     frame.hidden=true;frame.title="Téléchargement de la vidéo";
@@ -236,21 +232,73 @@
         status.textContent="Lien de téléchargement expiré. Utilise ton fichier ou relance la préparation."
       }
     },Math.max(1,file.expires-Date.now()));
-    status.textContent=edit?
-      "Une fois le téléchargement terminé, dépose "+file.name+" ici ou choisis-le pour ouvrir le montage.":
-      "Retrouve "+file.name+" dans les téléchargements de ton navigateur."
+    status.textContent="Retrouve "+file.name+" dans les téléchargements de ton navigateur."
   }
+  const stage=$("importStage"),reset=$("videoLinkReset"),cancel=$("videoLinkCancel");
+  let session=null;
+  function showStage(on){
+    stage.hidden=!on;
+    cancel.textContent=on?"Annuler et revenir":"Annuler";
+    if(on){
+      $("importBody").append(form);form.hidden=false;
+      $("importLabel").textContent="Import de la vidéo";
+      toggle.setAttribute("aria-expanded","true")
+    }else if(stage.contains(form)){
+      $("videoHelp").before(form);form.hidden=true;
+      toggle.setAttribute("aria-expanded","false")
+    }
+  }
+  function showBack(on){
+    $("importBack").hidden=!on;
+    $("homeButton").setAttribute("aria-label",on?"Retour à l’accueil":"Accueil et projets")
+  }
+  window.himeLinkSync=hasMedia=>{
+    if(stage.hidden||session?.starting||job?.applying||(!hasMedia&&session?.owner===project))return;
+    if(job)job.moved=true;
+    showStage(false);
+    form.hidden=!job;
+    toggle.setAttribute("aria-expanded",String(!!job))
+  };
+  function returnToHub(){
+    if(!session)return;
+    cancelLink();
+    if(hub.hidden&&!session.starting&&!job?.applying)$("homeButton").click()
+  }
+  function cancelLink(){
+    if(!session)return;
+    if(job&&job.session===session){
+      job.abort("back");
+      if(job.applying)himeClipImport?.abort()
+    }
+    session.returning=true
+  }
+  window.himeCancelLink=()=>{cancelLink();if(session)session.leaving=true};
+  addEventListener("popstate",()=>{
+    if(session&&!history.state?.himeImport)returnToHub()
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape"||stage.hidden||document.querySelector("dialog[open]"))return;
+    event.preventDefault();event.stopImmediatePropagation();returnToHub()
+  },true);
+  function restart(){
+    if(!stage.hidden)return returnToHub();
+    if(job)job.abort();
+    field.value="";update();field.focus()
+  }
+  reset.onclick=restart;
   function recovery(body=""){
     clearTimeout(expiryTimer);pendingFile=prepared=null;openPrepared.hidden=true;
     browse.classList.remove("accent");browse.textContent="Associer mon fichier à ce lien";
+    reset.hidden=!body;
     attach=body;browse.hidden=!body;alternativeButton.hidden=true;
-    for(const id of ["videoLinkReady","videoLinkBackup","videoLinkNative"]){
+    for(const id of ["videoLinkBackup","videoLinkNative"]){
       $(id).hidden=true;$(id).removeAttribute("href")
     }
     $("videoLinkProject").hidden=true
   }
   function update(){
     recovery();
+    if(!stage.hidden)reset.hidden=false;
     status.textContent="";
     let family="";
     try{family=platform(link(field.value).hostname)}catch{}
@@ -274,7 +322,14 @@
     if(on)field.focus();
     else toggle.focus();
   }
-  toggle.onclick=()=>open(form.hidden);
+  toggle.onclick=()=>{
+    if(!stage.hidden){
+      if(!field.disabled){field.focus();field.select()}
+      else cancel.focus();
+      return
+    }
+    open(form.hidden)
+  };
   field.oninput=update;
   field.addEventListener("paste",e=>{
     if(job||e.defaultPrevented)return;
@@ -289,7 +344,7 @@
   field.onkeydown=e=>{
     if(e.key==="Escape" && $("homeHub").hidden){e.preventDefault();open(false)}
   };
-  $("videoLinkCancel").onclick=()=>job?.abort();
+  cancel.onclick=()=>stage.hidden&&!session?.starting?job?.abort():returnToHub();
   document.addEventListener("paste",e=>{
     if(e.defaultPrevented || job || exporting || document.querySelector("dialog[open]") ||
        e.target.closest?.("input,textarea,select,[contenteditable=true]"))return;
@@ -323,8 +378,9 @@
       if(received>maxBytes)throw Error(sizeError);
       // Each chunk can be just a few kilobytes. Never lay out the panel
       // thousands of times per second while editing another project.
-      if(size>0&&(received===size||performance.now()>=nextPaint)){
-        progress.value=received;nextPaint=performance.now()+100
+      if(!signal.aborted&&size>0&&(received===size||performance.now()>=nextPaint)){
+        report("Réception · "+Math.floor(received*100/size)+" % · "+prettySize(received)+" sur "+prettySize(size),{bytes:received,total:size});
+        nextPaint=performance.now()+125
       }
       controller.enqueue(chunk)
     }}),{signal});
@@ -650,12 +706,10 @@
     }
     const server=!!platform(url.hostname);
     let body;
-    if(!supplied&&pendingFile&&attach&&edit&&pendingFile.expires>Date.now()){
-      browse.click();return
-    }
     const waiting=prepared?.input===field.value&&edit?prepared.media:null;
     recovery();
-    const owner=project,inEditor=hub.hidden,task=job=new AbortController();
+    let owner=project,inEditor=hub.hidden;
+    const task=job=new AbortController();
     task.input=field.value;
     const clock=timer();
     const timeout=setTimeout(()=>task.abort("timeout"),1800000);
@@ -665,6 +719,24 @@
     status.textContent=server?"Recherche de la vidéo…":"Récupération de la vidéo…";
     try{
       const report=(msg,part)=>{if(!task.signal.aborted)reportTransfer(msg,part)};
+      if(edit&&!inEditor){
+        // Install a blank workspace before fetching. Never bind a slow result
+        // to an unrelated project opened in the meantime.
+        task.session=session={starting:true};
+        try{history.pushState({himeImport:true},"")}catch{}
+        try{
+          owner=await window.himeBeginVideo();
+          inEditor=true;session.owner=owner;
+          showBack(true);showStage(true);
+          cancel.focus({preventScroll:true})
+        }catch(error){
+          session=null;
+          if(history.state?.himeImport)history.back();
+          throw error
+        }
+        finally{task.session.starting=false}
+      }else if(session)task.session=session;
+      task.signal.throwIfAborted();
       body=server?canonical(url):"";
       const key=!local?await sourceKey(body):"";
       let media;
@@ -693,26 +765,44 @@
       const {file,format,converted,combined,original,reused}=media;
       task.signal.throwIfAborted();
       if(media.native){
-        nativeDownload(media.native,body,edit);
+        if(edit){
+          // A cross-origin attachment is not editable. Never open it in a
+          // download frame unless the user explicitly chose Download.
+          recovery(body);
+          browse.textContent="Choisir un fichier de mon appareil";
+          report("Lecture directe bloquée par l’hébergeur. Tu peux changer le lien ou choisir Télécharger pour enregistrer le fichier.");
+          return
+        }
+        nativeDownload(media.native,body);
         if(hub.hidden)notify("Téléchargement dans le navigateur · Médiathèque → Lien vidéo");
         return
       }
       if(media.backup)return restoreBackup(media.backup,edit,report);
+      if(edit&&!stage.hidden&&(owner!==project||project.images.length||project.tracks.length))task.moved=true;
       if(edit&&(owner!==project||inEditor!==hub.hidden||task.moved||exporting)){
         // The user started editing elsewhere. Do not steal focus or replace
         // their work when a slow transfer finally finishes.
-        prepared={input:task.input,media};
+        if(!stage.hidden){showStage(false);open(true)}
+        prepared={input:task.input,media};reset.hidden=false;
         openPrepared.hidden=false;
         report("Vidéo prête. Ton montage reste ouvert.");
         if(hub.hidden)notify("Vidéo prête · Médiathèque → Lien vidéo");
         return
       }
       if(edit){
-        $("videoLinkCancel").hidden=true;
+        cancel.hidden=stage.hidden;
         report("Ouverture dans l’éditeur…");
-        await window.himeOpenVideoFile(file,null,!!waiting);
+        task.applying=true;
+        try{await window.himeOpenVideoFile(file,null,!!waiting)}
+        finally{task.applying=false}
+        task.signal.throwIfAborted();
         const clipId=selected()?.clips?.[0]?.id;
-        if(key&&clipId)await HimeProjects.rememberVideo(key,clipId,{format,converted,combined,original});
+        if(!stage.hidden)showStage(false);
+        cancel.hidden=true;
+        if(key&&clipId){
+          const index=HimeProjects.rememberVideo(key,clipId,{format,converted,combined,original});
+          if(file.size<12*1024**2)await index
+        }
         const info=(reused?"Vidéo retrouvée sur cet appareil":supplied?"Fichier vidéo importé":combined?"Version de repli importée":converted?"Copie H.264 importée":"Vidéo importée")+format;
         report(info);
         if(form.hidden)notify(info)
@@ -722,7 +812,7 @@
         report((combined?"Version de repli téléchargée":"Téléchargement lancé")+format+" · "+prettySize(file.size)+" · Sans réencodage")
       }
     }catch(error){
-      if(task.signal.aborted)forget();
+      if(task.signal.aborted){forget();if(task.signal.reason==="back")return}
       else if(body&&!local){
         recovery(body);
         if(error.offerAlternative)alternativeButton.hidden=false;
@@ -733,20 +823,29 @@
       }
       status.textContent=task.signal.aborted?(task.signal.reason==="timeout"?"Délai dépassé. Réessaie.":"Transfert annulé."):
         error instanceof TypeError?(server?(local?"Vérifie que le serveur Hime local fonctionne.":"Service vidéo inaccessible. Réessaie ici ou dépose le fichier dans Hime."):"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message;
-      if(form.hidden)notify(status.textContent)
+      if(form.hidden&&!task.signal.aborted)notify(status.textContent)
     }finally{
       clearTimeout(timeout);clearInterval(clock);job=null;
       field.disabled=$("videoLinkImport").disabled=$("videoLinkSave").disabled=false;
-      $("videoLinkBusy").hidden=true;$("videoLinkActions").hidden=!!pendingFile||!!prepared
+      $("videoLinkBusy").hidden=true;
+      $("videoLinkActions").hidden=!!prepared||(!hub.hidden&&!field.value);
+      reset.hidden=!(pendingFile||prepared||attach||!stage.hidden);
+      if(task.session?.returning&&hub.hidden&&!task.session.leaving)returnToHub();
+      else if(!stage.hidden){
+        $("importLabel").textContent=pendingFile?"Téléchargement lancé":"Modifier le lien";
+        reset.textContent="Retour à l’accueil"
+      }else if(task.signal.aborted&&task.signal.reason!=="back"){
+        field.focus();field.select()
+      }
     }
   }
   // Dropping the expected download anywhere on Home should also associate
   // it with this link. Other drops keep their ordinary project semantics.
   document.addEventListener("drop",e=>{
-    if(!pendingFile||job||!attach||e.dataTransfer?.files?.length!==1)return;
+    if((!pendingFile&&stage.hidden)||job||!attach||e.dataTransfer?.files?.length!==1)return;
     const file=e.dataTransfer.files[0];
     const name=file.name.replace(/ \(\d+\)(?=\.[^.]+$)/,"");
-    if(!form.contains(e.target)&&(hub.hidden||!hub.contains(e.target)||name!==pendingFile.name))return;
+    if(!form.contains(e.target)&&!stage.contains(e.target)&&(hub.hidden||!hub.contains(e.target)||name!==pendingFile?.name))return;
     if(!file.type.startsWith("video/")&&!/\.(?:mp4|webm|mov|mkv)$/i.test(file.name))return;
     e.preventDefault();e.stopPropagation();
     $("startDrop").classList.remove("over");
@@ -754,20 +853,32 @@
   },true);
   form.onsubmit=e=>{e.preventDefault();transfer(true)};
   $("videoLinkSave").onclick=()=>transfer(false);
-  function place(){
-    const ongoing=job&&!$("videoLinkCancel").hidden;
+  function place(initial=false){
+    if(session?.starting&&hub.hidden)return;
+    const back=!hub.hidden&&!!session;
+    if(back){
+      cancelLink();session=null;
+      showStage(false);showBack(false);reset.textContent="Changer de lien";
+      // Clicking Home has the same history semantics as the browser Back
+      // button. No link, task or project data ever goes in history.state.
+      if(history.state?.himeImport)history.back()
+    }
+    const ongoing=job&&!job.signal.aborted&&!$("videoLinkCancel").hidden;
     if(ongoing)job.moved=true;
-    const keep=!!(ongoing||pendingFile||prepared);
+    const keep=!back&&!!(ongoing||pendingFile||prepared);
     toggle.setAttribute("aria-expanded",String(keep&&hub.hidden));
-    if(!keep){field.value="";update()}
+    if(!keep){if(!initial)field.value="";update()}
     if(hub.hidden){
       $("videoHelp").before(form);form.hidden=!keep
     }else{
-      $("homeVideo").append(form);form.hidden=false
+      if(form.parentNode!==$("homeVideo"))$("homeVideo").append(form);
+      form.hidden=false;
+      if(back&&!field.disabled)field.focus({preventScroll:true})
     }
   }
-  new MutationObserver(place).observe(hub,{attributes:true,attributeFilter:["hidden"]});
-  place();
+  new MutationObserver(()=>place()).observe(hub,{attributes:true,attributeFilter:["hidden"]});
+  place(true);
+  studioReady.then(()=>window.himeHomeReady?.());
   if(location.hash.startsWith("#video="))studioReady.then(()=>{
     const value=new URLSearchParams(location.hash.slice(1)).get("video");
     history.replaceState(history.state,"",location.pathname+location.search);

@@ -44,22 +44,36 @@ function app(count=1, localStorage={}) {
     part("const clamp =", "const uid ="), part("function timeLabel(", "function prettySize("),
     part("function playbackFileId(", "function assetURL("), part("function makeTimeline(", "function cueIndex("),
     "let lineup=makeTimeline(), position=0, playing=false, exporting=false, wordLoop=null, tapIndex=0;",
+    "let voiceAudition=null, voiceStops=0; function stopVoiceAudition(){voiceAudition=null;voiceStops++}",
     part("class AudioTransport", "function rebuildTimeline("), part("function paintSeek(", "function selectTrack("),
     part("function stopPlay(", "function jumpTrack("), part("function wordSolo(", "function paintWordCursor("),
     part("function showPlaybackSpeed(", '$("fullscreen").onclick'), part("function mixer(seq)", "async function waitForEncoder("),
     `return {
       $, project, playPlaylist, seekTo, mix:()=>mixer(lineup),
+      audition(){voiceAudition={mode:"wet"}},
       volume(value) { const el=$("previewVolume"); el.oninput({target:{value}}); el.onchange() },
       step(t) { previewCtx.currentTime=t; playLoop() },
       phrase(start,end) {
         wordLoop={start,end,solo:wordSolo(lineup,project.tracks[0])};
         previewAudio.seq=wordLoop.solo; seekTo(start,false)
       },
-      state:()=>({lineup, position, anchorTime, playing, monitor, previewAudio, wordLoop})
+      state:()=>({lineup, position, anchorTime, playing, monitor, previewAudio, wordLoop, voiceAudition, voiceStops})
     }`
   ].join("\n");
   return Function(...Object.keys(ctx), '"use strict";\n'+code)(...Object.values(ctx))
 }
+
+test("La lecture arrête l'essai vocal en cours une seule fois",async()=>{
+  const a=app();
+  a.audition();
+  await a.playPlaylist();
+  assert.equal(a.state().playing,true);
+  assert.equal(a.state().voiceAudition,null);
+  assert.equal(a.state().voiceStops,1);
+  await a.playPlaylist();
+  assert.equal(a.state().playing,false);
+  assert.equal(a.state().voiceStops,1)
+});
 
 test("Volume local, fondu intact, silence et retour au dernier niveau choisi",async()=>{
   const data = new Map(), storage = {getItem:k=>data.get(k), setItem:(k,v)=>data.set(k,v)};

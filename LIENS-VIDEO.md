@@ -2,9 +2,9 @@
 
 Colle le lien dans le champ de l’accueil. Dans l’éditeur, ouvre **Médiathèque → Vidéos → Lien vidéo**. Tu peux aussi coller un lien TikTok, YouTube, Bilibili, X (Twitter), RedNote, MP4, MOV ou WebM directement avec Ctrl+V ou ⌘V en dehors d’un champ de texte.
 
-- **Importer** ouvre la vidéo avec son audio dans l’éditeur. Si le serveur autorise uniquement le téléchargement, choisis le fichier reçu pour terminer l’import. Si le projet contient déjà des médias, Hime le garde et ouvre la vidéo dans un nouveau projet.
+- **Importer** affiche l’éditeur dès le lancement depuis l’accueil. Les fichiers lisibles s’ouvrent avec leur son. Hime ne déclenche aucun téléchargement avec ce bouton. Si tu as déjà des médias dans le montage, Hime préserve ce projet et ouvre la vidéo dans un autre.
 - **Télécharger** enregistre le fichier reçu. Hime ne réencode ni l’image ni le son pendant cette opération.
-- **Annuler** arrête le transfert dans ce navigateur. Un traitement externe déjà lancé peut se terminer. Aucun téléchargement ne démarre au simple collage du lien.
+- **Annuler et revenir** interrompt la réception et revient au champ de saisie vide. Tu peux aussi appuyer sur Échap pendant l’import ou utiliser le bouton précédent du navigateur. Après une erreur, modifie le lien sur place ou choisis **Retour à l’accueil**. Un traitement externe déjà lancé peut se terminer. Coller un lien seul ne déclenche aucun transfert.
 
 Le site web lit directement les fichiers vidéo HTTPS quand leur hébergeur accepte la lecture par le navigateur (CORS). Une page web, un lien privé ou une adresse qui redirige ne sont pas des liens directs. Si l’hôte refuse la lecture, importe le fichier depuis ton appareil.
 
@@ -36,15 +36,17 @@ Pour X, le navigateur envoie uniquement le numéro de la publication publique à
 
 Pour une vidéo publique que tu as le droit de télécharger, colle le lien et clique sur **Importer** ou **Télécharger**. Hime vérifie d’abord les vidéos déjà présentes dans tes projets. Sur le site, ces boutons fonctionnent sans installation et sans activation depuis GitHub.
 
-**Si le navigateur gère le téléchargement**, attends que le fichier soit complet, puis glisse-le depuis la liste des téléchargements sur l’accueil ou clique sur **Choisir la vidéo téléchargée**. Le navigateur exige cette sélection avant de laisser une page lire ton fichier. Une fois la vidéo enregistrée dans tes projets sur cet appareil, recoller la même adresse et cliquer sur **Importer** permet de la rouvrir sans transfert.
+Sur le déploiement **Cloudflare Workers**, une adresse temporaire de fichier protégé par une signature peut être transmise au relais du studio. Il vérifie la provenance et le fichier attendu puis transmet le contenu sans stockage permanent ni réencodage. La vidéo reste enregistrée dans le projet de ton navigateur. Ce relais reçoit uniquement le nom et l’adresse temporaire du fichier. Les réglages, les projets et les autres médias restent sur ton appareil.
+
+Si l’hébergeur bloque la lecture directe et que le relais est absent ou indisponible, tu peux choisir **Télécharger**, puis **Importer la vidéo téléchargée** une fois le transfert terminé. Le navigateur exige cette sélection avant de laisser le site lire un fichier de ton appareil. Sur la version statique GitHub Pages, cette limite concerne notamment certains liens YouTube.
 
 En l’absence de service personnel, ce clic transmet l’adresse de la vidéo à [SaveVideoKit](https://www.savevideokit.com/terms/). Le service voit ton adresse IP et l’adresse du média, y compris les paramètres de partage nécessaires à RedNote. Hime ne transmet ni identifiant GitHub, ni cookie de connexion, ni projet. Le traitement peut avoir lieu aux États-Unis. Les fichiers préparés sont temporaires, avec suppression prévue après environ 30 minutes selon le service. N’utilise que des liens publics autorisés. Pour éviter ce traitement externe, dépose le fichier vidéo sur l’accueil.
 
 Hime demande la meilleure qualité disponible avec le son. La définition dépend de la source et du service. Le fichier reçu peut différer de l’original mis en ligne. L’assemblage peut prendre plusieurs minutes. La barre suit la piste en cours, puis la réception du fichier. Elle peut repartir de zéro quand le service passe de la vidéo au son. Le compteur indique le temps écoulé depuis ta dernière demande.
 
-Pendant ce temps, tu peux commencer ou reprendre un autre projet. Le suivi passe dans **Médiathèque → Vidéos**. Hime te laisse ouvrir le résultat dans un nouveau projet quand tu es disponible. En cas de téléchargement géré par le navigateur, utilise le fichier terminé.
+Pendant la préparation, tu peux commencer à régler le projet. Si tu ouvres un autre montage ou ajoutes tes médias, le suivi passe dans **Médiathèque → Vidéos**. Quand la vidéo est prête, Hime te laisse décider quand l’ouvrir.
 
-Si tu recharges la page, annules le suivi ou perds la connexion, recolle le même lien dans cet onglet et relance le transfert. Pour éviter une double préparation, Hime garde dans la session de cet onglet jusqu’à six références temporaires pendant 30 minutes. Elles contiennent une empreinte de l’adresse, le numéro de tâche et son échéance. Fermer l’onglet peut effacer ces références. Annuler arrête le suivi dans Hime, le service peut finir le traitement de son côté.
+Si tu recharges la page, annules le suivi ou perds la connexion, recolle le même lien puis relance l’action. Chaque onglet garde jusqu’à six références temporaires pendant 30 minutes. Elles contiennent une empreinte de l’adresse, le numéro de tâche et son échéance. Après un clic sur le même lien, les onglets ouverts du même studio peuvent se communiquer la référence sans échanger l’adresse signée. Fermer les onglets peut effacer ces références.
 
 En cas de quota horaire atteint, attends son renouvellement. Ce service tiers peut changer ou devenir indisponible.
 

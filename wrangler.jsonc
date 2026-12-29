@@ -1,0 +1,17 @@
+{
+  "name": "hime-lyrics-studio",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-01-01",
+  "preview_urls": false,
+  "send_metrics": false,
+  "observability": { "enabled": false },
+  "build": { "command": "python3 tools/cloudflare.py" },
+  "assets": {
+    "directory": "./.wrangler/hime-public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/import"],
+    // Offline validation fetches both HTML documents with redirect: "error".
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

@@ -1,6 +1,6 @@
 # Studio vocal de Hime
 
-Retrouve **Voix off** sous les images de la médiathèque dans [Hime](https://himehitmann.github.io/karaoke/?v=2577d3ef3b32), même sur un projet vide. La recherche de réglages reconnaît aussi « voix off », « micro » et « podcast ».
+Retrouve **Voix off** sous les images de la médiathèque dans [Hime](https://himehitmann.github.io/karaoke/?v=73ac7b5ef9dc), même sur un projet vide. La recherche de réglages reconnaît aussi « voix off », « micro » et « podcast ».
 
 ## Premier essai
 

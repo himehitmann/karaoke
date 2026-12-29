@@ -139,6 +139,11 @@ async function check(browser,[input,canonical],mode){
         assert.deepEqual(calls,["start"],mode+" must not start another task")
       }
       assert.equal(downloads.length,0);
+      if(mode==="invalid"){
+        assert.ok(await page.isVisible("#importStage"));
+        await page.click("#videoLinkReset");
+        await page.waitForSelector("#homeHub")
+      }
       assert.ok(await page.isVisible("#homeHub"));
       for(const button of ["Save","Import"])assert.ok(await page.isEnabled("#videoLink"+button))
     }
