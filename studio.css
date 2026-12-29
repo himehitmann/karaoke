@@ -2183,7 +2183,7 @@ body .topbar{background:var(--panel)}
 #videoLinkForm p{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
 #videoLinkForm p:empty{display:none}
 #videoLinkStatus{font-weight:550;color:var(--ink)}
-#videoLinkAlternative,#videoLinkBrowse{width:100%;margin-top:8px;white-space:normal;min-height:36px}
+#videoLinkProject,#videoLinkSetup,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
 #homeVideo{max-width:405px;margin-top:18px;pointer-events:auto}
 #homeHub #videoLinkForm{margin:0;padding:0;border:0;text-align:left;background:none}
 #homeHub #videoLink{font-size:16px;min-height:44px;background:#ffffffb8;border:1px solid #718ab940;color:#1b3056;padding:10px 14px;border-radius:12px}

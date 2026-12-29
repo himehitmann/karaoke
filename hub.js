@@ -166,6 +166,7 @@
   async function importProject(file){
     const payload=await readProject(file);
     await installProject(payload);enter();
+    await window.himeIndexLocalVideo?.();
     if(payload.legacy)notify("Projet importé. Ajoute les sons d’origine pour les réassocier.")
   }
   // Opening one source from a montage is non-destructive. Flush and keep the
@@ -209,6 +210,7 @@
     // Release the editor while the normal import UI takes over.
     $("workspace").inert=false;
     await himeMixedDrop(list);
+    if(list.length===1)await window.himeIndexLocalVideo?.();
     if(selected()?.clips?.length){
       if(compactStudio.matches&&!selected().directVideo)panel("clips")
     }else if(selected()?.lyrics)panel("lyrics")

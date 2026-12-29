@@ -1,6 +1,6 @@
 # Studio vocal de Hime
 
-Ouvre **Médiathèque → Sons → Studio vocal** dans [Hime](https://himehitmann.github.io/karaoke/?v=33f30f61b6ee), même sur un projet vide. La recherche de réglages reconnaît aussi « voix off », « micro » et « podcast ».
+Ouvre **Médiathèque → Sons → Studio vocal** dans [Hime](https://himehitmann.github.io/karaoke/?v=a0b72f59725c), même sur un projet vide. La recherche de réglages reconnaît aussi « voix off », « micro » et « podcast ».
 
 ## Premier essai
 

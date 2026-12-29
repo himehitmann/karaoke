@@ -88,7 +88,8 @@ async function main(){
     await page.goto(source+"?v=test"+trial);
     await status("permanent");assert.equal(new URL(page.url()).hash,"");
     await page.fill("#videoLink",youtube);await page.click("#videoLinkSave");
-    await status("Essai terminé");assert.equal(requests.length,0);
+    await status("nouveau lien");assert.equal(requests.length,0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("hime:video:host")),"library");
     await page.goto(source+"?v=bad"+stable.replace("hime-test","unknown"));
     await status("invalide");assert.equal(requests.length,0);
     await page.goto(source+"?v=stable"+stable);

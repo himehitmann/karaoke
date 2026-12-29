@@ -24,13 +24,21 @@ Pour X, le navigateur envoie uniquement le numéro de la publication publique à
 
 ## Activer le service Hime
 
-Ouvre une fois ton **lien personnel d’activation** dans le navigateur où tu fais tes montages. Tu peux ensuite utiliser directement le lien habituel du studio. Le code d’accès reste dans ce navigateur et ne fait pas partie des projets. Si tu effaces les données du site ou si tu changes d’appareil, rouvre le lien personnel. Garde-le privé. Si tu actives un hébergement permanent après un essai, clique sur **Connecter à Hime** sur la page de ton service dans le même navigateur. Une fois cette étape terminée, les deux commandes fonctionnent directement dans le studio.
+Ouvre une fois ton **lien personnel d’activation** dans le navigateur où tu fais tes montages. Tu peux ensuite utiliser directement le lien habituel du studio. Le code d’accès reste dans ce navigateur et ne fait pas partie des projets. Si tu effaces les données du site ou si tu changes d’appareil, rouvre le lien personnel. Garde-le privé. Pour de nouvelles vidéos qui exigent un service, ouvre le service Vercel déployé sur ton compte et clique sur **Connecter à Hime**. Les anciennes adresses d’essai sont désactivées. Un ancien accès personnel reste valable pour les sauvegardes privées.
 
 1. Colle un lien vers une seule vidéo publique. Les liens de partage TikTok et les Shorts YouTube sont acceptés.
 2. Choisis **Importer** ou **Télécharger**. Le studio traite la demande dans le même onglet et indique les dimensions reçues lorsqu’elles sont connues.
 3. Après l’import, ouvre **Signature** pour signer la vidéo, **Paroles** pour ajouter ton texte, **Cadrage** pour corriger l’image ou **Montage** pour préparer les coupes. Utilise ensuite **Exporter la vidéo** et les commandes de partage.
 
 Le service de Hime reçoit le lien débarrassé des paramètres de suivi et des listes de lecture. Il contacte la plateforme sans tes cookies de connexion. Il ne reçoit ni ton projet, ni tes autres fichiers. Il transmet les données en continu sans archiver les vidéos. Si tu enchaînes les deux actions sur le même lien, l’onglet peut réutiliser le fichier d’origine pendant deux minutes, jusqu’à 256 Mio. Les fichiers vidéo directs et le montage local continuent à fonctionner indépendamment de ce service, dans les limites du navigateur.
+
+### Si le service est indisponible
+
+Quand une vidéo figure dans ta bibliothèque GitHub privée, Hime peut proposer le MP4 original ou le projet prêt à monter. Connecte-toi au compte GitHub qui possède le dépôt. **Télécharger** ouvre le téléchargement privé du MP4. **Importer** demande la sauvegarde à GitHub. Dépose le fichier **.hime** sur l’accueil ou clique sur **Ouvrir le fichier .hime**. Ton navigateur garde tes identifiants GitHub et exige que tu choisisses toi-même le fichier téléchargé.
+
+Une fois le projet ouvert, Hime compare son média aux empreintes de ta bibliothèque. La prochaine fois que tu colles ce lien, le studio peut récupérer le média correspondant sur cet appareil, même hors connexion. Un fichier renommé garde son empreinte. Un montage recompressé ne remplace jamais l’original.
+
+Si la vidéo n’a jamais été enregistrée, le bouton **Connecter le service vidéo** mène à la configuration privée. Tu peux aussi déposer ton propre fichier ou utiliser un lien direct vers un MP4, MOV ou WebM accessible au navigateur.
 
 ### Reprendre un lien déjà importé
 

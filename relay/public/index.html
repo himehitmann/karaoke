@@ -1,7 +1,46 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hime · Liens vidéo</title>
-<style>body{font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:14vh auto;padding:24px;color:#192342;background:#f4f7ff}a{display:inline-block;background:#304fc5;padding:.75em 1em;color:white;border-radius:12px;text-decoration:none}</style>
-<h1>Hime · Liens vidéo</h1>
-<p>Après avoir ouvert ton lien personnel d’activation, connecte cette adresse à ton studio. Il la gardera sur ce navigateur.</p>
-<a href="/api/connect">Connecter à Hime</a>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Relier le service vidéo à Hime</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;font:1rem/1.55 system-ui,sans-serif;color:#172447;background:linear-gradient(145deg,#e7f3ff,#f8faff 55%,#f2edff)}
+    main{width:100%;max-width:30rem;padding:clamp(20px,6vw,36px);background:white;border:1px solid #dfe7fa;border-radius:22px;box-shadow:0 12px 40px #28416a0c}
+    header{display:flex;align-items:center;gap:12px;font-size:1.55rem;font-weight:800;font-style:italic;letter-spacing:-.06em}
+    svg{width:34px;color:#425de8}
+    h1{font-size:clamp(1.55rem,5vw,1.9rem);line-height:1.14;letter-spacing:-.04em;margin:28px 0 12px}
+    p,li{color:#405379}p{margin:0 0 22px}
+    a{display:block;color:white;text-align:center;padding:13px 10px;text-decoration:none;background:#3251d4;border-radius:12px;font-weight:650}
+    a:hover{background:#233fc1}
+    :focus-visible{outline:3px solid #19295e;outline-offset:4px}
+    details{margin-top:24px;padding-top:18px;border-top:1px solid #dfe7fa;font-size:.95rem}
+    summary{color:#304dbe;font-weight:620;cursor:pointer}
+    ol{margin:14px 0 0;padding-left:22px}li+li{margin-top:8px}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg viewBox="0 0 34 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+        <path d="M4 13v6M10 8v16M16 3v26M22 9v14M28 13v6" transform="rotate(-12 16 16)"/>
+      </svg>hime.
+    </header>
+    <h1>Relier le service vidéo</h1>
+    <p>Tu as déjà activé les liens vidéo sur ce navigateur, même pour un essai&nbsp;? Un clic suffit pour ouvrir le studio et mémoriser la nouvelle adresse.</p>
+    <a href="/api/connect">Connecter à Hime</a>
+    <details>
+      <summary>Première utilisation sur cet appareil</summary>
+      <ol>
+        <li>Dans le dépôt GitHub privé du studio, ouvre <strong>Releases</strong>, puis <strong>Hime · Activer les liens vidéo</strong>.</li>
+        <li>Ouvre <strong>Activer les liens vidéo dans Hime</strong> dans ce navigateur.</li>
+        <li>Reviens ici et clique sur <strong>Connecter à Hime</strong>.</li>
+      </ol>
+    </details>
+  </main>
+</body>
 </html>

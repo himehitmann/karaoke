@@ -2191,7 +2191,7 @@ body .topbar{background:var(--panel)}
 #videoLinkForm p{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
 #videoLinkForm p:empty{display:none}
 #videoLinkStatus{font-weight:550;color:var(--ink)}
-#videoLinkAlternative,#videoLinkBrowse{width:100%;margin-top:8px;white-space:normal;min-height:36px}
+#videoLinkProject,#videoLinkSetup,#videoLinkBackup,#videoLinkAlternative,#videoLinkBrowse{text-align:center;text-decoration:none;width:100%;margin-top:8px;white-space:normal;min-height:36px}
 #homeVideo{max-width:405px;margin-top:18px;pointer-events:auto}
 #homeHub #videoLinkForm{margin:0;padding:0;border:0;text-align:left;background:none}
 #homeHub #videoLink{font-size:16px;min-height:44px;background:#ffffffb8;border:1px solid #718ab940;color:#1b3056;padding:10px 14px;border-radius:12px}
@@ -3130,6 +3130,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </div>
     <p class="hint" id="videoLinkHint">Utilise un lien public que tu peux télécharger. Limite de 1 Gio.</p>
     <p class="hint" id="videoLinkStatus" role="status"></p>
+    <button type="button" class="btn small accent" id="videoLinkProject" hidden>Ouvrir le fichier .hime</button>
+    <a class="btn small" id="videoLinkBackup" target="_blank" rel="noopener noreferrer" hidden>Télécharger sur GitHub</a>
+    <a class="btn small" id="videoLinkSetup" target="_blank" rel="noopener noreferrer" hidden>Connecter le service vidéo</a>
     <button class="btn small" id="videoLinkAlternative" type="button" hidden>Télécharger la version disponible</button>
     <button class="btn small" id="videoLinkBrowse" type="button" hidden>Associer mon fichier à ce lien</button>
     <input id="videoLinkFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" hidden>
@@ -40205,6 +40208,7 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
   async function importProject(file){
     const payload=await readProject(file);
     await installProject(payload);enter();
+    await window.himeIndexLocalVideo?.();
     if(payload.legacy)notify("Projet importé. Ajoute les sons d’origine pour les réassocier.")
   }
   // Opening one source from a montage is non-destructive. Flush and keep the
@@ -40248,6 +40252,7 @@ ui.sing.onclick=()=>{selectTrack(ui.source.value);dialog.close();openVoiceEditor
     // Release the editor while the normal import UI takes over.
     $("workspace").inert=false;
     await himeMixedDrop(list);
+    if(list.length===1)await window.himeIndexLocalVideo?.();
     if(selected()?.clips?.length){
       if(compactStudio.matches&&!selected().directVideo)panel("clips")
     }else if(selected()?.lyrics)panel("lyrics")
@@ -40969,19 +40974,20 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
   const digest=data=>crypto.subtle.digest("SHA-256",data);
   async function binding(key,spec){
     const match=/^([-a-z0-9]{1,63}\.(?:vercel\.app|tmp\.now))\.(0|\d{13})\.([\w-]{43})$/.exec(spec||"");
-    if(!match||!key)return;
-    const [,host,until,proof]=match;
-    if(host.endsWith(".tmp.now")!==Boolean(Number(until)))return;
+    if(!key)return;
     const hash=await digest(encoder.encode(key));
     if(hex(await digest(hash))!==installation)return;
+    if(spec==="library")return {key,url:""};
+    if(!match)return;
+    const [,host,until,proof]=match;
+    if(host.endsWith(".tmp.now")!==Boolean(Number(until)))return;
     const mac=await crypto.subtle.importKey("raw",encoder.encode(hex(hash)),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
     const bytes=Uint8Array.from(atob(proof.replace(/-/g,"+").replace(/_/g,"/")+"="),c=>c.charCodeAt(0));
     if(await crypto.subtle.verify("HMAC",mac,bytes,encoder.encode("hime-video/"+host+"."+until)))
-      return {url:"https://"+host+"/api/video",until:Number(until),key}
+      // Migrate old activations to private library access. Never send
+      // credentials to a temporary host, even if a stale clock says it is live.
+      return {url:Number(until)?"":"https://"+host+"/api/video",key}
   }
-  // The domain can be updated with the studio. A binding is not a credential:
-  // the existing owner's key has to validate it before any outbound request.
-  const provisioned="rapid-crater-zhzehyb.tmp.now.1798504385349.40juIMaNzRV5TrAPuysxXDC-QLy4eVSMMSFs4fkydgs";
   async function activate(){
     if(location.origin!=="https://himehitmann.github.io")return;
     const link=/^#(?:acces-video=([\w-]{43})&)?service-video=(.*)$/.exec(location.hash);
@@ -40993,23 +40999,70 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
       binding(access,spec), link&&binding(proposedKey,link[2])
     ]);
     let selected=current,selectedSpec=spec;
-    const newer=(candidate)=>candidate&&(!selected||!candidate.until||
-      (selected.until&&candidate.until>selected.until));
-    if(newer(requested)){selected=requested;selectedSpec=link[2]}
-    if(selected?.until){
-      const updated=await binding(selected.key,provisioned);
-      if(newer(updated)){selected=updated;selectedSpec=provisioned}
-    }
-    let message=requested?"Liens vidéo activés sur ce navigateur. Colle ton premier lien.":
+    if(requested&&(!current?.url||requested.url)){selected=requested;selectedSpec=link[2]}
+    if(selected&&!selected.url)selectedSpec="library";
+    let message=requested?(selected?.url?"Liens vidéo activés sur ce navigateur. Colle ton premier lien.":
+      "Vidéos privées disponibles. Pour de nouveaux liens, connecte ton service permanent."):
       proposedKey?"Lien d’activation invalide. Rouvre ton lien personnel depuis GitHub.":
       "Ouvre d’abord ton lien personnel d’activation dans ce navigateur.";
-    if(requested&&selected?.until&&Date.now()>=selected.until)message="Accès enregistré. Connecte ton service vidéo permanent depuis GitHub.";
     if(selected&&(selectedSpec!==spec||selected.key!==access))try{
       localStorage.setItem(keyName,selected.key);
       localStorage.setItem(bindingName,selectedSpec)
     }catch{message="Liens vidéo activés pour cet onglet seulement."}
     if(link)studioReady.then(()=>requestAnimationFrame(()=>{if(!field.value&&!job)status.textContent=message}));
     return selected
+  }
+  // Generated by tools/source-index.cjs. Contains only lookup metadata.
+  const archiveData="x22ntBa+v8lMpvqLcd2aOU/wXuQgbBWcZZgOzfa6yzUHwHUOTOB7YRpICNfqPNtqNIDugHt6pnKVzqI+SJbUW2O13dseE4hvMCpavfVg+O5YJ4zInhcNL0drIoDB9cwOc2ARFc1yl0XMqZYQ/Y7mo3gM84RC7tJANVb+Mle76IEYl2dGVE6vRxjoYOX4LzNmdMtHFR1NqvujqjXUKRhvqPcUImlTrBMgdxQv+mrQ+lWm8Y+s7kMEnq1ZzxMEDIepTNILsAjCZRd3IqF8a+9j+7Huuj+e7IfpxgyXKg9QDeslHsTOCsfLCiJ/XdhRWNY4IBXthmm93BKOunKTFsJ6cRqTv5DPKpNSnSF2688b9ZY8ITKnLn1xi2/FcJy/O4cREbiwaMx7vbfZWMO71pRyphZkcHcPgTsEubBO1bB4RGTBUQOMn7S5BQyfxea2ggyNZaikQYXT4D0QLNXN5YOVJP71bvXr+NkLv+E8lCRM/r8gzgMIJQoAvRYxwedEQQww6aj/VIcRAemTTrKEnYYnVj3NuEZTYyzE4s0XSDdbZj2lMyoPR6Re71YyGMxA5U51yL85u/bFnE0pV7VELXHKaJRLTri5eZQzkUhZJQ5XqKOA4OqVb0x655Lqws++9FMLJHHlSc9xebcgN6JDRXky+0w/UQ/iwpsWupAtAddwxg9HpdDqoBudQjL/JCvDx7YpmGD8eX8mzx2HD0bUHihq9M3Za3FG3N7q0YlhmiS/Z6rZbv1MVqqWw8NMajwAvCu7pYEK17Hia9xLNCExyW3STRX4O/IBkj3p1mpVW7hjFE3lUHRX0ARYlDXy28zgy0//tyOTcrRQ3lhZs32JJg2CMnwy4VO/vhKFOg2clWqY+1oywvxZBvsofeZ2wW6+Dty+gmn9dJ4wd/TNesH5JLsDsgfi0DNcQJZErDmEG+7hGcc8LZGEj+qL33al5tT6Re4rRcxsbclSzQV2wpXZGDRH8u124hMVLqXNWBY3IHG2rOiWiF3cyYOfMC2VBOmqnsT969PeLmzh";
+  async function archive(){
+    const active=await connection;
+    if(!active?.key||!archiveData)return;
+    try{
+      const data=Uint8Array.from(atob(archiveData),x=>x.charCodeAt(0));
+      const key=await crypto.subtle.importKey("raw",await digest(encoder.encode("hime-index-v1/"+active.key)),"AES-GCM",false,["decrypt"]);
+      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:data.slice(0,12)},key,data.slice(12));
+      const result=JSON.parse(new TextDecoder().decode(plain));
+      if(/^[\w.-]+\/[\w.-]+$/.test(result.repo)&&Array.isArray(result.sources))return result
+    }catch{} // No archive on a different installation.
+  }
+  async function verifiedSource(file){
+    // Local file names are not evidence of origin. Only recognize an exact
+    // binary match, including when a user has renamed the downloaded project.
+    const index=await archive();
+    const matches=index?.sources.filter(s=>s.size===file?.size);
+    if(!matches?.length||file.size>128*1024**2)return;
+    const hash=hex(await digest(await file.arrayBuffer()));
+    return matches.find(s=>s.hash===hash)
+  }
+  window.himeIndexLocalVideo=async()=>{
+    const track=selected(),clip=track?.clips?.[0],file=clip&&files.get(clip.id);
+    if(!track?.directVideo||!file)return;
+    try{
+      const known=await verifiedSource(file);
+      if(known&&track===selected()&&files.get(clip.id)===file)
+        await HimeProjects.rememberVideo(known.token,clip.id,{converted:known.copy})
+    }catch{} // A local file or project must always open, even without storage.
+  };
+  async function backupFor(token,edit){
+    const index=await archive();
+    const found=index?.sources.find(s=>s.token===token&&!s.copy);
+    if(!found||!/^\d{10,24}$/.test(found.id))return;
+    const projectFile=!!(edit&&found.project);
+    const href="https://github.com/"+index.repo+"/raw/refs/heads/hime-sources/TikTok-"+found.id+(projectFile?".hime":".mp4");
+    return {href,projectFile}
+  }
+  function restoreBackup(backup,edit,report){
+    // Private GitHub requires the user's own session. Use a normal download,
+    // never request a PAT, read cookies or try to fetch a private cross-site URL.
+    const a=$("videoLinkBackup");
+    a.href=backup.href;
+    a.textContent=backup.projectFile?"Télécharger le projet privé":"Télécharger le MP4 privé";
+    a.hidden=false;
+    a.click();
+    if(backup.projectFile){
+      $("videoLinkProject").hidden=false;
+      report("Projet disponible sur ton GitHub privé. Ouvre le fichier .hime téléchargé ou dépose-le ici.")
+    }else report(edit?"Dépose le MP4 de ton GitHub privé ici.":"MP4 demandé sur ton GitHub privé. Si nécessaire, connecte-toi à GitHub.")
   }
   let connection=activate().catch(()=>undefined);
   window.addEventListener("storage",e=>{
@@ -41098,7 +41151,11 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
   const alternativeButton=$("videoLinkAlternative");
   let attach="";
   function recovery(body=""){
-    attach=body;browse.hidden=!body;alternativeButton.hidden=true
+    attach=body;browse.hidden=!body;alternativeButton.hidden=true;
+    for(const id of ["videoLinkSetup","videoLinkBackup"]){
+      $(id).hidden=true;$(id).removeAttribute("href")
+    }
+    $("videoLinkProject").hidden=true
   }
   function update(){
     recovery();
@@ -41262,14 +41319,21 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
             signal.throwIfAborted();
             if(!(error instanceof TypeError))throw error;
             const configured=await connection;
-            if(!configured||configured.until&&Date.now()>=configured.until)
+            if(!configured?.url)
               throw Error("La vidéo X ne peut pas être récupérée depuis ce navigateur.");
           }
         }
         if(!directPost){
           const active=await connection;
-          if(!active)throw Error("Depuis ton GitHub privé, ouvre « Activer les liens vidéo » une fois dans ce navigateur.");
-          if(active.until&&Date.now()>=active.until)throw Error("Essai terminé. Connecte ton service vidéo permanent depuis GitHub. Les vidéos de tes projets restent disponibles.");
+          if(!active?.url){
+            const backup=active&&await backupFor(key,edit);
+            signal.throwIfAborted();
+            if(backup)return {backup};
+            const error=Error(active?"Pour ce nouveau lien, connecte le service vidéo depuis ton GitHub privé.":
+              "Depuis ton GitHub privé, ouvre « Activer les liens vidéo » une fois dans ce navigateur.");
+            error.setup=!!active;
+            throw error
+          }
           relay=active.url;
           headers.Authorization="Bearer "+active.key
         }
@@ -41278,22 +41342,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
       report(combined?"Recherche d’une version compatible avec le son…":"Recherche de la meilleure qualité disponible…")
     }else checkRemote();
     signal.throwIfAborted();
-    let res=directPost||await fetch(server?(online?relay:"/voice-api/video"):url.href,options);
-    // Previous installations reported missing public metadata even for some
-    // valid videos. One authenticated handover for this exact legacy response.
-    // Never switch on a login, explicit refusal, invalid link or rate limit.
-    if(online&&!combined&&res.status===422&&body.startsWith("https://www.tiktok.com/")&&
-       res.headers.get("content-type")?.startsWith("text/plain")){
-      const detail=(await res.text()).trim();
-      const legacy="TikTok ne donne pas accès aux informations de cette vidéo. Vérifie sa disponibilité.";
-      if(detail!==legacy)throw Error(detail.slice(0,250)||"Cette vidéo n’est pas disponible.");
-      const owner=await connection;
-      const alternate=await binding(owner?.key,provisioned);
-      if(!alternate||alternate.url===relay||(alternate.until&&Date.now()>=alternate.until))throw Error(detail);
-      signal.throwIfAborted();
-      report("Vérification du lien avec le service mis à jour…");
-      res=await fetch(alternate.url,options)
-    }
+    const res=directPost||await fetch(server?(online?relay:"/voice-api/video"):url.href,options);
     if(!res.ok){
       if(server&&local&&[404,405,501].includes(res.status))throw Error("Le service vidéo local est arrêté.");
       if(server&&[400,403,413,422,429,504].includes(res.status)&&res.headers.get("Content-Type")?.startsWith("text/plain"))
@@ -41335,6 +41384,7 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
       return receive(url,server,edit,task,report,body,key,true)
     }
   }
+  $("videoLinkProject").onclick=()=>$("projectFile").click();
   browse.onclick=()=>{picker.value="";picker.click()};
   picker.onchange=()=>{
     const file=picker.files?.[0];
@@ -41369,13 +41419,27 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
         if(supplied.size>maxBytes)throw Error(sizeError);
         // Keep a manually matched file local. Never label it as the original
         // offered by the platform and never use it to answer Download.
-        checkRemote();
+        const verified=await verifiedSource(supplied);
+        if(verified&&verified.token!==key)throw Error("Ce fichier correspond à une autre vidéo de ta bibliothèque.");
         const file=await window.himeCompatibleVideo(supplied,task.signal,report);
-        media={file,converted:file!==supplied,format:"",combined:true}
-      }else media=await receive(url,server,edit,task,report,body,key,allowAlternative);
+        media={file,original:supplied,converted:file!==supplied,format:"",combined:!verified||verified.copy}
+      }else try{
+        media=await receive(url,server,edit,task,report,body,key,allowAlternative)
+      }catch(error){
+        task.signal.throwIfAborted();
+        // An existing private backup remains useful if a configured server
+        // stops answering. Do not retry a refusal against another provider.
+        if(!key||error.offerAlternative||error.setup||navigator.onLine===false||
+           document.documentElement.hasAttribute("data-hime-offline")||
+           (navigator.serviceWorker?.controller&&document.documentElement.dataset.himeRemote!=="on"))throw error;
+        const backup=await backupFor(key,edit);
+        if(!backup)throw error;
+        media={backup}
+      }
       const {file,format,converted,combined,original,reused}=media;
       task.signal.throwIfAborted();
       if(owner!==project||inEditor!==hub.hidden)return;
+      if(media.backup)return restoreBackup(media.backup,edit,report);
       if(edit){
         $("videoLinkCancel").hidden=true;
         report("Ouverture dans l’éditeur…");
@@ -41393,7 +41457,15 @@ window.HimeTwitter=Object.freeze({resolveTwitter,isTwitterMedia,normalizeTwitter
       if(task.signal.aborted)forget();
       else if(body&&!local){
         recovery(body);
-        if(error.offerAlternative)alternativeButton.hidden=false
+        if(error.offerAlternative)alternativeButton.hidden=false;
+        if(error.setup){
+          const index=await archive();
+          if(index){
+            const tail=/^untagged-[a-f0-9]+$/.test(index.draft)?"/tag/"+index.draft:"";
+            $("videoLinkSetup").href="https://github.com/"+index.repo+"/releases"+tail;
+            $("videoLinkSetup").hidden=false
+          }
+        }
       }
       status.textContent=task.signal.aborted?(task.signal.reason==="timeout"?"Délai dépassé. Réessaie.":"Transfert annulé."):
         error instanceof TypeError?(server?(local?"Vérifie que le serveur Hime local fonctionne.":"Service vidéo inaccessible. Réessaie ici ou dépose le fichier dans Hime."):"Le site bloque la lecture directe ou ne répond pas. Importe le fichier depuis ton appareil."):error.message;

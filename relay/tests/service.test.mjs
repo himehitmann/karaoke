@@ -83,7 +83,10 @@ test("Connexion durable signée uniquement pour le domaine configuré",async t=>
   try{
     const query=host=>new Promise((resolve,reject)=>{
       import("node:http").then(({get})=>get({port:server.address().port,hostname:"127.0.0.1",headers:{host}},res=>{
-        res.resume();resolve(res)
+        let body="";
+        res.setEncoding("utf8");
+        res.on("data",chunk=>{body+=chunk});
+        res.on("end",()=>resolve({headers:res.headers,statusCode:res.statusCode,body}))
       }).on("error",reject))
     });
     const good=await query(domain),other=await query("unknown.vercel.app");
@@ -94,6 +97,27 @@ test("Connexion durable signée uniquement pour le domaine configuré",async t=>
     assert.match(dest.search,/^\?v=[a-f0-9]{12}$/);
     assert.equal(dest.hash,"#service-video="+domain+".0."+mac);
     assert.ok(!good.headers.location.includes(secret));
+    assert.equal(good.body,"");
+    assert.equal(good.headers["referrer-policy"],"no-referrer");
+    assert.equal(other.headers.location,undefined);
+    assert.ok(!other.body.includes(secret));
+    for(const entry of [undefined,"sensitive-setting-please-do-not-print"]){
+      if(entry===undefined)delete process.env.HIME_ACCESS_SHA256;
+      else process.env.HIME_ACCESS_SHA256=entry;
+      const invalid=await query(domain);
+      assert.equal(invalid.statusCode,503);
+      assert.equal(invalid.headers.location,undefined);
+      assert.match(invalid.headers["cache-control"],/no-store/);
+      assert.match(invalid.headers["content-type"],/text\/html/);
+      assert.match(invalid.headers["content-security-policy"],/frame-ancestors 'none'/);
+      assert.match(invalid.body,/HIME_ACCESS_SHA256/);
+      assert.match(invalid.body,/Redeploy/);
+      assert.ok(!invalid.body.includes(secret)&&!invalid.body.includes(key));
+      if(entry)assert.ok(!invalid.body.includes(entry));
+      const forbidden=await query("unknown.vercel.app");
+      assert.equal(forbidden.statusCode,403);
+      assert.doesNotMatch(forbidden.body,/HIME_ACCESS_SHA256/);
+    }
   }finally{
     server.close();
     for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v
