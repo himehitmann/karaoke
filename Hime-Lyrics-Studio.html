@@ -23889,7 +23889,6 @@ function signaturePaper(c,s,time,text,font,x,y,width,height){
   const k=ink?1:1+.052*(1-arrive);
   c.scale(k,k);c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";
   if(s.signStyle==="glow"){c.shadowBlur=font*.075;c.shadowColor=color+"55"}
-  else if(s.signWindow!=="finish"&&s.signWindow!=="card"){c.shadowColor="#09061580";c.shadowBlur=font*.033}
   c.drawImage(art,-W/2,-H/2,W,H);
   if(!ink){
     const flash=Math.sin(Math.PI*smooth((p-.39)/.40))**2;

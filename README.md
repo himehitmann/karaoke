@@ -1,8 +1,8 @@
 # Hime · Lyrics Studio
 
-[**Ouvrir le studio**](https://hime-lyrics-studio.formaskills-examens.workers.dev/?v=60ab7cf131d6) · [Essayer le glisser-déposer](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=atelier&v=60ab7cf131d6) · [Tester les paroles](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=1&v=60ab7cf131d6) · [Comparer deux voix chantées](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=60ab7cf131d6)
+[**Ouvrir le studio**](https://hime-lyrics-studio.formaskills-examens.workers.dev/?v=6eaaea4aef72) · [Essayer le glisser-déposer](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=atelier&v=6eaaea4aef72) · [Tester les paroles](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=1&v=6eaaea4aef72) · [Comparer deux voix chantées](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=6eaaea4aef72)
 
-Tes projets restent dans le navigateur où tu les as créés. [Retrouver mes anciens projets sur GitHub Pages](https://himehitmann.github.io/karaoke/?v=60ab7cf131d6). Utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur Cloudflare pour transférer un montage.
+Tes projets restent dans le navigateur où tu les as créés. [Retrouver mes anciens projets sur GitHub Pages](https://himehitmann.github.io/karaoke/?v=6eaaea4aef72). Utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur Cloudflare pour transférer un montage.
 
 Monte tes clips, synchronise les paroles et ajoute ta signature dans le navigateur.
 
@@ -54,7 +54,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=clip&v=60ab7cf131d6), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=clip&v=6eaaea4aef72), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -367,8 +367,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime.mp4?v=60ab7cf131d6)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime-2.mp4?v=60ab7cf131d6)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime.mp4?v=6eaaea4aef72)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime-2.mp4?v=6eaaea4aef72)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -378,7 +378,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Dans la colonne de gauche, choisis **Voix du morceau → Timbre**. Compare **Original** et **Effet** avec **Deep**, **Velours** ou **Intense**, puis clique sur **Appliquer**. Le tempo reste constant. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. **Rétablir l’original** annule l’effet.
 
-Dans [l’atelier de chant](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=60ab7cf131d6), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=6eaaea4aef72), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 La section **Voix du morceau** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 

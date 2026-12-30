@@ -266,17 +266,20 @@ test("Portrait · sauvegarde, gestes, rendu, raccords et export dans le studio",
     await t.test("Signature · lettrage net, sans halo gris, stable et restauré après relecture",async()=>{
       const values=await p.evaluate(async()=>{
         const canvas=document.createElement("canvas");
-        canvas.width=canvas.height=1440;
+        // Inspect a 253 px em at a supported output size. Moving to the centre
+        // no longer makes the glyphs 5.6 times larger.
+        const side=2880;
+        canvas.width=canvas.height=side;
         const c=canvas.getContext("2d",{alpha:false,willReadFrequently:true});
         await document.fonts.load(signatureFont("italic",256),"hime");
         const s={...project.settings,signOn:true,signText:"hime",signMotion:"inkReveal",
           signPos:"center",signAlpha:100,signKind:"text",signStyle:"plain",signFont:"italic",
-          signDrift:"off",signColor:"#ffffff",signWindow:"finish",signSize:72,
+          signDrift:"off",signColor:"#ffffff",signWindow:"finish",signSize:200,
           signDuration:2,signPeriod:2,signOnce:true};
         const shot=(q,signMotion)=>{
-          c.fillStyle="#000";c.fillRect(0,0,1440,1440);
+          c.fillStyle="#000";c.fillRect(0,0,side,side);
           drawSignature(c,canvas,{...s,signMotion},q*2);
-          const pixels=c.getImageData(370,510,700,420).data;
+          const pixels=c.getImageData(side/2-350,side/2-210,700,420).data;
           let whites=0,greys=0,total=0;
           for(let i=0;i<pixels.length;i+=4){
             const y=pixels[i];
