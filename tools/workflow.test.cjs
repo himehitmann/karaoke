@@ -177,13 +177,19 @@ test('Le message du fond vidéo correspond à l’état de la case et au nombre 
 });
 test('La préécoute recale la tête sur la sortie demandée et arrête le suivi à la fermeture',()=>{
   const clip={id:'a',duration:2.5,name:'Aurore'},tr={clips:[clip]},nodes={};
-  const $=k=>nodes[k]??={replaceChildren(){},get valueAsNumber(){return Number(this.value)}};
+  const $=k=>nodes[k]??={replaceChildren(...children){this.children=children},
+    style:{setProperty(key,value){this[key]=value}},get valueAsNumber(){return Number(this.value)}};
+  const document={createElement:()=>({style:{}})};
   let id=0;const frames=new Map();
-  const api=use([express],{$,selected:()=>tr,files:new Map([['a',{}]]),assetURL:()=>'a',stopPlay(){},
+  const api=use([express],{$,document,selected:()=>tr,files:new Map([['a',{}]]),assetURL:()=>'a',stopPlay(){},
     requestAnimationFrame(fn){frames.set(++id,fn);return id},cancelAnimationFrame(id){frames.delete(id)}});
   Object.assign($('trimClip'),{showModal(){this.open=true},close(){this.open=false;this.onclose()},querySelectorAll:()=>[]});
   const v=Object.assign($('trimPreview'),{pause(){this.paused=true},play(){this.paused=false;this.onplaying();return Promise.resolve()},removeAttribute(){},load(){}});
   api.himeTrimOpen(tr,clip);
+  assert.equal($('keptSpans').children[0].style.width,'100%');
+  assert.equal($('trimRail').style['--from'],'0%');
+  assert.equal($('trimRail').style['--to'],'100%');
+  assert.equal($('removeTrim').hidden,true);
   $('trimOut').value='0.9';$('previewTrim').onclick();
   assert.equal(v.paused,false);assert.equal(frames.size,1);
   v.currentTime=1.0555;frames.get(id)();
