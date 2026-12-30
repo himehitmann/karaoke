@@ -53,11 +53,14 @@ const HimeShorts=(()=>{
     if(!inView()||!s.seq||exporting)return;
     const {audio,seq,range}=s;
     if(s.play){
-      const t=audio.currentTime-range.start;
+      const t=audio.currentTime-range.start-(s.audioOffset||0);
       if(t>=seq.duration||audio.ended){
-        audio.currentTime=range.start;s.time=0;
+        seekAudio(s,0);s.time=0;
         if(audio.paused)audio.play().catch(()=>{if(s===state)pause()})
-      }else if(!audio.seeking)s.time=Math.max(0,t);
+      }else if(!audio.seeking){
+        s.time=Math.max(0,t);
+        if(s.tr.videoRanges?.length&&Math.abs(himeVideoTime(s.tr,range.start+s.time)-audio.currentTime)>.01)seekAudio(s,s.time)
+      }
       if(performance.now()-s.last<31){queue();return}
     }
     s.last=performance.now();
@@ -91,6 +94,12 @@ const HimeShorts=(()=>{
     if(audio){audio.onended=audio.onerror=null;audio.removeAttribute("src");audio.load()}
     state=null
   }
+  function seekAudio(s,time){
+    const t=s.range.start+time;
+    const at=s.tr?.videoRanges?.length?himeVideoTime(s.tr,t):t;
+    s.audioOffset=at-t;
+    s.audio.currentTime=at
+  }
   async function play(){
     const s=state;
     if(!s?.seq||!s.audio)return;
@@ -99,7 +108,7 @@ const HimeShorts=(()=>{
     let preparingSpace=false;
     try{
       if(s.time>=s.seq.duration-.03)s.time=0;
-      a.currentTime=s.range.start+s.time;
+      seekAudio(s,s.time);
       a.volume=previewMuted?0:previewLevel/100;
       a.preservesPitch=false;a.playbackRate=s.seq.speed;
       if(typeof HimeSpatial!=="undefined"&&HimeSpatial.enabled(s.view)){
@@ -256,6 +265,18 @@ const HimeShorts=(()=>{
       if(!current())return;
       if(energy&&file)envelopes.set(file,energy);
       s.map={...energy,beats:himeGrid(tr,map||energy?.map)?.beats||[],sceneMarks:[]};
+      if(tr.videoRanges?.length){
+        if(energy?.levels)s.map.levels=himeVideoSamples(tr.videoRanges,energy.levels,1/energy.step);
+        if(!tr.cutBpm){
+          const spans=himeVideoSpans(tr);
+          let index=0;
+          s.map.beats=s.map.beats.flatMap(beat=>{
+            while(index<spans.length&&beat.t>=spans[index].source+spans[index].duration)index++;
+            const span=spans[index];
+            return span&&beat.t>=span.source?[{...beat,t:beat.t-span.offset}]:[]
+          })
+        }
+      }
       const scanned=new Map();
       for(const [i,c] of sources.entries()){
         if(!c||!files.has(c.id))continue;

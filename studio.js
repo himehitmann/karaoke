@@ -184,7 +184,7 @@ const defaults = {
   signImageId: null,
   signSize: 100,
   signPos: "br", signStyle: "plain",
-  signFont: "italic", signColor: "#ffffff", signMotion: "still", signDrift:"off", signWindow:"all", signEvery:30, signSpan:5, signEdge:"fade", signPeriod:5, signOnce:false,
+  signFont: "italic", signColor: "#ffffff", signMotion: "still", signDrift:"off", signWindow:"all", signEvery:30, signSpan:5, signAppend:false, signEdge:"fade", signPeriod:5, signOnce:false,
   signX: 85,
   signY: 90,
   signAlpha: 75,
@@ -1067,6 +1067,13 @@ function normalize(p) {
     lang: t.lang || "auto",
     cues: (Array.isArray(t.cues) ? t.cues : []).filter(c => c && Number.isFinite(Number(c.t))).map(c => ({...c, t: Math.max(0, Number(c.t)), text: String(c.text || "")})).sort((a, b) => a.t - b.t)
   }));
+  for(const tr of tracks)if(tr.videoRanges!=null){
+    const ranges=tr.videoRanges,source=tr.clips.find(c=>c.id===tr.fileId);
+    if(!tr.directVideo||!Array.isArray(ranges)||!ranges.length||ranges.length>2000||
+        !ranges.every((r,i)=>Number.isFinite(r?.start)&&Number.isFinite(r?.end)&&
+          r.start>=(ranges[i-1]?.end||0)&&r.end-r.start>=.12-1e-7&&r.end<=(source?.duration??Infinity))||
+        Math.abs(ranges.reduce((n,r)=>n+(r.end-r.start),0)-tr.duration)>.001)delete tr.videoRanges
+  }
   if(s.songLooks)cleanScopes(s,tracks);
   return {
     v: 2,
@@ -1075,6 +1082,7 @@ function normalize(p) {
     playhead: Number.isFinite(p.playhead) ? Math.max(0,p.playhead) : null,
     pendingLyrics: Array.isArray(p.pendingLyrics) ? p.pendingLyrics.filter(l => typeof l?.name === "string" && typeof l.text === "string") : [],
     title: String(p.title || "Ma playlist").slice(0, 120),
+    publication: typeof HimePublish!=="undefined" ? HimePublish.cleanDrafts?.(p.publication) : undefined,
     settings: s,
     tracks,
     images,
@@ -1082,21 +1090,22 @@ function normalize(p) {
   }
 }
 function cleanSignature(s) {
-  s.signAlpha = clamp(finite(s.signAlpha, 75), 10, 100);
+  s.signAlpha = clamp(finite(s.signAlpha, 75), 1, 100);
   s.signText = String(s.signText || "").slice(0, 120);
   if (!["text","image","both"].includes(s.signKind)) s.signKind = "text";
   if (!["tl","tr","bl","br","free","center","disc","sleeve"].includes(s.signPos)) s.signPos = "br";
-  if (!["plain","glass","glow","negative","clear"].includes(s.signStyle)) s.signStyle = "plain";
+  if (!["plain","transparent","glass","glow","negative","negativeSoft","clear"].includes(s.signStyle)) s.signStyle = "plain";
   if (!["italic","serif","sans","bold","mono","manrope","bebas","bodoni","caveat","barlow"].includes(s.signFont)) s.signFont = "italic";
-  if (!["still","float","breathe","beat","gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","inkReveal","focusStar","rimlight","holo","hearts"].includes(s.signMotion)) s.signMotion = "still";
+  if (!["still","float","breathe","beat","gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","softReveal","inkReveal","focusStar","rimlight","holo","hearts"].includes(s.signMotion)) s.signMotion = "still";
   if(!["off","wave","sway","pulse","flag"].includes(s.signDrift))s.signDrift="off";
   s.signEvery=clamp(finite(s.signEvery,30),5,120);
   if(!["all","intro","outro","both","finish","card","joins","repeat","accents"].includes(s.signWindow))s.signWindow="all";
+  s.signAppend=s.signAppend===true;
   if(!["fade","rise","zoom"].includes(s.signEdge))s.signEdge="fade";
   s.signSpan=[1,2,3,4,5,6,8,10,15,20,30].includes(+s.signSpan)?+s.signSpan:5;
   s.signPeriod=clamp(finite(s.signPeriod,5),2,12);s.signOnce=s.signOnce===true;
   if (typeof s.signColor !== "string" || !/^#[0-9a-f]{6}$/i.test(s.signColor)) s.signColor = "#ffffff";
-  s.signSize = clamp(finite(s.signSize,100),50,200);
+  s.signSize = clamp(finite(s.signSize,100),5,200);
   s.signX = clamp(finite(s.signX,85),0,100);
   s.signY = clamp(finite(s.signY,90),0,100)
 }
@@ -1647,13 +1656,13 @@ function rhythmSample(curve,t) {
 function bassAt(track,t) {
   const curve=rhythmFor(track)?.curve;
   if(!curve) return 0;
-  const [a,b,f]=rhythmSample(curve,t);
+  const [a,b,f]=rhythmSample(curve,track.videoRanges?.length?himeVideoTime(track,t):t);
   return (curve.bass[a]*(1-f)+curve.bass[b]*f)/255;
 }
 function spectrumAt(track,t) {
   const curve=rhythmFor(track)?.curve;
   if(!curve) return null;
-  const [a,b,f]=rhythmSample(curve,t), bins=new Float32Array(curve.bands);
+  const [a,b,f]=rhythmSample(curve,track.videoRanges?.length?himeVideoTime(track,t):t), bins=new Float32Array(curve.bands);
   for(let i=0;i<bins.length;i++) bins[i]=(curve.spectrum[a*bins.length+i]*(1-f)+curve.spectrum[b*bins.length+i]*f)/255;
   return bins;
 }
@@ -2172,7 +2181,7 @@ function primeMotionJoin(track,join){
 }
 // Offline export: put every visible video exactly on the frame's time before drawing it.
 async function syncMotion(t, seq, settings=project.settings) {
-  if(seq.card && t>=seq.card.start)return;
+  if(seq.card && !seq.card.overlay && t>=seq.card.start)return;
   const a = atTime(t, seq);
   if (!a) return;
   routeMotionLayers(a,t);
@@ -8205,7 +8214,8 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
   }
   const shared=s;
   s=songAppearance(s,a.now.track);
-  if(seq.card && t>=seq.card.start){
+  const overlayCard=seq.card?.overlay&&a.now===seq.parts.at(-1)?s:null;
+  if(seq.card && !overlayCard && t>=seq.card.start){
     HimeFinal.draw(c,canvas,s,seq,a.now.track,t);
     return
   }
@@ -8221,7 +8231,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
     (["vinyl","petal-player"].includes(s.layout) ||
       s.layout==="sleeve-player" && a.now.track.coverId && files.has(a.now.track.coverId));
   const open=nativePocket?1-smoothStep(ending/.74):1;
-  s=timedSignature(s,seq,a.now,clock,t);
+  s=overlayCard?{...s,signOn:false}:timedSignature(s,seq,a.now,clock,t);
   if(seq.excerpt)s={...s,lyricCutEnd:seq.duration-a.now.start,lyricCutStart:-a.now.start};
   const fx = lyricFxOn(s), view = s;
   const stage=a && typeof HimeStage!=="undefined" && HimeStage.at(a.now.track,t-a.now.start,s);
@@ -8299,6 +8309,7 @@ function renderFrame(canvas, t, seq=lineup, s=project.settings) {
     c.fillRect(0,0,canvas.width,canvas.height);
     c.restore()
   }
+  if(overlayCard && t>=seq.card.start)HimeFinal.draw(c,canvas,overlayCard,seq,a.now.track,t);
   if (s.signOn && !(s.signPos === "disc" && discSpot?.signed) && !(s.signPos==="sleeve" && s.signatureState.signed)) {
     const signature = s.signPos === "disc" && !discSpot ? {...s,signPos:"br"} : s;
     // Keep continuous motion across track changes. The bass curve uses track time.
@@ -8466,17 +8477,20 @@ const signMaskCanvas = document.createElement("canvas"), signLens = document.cre
 let signMaskKey = "",signMaskImage = null;
 function signatureMask(s, image, text, font, iw, ih, tw, height, gap) {
   const pad = Math.ceil(font * .5), W = Math.max(2, Math.ceil(iw + gap + tw + pad * 2)), H = Math.max(2, Math.ceil(height + pad * 2));
-  const key = JSON.stringify([W, H, text, s.signFont, font.toFixed(2), s.signImageId, iw.toFixed(1), ih.toFixed(1)]);
+  const key = JSON.stringify([W, H, text, s.signFont, s.signStyle, font.toFixed(2), s.signImageId, iw.toFixed(1), ih.toFixed(1)]);
   if (key === signMaskKey && image === signMaskImage) return {mask: signMaskCanvas, pad};
   signMaskCanvas.width = W; signMaskCanvas.height = H;
   const g = signMaskCanvas.getContext("2d");
+  g.imageSmoothingQuality="high";
   g.clearRect(0, 0, W, H);
   if (image) g.drawImage(image, pad, pad + (height - ih) / 2, iw, ih);
   if (text) {
     g.font = signatureFont(s.signFont, font);
     g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.fillStyle = g.strokeStyle = "#ffffff";
     // Glass needs body: thicken the strokes so the bevel has room to catch the light.
-    g.lineWidth = font * .075; g.strokeText(text, pad + iw + gap, pad + height / 2, tw);
+    if(s.signStyle==="glass"||s.signStyle==="clear"){
+      g.lineWidth = font * .075; g.strokeText(text, pad + iw + gap, pad + height / 2, tw)
+    }
     g.fillText(text, pad + iw + gap, pad + height / 2, tw);
   }
   signMaskKey = key;signMaskImage=image;
@@ -8548,25 +8562,15 @@ const signPlate=document.createElement("canvas"),signLight=document.createElemen
 const signWave=document.createElement("canvas");
 const signDecal=document.createElement("canvas");
 let signDecalMode="";
-// The outline and extrusion depend only on the current mask, never on time.
-function signatureDecal(mode,{mask,pad},font,height){
-  if(signDecalMode===mode)return signDecal;
-  const w=mask.width,h=mask.height;
+// Cache the two edges used by the iridescent highlight.
+function signatureDecal({mask},font){
+  if(signDecalMode==="rimlight")return signDecal;
+  const w=mask.width,h=mask.height,edge=Math.max(.4,font*.036);
   signDecal.width=w;signDecal.height=h;
   const g=signDecal.getContext("2d");
-  if(mode==="rimlight"){
-    const edge=Math.max(.8,font*.036);
-    g.drawImage(signRims(mask,w,h,edge,true),0,0);
-    g.drawImage(signRims(mask,w,h,edge,false),0,0)
-  }else{
-    const depth=Math.max(1,font*.09),steps=Math.min(9,Math.ceil(depth));
-    for(let j=1;j<=steps;j++)g.drawImage(mask,depth*.45*j/steps,depth*j/steps);
-    g.globalCompositeOperation="destination-out";g.drawImage(mask,0,0);
-    const gradient=g.createLinearGradient(0,pad,0,pad+height);
-    for(const [at,color] of [[0,"#ffe7f9"],[.33,"#fd83bc"],[.7,"#a20b56"],[.88,"#ff75b1"],[1,"#950b6e"]])gradient.addColorStop(at,color);
-    g.globalCompositeOperation="source-in";g.fillStyle=gradient;g.fillRect(0,0,w,h)
-  }
-  signDecalMode=mode;return signDecal
+  g.drawImage(signRims(mask,w,h,edge,true),0,0);
+  g.drawImage(signRims(mask,w,h,edge,false),0,0);
+  signDecalMode="rimlight";return signDecal
 }
 let signPlateKey="",signPlateImage=null;
 function signatureChoreography(c,s,time,plate,x,y,pad,width,height,font,shape=null){
@@ -8630,7 +8634,6 @@ function signatureChoreography(c,s,time,plate,x,y,pad,width,height,font,shape=nu
     c.beginPath();c.rect(cx-span,T-1.6*a,2*span,B-T+3.2*a);c.clip();
     c.beginPath();c.moveTo(L,T+a);c.lineTo(L+a,T);c.lineTo(R,T);
     c.lineTo(R,B-a);c.lineTo(R-a,B);c.lineTo(L,B);c.closePath();
-    if(s.signStyle!=="negative"){c.fillStyle="#04152d99";c.fill()}
     c.strokeStyle="#93ebff99";c.lineWidth=stroke;c.stroke();
     const blue="#68edff";
     c.strokeStyle=blue;c.lineWidth=stroke*1.8;c.shadowColor=blue;c.shadowBlur=font*.07;
@@ -8645,13 +8648,29 @@ function signatureChoreography(c,s,time,plate,x,y,pad,width,height,font,shape=nu
     c.beginPath();c.arc(0,0,a*.33,0,2*Math.PI);c.fill();
     c.restore();place(plate);return
   }
-  if(mode==="rimlight"||mode==="hearts"){
+  if(mode==="hearts"){
+    place(plate);
+    // One fine vector stroke, drawn just above the last letter.
+    const q=smooth(p/.33),alpha=s.signOnce?1:smooth((1-p)/.22);
+    c.save();c.globalAlpha*=alpha*q;
+    c.translate(x+width-.17*font,y+height*.18-font*.31*q);
+    c.rotate(.23);c.scale(font*.29,font*.29);
+    c.lineWidth=.14;c.lineCap="round";c.lineJoin="round";
+    c.strokeStyle=s.signStyle.startsWith("negative")?"#fff":s.signColor||"#fff";
+    c.setLineDash([6.7*q,7]);c.beginPath();c.moveTo(0,.92);
+    c.bezierCurveTo(-.3,.57,-1,.19,-1,-.38);
+    c.bezierCurveTo(-1,-.99,-.27,-1.11,0,-.55);
+    c.bezierCurveTo(.27,-1.11,1,-.99,1,-.38);
+    c.bezierCurveTo(1,.19,.3,.57,0,.92);
+    c.stroke();c.restore();return
+  }
+  if(mode==="rimlight"){
     // Work on a clean glyph/logo silhouette, so the shine never sweeps across
     // the rectangular plate, drop shadow or glow. Apply flag motion to both layers.
     place(plate);
-    const decal=signatureDecal(mode,shape,font,height),margin=shape.pad;
+    const decal=signatureDecal(shape,font),margin=shape.pad;
     c.save();c.globalCompositeOperation="source-over";
-    if(mode==="rimlight"){
+    {
       const mw=decal.width,mh=decal.height,radius=Math.max(font*.7,width*.23);
       if(signLight.width!==mw||signLight.height!==mh){signLight.width=mw;signLight.height=mh}
       const g=signLight.getContext("2d");
@@ -8664,23 +8683,6 @@ function signatureChoreography(c,s,time,plate,x,y,pad,width,height,font,shape=nu
       c.shadowColor="#94eaff";c.shadowBlur=font*.1;
       c.globalAlpha*=smooth(p/.08)*(1-smooth((p-.92)/.08));
       c.drawImage(wave(signLight,margin),x-margin,y-margin)
-    }else{
-      c.drawImage(wave(decal,margin),x-margin,y-margin);
-      // Stagger the hearts without randomness so every seek and export agrees.
-      for(const [i,left] of [.15,.74,.43,.9,.29].entries()){
-        const q=sat((p-.095*i)/.54),lift=1-(1-q)**2;
-        const r=font*(i%2?.15:.1)*smooth(q/.19)*(1-smooth((q-.64)/.36));
-        if(r<=0)continue;
-        const rise=Math.min(font*(.49+.12*(i%3)),Math.max(0,y-font*.06));
-        c.save();c.translate(x+width*left+font*.07*Math.sin(q*5+i),y+font*.14-lift*rise);
-        c.rotate((i%2?1:-1)*(.18+.32*q));c.scale(r,r);
-        c.beginPath();c.moveTo(0,.96);c.bezierCurveTo(-2,-.25,-.61,-1.61,0,-.52);
-        c.bezierCurveTo(.61,-1.61,2,-.25,0,.96);
-        const pink=c.createLinearGradient(-.3,-1,.3,1);
-        pink.addColorStop(0,"#ffeafd");pink.addColorStop(.4,"#ff69ab");pink.addColorStop(1,"#bf1359");
-        c.fillStyle=pink;c.fill();c.strokeStyle="#ffb5d7";c.lineWidth=.09;c.stroke();
-        c.fillStyle="white";c.beginPath();c.arc(-.43,-.44,.15,0,Math.PI*2);c.fill();c.restore()
-      }
     }
     c.restore();return
   }
@@ -8697,74 +8699,18 @@ function signatureChoreography(c,s,time,plate,x,y,pad,width,height,font,shape=nu
     if(flash>.001)star(x+width*.93,cy-height*.36,font*.18*flash);
     c.restore();return
   }
-  if(mode==="sword"){
-    place(plate);
-    // Vector lettering. The tip follows a damped landing, then a short
-    // reflection travels down both facets. Keep the letter between cycles.
-    const arrival=smooth(p/.19),strike=sat((p-.12)/.34);
-    const settle=Math.sin(Math.PI*strike*3)*Math.pow(1-strike,3);
-    const returnUp=s.signOnce?0:smooth((p-.91)/.09);
-    const lift=1-arrival+returnUp,angle=s.signFont==="italic"?.15:0;
-    const at=s.bladeX??width*.5,unit=at/Math.max(1,width);
-    const drift=s.signDrift==="flag"?font*.07*(.3+.7*unit)*Math.sin(unit*5.7-time*2.7):0;
-    const X=x+at,Y=cy+drift+(.065*settle-.33*lift)*font;
-    c.save();c.translate(X,Y);c.scale(font,font);
-    c.rotate(angle-.21*lift+.085*settle);
-    c.lineJoin="round";c.lineCap="round";
-    const path=(points,color,line=0)=>{
-      c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);
-      if(line){c.lineWidth=line;c.strokeStyle=color;c.stroke()}
-      else{c.closePath();c.fillStyle=color;c.fill()}
-    };
-    const metal=(x0,x1,colors)=>{
-      const grad=c.createLinearGradient(x0,0,x1,0);
-      for(const [k,col] of colors.entries())grad.addColorStop(k/(colors.length-1),col);
-      return grad
-    };
-    const steel=metal(-.05,.05,["#88b3db","#f2fdff","#bde9ff","#5889b7","#ecffff"]);
-    const chrome=metal(-.15,.15,["#557ca4","#feffff","#7c9db8","#edf8ff","#72abc4"]);
-    const tip=[[0,.38],[-.045,.24],[-.057,-.22],[.057,-.22],[.045,.24]];
-    const gleam=sat((p-.17)/.38),flash=Math.sin(gleam*Math.PI);
-    c.save();c.shadowColor="#94d6ff";c.shadowBlur=font*(.035+.13*flash);
-    path(tip.concat([tip[0]]),"#112341",.018);path(tip,steel);
-    c.restore();
-    path([[0,.37],[.003,-.2],[.042,-.2],[.027,.239]],"#3866a084");
-    path([[0,.32],[0,-.17]],"#ffffffd9",.009);
-    path([[0,-.41],[0,-.23]],"#132b4e",.065);
-    for(let i=0;i<5;i++){
-      const y=-.39+i*.027;
-      path([[-.023,y],[.023,y+.018]],"#b2d8e9",.01)
-    }
-    const guard=[[-.163,-.29],[-.084,-.254],[0,-.269],[.084,-.254],[.163,-.29],
-      [.136,-.228],[.048,-.208],[0,-.146],[-.048,-.208],[-.136,-.228]];
-    path(guard.concat([guard[0]]),"#102644",.012);
-    path(guard,chrome);
-    const gem=metal(-.036,.036,["#e2ffff","#6becff","#466aca"]);
-    for(const [y,r] of [[-.447,.05],[-.225,.041]]){
-      path([[0,y-r*1.35],[r,y],[0,y+r*1.35],[-r,y]],chrome);
-      path([[0,y-r*.88],[r*.66,y],[0,y+r*.88],[-r*.66,y]],gem);
-      path([[0,y-r*.7],[.55*r,y],[0,y]],"#ffffffee")
-    }
-    if(flash>.001){
-      c.save();
-      const beam=-.29+gleam*.69;
-      c.globalAlpha*=flash;
-      c.shadowBlur=font*.075;c.shadowColor="#b6ffff";
-      path([[-.046,beam+.029],[.044,beam-.032]],"#ffffff",.023);
-      c.restore()
-    }
-    c.restore();
-    const q=sat((p-.17)/.24),ray=Math.sin(Math.PI*q)**2;
-    if(ray>.01){
-      c.save();c.globalAlpha*=ray;
-      const len=Math.min(width*.52,font*1.26)*Math.sqrt(q);
-      const streak=c.createLinearGradient(X-len,0,X+len,0);
-      for(const [a,b] of [[0,"#a3caff00"],[.5,"#f2ffff"],[1,"#69cbff00"]])streak.addColorStop(a,b);
-      c.fillStyle=streak;c.fillRect(X-len,Y-font*.233,len*2,font*.012);
-      c.restore();
-      star(X+font*.018,Y-font*.22,font*.21*ray)
-    }
-    return
+  if(mode==="softReveal"){
+    // Feather the mask in glyph space, retaining the original colours and alpha.
+    const q=smooth(p/.46),fade=s.signOnce?1:smooth((1-p)/.18);
+    if(q>=1){place(plate,fade);return}
+    if(signLight.width!==W||signLight.height!==H){signLight.width=W;signLight.height=H}
+    const g=signLight.getContext("2d"),edge=Math.max(width*.26,font);
+    const head=(W+edge)*q;
+    g.save();g.clearRect(0,0,W,H);g.drawImage(plate,0,0);
+    const ramp=g.createLinearGradient(head-edge,0,head,0);
+    ramp.addColorStop(0,"#fff");ramp.addColorStop(1,"#fff0");
+    g.globalCompositeOperation="destination-in";g.fillStyle=ramp;g.fillRect(0,0,W,H);
+    g.restore();place(signLight,fade,0,font*.13*(1-q));return
   }
   if(!["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova"].includes(mode)||s.signOnce&&p>=1){place(plate);return}
   if(mode==="comet"||mode==="wings"||mode==="nova"){
@@ -8997,12 +8943,11 @@ function signaturePaper(c,s,time,text,font,x,y,width,height){
 function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
   const w = canvas.width, h = canvas.height, spot = s.signPos === "disc" ? discSpot : null;
   const place = s.signPos==="sleeve" && !sleeve ? "tr" : s.signPos === "disc" && !spot ? "center" : s.signPos;
-  const big = place === "center" ? 5.6 : place === "disc" ? 2.2 : 1;
+  // A move changes the anchor only. Text and logo share one scale in every position.
   const side=sleeve?Math.min(sleeve.w,sleeve.h):0;
-  const unit = (sleeve?Math.min(Math.min(w,h)*1.25,side*2):Math.min(w,h))*s.signSize/100*big;
-  const original=s.signKind==="image"?"":s.signText.trim();
-  const blade=s.signMotion==="sword"?original.search(/[iI]/):-1;
-  const text=blade<0?original:original.slice(0,blade)+" "+original.slice(blade+1);
+  const unit = (sleeve?Math.min(Math.min(w,h)*1.25,side*2):Math.min(w,h))*s.signSize/100;
+  const text=s.signKind==="image"?"":s.signText.trim();
+  if(s.signStyle==="transparent"||s.signStyle==="negativeSoft")s={...s,signAlpha:s.signAlpha*.34};
   const image = s.signKind !== "text" && files.has(s.signImageId) ? getImage(s.signImageId) : null;
   const logo = canDraw(image);
   if (!text && !logo) return;
@@ -9013,7 +8958,7 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
   let iw = 0, ih = 0;
   if (logo) {
     const sw=image.naturalWidth||image.width,sh=image.naturalHeight||image.height;
-    const k = Math.min(w*.28*big/sw,unit*.24/sw,unit*.095/sh);
+    const k = Math.min(w*.28/sw,unit*.24/sw,unit*.095/sh);
     iw = sw*k; ih = sh*k
   }
   let gap = text && logo ? unit*.014 : 0;
@@ -9064,18 +9009,14 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
     c.translate(x + width/2, y + height/2); c.scale(pose.scale, pose.scale); c.translate(-x - width/2, -y - height/2)
   }
   c.globalAlpha = s.signAlpha/100 * pose.opacity;
-  if(s.signMotion==="sword"){
-    c.font=signatureFont(s.signFont,font);
-    s={...s,bladeX:blade<0?width+font*.12:iw+gap+c.measureText(original.slice(0,blade)).width+c.measureText(" ").width/2}
-  }
   if((s.signMotion==="inkReveal"||s.signMotion==="focusStar")&&text&&!logo&&
       s.signDrift!=="flag"&&(s.signStyle==="plain"||s.signStyle==="glow")){
     signaturePaper(c,s,time,text,font,x,y,width,height);
     c.restore();return
   }
-  const relief=s.signMotion==="rimlight"||s.signMotion==="hearts";
-  const animated=relief||s.signDrift==="flag"||["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","inkReveal","focusStar","holo"].includes(s.signMotion);
-  if(s.signStyle==="negative"){
+  const relief=s.signMotion==="rimlight";
+  const animated=relief||s.signMotion==="hearts"||s.signDrift==="flag"||["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","softReveal","inkReveal","focusStar","holo"].includes(s.signMotion);
+  if(s.signStyle==="negative"||s.signStyle==="negativeSoft"){
     const {mask,pad}=signatureMask(s,logo?image:null,text,font,iw,ih,tw,height,gap);
     if(signLens.width!==mask.width||signLens.height!==mask.height){signLens.width=mask.width;signLens.height=mask.height}
     const g=signLens.getContext("2d");
@@ -9103,31 +9044,21 @@ function drawSignature(c, canvas, s, time=0, track=null, sleeve=null) {
     c.restore();return
   }
   if (s.signStyle !== "glass") {
-    const onBlack=s.signWindow==="card"||(s.signWindow==="finish"&&s.endStyle==="black");
     const paint=(c,x,y,sample=1)=>{
       const color=s.signColor||"#ffffff",glow=s.signStyle==="glow";
-      const rgb=parseInt(color.slice(1),16);
-      const dark=.299*(rgb>>16)+.587*((rgb>>8)&255)+.114*(rgb&255)<115;
       c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";
-      c.shadowColor=glow?color+"75":onBlack?"transparent":"#110e1866";
-      c.shadowBlur=font*(glow?.15:.062)*sample;
+      c.shadowColor=glow?color+"75":"transparent";
+      c.shadowBlur=glow?font*.15*sample:0;
       if(logo)c.drawImage(image,x,y+(height-ih)/2,iw,ih);
       if(text){
         c.font=signatureFont(s.signFont,font);
         c.textAlign="left";c.textBaseline="middle";c.lineJoin="round";
-        // Keep a narrow contrast key on footage. Avoid doubling the shadow
-        // or outlining bright text when the background is already black.
-        if(!onBlack||dark){
-          c.lineWidth=Math.max(.65,font*.021);c.strokeStyle=dark?"#ffffffa8":"#15122188";
-          c.strokeText(text,x+iw+gap,y+height/2,tw);
-          c.shadowColor="transparent"
-        }
         c.fillStyle=color;c.fillText(text,x+iw+gap,y+height/2,tw)
       }
     };
     if(animated){
       const margin=Math.ceil(font*.76);
-      const key=JSON.stringify([text,s.signColor,s.signStyle,s.signFont,font,iw,ih,tw,height,margin,gap,onBlack]);
+      const key=JSON.stringify([text,s.signColor,s.signStyle,s.signFont,font,iw,ih,tw,height,margin,gap]);
       if(signPlateKey!==key||image!==signPlateImage){
         const W=signPlate.width=Math.ceil(width+2*margin),H=signPlate.height=Math.ceil(height+2*margin);
         const dst=signPlate.getContext("2d");
@@ -10677,15 +10608,18 @@ class AudioTransport {
         slot.audio.pause();slot.wanted=false;slot.gain.gain.value=0;continue
       }
       this.load(slot, p);
-      const local = clamp(t - p.start, 0, Math.max(0, p.track.duration - .001)), audio = slot.audio;
+      const edited=clamp(t - p.start, 0, Math.max(0, p.track.duration - .001)), audio=slot.audio;
+      const span=p.track.videoRanges?.length?himeFindCut(himeVideoSpans(p.track),edited):null;
+      const offset=span?.offset||0, local=edited+offset, changed=(slot.offset||0)!==offset;
+      slot.offset=offset;
       const speed=this.seq.speed||1;
       if(audio.playbackRate!==speed)audio.playbackRate=speed;
       slot.gain.gain.value = g;
       // An excerpt primes the first decoded sound while the recorder is still
       // stopped. A redundant seek at play() would add silence to the recording.
-      const primed=this.seq.excerpt && run && !slot.wanted && !audio.seeking &&
+      const primed=(this.seq.excerpt || span) && run && !slot.wanted && !audio.seeking &&
         audio.readyState>=2 && Math.abs(audio.currentTime-local)<.025;
-      if (!primed && (force || !slot.wanted || (!audio.seeking && Math.abs(audio.currentTime - local) > .30))) {
+      if (!primed && (force || changed || !slot.wanted || (!audio.seeking && Math.abs(audio.currentTime - local) > .30))) {
         try {
           audio.currentTime = local
         } catch {}
@@ -10719,7 +10653,7 @@ class AudioTransport {
   mediaTime(trackId) {
     const s = this.slots.find(s => s.id === trackId && s.wanted);
     const a = s?.audio;
-    return a && !a.paused && !a.seeking && a.readyState >= 3 ? a.currentTime : null
+    return a && !a.paused && !a.seeking && a.readyState >= 3 ? a.currentTime-(s.offset||0) : null
   }
   pause() {
     for (const s of this.slots) {
@@ -10798,7 +10732,7 @@ function rebuildTimeline(keep=true, fadeOnly=false) {
 }
 
 function paintSeek() {
-  if(lineup.card && $("sequence").lastElementChild?.getAttribute("aria-current")!==String(position>=lineup.card.start))highlightSequence();
+  if(lineup.card && !lineup.card.overlay && $("sequence").lastElementChild?.getAttribute("aria-current")!==String(position>=lineup.card.start))highlightSequence();
   if(typeof himeShotClock==="function")himeShotClock();
   if(typeof paintWordCursor==='function')paintWordCursor();
   const seek = $("seek"), end = lineup.duration || 1;
@@ -10977,7 +10911,7 @@ function jumpTrack(delta) {
 
 function highlightSequence() {
   for (const e of $("sequence").children){
-    const current=String(lineup.card&&position>=lineup.card.start?e.classList.contains("signature-segment"):e.dataset.id===project.selected);
+    const current=String(lineup.card&&!lineup.card.overlay&&position>=lineup.card.start?e.classList.contains("signature-segment"):e.dataset.id===project.selected);
     if(e.getAttribute("aria-current")!==current)e.setAttribute("aria-current",current)
   }
 }
@@ -13033,16 +12967,18 @@ function syncMessage(job, text) {
 
 async function pcmFor(tr) {
   const blob = files.get(tr.fileId);
-  if (pcmCache && pcmCache.blob === blob) return pcmCache.ready;
+  const ranges=tr.videoRanges;
+  if (pcmCache && pcmCache.blob === blob && pcmCache.ranges===ranges) return pcmCache.ready;
   // Automatic recognition and the lyric editor can request this track
   // together. An earlier track finishing late must not replace the new one.
-  const slot=pcmCache={blob,ready:decodeLyricPCM(blob)};
+  const slot=pcmCache={blob,ranges,ready:decodeLyricPCM(blob,ranges)};
   try{return await slot.ready}
   catch(error){if(pcmCache===slot)pcmCache=null;throw error}
 }
-async function decodeLyricPCM(blob) {
-  const b=await decodeBlob(blob,16000),left=b.getChannelData(0);
-  const right=b.numberOfChannels>1 ? b.getChannelData(1) : null;
+async function decodeLyricPCM(blob,ranges) {
+  const b=await decodeBlob(blob,16000);
+  const channel=i=>ranges?.length?himeVideoSamples(ranges,b.getChannelData(i),16000):b.getChannelData(i);
+  const left=channel(0),right=b.numberOfChannels>1?channel(1):null;
   const speech=new Float32Array(left.length),pcm=new Float32Array(left.length>>1);
   let speechSide=null,side=null,last=performance.now();
   // Process long songs in slices. Allocate the exact 8 kHz buffers once
@@ -15799,6 +15735,21 @@ if(!voiceModeMenu.querySelector('option[value="quick"]'))voiceModeMenu.add(new O
 // The sidebar follows the selected track. Changing an unrelated setting must
 // never reset an audition, a manual multi-selection or a reference in progress.
 let voiceOwner, voiceTarget, voiceListStamp;
+// Both tools stay mounted. Switching tools preserves voice references and narration drafts.
+let voiceTabProject=null,voiceTab="track";
+function showVoiceTab(tab){
+  if(voiceTabProject!==project){voiceTabProject=project;voiceTab="track"}
+  if(tab)voiceTab=tab;
+  const hasTrack=project.tracks.length>0,talk=!hasTrack||voiceTab==="talk";
+  $("voiceSwitch").hidden=!hasTrack;
+  $("trackVoiceTab").setAttribute("aria-pressed",String(!talk));
+  $("talkVoiceTab").setAttribute("aria-pressed",String(talk));
+  $("voiceDialog").classList.toggle("inactive-voice",talk);
+  $("narrationDock").hidden=!talk
+}
+$("trackVoiceTab").onclick=()=>showVoiceTab("track");
+$("talkVoiceTab").onclick=()=>showVoiceTab("talk");
+$("narrationDock").addEventListener("focusin",()=>{if(!project.tracks.length)showVoiceTab("talk")});
 function showVoiceDock(){
   $("workspace").classList.remove("library-folded");
   if(compactStudio.matches)showMedia(true)
@@ -15807,6 +15758,7 @@ $("quickDeep").onclick=()=>openVoiceEditor("studio");
 function openVoiceEditor(mode){
   if(exporting || voiceJob)return;
   showVoiceDock();
+  showVoiceTab("track");
   refreshVoiceDock();
   if($("voiceDialog").hidden){$("pickAudio").focus();return}
   if(mode && voiceModeMenu.value!==mode){
@@ -15819,6 +15771,7 @@ function openVoiceEditor(mode){
 }
 function refreshVoiceDock(){
   const target=selected(),dock=$("voiceDialog");
+  showVoiceTab();
   dock.hidden=!project.tracks.length;
   if(dock.hidden){
     if(voiceOwner)leaveVoiceDock();
@@ -15966,7 +15919,7 @@ function leaveVoiceDock(){
 // The library is shared across projects, including the demo workspaces. Never
 // persist a project media id here. Each applied logo gets its own project file.
 function signatureSettings(s) {
-  const keys = ["signKind","signText","signFont","signStyle","signColor","signMotion","signDrift","signWindow","signSpan","signEvery","signEdge","signPeriod","signOnce","signSize","signAlpha","signPos","signX","signY"];
+  const keys = ["signKind","signText","signFont","signStyle","signColor","signMotion","signDrift","signWindow","signSpan","signAppend","signEvery","signEdge","signPeriod","signOnce","signSize","signAlpha","signPos","signX","signY"];
   const values = Object.fromEntries(keys.map(key => [key, s[key]]));
   cleanSignature(values);
   return values
@@ -16448,7 +16401,7 @@ let exportPlan = null, probeSerial = 0, controller = null, lastDownload = null;
 let exportRange=null;
 
 function himeStreamSource(track){
-  if(track.duration>1200)return true;
+  if(track.duration>1200||track.videoRanges?.at(-1)?.end>1200)return true;
   const file=files.get(track.fileId);
   return file?.size>=256*1024*1024 && (file.type?.startsWith("video/") ||
     track.motionBg?.id===track.fileId || track.clips?.some(clip=>clip.id===track.fileId))
@@ -16475,7 +16428,8 @@ function himeExportSequence(range,settings=project.settings,copy=false){
   }
   const duration=Math.min(end,source.duration)-start,speed=playbackFactor(settings);
   const part={track:copy?deepCopy(track):track,start:-start||0,end:duration,fade:0,index:0};
-  return {parts:[part],duration,speed,outputDuration:duration/speed,excerpt:true}
+  const seq={parts:[part],duration,speed,outputDuration:duration/speed,excerpt:true};
+  return typeof HimeFinal==="undefined"?seq:HimeFinal.extend(seq,[source],settings,range)
 }
 function himeExportVisuals(part,seq){
   const tr=part.track;
@@ -16584,11 +16538,12 @@ async function probeExport() {
   exportPlan = null;
   $("startExport").disabled = true;
   const settings = exportSettings(), custom = settings.format === "custom";
-  if(!exportRange && typeof HimeFinal!=="undefined" && HimeFinal.pending()){
+  if(typeof HimeFinal!=="undefined" && HimeFinal.pending(exportRange,settings)){
     $("exportInfo").textContent="Vérification des dernières images…";return
   }
   const range=exportRange,seq=range?himeExportSequence(range,settings):lineup;
   if(!seq){$("exportInfo").textContent="Cet extrait a changé. Sélectionne à nouveau le passage.";return}
+  if(typeof HimePublish!=="undefined")HimePublish.plan?.({seq,settings,title:range?.title||project.title,range},project);
   const tracks=range?project.tracks.filter(t=>t.id===range.trackId):project.tracks;
   const duration=seq.outputDuration??seq.duration;
   $("exportCustom").hidden = !custom;
@@ -16722,27 +16677,37 @@ function mixer(seq) {
       if (!buffers.has(id)) buffers.set(id, await decodeBlob(files.get(id), rate));
       const b = buffers.get(id), l = b.getChannelData(0), r = b.getChannelData(Math.min(1, b.numberOfChannels - 1));
       const seg = Math.round(p.start * rate), endSample = Math.round(p.end * rate);
-      const from=Math.max(0,Math.ceil(seg*100/step)-first),last=Math.min(endSample,seg+b.length);
-      const to=Math.min(count,Math.ceil(last*100/step)-first);
-      // The resampler must not include samples outside an excerpt at its edges.
-      const minIndex=seq.excerpt?-seg:0,maxIndex=seq.excerpt?last-seg-1:b.length-1;
-      const fadeIn=Math.round(p.fade*rate),fadeOut=Math.round((seq.parts[p.index+1]?.fade||0)*rate);
-      for (let j = from;j < to;j++) {
-        const absolute = (first+j)*step/100, local = absolute - seg;
-        let gain = 1;
-        if (fadeIn && local < fadeIn) gain = Math.sin(local / fadeIn * Math.PI * .5);
-        if (fadeOut && absolute > endSample - fadeOut) gain = Math.sin((endSample - absolute) / fadeOut * Math.PI * .5);
-        if(!filters){
-          stereo[j]+=l[local]*gain;stereo[count+j]+=r[local]*gain;
-          continue
+      // Split even a single audio block at every edit. Keep the resampler
+      // inside its source interval so discarded sounds cannot leak back in.
+      for(const span of p.track.videoRanges?.length?himeVideoSpans(p.track):[null]){
+        const offset=span?Math.round(span.offset*rate):0;
+        const start=span?seg+Math.round(span.t*rate):seg;
+        const stop=span?Math.min(endSample,seg+Math.round((span.t+span.duration)*rate)):endSample;
+        if(stop<=begin*rate)continue;
+        if(start>=end*rate)break;
+        const from=Math.max(0,Math.ceil(start*100/step)-first),last=Math.min(stop,seg+b.length-offset);
+        const to=Math.min(count,Math.ceil(last*100/step)-first);
+        // The resampler must not include samples outside an excerpt at its edges.
+        const minIndex=span?offset+Math.max(0,start)-seg:seq.excerpt?-seg:0;
+        const maxIndex=span||seq.excerpt?last-seg+offset-1:b.length-1;
+        const fadeIn=Math.round(p.fade*rate),fadeOut=Math.round((seq.parts[p.index+1]?.fade||0)*rate);
+        for (let j = from;j < to;j++) {
+          const absolute = (first+j)*step/100, elapsed=absolute-seg, local=elapsed+offset;
+          let gain = 1;
+          if (fadeIn && elapsed < fadeIn) gain = Math.sin(elapsed / fadeIn * Math.PI * .5);
+          if (fadeOut && absolute > endSample - fadeOut) gain = Math.sin((endSample - absolute) / fadeOut * Math.PI * .5);
+          if(!filters){
+            stereo[j]+=l[local]*gain;stereo[count+j]+=r[local]*gain;
+            continue
+          }
+          const frac=(first+j)*step%100,taps=filters[frac],base=Math.floor(local)-radius+1;
+          let left=0,right=0;
+          for(let k=0;k<taps.length;k++){
+            const idx=Math.max(minIndex,Math.min(maxIndex,base+k));
+            left+=l[idx]*taps[k];right+=r[idx]*taps[k]
+          }
+          stereo[j]+=left*gain;stereo[count+j]+=right*gain
         }
-        const frac=(first+j)*step%100,taps=filters[frac],base=Math.floor(local)-radius+1;
-        let left=0,right=0;
-        for(let k=0;k<taps.length;k++){
-          const idx=Math.max(minIndex,Math.min(maxIndex,base+k));
-          left+=l[idx]*taps[k];right+=r[idx]*taps[k]
-        }
-        stereo[j]+=left*gain;stereo[count+j]+=right*gain
       }
     }
     if(spatial)spatial(stereo,first,count);
@@ -16876,10 +16841,10 @@ async function renderRealtime(seq, s, plan, sink, sig, onProgress, ctx) {
     transport = new AudioTransport(ctx, dest, seq, finishReason,s);
     transport.set(0, false, true);
     const first = transport.slots.find(a => a.id === seq.parts[0].track.id);
-    if(seq.excerpt){
+    if(seq.excerpt||seq.parts[0].track.videoRanges?.length){
       // A seek several minutes into a movie is not instantaneous. Start the
       // recorder's clock only when both decoders are at the requested frame.
-      await Promise.all([himePrimeAudio(first.audio,-seq.parts[0].start,sig),syncMotion(0,seq,s)]);
+      await Promise.all([first&&himePrimeAudio(first.audio,(first.offset||0)-seq.parts[0].start,sig),syncMotion(0,seq,s)]);
       aborted(sig);
       renderFrame(c,0,seq,s)
     }else if (first && first.audio.readyState < 2) await new Promise((ok, no) => {
@@ -17164,6 +17129,7 @@ async function startExport() {
   let sink, finished = false;
   $("startExport").disabled = true;
   $("exportOptions").hidden = true;
+  $("planGoogle").disabled=true;
   $("exportProgress").hidden = false;
   $("cancelExport").hidden = false;
   $("closeExport").disabled = true;
@@ -17257,6 +17223,7 @@ async function startExport() {
     if(syncQueue.size)nextSync();
     controller = null;
     $("cancelExport").hidden = true;
+    $("planGoogle").disabled=false;
     $("closeExport").disabled = false;
     rebuildTimeline(true);
     updateUI()
@@ -18003,7 +17970,7 @@ function refreshEnding(s){
   $("signEveryValue").value=s.signEvery+" s";
   $("goEndStyle").hidden=s.signWindow!=="finish";
   const hints={
-    finish:sync?"La signature suit les "+$("endDurationValue").value+" du final. Sur le disque ou la pochette, elle se recentre.":
+    finish:lineup.card?.finish?"La signature suit le fondu de la vidéo, sans prolonger le montage.":sync?"La signature suit les "+$("endDurationValue").value+" du final. Sur le disque ou la pochette, elle se recentre.":
       "La vidéo se termine par une coupe. Choisis un fondu dans Effets ou garde la durée ci-dessous.",
     joins:"Une apparition à chaque changement de morceau. Avec un seul morceau, elle apparaît à la fin.",
     accents:"Priorité aux reprises, aux coupes et aux temps forts. Sans repère, la signature apparaît en fin de morceau.",
@@ -18034,7 +18001,7 @@ if(typeof IntersectionObserver!=="undefined" && $("signDemo")){
       grad.addColorStop(0,"#322843");grad.addColorStop(.58,"#62557c");grad.addColorStop(1,"#303856");
       ctx.fillStyle=grad;ctx.fillRect(0,0,tile.width,tile.height);
       const time=staticDemo?s.signPeriod*.64:elapsed;
-      const sample={...s,signPos:"center",signText:s.signText||"Hime",signSize:151};
+      const sample={...s,signPos:"center",signText:s.signText||"Hime",signSize:Math.min(550,180+s.signSize*2)};
       if(!staticDemo&&s.signWindow!=="all"){
         sample.signDuration=s.signWindow==="finish"&&s.endStyle!=="off"?s.endDuration:s.signSpan;
         sample.signAge=time%sample.signDuration
@@ -18909,7 +18876,7 @@ function updateSettings() {
   $("signText").disabled = s.signKind === "image";
   $("signTypeFields").hidden = s.signKind === "image";
   $("signText").style.font = signatureFont(s.signFont, s.signFont === "serif" || s.signFont === "italic" ? 20 : 16);
-  $("signColorField").hidden = ["glass","negative","clear"].includes(s.signStyle) || (s.signKind === "image" && s.signStyle !== "glow");
+  $("signColorField").hidden = ["glass","negative","negativeSoft","clear"].includes(s.signStyle) || (s.signKind === "image" && s.signStyle !== "glow");
   $("signColorLabel").textContent = s.signKind === "image" ? "Couleur du halo" : s.signStyle === "glow" ? "Texte et halo" : "Couleur du texte";
   $("signImageName").textContent = image ? (image.name || "Image de signature") : s.signKind !== "text" ? "Choisis une image pour ta signature." : "";
   refreshFraming(); refreshVisualEditor();
@@ -18927,7 +18894,7 @@ function refreshFadeTiming(){
   // Only the offsets and proportions change. Keep the buttons, focus
   // and media inspectors intact while dragging the transition duration.
   if(!$("cutPanel").hidden)himeRefresh();
-  if($("sequence").children.length!==lineup.parts.length+Number(!!lineup.card))return drawSequence();
+  if($("sequence").children.length!==lineup.parts.length+Number(!!lineup.card&&!lineup.card.overlay))return drawSequence();
   updateSequenceTiming()
 }
 function updateSequenceTiming(){
@@ -18937,7 +18904,7 @@ function updateSequenceTiming(){
     b.title = p.track.title + " · " + timeLabel(p.start/(lineup.speed||1));
     b.style.flexGrow = String(Math.max(.25, p.track.duration / Math.max(1, lineup.duration) * lineup.parts.length))
   }
-  if(lineup.card)buttons[lineup.parts.length].style.flexGrow=String(Math.max(.25,lineup.card.duration/lineup.outputDuration*lineup.parts.length));
+  if(lineup.card&&!lineup.card.overlay)buttons[lineup.parts.length].style.flexGrow=String(Math.max(.25,lineup.card.duration/lineup.outputDuration*lineup.parts.length));
   if(typeof scheduleEnergy==="function")scheduleEnergy();
   highlightSequence()
 }
@@ -18949,9 +18916,9 @@ function drawSequence() {
     b.onclick = () => selectTrack(p.track.id);
     frag.append(b)
   }
-  if(lineup.card){
+  if(lineup.card&&!lineup.card.overlay){
     const end=el("button","signature-segment","Signature");
-    end.title="Voir le final sur noir · "+lineup.card.duration+" s";
+    end.title="Voir le fondu final · "+lineup.card.duration+" s";
     end.onclick=()=>{panel("signature");seekTo(lineup.card.start+lineup.speed*lineup.card.duration*.5)};
     frag.append(end)
   }
@@ -21131,11 +21098,13 @@ function himePlan(track,owner=track){
   const cues=lyricCuts?track.cues:null,kind=lyricCuts?track.cueKind:null,words=auto?track.wordCues:null;
   const speed=mode==="musical"&&typeof project!=="undefined"?project.settings?.playbackSpeed||1:1;
   const old=himePlans.get(owner);
-  const same=old && old.map===map && old.mode===mode && old.clips===clips && old.duration===duration &&
+  const same=old && old.videoRanges===track.videoRanges && old.map===map && old.mode===mode && old.clips===clips && old.duration===duration &&
     old.seed===seed && old.locks===locks && old.manual===manual && old.speed===speed;
   if(same && !old.checkLyrics && old.cues===cues && old.kind===kind && old.words===words)return old.cuts;
   let cuts,lineTimes,wordTimes,narrative;
-  if(mode==="continuous"){
+  if(mode==="continuous"&&track.videoRanges?.length&&clips.length===1&&track.fileId===clips[0].id){
+    cuts=himeVideoSpans(track).map(({t,duration,source})=>({t,duration,clip:0,indexInClip:source,reason:"extrait"}))
+  }else if(mode==="continuous"){
     // Each trimmed clip once in order, looping only at the end of the list.
     cuts=[];
     for(let t=0;t<duration-1e-7;){
@@ -21165,7 +21134,7 @@ function himePlan(track,owner=track){
     const edges=locks?.length?[...manual||[],...locks.flatMap(l=>[l.t,l.t+l.length])].sort((a,b)=>a-b):manual;
     cuts=himeOverlay(himeMakeCuts(map,duration,lengths,mode,seed,edges),locks,clips)
   }
-  himePlans.set(owner,{map,mode,clips,duration,speed,seed,locks,manual,cues,kind,words,cuts,lineTimes,wordTimes,narrative});
+  himePlans.set(owner,{map,mode,clips,duration,speed,seed,locks,manual,cues,kind,words,cuts,lineTimes,wordTimes,narrative,videoRanges:track.videoRanges});
   return cuts
 }
 function himeNextVariation(track){
@@ -21192,7 +21161,12 @@ function himeFindCut(cuts,t){
   return cuts[Math.max(0,a-1)]
 }
 function himeSource(track,t){
-  if(!himeHasEdit(track))return motionOf(track);
+  if(!himeHasEdit(track)){
+    const bg=motionOf(track);
+    // A continuous Shorts preview bypasses automatic cuts, not explicit trims.
+    if(bg?.original&&track.videoRanges?.length)return {...bg,original:false,sourceTime:himeVideoTime(track,t)};
+    return bg
+  }
   const cut=himeFindCut(himePlan(track),t);
   if(!cut)return null;
   const video=track.clips[cut.clip];
@@ -21201,6 +21175,10 @@ function himeSource(track,t){
   // The photobooth shutter holds the first frame and catches up inside the
   // same source window. A seek or offline render samples exactly the same time.
   const s=typeof project!=="undefined" ? project.settings : null;
+  if(cut.reason==="extrait"){
+    const from=cut.indexInClip,to=from+cut.duration;
+    return {...video,start:from,end:to,sourceTime:clamp(from+t-cut.t,from,to-.001)}
+  }
   const rate=cut.sourceSpan?cut.sourceSpan/cut.duration:1;
   if(cut.ramp && !s?.calmCuts){
     const elapsed=clamp(t-cut.t,0,cut.duration);
@@ -21909,6 +21887,7 @@ function himeRefresh(){
   himeControl("cutHeading").textContent="Montage vidéo";
   himeAutoUI(tr,clips,can);
   himeVideoLibrary(tr);
+  himeQuickVideo(tr);
   const view=himeRecordView(s);
   himeControl("recordView").value=view;
 
@@ -22221,7 +22200,15 @@ function himeEditBindings(){
   $("undoCuts").onclick=act(tr=>{
     const edit=himeHistory.get(tr)?.pop();if(!edit)return;
     for(const [id,file] of edit.media)if(file&&!files.has(id)){files.set(id,file);dirtyBlobs.add(id)}
+    if(edit.trim){
+      cancelSync(tr.id);
+      himeTrimCaptions(tr,edit.state.videoRanges,edit.state.clips[0].duration)
+    }
     Object.assign(tr,edit.state);himeTempoTrack=null;
+    if(edit.trim){
+      stopPlay();himeCursor.delete(tr);rebuildTimeline(true);
+      seekTo((lineup.parts.find(p=>p.track===tr)?.start||0)+edit.trim.at,false)
+    }
     if(edit.hadPhotos&&tr.photoEdit?.slots.some(Boolean))tr.photoEdit.enabled=true;
     if(edit.look)restorePresentation(project.settings,edit.look);
     if(edit.cropSize&&project.settings.format==="custom"){
@@ -22863,11 +22850,165 @@ function openVideoCrop(tr,clip){
   });
   video.src=assetURL(clip.id);dialog.showModal()
 }
+// Source time is immutable. One map drives the player, export and waveform.
+// Replacing the list on each edit invalidates it without per-frame allocation.
+const videoSpans=new WeakMap();
+function himeVideoSpans(tr){
+  const ranges=tr.videoRanges;
+  if(!videoSpans.has(ranges)){
+    let cursor=0;
+    videoSpans.set(ranges,ranges.map(({start,end})=>{
+      const t=cursor,duration=end-start;
+      cursor+=duration;
+      return {t,duration,source:start,offset:start-t}
+    }))
+  }
+  return videoSpans.get(ranges)
+}
+function himeVideoTime(tr,t){
+  const span=himeFindCut(himeVideoSpans(tr),t);
+  return clamp(t+span.offset,span.source,span.source+span.duration-.001)
+}
+function himeVideoSamples(ranges,data,rate){
+  const samples=new Float32Array(Math.min(data.length,Math.round(ranges.reduce((n,r)=>n+(r.end-r.start),0)*rate)));
+  let cursor=0;
+  for(const span of himeVideoSpans({videoRanges:ranges})){
+    if(cursor>=samples.length)break;
+    const start=Math.round(span.source*rate),end=Math.min(samples.length,Math.round((span.t+span.duration)*rate));
+    samples.set(data.subarray(start,start+end-cursor),cursor);
+    cursor=end
+  }
+  return samples
+}
+function himeQuickVideo(tr){
+  const bar=$("quickVideo");
+  const edited=himeHasEdit(tr),background=!edited&&motionOf(tr);
+  bar.hidden=!edited&&background?.kind!=="video";
+  if(bar.hidden)return;
+  const active=()=>{
+    if(!edited)return background;
+    const local=position-(lineup.parts.find(p=>p.track===tr)?.start||0);
+    return tr.clips[himeFindCut(himePlan(tr),local)?.clip||0]
+  };
+  $("quickCrop").onclick=()=>openVideoCrop(tr,active());
+  $("quickTrim").hidden=!edited;
+  $("quickTrim").onclick=()=>himeTrimOpen(tr,active());
+  $("quickUndoTrim").hidden=!himeHistory.get(tr)?.at(-1)?.trim;
+  $("quickUndoTrim").onclick=()=>$("undoCuts").click();
+  for(const btn of bar.querySelectorAll("button"))btn.disabled=!!himePending||exporting
+}
+// Keep one editable caption source alongside the immutable file. Every new
+// selection is projected from that source, never from rounded display times.
+// If the user rewrites timings or lyrics after a cut, those edits take priority.
+function himeTrimCaptions(tr,ranges,full){
+  const current=tr.videoRanges||[{start:0,end:full}];
+  const target=ranges||[{start:0,end:full}];
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const fields=["lyrics","cues","wordCues","lyricKeys","cueMode","manualCues","manualWords","onlineCues","onlineWords"];
+  const snapshot=t=>Object.fromEntries(fields.map(k=>[k,t[k]]));
+  let base=tr.videoCaptionSource;
+  function projectCaptions(to){
+    if(same(base.ranges,to))return snapshot(base);
+    const previous=himeVideoSpans({videoRanges:base.ranges}),next=himeVideoSpans({videoRanges:to});
+    function time(t,end=false){
+      // At a splice the preceding word ends in the outgoing shot, while
+      // the next word starts in the incoming one.
+      const source=t+himeFindCut(previous,end?t-1e-8:t).offset;
+      let lo=0,hi=next.length;
+      while(lo<hi){
+        const m=(lo+hi)>>>1;
+        if(next[m].source<=source)lo=m+1;else hi=m
+      }
+      const span=next[Math.max(0,lo-1)];
+      return clamp(source-span.offset,span.t,span.t+span.duration)
+    }
+    const cues=[],words=[],keys={};
+    for(const [i,c] of base.cues.entries()){
+      const t=time(c.t),e=time(Math.min(c.e??Infinity,base.cues[i+1]?.t??Infinity,base.duration),true);
+      if(!(e>t+1e-7))continue;
+      let text=c.text,row=null;
+      const original=base.wordCues?.[i];
+      if(Array.isArray(original)&&original.length&&original.length===text.match(karaokeWord)?.length&&
+         original.every(w=>Number.isFinite(w?.t)&&Number.isFinite(w?.e)&&w.e>w.t)){
+        row=[];
+        let j=0;
+        text=text.replace(karaokeWord,token=>{
+          const word=original[j++],start=Math.max(t,time(word.t)),end=Math.min(e,time(word.e,true));
+          if(!(end>start+1e-7))return "";
+          row.push({...word,t:start,e:end});
+          return token
+        });
+        if(!row.length)continue;
+        if(row.length<original.length)text=text.replace(/\s+/gu," ").trim()
+      }
+      if(text===c.text&&base.lyricKeys?.[i])keys[cues.length]=base.lyricKeys[i];
+      cues.push({...c,text,t,e});words.push(row)
+    }
+    return {lyrics:cues.map(c=>c.text).join("\n"),cues,wordCues:words.some(Boolean)?words:undefined,
+      lyricKeys:Object.keys(keys).length?keys:undefined,cueMode:"manual"}
+  }
+  if(!Array.isArray(base?.ranges)||!base.ranges.length||base.ranges.length>2000||
+    !base.ranges.every(r=>Number.isFinite(r?.start)&&Number.isFinite(r?.end)&&r.end>r.start)||
+    !Array.isArray(base.cues)||!base.cues.every(c=>Number.isFinite(c?.t)&&typeof c.text==="string")||
+    !same(snapshot(tr),snapshot(projectCaptions(current)))){
+    if(!tr.cues?.length){delete tr.videoCaptionSource;return}
+    base={...deepCopy(snapshot(tr)),duration:tr.duration,ranges:current}
+  }
+  const view=projectCaptions(target);
+  for(const key of fields){
+    if(view[key]===undefined)delete tr[key];else tr[key]=view[key]
+  }
+  if(same(base.ranges,target))delete tr.videoCaptionSource;
+  else tr.videoCaptionSource=base;
+  himePrevious.delete(tr);himeDetection.get(tr)?.abort();tapIndex=0
+}
+function himeSaveRanges(tr,clip,ranges,at){
+  if(tr!==selected()||!tr.clips.includes(clip))return;
+  stopPlay();
+  cancelSync(tr.id);
+  const part=lineup.parts.find(p=>p.track===tr),edit=himeRemember(tr);
+  edit.trim={at:clamp(position-(part?.start||0),0,tr.duration)};
+  himeTrimCaptions(tr,ranges,clip.duration);
+  Object.assign(edit.state,{duration:tr.duration,videoRanges:tr.videoRanges});
+  tr.clips=[{...clip,start:0,end:clip.duration}];
+  tr.duration=ranges.reduce((n,r)=>n+(r.end-r.start),0);
+  if(ranges.length===1&&ranges[0].start===0&&ranges[0].end===clip.duration)delete tr.videoRanges;
+  else tr.videoRanges=ranges;
+  himeCursor.delete(tr);pauseMotion();rebuildTimeline(true);
+  seekTo((lineup.parts.find(p=>p.track===tr)?.start||0)+clamp(at,0,tr.duration-.001),false);
+  dirty();updateUI()
+}
 function himeTrimOpen(tr,clip){
   if(tr!==selected()||!tr.clips.includes(clip)||!files.has(clip.id))return;
   stopPlay();
   const dlg=$("trimClip"),v=$("trimPreview"),a=$("trimIn"),b=$("trimOut"),status=$("trimStatus"),d=clip.duration;
   const scan=$("findScenes"),choices=$("sceneChoices");
+  const direct=tr.directVideo&&tr.clipMode==="continuous"&&tr.clips.length===1&&clip.id===tr.fileId;
+  const kept=direct&&tr.videoRanges?.length?tr.videoRanges:[himeWindow(clip)];
+  const rail=$("trimRail"),from=$("trimFrom"),to=$("trimTo"),remove=$("removeTrim");
+  const sum=spans=>spans.reduce((n,r)=>n+(r.end-r.start),0);
+  const remaining=(start,end)=>kept.flatMap(r=>[
+    {start:r.start,end:Math.min(start,r.end)},{start:Math.max(end,r.start),end:r.end}
+  ]).filter(r=>r.end-r.start>1e-7);
+  const seconds=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:3})+" s";
+  $("keptSpans").replaceChildren(...kept.map(r=>{
+    const span=document.createElement("i");
+    span.style.left=r.start/d*100+"%";span.style.width=(r.end-r.start)/d*100+"%";
+    return span
+  }));
+  function paint(){
+    const start=a.valueAsNumber,end=b.valueAsNumber;
+    if(!Number.isFinite(start)||!Number.isFinite(end))return;
+    from.value=start;to.value=end;
+    rail.style.setProperty("--from",from.valueAsNumber/d*100+"%");
+    rail.style.setProperty("--to",to.valueAsNumber/d*100+"%");
+    $("trimDuration").textContent="Sélection · "+seconds(Math.max(0,end-start));
+    if(direct){
+      const spans=remaining(start,end);
+      remove.disabled=!spans.length||Math.abs(sum(spans)-sum(kept))<1e-7;
+      remove.textContent=remove.disabled?"Retirer l’extrait":"Retirer · reste "+seconds(sum(spans))
+    }
+  }
   let job=null,previewing=false,frame=0,run=0;
   function stopExcerpt(){
     previewing=false;run++;
@@ -22889,7 +23030,7 @@ function himeTrimOpen(tr,clip){
     if(previewing&&!v.paused)frame=requestAnimationFrame(follow)
   }
   const set=(start,end)=>{
-    a.value=String(start);b.value=String(end);
+    a.value=String(start);b.value=String(end);paint();
     stopExcerpt();v.currentTime=start;status.textContent=""
   };
   const range=()=>{
@@ -22901,25 +23042,60 @@ function himeTrimOpen(tr,clip){
   };
   function busy(on){
     v.controls=!on;
-    for(const field of [a,b,$("setTrimIn"),$("setTrimOut"),$("resetTrim"),$("previewTrim"),$("saveTrim")])field.disabled=on;
+    for(const field of [a,b,from,to,remove,$("setTrimIn"),$("setTrimOut"),$("resetTrim"),$("previewTrim"),$("saveTrim")])field.disabled=on;
+    if(!on)paint();
     scan.textContent=on?"Arrêter l’analyse":"Repérer les plans et les images noires"
   }
   busy(false);status.textContent="";choices.replaceChildren();
-  $("trimName").textContent=clip.name+" · "+d.toFixed(2)+" s · son coupé dans le montage";
-  v.muted=true;v.src=assetURL(clip.id);
-  const win=himeWindow(clip);set(win.start,win.end);
+  $("trimName").textContent=clip.name+" · "+seconds(d)+(direct?" · montage de "+seconds(tr.duration):" · son du morceau conservé");
+  $("trimHint").textContent=direct
+    ?"Glisse les repères sur l’original. Garde uniquement la sélection ou retire-la du montage. Le son suit l’image."
+    :"Le même extrait sera utilisé à chaque passage de ce clip. Les autres plans verrouillés gardent leur position.";
+  v.muted=!direct;v.src=assetURL(clip.id);
+  remove.hidden=!direct;
+  const restore=direct&&(!!tr.videoRanges||kept[0].start!==0||kept[0].end!==d);
+  $("resetTrim").textContent=restore?"Rétablir l’original":"Tout sélectionner";
+  for(const field of [a,b,from,to])field.max=String(d);
+  set(kept[0].start,kept.at(-1).end);
+  function adjust(isStart,n){
+    stopExcerpt();status.textContent="";
+    if(!Number.isFinite(n))return;
+    const value=isStart?clamp(n,0,d-.12):clamp(n,.12,d);
+    (isStart?a:b).value=String(value);
+    if(isStart&&b.valueAsNumber<value+.12)b.value=String(Math.min(d,value+.12));
+    if(!isStart&&a.valueAsNumber>value-.12)a.value=String(Math.max(0,value-.12));
+    paint();v.currentTime=value
+  }
+  from.oninput=()=>adjust(true,from.valueAsNumber);
+  to.oninput=()=>adjust(false,d-to.valueAsNumber<.001?d:to.valueAsNumber);
+  a.oninput=b.oninput=ev=>{
+    stopExcerpt();status.textContent="";paint();
+    if(Number.isFinite(ev.target.valueAsNumber))v.currentTime=clamp(ev.target.valueAsNumber,0,d)
+  };
   v.ontimeupdate=checkEnd;
   v.onplaying=()=>{cancelAnimationFrame(frame);if(previewing)follow()};
   v.onpause=()=>{if(v.paused&&previewing){checkEnd();previewing=false;cancelAnimationFrame(frame)}};
   $("closeTrimClip").onclick=()=>dlg.close();
-  $("setTrimIn").onclick=()=>{a.value=v.currentTime.toFixed(3)};
-  $("setTrimOut").onclick=()=>{b.value=String(Math.min(d,+v.currentTime.toFixed(3)))};
-  $("resetTrim").onclick=()=>set(0,d);
+  $("setTrimIn").onclick=()=>adjust(true,+v.currentTime.toFixed(3));
+  $("setTrimOut").onclick=()=>adjust(false,+v.currentTime.toFixed(3));
+  $("resetTrim").onclick=()=>{
+    if(!restore){set(0,d);return}
+    himeSaveRanges(tr,clip,[{start:0,end:d}],0);dlg.close()
+  };
+  remove.onclick=()=>{
+    const r=range();if(!direct||!r)return;
+    const spans=remaining(r.start,r.end);
+    if(!spans.length||spans.some(s=>s.end-s.start<.12-1e-7)||spans.length>2000){
+      status.textContent="Chaque passage conservé doit durer au moins 0,12 s.";return
+    }
+    const join=sum(spans.filter(s=>s.end<=r.start));
+    himeSaveRanges(tr,clip,spans,Math.max(0,join-.5));dlg.close()
+  };
   $("previewTrim").onclick=()=>{
     const r=range();if(!r)return;
     stopExcerpt();status.textContent="";
     const token=run;
-    previewing=true;v.currentTime=r.start;v.muted=true;
+    previewing=true;v.currentTime=r.start;
     v.play().catch(()=>{
       if(token!==run||!dlg.open)return;
       stopExcerpt();status.textContent="Lecture indisponible."
@@ -22927,6 +23103,7 @@ function himeTrimOpen(tr,clip){
   };
   $("saveTrim").onclick=()=>{
     const r=range();if(!r)return;
+    if(direct){himeSaveRanges(tr,clip,[r],0);dlg.close();return}
     if(tr.clipLocks?.some(l=>l.id===clip.id&&(l.source<r.start-1e-7||l.source+l.length>r.end+1e-7))){
       status.textContent="Cette découpe supprimerait une image verrouillée. Déverrouille le plan concerné ou élargis l’extrait.";return
     }
@@ -22954,6 +23131,7 @@ function himeTrimOpen(tr,clip){
   dlg.onclose=()=>{
     job?.abort();stopExcerpt();v.ontimeupdate=v.onpause=v.onplaying=null;v.removeAttribute("src");v.load();
     for(const btn of dlg.querySelectorAll("button"))btn.onclick=null;
+    from.oninput=to.oninput=a.oninput=b.oninput=null;
     choices.replaceChildren();dlg.onclose=null
   };
   dlg.showModal()
@@ -24324,9 +24502,9 @@ function bindSettingFinder(){
     ["frameTarget","Cadrer l’image","zoom position"],
     ["endStyle","Fin de la vidéo","fondu noir blanc transition dernier morceau fin du clip disque dvd pochette final durée sortie"],
     ["signStyle","Rendu de la signature","négatif inverse verre transparent halo logo"],
-    ["signMotion","Animation de la signature","logo mouvement focus étoilé final croix netteté étoile orbite comète ailes lame épée i liseré nacré balayage lumineux contours encart SF science-fiction hologramme cœurs coeurs relief"],
+    ["signMotion","Animation de la signature","logo mouvement focus étoilé final croix netteté étoile orbite comète ailes révélation douce liseré nacré balayage lumineux contours encart SF science-fiction hologramme cœur coeur tracé"],
     ["signDrift","Mouvement de la signature","ondulation souffle balancement logo drapeau"],
-    ["signCard","Signature centrée sur noir","ajouter secondes final outro générique fin"],
+    ["signCard","Signature sur le fondu final","noir blanc prolonger ajouter secondes final outro générique fin"],
     ["signWindow","Présence de la signature","début fondu fin apparition disparition intro outro durée moments forts intervalles régulièrement entre les morceaux"],
     ["signText","Texte de la signature","pseudo nom watermark"],
     ["signPos","Position de la signature","logo coin pochette"],
@@ -24561,7 +24739,6 @@ function bindInspectorSections(){
     looks:[["Fin"],["Particules",$("generatedParticles")],["Transitions",$("transitionTune")],["Styles",$("styleTitle")]],
     clips:[["Photos"],["Vidéo",$("cutPanel")],["Rythme",$("autoEditor")],["Sources",$("editSources")],["Plans",$("editFine")],["Extrait",$("openShorts")]],
     framing:[["Cadrer"],["Netteté",$("qualityBox")],["Portrait",$("portraitBox")],["Zone",$("pointDetails")]],
-    signature:[["Contenu"],["Animation",$("signAppearance")],["Position",$("signPlacement")]]
   };
   function jump(button,target,first){
     if(target.tagName==="DETAILS"){
@@ -24683,7 +24860,8 @@ var scheduleEnergy=(()=>{
     for(let i=0;i<count;i++){
       const time=(i+.5)*lineup.duration/count,part=atTime(time).now,curve=curves[part.index];
       if(!curve)continue;
-      const [a]=rhythmSample(curve,time-part.start);
+      const elapsed=time-part.start;
+      const [a]=rhythmSample(curve,part.track.videoRanges?.length?himeVideoTime(part.track,elapsed):elapsed);
       let energy=0;
       for(let j=0;j<curve.bands;j++)energy+=curve.spectrum[a*curve.bands+j]**2;
       bars[i]=Math.sqrt(energy/curve.bands)/255

@@ -46,7 +46,7 @@ test('Anciens projets et valeurs invalides conservent le rendu initial',()=>{
   }
   const clean=a.signatureSettings({signText:'x'.repeat(140),signX:-1,signY:110,signSize:500,signAlpha:0,layout:'full'});
   assert.equal(clean.signText.length,120);assert.equal(clean.signX,0);assert.equal(clean.signY,100);
-  assert.equal(clean.signSize,200);assert.equal(clean.signAlpha,10);assert.ok(!('layout' in clean))
+  assert.equal(clean.signSize,200);assert.equal(clean.signAlpha,1);assert.ok(!('layout' in clean))
 });
 test('Enregistrer, rappeler, confirmer le remplacement et supprimer dans un autre projet sans changer son montage',async()=>{
   const library=new Map(),a=app(library),name='Nuit <&>';
@@ -147,12 +147,12 @@ test('Signatures animées · cadence, maintien final et modèles texte ou logo, 
     ${part("function signatureFont(","// The preview is drawn")}
     return drawSignature
   `)({createElement:()=>canvas.createCanvas(2,2)},logo);
-  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","sword","inkReveal","focusStar","rimlight","holo","hearts"]){
+  for(const signMotion of ["gleam","trace","cascade","echo","orbit","prism","iris","silk","comet","wings","nova","softReveal","inkReveal","focusStar","rimlight","holo","hearts"]){
     const params={...a.project.settings,signMotion,signPeriod:4,signOnce:true,signText:"Hime",signPos:"center"};
     const style=a.signatureSettings(params);
     assert.equal(style.signMotion,signMotion);
     assert.equal(style.signPeriod,4);assert.equal(style.signOnce,true);
-    for(const signStyle of ["plain","glow","glass","clear","negative"]){
+    for(const signStyle of ["plain","glow","glass","clear","negative","transparent","negativeSoft"]){
       const cv=canvas.createCanvas(540,230),ctx=cv.getContext("2d");
       function snap(t){
         ctx.fillStyle="#17355b";ctx.fillRect(0,0,540,230);
@@ -176,17 +176,49 @@ test('Drapeau et négatif · inversion RVB, mouvement du lettrage et retour au m
     ${part("function signatureFont(","// The preview is drawn")}
     return drawSignature
   `)({createElement:()=>canvas.createCanvas(2,2)});
-  const cv=canvas.createCanvas(640,360),g=cv.getContext("2d");
+  const cv=canvas.createCanvas(1920,1080),g=cv.getContext("2d");
   const settings={...app().project.settings,signPos:"center",signText:"Hime",signAlpha:100,
     signStyle:"negative",signKind:"text",signMotion:"still",signDrift:"flag"};
   function at(t){
-    g.fillStyle="#204060";g.fillRect(0,0,640,360);
+    g.fillStyle="#204060";g.fillRect(0,0,1920,1080);
     draw(g,cv,settings,t);
-    return Buffer.from(g.getImageData(0,0,640,360).data)
+    return Buffer.from(g.getImageData(0,0,1920,1080).data)
   }
   const start=at(.2);
   assert.ok(start.includes(Buffer.from([223,191,159,255])));
   assert.ok(!start.equals(at(.95)));
   assert.ok(start.equals(at(.2)));
   assert.equal(g.globalCompositeOperation,"source-over")
+});
+test('Signature discrète · taille indépendante de la position et transparence sans contour sombre',{skip:!canvas},()=>{
+  const a=app(),cv=canvas.createCanvas(1080,1080),c=cv.getContext("2d");
+  const draw=Function("document",`
+    const files=new Map(),canDraw=()=>false;
+    ${part("function signatureFont(","// The preview is drawn")}
+    return drawSignature
+  `)({createElement:()=>canvas.createCanvas(2,2)});
+  const base={...a.project.settings,signFont:"bold",signText:"Hime",signAlpha:100,signPos:"center"};
+  function measure(params){
+    c.fillStyle="#204060";c.fillRect(0,0,1080,1080);draw(c,cv,{...base,...params});
+    let max=32,min=32,x0=1080,x1=-1;
+    const px=c.getImageData(0,0,1080,1080).data;
+    for(let i=0;i<px.length;i+=4){
+      if(px[i]===32)continue;
+      max=Math.max(max,px[i]);min=Math.min(min,px[i]);
+      const x=(i/4)%1080;x0=Math.min(x,x0);x1=Math.max(x,x1)
+    }
+    return {max,min,width:x1-x0+1}
+  }
+  const corner=measure({signPos:"br"}),center=measure({}),small=measure({signSize:5});
+  assert.ok(Math.abs(center.width-corner.width)<=2);
+  assert.ok(small.width>0&&small.width<center.width/7);
+  assert.equal(center.min,32);assert.equal(center.max,255);
+  for(const [signStyle,expected] of [["transparent",108],["negativeSoft",97],["negative",223]]){
+    const sample=measure({signStyle});
+    assert.ok(Math.abs(sample.max-expected)<=2,signStyle+" "+sample.max);
+    assert.ok(sample.min>=31,"Une unité de tolérance pour l’arrondi du canal alpha");
+    const stored=a.signatureSettings({...base,signStyle,signSize:5,signAlpha:1});
+    assert.equal(stored.signStyle,signStyle);assert.equal(stored.signSize,5);assert.equal(stored.signAlpha,1)
+  }
+  assert.equal(a.signatureSettings({...base,signMotion:"sword"}).signMotion,"still")
 });

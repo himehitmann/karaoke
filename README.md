@@ -1,27 +1,28 @@
 # Hime · Lyrics Studio
 
-[**Ouvrir le studio**](https://hime-lyrics-studio.formaskills-examens.workers.dev/?v=f1ba98f98a4b) · [Essayer le glisser-déposer](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=atelier&v=f1ba98f98a4b) · [Tester les paroles](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=1&v=f1ba98f98a4b) · [Comparer deux voix chantées](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=f1ba98f98a4b)
+[**Ouvrir le studio**](https://hime-lyrics-studio.formaskills-examens.workers.dev/?v=60ab7cf131d6) · [Essayer le glisser-déposer](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=atelier&v=60ab7cf131d6) · [Tester les paroles](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=1&v=60ab7cf131d6) · [Comparer deux voix chantées](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=60ab7cf131d6)
 
-Tes projets restent dans le navigateur où tu les as créés. [Retrouver mes anciens projets sur GitHub Pages](https://himehitmann.github.io/karaoke/?v=f1ba98f98a4b). Utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur Cloudflare pour transférer un montage.
+Tes projets restent dans le navigateur où tu les as créés. [Retrouver mes anciens projets sur GitHub Pages](https://himehitmann.github.io/karaoke/?v=60ab7cf131d6). Utilise **Projet → Télécharger une copie .hime**, puis **Importer un fichier .hime** sur Cloudflare pour transférer un montage.
 
 Monte tes clips, synchronise les paroles et ajoute ta signature dans le navigateur.
 
 **Vidéo par lien** · **Importer** ouvre directement l’éditeur. **Télécharger** enregistre un fichier sur ton appareil. Utilise **Annuler et revenir** pour corriger un lien pendant la préparation. [Plateformes, traitement externe et limites](LIENS-VIDEO.md).
 
-## Recadrer ou signer une vidéo déjà montée
+## Couper, recadrer ou signer une vidéo déjà montée
 
 Dépose une vidéo seule sur l’accueil ou importe-la dans un projet vide. Elle s’ouvre dans **Signature** avec son cadrage et son audio, sans lecteur ni coupe automatique. Tu peux aussi exporter une vidéo muette. Pour créer un montage rythmé dès l’import, ouvre **Montage** avant d’ajouter la vidéo.
 
-- **Médiathèque → Vidéos → Recadrer**. Glisse les bords ou les coins, ou règle chaque côté en pourcentage. Déplace l’image dans l’aperçu et règle le zoom. **Adapter le format au cadre** donne à la sortie les dimensions de ta sélection. Pour plusieurs plans, chaque clip conserve son propre cadrage dans le format commun.
+- **Découper** se trouve au-dessus de l’aperçu. Règle le début et la fin avec les deux poignées ou au curseur. **Garder cet extrait** raccourcit la vidéo. **Retirer l’extrait** enlève le passage sélectionné et raccorde les deux parties. Le son et les paroles déjà calées suivent la coupe. La flèche à côté de **Recadrer** annule la dernière découpe. **Clip entier** permet de repartir du fichier d’origine.
+- **Recadrer**, juste à côté, modifie la partie visible. Déplace les bords ou les coins, règle le zoom ou saisis un pourcentage pour chaque côté. **Adapter le format au cadre** donne à la sortie les dimensions de ta sélection. Pour plusieurs plans, chaque clip conserve son cadrage dans le format commun.
 - **Sur la vidéo**. Entre ton nom ou importe un logo, puis règle la position et l’animation. Depuis un montage existant, **Signer** sous une vidéo ouvre sa source dans un projet séparé, avec son propre son. Le montage reste dans l’historique.
-- **Final sur noir**. La signature apparaît au centre pendant la durée choisie. Sur une vidéo seule et entière, le studio examine les dernières images et réutilise le noir détecté. S’il trouve une seconde noire pour un final de trois secondes, il ajoute seulement deux secondes silencieuses. Le son reste intact sur la seconde déjà présente. Sur un montage, une playlist ou en cas de doute sur la lecture de la source, il ajoute le final entier. **Lire la fin** permet de vérifier le raccord.
+- **Fondu final** centre la signature sur la fin du montage. Sur une vidéo importée seule, Hime cherche le fondu noir ou blanc dans les dernières images conservées, y compris après une découpe. Si le fond devient blanc, le texte clair s’assombrit pour rester lisible. Si aucun fondu n’est détecté, le studio en crée un sur les dernières secondes. **Lire la fin** permet de vérifier le raccord. La durée reste intacte, sauf si tu actives **Prolonger sur noir**.
 - **Améliorer en HD** agrandit les petites vidéos en gardant les proportions. **Cadrage → Netteté et agrandissement** permet d’ajuster le traitement. Les dimensions de sortie sont paires, de 64 à 4 096 px par côté. Le rendu réencode la vidéo. Un agrandissement ne récupère pas les détails absents du fichier.
 
 ## Importer un lien et partager le résultat
 
 Colle le lien sur l’accueil ou dans **Médiathèque → Vidéos → Lien vidéo**. **Importer** ouvre le montage dans cet onglet. **Télécharger** enregistre le fichier reçu sans le réencoder dans Hime. Un fichier HTTPS direct passe du site source à ton navigateur, si ce site l’autorise. Pour TikTok, colle un lien public que tu es autorisé à télécharger. Sans service personnel, Hime cherche le fichier via TikWM puis le récupère sur TikTok, sans compte ni installation. Pour YouTube, Bilibili et RedNote, le navigateur peut demander le fichier à SaveVideoKit sans activation GitHub. Ce service externe applique un quota horaire et peut conserver la vidéo environ 30 minutes. Pour X (Twitter), Hime recherche le numéro de la publication via FxTwitter et récupère la vidéo chez X. La plateforme doit fournir des pistes publiques accessibles sans connexion. Quand tu recoles le lien d’une vidéo déjà importée, Hime la recherche d’abord dans les projets de ce navigateur. Tu peux reprendre le montage même hors connexion. [Formats et limites](LIENS-VIDEO.md).
 
-Après l’export, **Partage rapide → RedNote** ou **TikTok** propose le fichier à l’application sur les appareils compatibles. Sur ordinateur, le studio prépare la légende, télécharge la vidéo si nécessaire et ouvre la page de publication. Sélectionne le fichier et confirme sur la plateforme. Pour modifier le texte avant le partage ou publier via YouTube, passe par **Publier ou partager**.
+Dans **Exporter la vidéo → Préparer la publication**, sélectionne **YouTube**, **TikTok**, **RedNote** ou **Instagram**. Tu peux modifier le titre et la description avant le rendu. Après l’export, **Partage rapide** reprend ton brouillon. [Configurer l’envoi YouTube](#envoyer-directement-sur-youtube) permet de transmettre la vidéo et ses informations. Pour les autres réseaux, vérifie le texte et confirme la publication dans l’application ou sur son site.
 
 ### Pendant la préparation
 
@@ -33,7 +34,7 @@ Le [paquet Cloudflare](cloudflare/README.md) réunit le studio et le relais vid�
 
 ## Voix du morceau et voix off
 
-Sous **Images**, choisis **Timbre** pour écouter un effet ou **Autre voix** pour utiliser une référence. La section **Voix du morceau** apparaît avec le premier son. Les commandes de **Voix off** sont disponibles même dans un projet vide.
+Sous **Images**, **Voix du morceau** et **Voix off** partagent le même emplacement. Dans **Voix du morceau**, choisis **Timbre** pour écouter un effet ou **Autre voix** pour utiliser une référence. Les commandes de **Voix off** sont disponibles même dans un projet vide.
 
 Dans **Médiathèque → Voix off**, transforme un texte, un document ou un dialogue en voix off. Ajoute une référence autorisée depuis le micro ou un fichier, compare les voix et récupère les pistes séparées. Tu peux écouter une sélection, reprendre une génération interrompue et doubler des sous-titres SRT ou VTT. Le serveur local permet aussi de suivre une partition MIDI et de remplacer le son d’une vidéo sans réencoder ses images. La synthèse Web télécharge environ 99 Mo au premier usage. Le [guide du studio vocal](STUDIO-VOCAL.md) décrit le mode local sans connexion, les formats d’export, les esquisses musicales, le consentement et les limites.
 
@@ -53,7 +54,7 @@ Glisse une vignette depuis **Images** sur l’aperçu. Le libellé indique **Arr
 
 À l’arrêt, clique sur le titre, l’artiste ou la phrase visible pour corriger le texte. **Maj + clic** ouvre les réglages de police ou la galerie des animations. Tu peux aussi cliquer directement sur un disque ou une photo. Les quatre cadres de **Fenêtres roses** restent indépendants.
 
-Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=clip&v=f1ba98f98a4b), choisis **Effets → Brume** et lance la lecture.
+Les anciens liens de démonstration restent disponibles et ouvrent leurs propres projets. Pour essayer les coupes, ouvre [Les heures bleues](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=clip&v=60ab7cf131d6), choisis **Effets → Brume** et lance la lecture.
 
 ## Retrouver un réglage
 
@@ -69,7 +70,7 @@ Tape le nom d’un modèle, d’une animation ou d’un rythme de montage pour a
 2. **Choisis le format.** Choisis **Paysage · 16:9**, **Vertical · 9:16** ou un autre format au-dessus de l’aperçu. Les morceaux s’enchaînent automatiquement. Le karaoké s’active dans **Paroles**. Dans **Effets**, le format et le modèle restent en place. Chaque carte règle les transitions, la cadence et l’animation des paroles pour toute la playlist.
 3. **Monte ta vidéo.** Dans **Médiathèque → Vidéos**, dépose une vidéo. **Musical** crée le premier montage sur la musique du morceau sélectionné. Pour monter une vidéo muette sur de la musique, ajoute d’abord le son ou dépose les deux fichiers ensemble sur l’aperçu.
 4. **Cale les paroles.** Dans **Paroles**, clique sur **Trouver les paroles**, colle ton texte ou importe un LRC, SRT ou VTT. Si les lignes correspondent, **Prendre les repères seuls** conserve ton texte. Vérifie les reprises après un silence dans **Ajuster les repères**.
-5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Télécharger une copie .hime**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. **Publier ou partager** ouvre la préparation du titre et de la description.
+5. **Exporte.** Ouvre **Description** pour copier les chapitres YouTube ou télécharger le SRT. Garde une copie avec les médias via **Projet → Télécharger une copie .hime**. Choisis **Exporter la vidéo → Créer la vidéo**. Vérifie le son et l’image avant de télécharger. Tu peux rédiger le titre et la description dès l’ouverture de l’export.
 
 ## Extraire un clip court
 
@@ -205,7 +206,7 @@ Pour adoucir les bords, règle **Opacité des bandes** puis **Fondu vers l’ima
 
 **Effets → Fin de la vidéo** propose une coupe directe, un fondu noir ou blanc et un disque qui rentre dans sa pochette. Le final se joue sur les dernières secondes, même avec un seul morceau ou un extrait. Les nouveaux projets commencent avec un fondu au noir de deux secondes. Les anciens projets gardent la coupe directe.
 
-**Signature étoilée sur fond noir** prépare un final de 2,5 secondes avec netteté progressive et reflet. Dans **Signature → Quand l’afficher**, tu peux aussi choisir les changements de morceau, les temps forts ou un intervalle régulier. **Verre transparent** laisse lire la scène à travers les lettres.
+**Signature étoilée sur fond noir** prépare un final de 2,5 secondes avec netteté progressive et reflet. Dans **Signature → Affichage**, tu peux aussi choisir les changements de morceau, les temps forts ou un intervalle régulier. **Verre transparent** laisse lire la scène à travers les lettres.
 
 Dans **Paroles**, le réglage de fin applique un fondu, une montée, un resserrement ou aucune animation au dernier texte de chaque morceau. Si tu coupes au milieu d’une phrase, le studio respecte les repères disponibles. Un silence sans repère peut demander une correction manuelle. Avec **Négatif**, active l’inversion pour ajuster sa teinte et le mélange.
 
@@ -213,17 +214,17 @@ Dans **Paroles**, le réglage de fin applique un fondu, une montée, un resserre
 
 Dans **Signature → Animation**, choisis **Plume** pour faire apparaître ton nom sur le fond choisi. Le lettrage « hime » en **Serif italique** avec le rendu **Classique** se trace à la main, puis le point du « i » apparaît. Pour un autre nom, le studio le révèle progressivement. **Focus étoilé** fait briller un détail du lettrage. Pour un générique sobre, active **Une seule fois, puis signature fixe** et vérifie le résultat avec **Lire la fin**.
 
-Dans **Signature → Animation**, **Liseré nacré** balaie le contour des lettres de reflets colorés. **Encart SF** ajoute un cadre géométrique et **Cœurs en relief** fait monter de petits cœurs autour du nom. Les mouvements, les apparitions et les disparitions restent réglables séparément.
+Dans **Signature → Animation**, **Révélation douce** dévoile progressivement le texte ou le logo avec un bord diffus. **Cœur en tracé** dessine un cœur fin au-dessus du nom. **Liseré nacré** balaie le contour des lettres de reflets colorés.
 
-Dans l’onglet **Signature**, active la signature puis choisis du texte, un logo ou les deux. Règle la police, la couleur, le rendu, l’emplacement, la taille et l’opacité. Choisis **Aucune** pour une signature fixe, ou essaie **Flottement**, **Respiration** ou **Sur les basses**. **Enregistrer comme modèle** conserve aussi le logo. Dans un autre projet, choisis le modèle et clique sur **Appliquer**.
+Dans **Signature**, saisis ton nom ou ajoute un logo. **Taille** descend à 5 % et **Opacité** à 1 %. Le passage d’un coin au centre conserve la taille, dans la limite de la place disponible. Le rendu **Classique** laisse les lettres sans bordure. Ouvre **Mes signatures** pour enregistrer le texte, le logo et les réglages ensemble ou les réutiliser dans un autre projet.
 
 Dans **Position**, choisis **Sur la pochette · en haut à droite**. Le texte ou le logo suit le coin de la pochette, même inclinée. Sans pochette, il se place dans le coin supérieur droit de la vidéo.
 
-**Reflet de lumière**, **Tracé lumineux**, **Cascade**, **Écho de mouvement**, **Orbite étoilée**, **Comète dorée**, **Ailes de lumière**, **Constellation** et **Prisme RVB** fonctionnent sur le texte et les logos. Clique sur la vignette pour revoir l’effet sans déplacer la vidéo. Ajuste la durée du cycle de 2 à 12 secondes ou choisis **Une seule fois, puis signature fixe**. Le modèle garde ces réglages.
+**Reflet de lumière**, **Tracé lumineux**, **Cascade**, **Écho de mouvement**, **Orbite étoilée**, **Comète dorée**, **Ailes de lumière**, **Constellation** et **Prisme RVB** fonctionnent sur le texte et les logos. Dans **Mouvement et aperçu**, clique sur la vignette pour revoir l’effet sans déplacer la vidéo. Ajuste la durée du cycle de 2 à 12 secondes ou choisis **Un seul cycle par apparition**. Le modèle garde ces réglages.
 
-Avec le rendu **Négatif**, la signature inverse les couleurs sous ses lettres ou son logo. **Drapeau léger** fait onduler le tracé. **Épée sur le i** remplace le premier i ou I et place la lame à droite si le nom ne contient aucun i.
+**Transparent** laisse voir l’image à travers ton texte ou ton logo. **Négatif** inverse les couleurs sous la signature. **Négatif transparent** en mélange une partie avec l’image d’origine. Ces deux rendus transparents utilisent 34 % de l’opacité choisie. Pour une inversion plus forte, choisis **Négatif** puis règle **Opacité**.
 
-Dans **Mouvement**, ajoute une ondulation douce, un balancement ou un souffle à l’effet choisi. Pour signer uniquement les dernières secondes, choisis **Présence → À la fin**, puis règle la durée et le fondu, le glissement ou le zoom. La durée correspond au temps de la vidéo exportée, même en mode Nightcore. Si les deux apparitions se chevauchent sur un clip court, la signature reste visible entre elles.
+Dans **Mouvement et aperçu**, ajoute une ondulation douce, un balancement ou un souffle à l’effet choisi. Pour signer uniquement les dernières secondes, choisis **Affichage → À la fin**, puis règle la durée et le fondu, le glissement ou le zoom. La durée correspond au temps de la vidéo exportée, même en mode Nightcore. Si les deux apparitions se chevauchent sur un clip court, la signature reste visible entre elles.
 
 Les paroles et la signature proposent cinq nouvelles polices locales, **Manrope**, **Bebas Neue**, **Bodoni Moda**, **Caveat** et **Barlow Condensed**. Tu peux choisir une police différente dans chaque onglet.
 
@@ -366,8 +367,8 @@ Dans **Effets**, essaie **Cascade** ou **Minuit** pour le défilement, **Spectre
 
 Ces deux vidéos présentent les 16 premiers styles, huit par vidéo en 32 secondes.
 
-- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime.mp4?v=f1ba98f98a4b)
-- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime-2.mp4?v=f1ba98f98a4b)
+- [Éclipse, Impact, Planche, Signal, Velours, Fluo, Vertige et Rivage](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime.mp4?v=60ab7cf131d6)
+- [Brume, Aube, Reflet, Tunnel, Iris, Scope, Cabine et Cassette](https://hime-lyrics-studio.formaskills-examens.workers.dev/exemples/Styles-Hime-2.mp4?v=60ab7cf131d6)
 
 Pour un vinyle, choisis **Mise en page → Disque vinyle**. Règle la rotation, la couleur et l’intensité du halo ou masque le disque. Dans **Cadrage**, déplace la pochette ou le fond. Avec **Projet → Créer une miniature**, enregistre l’image de ton choix en PNG.
 
@@ -377,7 +378,7 @@ Sous l’aperçu, **Ralenti** (0,85×), **Normal** (1×), **Nightcore** (1,25×)
 
 Dans la colonne de gauche, choisis **Voix du morceau → Timbre**. Compare **Original** et **Effet** avec **Deep**, **Velours** ou **Intense**, puis clique sur **Appliquer**. Le tempo reste constant. Sur une piste mono, l’effet touche tout le son. Sur un mixage stéréo, l’isolation du chant est approximative. **Rétablir l’original** annule l’effet.
 
-Dans [l’atelier de chant](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=f1ba98f98a4b), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
+Dans [l’atelier de chant](https://hime-lyrics-studio.formaskills-examens.workers.dev/?essai=chant&v=60ab7cf131d6), sélectionne la soprano ou l’alto et clique sur **Essayer avec l’autre voix**. L’autre piste sert de référence. Vérifie le passage proposé, puis clique sur **Garder cet extrait** pour pouvoir lancer la comparaison. [Crédits et repères des extraits de *Locus iste* · usage non commercial](exemples/chant/CREDITS.md).
 
 La section **Voix du morceau** réunit le choix du son, la référence et l’écoute. Le premier calcul local dépend de ton appareil. Si tu modifies le mixage du même passage, le studio réutilise la conversion en mémoire tant que la source, la référence et les réglages de conversion restent identiques.
 
@@ -409,17 +410,17 @@ Dans **Description** ou **Exporter → Droits YouTube**, indique pour chaque mor
 
 Changer la hauteur ou la vitesse d’un titre ne garantit ni sa [monétisation](https://support.google.com/youtube/answer/1311392?hl=fr) ni l’absence de [réclamation Content ID](https://support.google.com/youtube/answer/6013276?hl=fr). Utilise des compositions et des enregistrements que tu peux exploiter ou consulte la [bibliothèque audio de YouTube](https://support.google.com/youtube/answer/3376882?hl=fr). Respecte les mentions demandées pour chaque piste.
 
-Après le rendu d’un projet ou d’un extrait, clique sur **Publier ou partager**. Choisis **YouTube**, **TikTok** ou **Instagram**, puis relis le titre, la description et les hashtags. Chaque plateforme garde son brouillon pour cet export. Utilise **Enregistrer le texte** avant de passer à un autre export.
+Dans **Exporter la vidéo**, sélectionne le réseau et prépare le titre, la description et les hashtags avant le rendu. Tu peux garder un texte différent pour chaque plateforme. Après le rendu, **Modifier** permet de relire la fiche. Choisis ensuite le réseau dans **Partage rapide**. Rien ne part automatiquement à la fin de l’export.
 
 - **Copier et ouvrir YouTube** copie la description. Sélectionne ta vidéo téléchargée sur YouTube, colle la description, puis reviens au studio pour **Copier le titre**.
-- Sur **TikTok** et **Instagram**, le bouton copie le titre et la légende ensemble. Connecte-toi si nécessaire, sélectionne ta vidéo et colle la légende. Si l’onglet est bloqué, utilise le lien proposé. La publication se confirme sur la plateforme.
+- Sur **TikTok**, **RedNote** et **Instagram**, le bouton copie le titre et la légende ensemble. Connecte-toi si nécessaire, sélectionne ta vidéo et colle la légende. Si l’onglet est bloqué, utilise le lien proposé. La publication se confirme sur la plateforme.
 - Si **Partager la vidéo avec une application** apparaît, choisis l’application et vérifie qu’elle a repris le texte avec la vidéo.
 
 ### Envoyer directement sur YouTube
 
 Cette option nécessite une connexion, un fichier vidéo accessible au studio et un identifiant client Google OAuth. Tu peux utiliser la copie et l’ouverture de la plateforme sans configurer OAuth.
 
-1. Déplie **Envoyer directement sur YouTube**. Utilise **Créer un client Web** dans un projet Google avec YouTube Data API v3 activée. Ajoute l’origine JavaScript indiquée dans le studio. Pour le studio hébergé, c’est `https://hime-lyrics-studio.formaskills-examens.workers.dev`, sans chemin. Saisis uniquement l’identifiant client public. Ne colle jamais de clé secrète.
+1. Avant le rendu, choisis **YouTube → Configurer l’envoi direct sur YouTube**. Utilise **Créer un client Web** dans un projet Google avec YouTube Data API v3 activée. Ajoute l’origine JavaScript indiquée dans le studio. Pour le studio hébergé, c’est `https://hime-lyrics-studio.formaskills-examens.workers.dev`, sans chemin. Saisis uniquement l’identifiant client public. Ne colle jamais de clé secrète.
 2. Clique sur **Activer la connexion Google**. Vérifie le titre, la description, le public visé et la déclaration de contenu modifié. La visibilité est **Privée** par défaut. Vérifie tes droits sur le son et les images.
 3. Le bouton d’envoi indique la visibilité choisie. En cliquant dessus, tu choisis le compte Google de ta chaîne et autorises l’envoi de la vidéo et des informations affichées. Vérifie ensuite la visibilité effective dans YouTube Studio. Si tu utilises **Annuler l’envoi**, vérifie aussi la chaîne avant de réessayer pour éviter un doublon.
 

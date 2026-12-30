@@ -67,7 +67,7 @@ const root=path.join(__dirname,".."),origin="https://hime.test/";
       await frame();
       const playingSeek=forced-restarts;
       pointer("pointercancel");stopPlay();
-      Object.assign(project.settings,{songLooks:false,signOn:true,signText:"Hime",signWindow:"card",signKind:"text",signSpan:3});
+      Object.assign(project.settings,{songLooks:false,signOn:true,signText:"Hime",signWindow:"card",signKind:"text",signSpan:3,signAppend:true});
       rebuildTimeline();drawSequence();
       const last=$("sequence").lastElementChild;
       move("fade",2);

@@ -375,6 +375,7 @@ window.refreshNarrationDock=()=>{
   reflect();status();modelInfo()
 };
 window.focusNarrationDock=()=>{
+  showVoiceTab("talk");
   window.refreshNarrationDock();
   if(job||recorder){(job?ui.cancel:ui.mic).focus();return}
   selectTab("say");ui.text.focus({preventScroll:true});

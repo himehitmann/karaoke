@@ -177,7 +177,7 @@ test("Disque rangé dans la pochette avec et sans lecteur, avec et sans image",(
 });
 test("Au changement, à intervalle régulier et sur les moments forts · déclenchements réversibles",()=>{
   for(const speed of [.7,1,1.5]){
-    const opts={playbackSpeed:speed,signSpan:2,signEvery:5,signPos:"center",signMotion:"sword",signStyle:"clear"};
+    const opts={playbackSpeed:speed,signSpan:2,signEvery:5,signPos:"center",signMotion:"softReveal",signStyle:"clear"};
     const at=(signWindow,time,extra={})=>render("sleeve-player",{...opts,signWindow,...extra},320,180,time*speed);
     const bridge=5.5/speed;
     assert.equal(at("joins",bridge).calls.length,1);

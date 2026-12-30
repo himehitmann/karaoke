@@ -1088,13 +1088,64 @@ main{flex:1 1 0;min-height:0;display:flex}
 #publishDirect .fold-body,#ytSettings,#ytSetup{display:grid;gap:10px}
 #publishDirect .fold-body{padding:12px}
 #ytProgress{width:100%;accent-color:var(--lav)}
-#exportDialog .dialog-actions{flex-wrap:wrap}
-#publishQuick{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:.87rem}
-#quickHint{grid-column:1/-1;margin:0;font-size:.81rem;line-height:1.45}
+#exportDialog{width:min(870px,96vw);max-width:96vw;max-height:94dvh;overscroll-behavior:contain}
+#exportDialog .dialog-body{padding:19px 22px 0}
+#exportDialog .dialog-head{margin-bottom:3px;padding-bottom:0}
+#exportDialog #exportSummary{margin:0 0 15px}
+#exportDialog .export-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+#exportDialog .export-media{min-width:0}
+#exportDialog .two-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#exportDialog .field{margin:0 0 9px;min-width:0;gap:4px}
+#exportDialog .field select{min-width:0;max-width:100%;text-overflow:ellipsis}
+#exportDialog .cut-actions{justify-content:space-between;margin:0;gap:4px;flex-wrap:wrap}
+#exportDialog #exportInfo{margin:9px 0 0;font-size:.81rem;padding:8px 11px;line-height:1.42}
+#exportDialog #exportInfo:empty{display:none}
+#exportDialog .dialog-actions{position:sticky;bottom:0;background:var(--panel);padding:12px 0 16px;margin-top:12px;border-top:1px solid var(--line)}
+#exportDialog :is(#planPublication,#publishQuick){min-width:0;padding-left:22px;border-left:1px solid var(--line);font-size:.87rem}
+#exportDialog .export-row{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#exportDialog .export-row h3{margin:0;font-size:1rem}
+#exportDialog .publish-tabs{margin:9px 0 12px}
+#exportDialog .publish-tabs button{min-height:33px;font-size:.81rem}
+#planText{display:block;min-height:80px;max-height:34vh;resize:vertical;line-height:1.4}
+#planCount[data-invalid=true]{color:var(--warn)}
+#planGoogle{margin-top:8px}
+#planHint{margin:6px 0 0}
+#exportDialog .hint{font-size:.8rem;line-height:1.4}
+#publishPreview{padding:12px;overflow-wrap:anywhere;background:var(--soft);border-radius:10px;margin:12px 0;line-height:1.45}
+#draftSite{font-size:.78rem;color:var(--lav);font-weight:600}
+#draftTitle,#draftDescription{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#draftDescription{color:var(--muted);white-space:pre-line;-webkit-line-clamp:3;margin:4px 0 0}
+#draftDescription:empty{display:none}
+.quick-destinations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.quick-destinations .btn{min-width:0;white-space:normal;padding-inline:4px;line-height:1.28;font-size:.82rem}
+.quick-destinations .btn[data-preferred=true]{grid-column:1/-1;order:-1;background:var(--lav);border-color:var(--lav);color:var(--on-primary);font-size:.9rem;min-height:40px}
+#quickHint{margin:10px 0 0}
+@media(max-width:760px){
+  #exportDialog{width:min(96vw,480px);max-height:97dvh}
+  #exportDialog .dialog-body{padding:12px 14px 0}
+  #exportDialog .export-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  #exportDialog :is(#planPublication,#publishQuick){border:0;border-top:1px solid var(--line);padding:10px 0 0}
+  #exportDialog .field{font-size:.77rem;gap:2px;margin-bottom:4px}
+  #exportDialog .field select{font-size:.8rem;padding:6px 3px}
+  #exportDialog .textbtn,#exportDialog .hint{font-size:.76rem}
+  #exportDialog .dialog-actions{padding:9px 0;margin-top:6px}
+  #exportDialog #exportSummary,#exportDialog .publish-tabs{margin:5px 0 8px}
+  #exportDialog .publish-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #exportDialog .publish-tabs button{font-size:clamp(.65rem,3.2vw,.81rem);padding:4px 0}
+  #exportDialog #exportInfo{font-size:.75rem;padding:5px 8px;margin-top:5px}
+  #planText{min-height:64px;height:66px}
+  #checkVideo{max-height:21dvh}
+  #exportDialog .cut-actions .textbtn,#planAuto,#planGoogle{min-height:25px;padding:3px 0}
+  #planGoogle{margin:2px 0}
+  #planHint{margin-top:0}
+  #publishPreview{padding:8px;margin:6px 0 9px}
+  #draftDescription{-webkit-line-clamp:2}
+  #exportDialog:has(#publishQuick:not([hidden])) #exportProgress,
+  #exportDialog:has(#publishQuick:not([hidden])):has(#videoDownload:not([hidden])) #exportInfo{display:none}
+}
 @media(max-width:425px){
-  .publish-tabs,#publishQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #publishQuick strong{grid-column:1/-1}
-  #publishQuick .btn,.publish-tabs button{min-height:40px}
+  #publishDialog .publish-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #publishQuick .btn,#publishDialog .publish-tabs button{min-height:40px}
 }
 @media(max-width:680px){
   #shortWorkspace{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -2118,6 +2169,53 @@ body .topbar{background:var(--panel)}
 .video-card-actions>.btn{flex:1;min-width:0;gap:4px;padding-inline:5px}
 #clipRows .video-crop-btn{display:grid;place-items:center}
 .video-crop-btn.has-crop{color:var(--lav);background:var(--accent-bg)}
+/* Keep both editing actions next to the preview at every panel width. */
+#quickVideo{display:flex;align-items:center;gap:4px;flex:none}
+#quickVideo .btn{min-height:32px;padding:4px 8px;gap:5px}
+#quickVideo .ico{width:15px;height:15px}
+@container(max-width:780px){
+  #quickBar:has(#quickVideo:not([hidden])) :is(#quickInfo,.preview-title,#revertStyle span,.format-wrap span,.format-wrap .ico){display:none}
+}
+@container(max-width:535px){
+  #quickBar:has(#quickVideo:not([hidden])){gap:4px;padding-inline:5px}
+  #quickBar:has(#quickVideo:not([hidden])) .format-wrap{flex:auto;min-width:0;padding:0}
+  #quickBar:has(#quickVideo:not([hidden])) #format{width:100%;padding-left:4px}
+  #quickVideo .btn{padding-inline:6px;font-size:.78rem}
+}
+@container(max-width:435px){
+  #quickVideo :is(#quickTrim,#quickCrop) .ico{display:none}
+  #quickBar:has(#quickVideo:not([hidden])) #switchPane{font-size:.76rem;padding-inline:5px}
+}
+@container(max-width:362px){
+  #quickBar:has(#quickVideo:not([hidden])){flex-wrap:wrap}
+  #quickBar:has(#quickVideo:not([hidden])) .format-wrap{max-width:145px;min-width:86px}
+}
+#trimClip{max-height:96dvh}
+#trimClip .dialog-body{padding:16px}
+#trimClip .two-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}
+#trimClip .two-fields .field{margin:0}
+#trimClip .cut-actions{margin:7px 0}
+#trimClip .dialog-actions{position:sticky;bottom:0;background:var(--panel);margin:8px 0 -16px;padding:9px 0;gap:6px}
+#trimClip .dialog-actions .btn{flex:auto;padding:7px 6px}
+#trimName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-block:4px}
+#trimPreview{margin:6px 0;max-height:clamp(125px,calc(100dvh - 425px),37vh)}
+#trimDuration{font-size:.84rem;font-weight:600;margin-right:auto;font-variant-numeric:tabular-nums}
+#trimStatus:empty,#sceneChoices:empty{display:none}
+#trimRail{position:relative;height:34px;margin:0 10px;display:grid;align-items:center}
+#trimRail:before,#keptSpans,#keptSpans i{position:absolute;height:8px;width:100%;border-radius:8px;background:var(--line)}
+#trimRail:before{content:"";left:var(--from);width:calc(var(--to) - var(--from));background:var(--lav);height:12px;z-index:1}
+#keptSpans i{background:var(--muted)}
+#trimRail input[type=range]{appearance:none;position:absolute;z-index:2;pointer-events:none;touch-action:none;max-width:none;width:calc(100% + 20px);height:30px;left:-10px;margin:0;border:0;padding:0;background:none}
+#trimRail input[type=range]::-webkit-slider-thumb{appearance:none;pointer-events:auto;background:var(--lav);border:2px solid var(--panel);width:20px;height:26px;border-radius:6px;cursor:ew-resize}
+#trimRail input[type=range]::-moz-range-thumb{pointer-events:auto;background:var(--lav);border:2px solid var(--panel);width:16px;height:22px;border-radius:6px;cursor:ew-resize}
+#trimRail #trimFrom::-webkit-slider-thumb{transform:translateX(-7px)}
+#trimRail #trimTo::-webkit-slider-thumb{transform:translateX(7px)}
+#trimRail #trimFrom::-moz-range-thumb{transform:translateX(-7px)}
+#trimRail #trimTo::-moz-range-thumb{transform:translateX(7px)}
+@media(max-width:500px){
+  #trimClip .dialog-actions .btn{font-size:.78rem;line-height:1.15;white-space:normal;flex:1}
+  #trimClip .two-fields button{padding-inline:3px}
+}
 #videoCropDialog{width:min(94vw,920px);max-height:94dvh}
 #videoCropDialog .dialog-body{padding:18px}
 #videoCropDialog .dialog-actions{position:sticky;bottom:0;background:var(--panel);margin:8px 0 -18px;padding:12px 0;z-index:2}
@@ -2339,4 +2437,102 @@ body .topbar{background:var(--panel)}
   #screen:has(#importStage:not([hidden])){min-height:230px}
   .importCaption{font-size:15px}
   #importStage #videoLink{font-size:16px}
+}
+
+/* Signature – les réglages courants restent visibles avec l’aperçu vidéo. */
+#signDetails{display:grid;gap:8px;align-content:start}
+#signDetails :is(.field,.heading-setting,.heading-setting h2,.sign-quick,#signTypeFields,.two-fields,.hint,#signImageName){margin:0;min-width:0}
+#signDetails :is(select,input:not([type=checkbox],[type=range]),.btn,.sign-choices button){height:33px;min-height:33px;min-width:0;font-size:12px}
+#signDetails select{padding-block:3px;padding-left:8px;padding-right:22px;text-overflow:ellipsis}
+#signDetails .sign-quick{gap:5px}
+#signDetails #directInfo{font-size:11px}
+#signDetails :is(.sign-source,.sign-face,.sign-file){display:flex;align-items:end;gap:5px;min-width:0}
+#signDetails .sign-file{align-items:center;justify-content:space-between}
+#signDetails .sign-file:has(#signImageName:empty):has(#removeSignImage[hidden]){display:none}
+#signDetails #signKind{width:30%;flex:0 1 auto}
+#signDetails #signKind:has([value="both"]:checked){width:39%}
+#signDetails #signKind:has([value="image"]:checked){flex:auto}
+#signDetails :is(#signTypeFields,.sign-face>.field:first-child){flex:1}
+#signDetails #signText{font-family:inherit;font-weight:500;line-height:1.2;padding:4px 8px;border:1px solid var(--line);width:100%;font-size:14px}
+#signDetails #pickSignImage{padding-inline:7px;gap:4px}
+#signDetails .sign-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px}
+#signDetails .field{font-size:12px;gap:4px;line-height:1.35}
+#signDetails :is(.sign-meter,.sign-moment){display:grid;align-items:center;grid-template-columns:74px minmax(0,1fr);grid-column:1/-1;min-height:26px}
+#signDetails .sign-meter :is(.inline-range,input){min-width:0;margin:0}
+#signDetails .sign-meter output{min-width:40px;font-size:12px;font-variant-numeric:tabular-nums}
+#signDetails #signColorField{padding:0;border:0;background:none;display:block;flex:0 0 32px}
+#signDetails #signColor{width:32px;height:32px;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:3px}
+#signColorLabel{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#signDetails:has(#signTypeFields[hidden]) .sign-face>.field:first-child,
+#signDetails:has(#signTypeFields[hidden]) .sign-face:has(#signColorField[hidden]),
+#signDetails:has(#signPos:disabled) #signPlacement{display:none}
+#signDetails:has(#signTypeFields[hidden]) .sign-face:has(#signColorField[hidden])+.field,
+#signDetails:has(#signPos:disabled) .sign-grid>.field:has(#signMotion){grid-column:1/-1}
+#signDetails:has(#signPos:disabled) #signEdges{display:block}
+#signDetails:has(#signPos:disabled) #signEdges label:last-child{display:grid;grid-template-columns:1fr 1.4fr;align-items:center}
+#signDetails #cardControls{display:grid;gap:5px;padding:7px 9px;border-radius:9px;background:var(--soft)}
+#signDetails #cardControls :is(select,button){min-height:28px;height:28px;font-size:12px}
+#signDetails .hint{font-size:11.5px;line-height:1.38}
+#signDetails .sign-more{border-top:1px solid var(--line);margin:0;padding:0}
+#signDetails .sign-more summary{min-height:30px;font-size:12.5px;cursor:pointer;font-weight:600;line-height:30px}
+#signDetails .sign-more[open]>*+*{margin:6px 0}
+#signDetails [hidden]{display:none!important}
+@media(min-width:901px) and (max-height:820px){
+  #signDetails{gap:6px}
+  #signDetails :is(select,input:not([type=checkbox],[type=range]),.btn,.sign-choices button){height:31px;min-height:31px}
+  #signDetails .sign-more summary{min-height:27px;line-height:27px}
+}
+#signDetails #signColorField{height:32px;margin:0;align-self:end}
+#signDetails .sign-face{align-items:flex-end}
+#signDetails #signColorField input{margin:0}
+/* Les médias restent ensemble. Les deux éditeurs de voix partagent la même place. */
+#voiceSwitch:not([hidden]){display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding-top:2px}
+#voiceSwitch button{display:flex;align-items:center;justify-content:center;gap:5px;flex:auto;background:none;border:0;border-bottom:2px solid transparent;min-height:35px;font-size:12px;font-weight:650;color:var(--muted);padding:3px}
+#voiceSwitch button[aria-pressed=true]{color:var(--lav);border-color:currentColor}
+#voiceSwitch button:hover{background:var(--soft)}
+#voiceSwitch .ico{width:15px;height:15px}
+#mediaLibrary #voiceDialog.inactive-voice,#voiceDialog>.media-section:has(#voiceDownload:empty),
+#voiceSwitch:not([hidden])~#narrationDock .media-section:has(#narrationTitle){display:none}
+#voiceSwitch:not([hidden])~#narrationDock{padding-top:0;border-top:0}
+#mediaLibrary .video-source{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 8px;padding:5px}
+#mediaLibrary .video-source :is(strong,small){margin:0;min-width:0}
+#mediaLibrary .source-stills{grid-row:1/3;align-self:stretch;border-radius:4px;overflow:hidden}
+#mediaLibrary .source-stills canvas{width:100%;height:100%;object-fit:cover}
+#mediaLibrary .source-stills canvas:not(:first-child){display:none}
+#mediaLibrary #voiceKind,#mediaLibrary .voice-presets{font-size:13px}
+@media(min-width:901px){
+  #mediaLibrary .library-panes{gap:7px;margin-top:8px}
+  #mediaLibrary .library-panes>section+section{padding-top:6px}
+  #mediaLibrary .import-media{margin-top:8px;min-height:37px}
+  #mediaLibrary .library-panes :is(.media-list,#videoSources):not(:empty){margin-top:3px}
+  #mediaLibrary .library-panes .media-row{padding:4px 5px}
+  #mediaLibrary .library-panes .media-section{min-height:30px}
+  #mediaLibrary .media-section :is(.iconbtn,#openVideoLink){height:30px;min-height:30px}
+  #mediaLibrary .library-panes #videoEdit{min-height:28px;margin:1px 0 0}
+  #mediaLibrary .library-panes .video-card-actions .btn{min-height:30px;padding:4px 6px}
+}
+@media(min-width:901px) and (max-height:810px){
+  .workspace #mediaLibrary{padding:9px 11px}
+  #mediaLibrary .library-panes{gap:4px;margin-top:4px}
+  #mediaLibrary .library-panes>section+section{padding-top:3px}
+  #mediaLibrary #voiceDialog :is(#voiceControls,#studioVoiceSettings,#voiceAuditionPanel){gap:4px}
+  #mediaLibrary #voiceDialog .voice-actions{margin-top:0}
+}
+@media(min-width:901px) and (max-height:745px){
+  #mediaLibrary .library-panes{gap:3px}
+  #mediaLibrary .library-panes #videoEdit{min-height:24px}
+  #mediaLibrary #voiceDialog :is(#voiceControls,#studioVoiceSettings,#voiceAuditionPanel){gap:2px}
+  #mediaLibrary #voiceDialog :is(#voiceToneOptions,#voiceTrialOptions) summary{min-height:23px;padding-block:2px}
+  #mediaLibrary #voiceDialog :is(.voice-presets button,#voiceListenDry,#voiceListenWet){min-height:28px;height:28px;padding-block:2px}
+  #signDetails{gap:4px}
+  #signDetails .sign-quick,#signDetails .sign-grid{row-gap:4px}
+  #signDetails .sign-more summary{min-height:25px;line-height:25px}
+  #signDetails #cardControls{padding-block:4px;gap:3px}
+}
+@media(max-width:540px){
+  #customBox{padding:4px 8px;gap:5px;flex-wrap:nowrap;justify-content:center}
+  #customBox label span{width:1px;height:1px;position:absolute;overflow:hidden;clip-path:inset(50%)}
+  #customBox input{font-size:16px;width:68px;height:34px;padding-inline:5px}
+  #customBox #applySize{min-height:34px;padding:4px 8px}
+  #signDetails #signText{font-size:16px}
 }

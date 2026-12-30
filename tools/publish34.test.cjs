@@ -58,7 +58,7 @@ function panel(opts={}){
       if(opts.upload)return opts.upload(file,o);
       return {id:"test123",url:"https://www.youtube.com/watch?v=test123",privacy:o.privacy}
     }};
-  const ctx={$,navigator,document,window,location,HimeYouTube,
+  const ctx={$,navigator,document,window,location,HimeYouTube,project:opts.project,dirty:()=>opts.dirty?.(),
     himeExportSequence:()=>opts.sequence,onlineLyricsReachable:()=>navigator.onLine,prettySize:n=>n+" octets",safeName:s=>s,
     downloadBlob:(blob,name)=>downloads.push({blob,name})};
   const api=Function(...Object.keys(ctx),description+"\n"+src+"\nHimePublish.bind();return HimePublish")(...Object.values(ctx));
@@ -357,4 +357,55 @@ test("Un fichier sur disque sans Web Share utilise la page créateur et la lége
     p.click("publishClose")
   }
   assert.equal(p.shares.length+p.uploads.length+p.downloads.length,0)
+});
+test("Avant le rendu, une légende par réseau, conservée avec le projet et reprise au partage",async()=>{
+  const project={};let saves=0;
+  const p=panel({project,noShare:true,dirty:()=>saves++}),result=exported();
+  const {seq,settings,title}=result;
+  p.api.plan({seq,settings,title},project);
+  p.set("planName","Mon titre YouTube");
+  p.click("planRed");p.set("planName","Mon titre");p.set("planText","Mon texte");
+  p.api.plan({seq,settings:{...settings,format:"tall"},title},project);
+  assert.equal(p.$("planText").value,"Mon texte");
+  p.click("planYT");assert.equal(p.$("planName").value,"Mon titre YouTube");
+  assert.match(p.$("planText").value,/#Shorts/);
+  p.click("planRed");p.api.reset();
+  p.api.plan({seq,settings,title},project);
+  assert.ok(saves>0);assert.equal(p.$("planRed")["aria-pressed"],"true");
+  p.api.ready(result);
+  assert.ok(p.$("planPublication").hidden);
+  assert.equal(p.$("draftTitle").textContent,"Mon titre");
+  assert.equal(p.$("quickRed").dataset.preferred,"true");
+  assert.equal(p.uploads.length+p.windows.length+p.copied.length+p.downloads.length,0);
+  await p.click("quickRed");
+  assert.equal(p.copied[0],"Mon titre\n\nMon texte");
+  assert.equal(p.windows.length,1)
+});
+test("YouTube activé avant le rendu, seul le clic explicite envoie le fichier final",async()=>{
+  const project={},p=panel({project}),result=exported(),{seq,settings,title}=result;
+  p.api.plan({seq,settings,title},project);
+  p.set("planName","Titre personnel");p.set("planText","Description complète");
+  p.click("planGoogle");assert.ok(p.$("ytSend").hidden);
+  await p.setup();p.set("ytPrivacy","unlisted");p.click("publishClose");
+  assert.ok(!JSON.stringify(project).includes(clientId));
+  p.api.ready(result);
+  assert.equal(p.uploads.length+p.windows.length+p.shares.length,0);
+  assert.match(p.$("quickYT").textContent,/non répertorié/);
+  await p.click("quickYT");
+  assert.equal(p.uploads.length,1);
+  const [send]=p.uploads;
+  assert.equal(send.file,result.file);
+  assert.equal(send.title,"Titre personnel");assert.equal(send.description,"Description complète");
+  assert.equal(send.privacy,"unlisted");assert.equal(p.windows.length,0)
+});
+test("Le texte d’un extrait reste distinct, la restauration retire seulement les modifications choisies",()=>{
+  const project={},p=panel({project}),{seq,settings,title}=exported();
+  p.api.plan({seq,settings,title},project);
+  p.set("planText","Mon film");p.api.reset();
+  p.api.plan({seq,settings,title,range:{trackId:"0",start:0,end:10}},project);
+  assert.notEqual(p.$("planText").value,"Mon film");p.set("planText","Mon extrait");p.api.reset();
+  p.api.plan({seq,settings,title},project);
+  assert.equal(p.$("planText").value,"Mon film");p.click("planAuto");
+  assert.equal(project.publication,undefined);
+  assert.deepEqual(p.api.cleanDrafts({site:"__proto__",secret:"secret",edits:{youtube:{title:"Titre\nfinal",clientId},fake:{description:"abc"}}}),{site:"youtube",edits:{youtube:{title:"Titre final"}}})
 });

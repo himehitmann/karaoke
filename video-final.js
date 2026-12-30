@@ -1,4 +1,4 @@
-// One continuous source, optionally followed by a silent signature card.
+// Reuse a source fade with the original frames. Extend the timeline only on explicit request.
 // Never stretch the soundtrack, rewrite a clip's duration or seek past its end.
 const HimeFinal=(()=>{
   "use strict";
@@ -19,13 +19,34 @@ const HimeFinal=(()=>{
       quality:"max",enhanceMode:"auto",playbackSpeed:1,spatialMode:"off"
     })
   }
-  function isSource(tr){
-    if(!tr?.directVideo||!himeHasEdit(tr)||tr.clips.length!==1||tr.clipMode!=="continuous")return false;
-    const c=tr.clips[0],{start,end}=himeWindow(c);
-    return c.id===tr.fileId && start===0 && Math.abs(end-tr.duration)<.01
+  // Map the visible endpoint back to the original file. Never let a signature
+  // leak into the preceding shot when a cut keeps only part of the last clip.
+  function sourceWindow(tr,range){
+    if(!tr?.directVideo||!himeHasEdit(tr)||tr.clips.length!==1||tr.clipMode!=="continuous")return null;
+    const c=tr.clips[0],file=files.get(c.id);
+    if(c.id!==tr.fileId||!file)return null;
+    const start=range?.start||0,end=range?.end??tr.duration;
+    const ranges=tr.videoRanges?.length&&!range?.original?tr.videoRanges:null;
+    const fallback=range?.original?{start:0,end:c.duration}:himeWindow(c);
+    // Continuous playback can loop a trimmed clip, and the AAC track may
+    // outlast its video by one frame. Do not invent a slate in either case.
+    const length=fallback.end-fallback.start;
+    let pos=!ranges&&length>0?Math.max(0,Math.ceil((end-.05)/length)-1)*length:0;
+    for(const segment of ranges||[fallback]){
+      const length=segment.end-segment.start;
+      if(end<=pos+length+(ranges?1e-6:.05)){
+        const tail=Math.min(segment.end,segment.start+end-pos);
+        const span=Math.min(end-start,tail-segment.start);
+        if(span>0)return {file,tail,span,crop:c.videoCrop};
+        break
+      }
+      pos+=length
+    }
+    return null
   }
-  // Inspect the actual last frames, not a histogram of the whole clip. The
-  // source is sampled independently of playback, preview seeks and cropping.
+  const isSource=tr=>!!sourceWindow(tr);
+  // A hard, unmarked black hold may still be reused by an explicitly
+  // extended slate. Fading footage must never be replaced by a solid fill.
   async function measure(duration,limit,black){
     const end=Math.min(duration,limit);
     let known=0;
@@ -45,7 +66,50 @@ const HimeFinal=(()=>{
     }
     return known
   }
-  async function scan(file,limit){
+  // Maximum channel distance catches saturated blue/red scenes that look
+  // almost black to luma alone. Trim a little of the frame to ignore mattes.
+  function levels(pixels){
+    let dark=0,light=0,lights=0,shadows=0;
+    for(let i=0;i<pixels.length;i+=4){
+      const hi=Math.max(pixels[i],pixels[i+1],pixels[i+2]);
+      const low=Math.min(pixels[i],pixels[i+1],pixels[i+2]);
+      dark+=hi;light+=255-low;
+      if(hi>48)lights++;
+      if(low<207)shadows++
+    }
+    const n=pixels.length/4;
+    return {black:dark/n,white:light/n,lights:lights/n,shadows:shadows/n}
+  }
+  // Sample backwards from the last visible frame. A fade is a sustained
+  // progression toward a neutral endpoint, not just a few all-black pixels.
+  async function detect(tail,limit,sample){
+    const first=await sample(Math.max(0,tail-Math.min(limit,.014)));
+    const shade=first.white<first.black?"white":"black";
+    const low=first[shade],marks=shade==="white"?"shadows":"lights";
+    if(low>58)return null;
+    let hold=0,peak=low,steps=0,span=0,widest=0,stale=0;
+    const times=[.014,.055,.10,.155,.225,.31,.41,.53,.67,.83,1,1.20,1.45,1.75,2.1,2.5,3,3.6,4.3,5.1,6,7,8,10,12,15,20,25,30,40,60];
+    for(const t of times){
+      const dt=Math.min(limit,t),frame=t===times[0]?first:await sample(Math.max(0,tail-dt));
+      const d=frame[shade];
+      if(d<9 && frame[marks]<.02 && !steps)hold=dt;
+      const rise=d-peak;
+      if(rise < -Math.max(9,peak*.16))break;
+      if(rise>2.5){
+        // A cut after a nearly uniform tail ends the hold immediately.
+        if(rise>Math.max(66,(peak-low)*1.5) && steps<2)break;
+        widest=Math.max(widest,rise);
+        peak=d;span=dt;steps++;stale=0
+      }else if(++stale>1 && (steps || dt>hold+.34))break;
+      if(dt===limit||d>248)break
+    }
+    const contrast=peak-low;
+    if(steps>=2 && contrast>=Math.max(12,low*.66) && widest<contrast*.86){
+      return {shade,span,fade:true}
+    }
+    return hold>=Math.min(.10,limit)?{shade,span:hold,fade:false}:null
+  }
+  async function scan({file,tail,limit,crop,append}){
     const v=document.createElement("video"),url=URL.createObjectURL(file);
     const grid=document.createElement("canvas");
     grid.width=96;grid.height=54;
@@ -54,48 +118,97 @@ const HimeFinal=(()=>{
     try{
       await himeVideoWait(v,"loadeddata",()=>{v.src=url});
       const deadline=performance.now()+8000;
-      return await measure(v.duration,limit,async time=>{
+      const area=crop?videoCropRect(crop,v.videoWidth,v.videoHeight):
+        {x:0,y:0,width:v.videoWidth,height:v.videoHeight};
+      async function sample(time){
         if(performance.now()>deadline)throw Error("Lecture trop lente");
-        if(Math.abs(time-v.currentTime)>.001)await himeVideoWait(v,"seeked",()=>{v.currentTime=time});
-        ctx.drawImage(v,0,0,96,54);
-        const pixels=ctx.getImageData(0,0,96,54).data;
-        const stats=himeFrameStats(pixels,null);
-        if(!stats.black || stats.luma>6)return false;
-        // Don't erase isolated white credits or an existing watermark.
-        let lights=0;
-        for(let i=0;i<pixels.length;i+=4){
-          if(Math.max(pixels[i],pixels[i+1],pixels[i+2])>48 && ++lights>4)return false
+        if(Math.abs(time-v.currentTime)>.001){
+          // A seeked event may arrive one presentation frame before drawImage
+          // sees the new image. A stale first frame can hide a white fade.
+          await himeVideoWait(v,"seeked",()=>{v.currentTime=time});
+          await new Promise(done=>{
+            const timer=setTimeout(done,45);
+            requestAnimationFrame(()=>{clearTimeout(timer);done()})
+          })
         }
-        return true
-      })
+        ctx.drawImage(v,area.x,area.y,area.width,area.height,0,0,96,54);
+        return levels(append?ctx.getImageData(0,0,96,54).data:ctx.getImageData(9,8,78,38).data)
+      }
+      const end=Math.min(tail,v.duration);
+      if(!append)return await detect(end,Math.min(end,limit),sample);
+      const black=await measure(end,limit,async time=>{
+        const f=await sample(time);
+        return f.black<=6&&f.lights<.001
+      });
+      return {shade:"black",span:black}
     }finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(url)}
   }
-  function plan(tracks,s,speed){
+  function signaturePlan(tracks,s,speed,range){
     const last=tracks.at(-1);
-    if(!last)return null;
+    if(!last||range?.clean)return null;
     const style=s.songLooks?songAppearance(s,last):s;
-    if(!style.signOn||style.signWindow!=="card")return null;
+    const finish=style.signWindow==="finish";
+    if(!style.signOn||(!finish&&style.signWindow!=="card"))return null;
     if(!(style.signKind!=="image"&&style.signText?.trim())&&
        !(style.signKind!=="text"&&files.has(style.signImageId)))return null;
-    const file=isSource(last)?files.get(last.fileId):null;
-    const duration=style.signSpan||3,limit=Math.min(last.duration,duration*speed);
-    const read=file&&cache.get(file);
-    const reuse=Math.min(limit,read?.black||0)/speed;
-    return {duration,reuse,extra:duration-reuse,file,limit}
+    const source=sourceWindow(last,range);
+    if(!source&&(finish||range))return null;
+    if(finish&&style.endStyle==="sleeve")return null;
+    const span=(finish&&style.endStyle!=="off"?style.endDuration:style.signSpan)||3;
+    const append=!range&&!finish&&style.signAppend===true;
+    const limit=Math.min(source?.span??last.duration,span*speed);
+    if(!append&&!(limit>0))return null;
+    const key=source&&JSON.stringify([source.tail,limit,source.crop,append]);
+    const read=source&&cache.get(source.file)?.get(key);
+    const result=read?.result;
+    const reuse=append?Math.min(limit,result?.span||0)/speed:0;
+    const extra=append?Math.max(0,span-reuse):0;
+    const duration=append?span:Math.min(limit,result?.span||limit)/speed;
+    const shade=result?.shade||(!append&&style.endStyle==="white"?"white":"black");
+    return {...source,read,append,key,limit,extra,duration,shade,finish,native:!!result}
   }
-  function extend(seq,tracks,s){
-    const card=plan(tracks,s,seq.speed);
+  function extend(seq,tracks,s,range){
+    const card=signaturePlan(tracks,s,seq.speed,range);
     if(!card)return seq;
-    const start=seq.duration-card.reuse*seq.speed;
     const duration=seq.duration+card.extra*seq.speed;
-    return {...seq,duration,outputDuration:duration/seq.speed,card:{start,duration:card.duration}}
+    const start=Math.max(0,duration-card.duration*seq.speed);
+    return {...seq,duration,outputDuration:duration/seq.speed,card:{start,duration:card.duration,
+      overlay:!card.append,native:card.native,shade:card.shade,finish:card.finish}}
   }
   function draw(c,canvas,s,seq,track,t){
-    const age=(t-seq.card.start)/seq.speed;
-    c.save();c.setTransform(1,0,0,1,0,0);c.fillStyle="#000";c.fillRect(0,0,canvas.width,canvas.height);c.restore();
-    const ink=["glass","clear"].includes(s.signStyle)?"glow":s.signStyle;
-    drawSignature(c,canvas,{...s,signPos:"center",signStyle:ink,signAge:age,
-      signDuration:seq.card.duration},age,track)
+    const {card}=seq,age=(t-card.start)/seq.speed;
+    const white=card.shade==="white";
+    if(!card.overlay||!card.native){
+      c.save();c.setTransform(1,0,0,1,0,0);
+      if(card.overlay)c.globalAlpha=smoothStep(age/card.duration);
+      c.fillStyle=white?"#fff":"#000";
+      c.fillRect(0,0,canvas.width,canvas.height);c.restore()
+    }
+    const rgb=parseInt(s.signColor.slice(1),16);
+    const light=(rgb>>16)*.2126+((rgb>>8)&255)*.7152+(rgb&255)*.0722;
+    const color=white&&light>200?"#171821":!white&&light<50?"#ffffff":s.signColor;
+    const pos=card.finish&&!["disc","sleeve"].includes(s.signPos)?s.signPos:"center";
+    drawSignature(c,canvas,{...s,signPos:pos,signColor:color,signAge:age,signDuration:card.duration},age,track)
+  }
+  function inspect(card){
+    if(!card?.file||card.read)return card?.read;
+    const {file,key}=card;
+    let entries=cache.get(file);
+    if(!entries){entries=new Map();cache.set(file,entries)}
+    const read={pending:true};
+    entries.set(key,read);
+    for(const [id,entry] of entries){
+      if(entries.size<=12)break;
+      if(!entry.pending)entries.delete(id)
+    }
+    scan(card).then(result=>{read.result=result},()=>{read.failed=true}).finally(()=>{
+      read.pending=false;
+      if(!exporting && project.tracks.some(tr=>files.get(tr.fileId)===file)){
+        refresh();
+        if($("exportDialog").open)probeExport()
+      }
+    });
+    return read
   }
   const seconds=n=>Number(n.toFixed(2)).toLocaleString("fr-FR")+" s";
   function refresh(){
@@ -113,11 +226,12 @@ const HimeFinal=(()=>{
     $("cardControls").hidden=!enabled;
     $("cardSeconds").value=String(s.signSpan);
     $("signPos").disabled=enabled;
-    const card=plan(project.tracks,s,playbackFactor(s));
+    const card=signaturePlan(project.tracks,s,playbackFactor(s));
+    if($("cardAppendRow"))$("cardAppendRow").hidden=!project.tracks.length;
+    if($("cardAppend"))$("cardAppend").checked=s.signAppend===true;
     if(card||lineup.card){
       const next=makeTimeline();
-      if(lineup.duration!==next.duration || lineup.card?.start!==next.card?.start ||
-        lineup.card?.duration!==next.card?.duration){
+      if(lineup.duration!==next.duration || JSON.stringify(lineup.card)!==JSON.stringify(next.card)){
         rebuildTimeline(true);drawSequence();
         $("totalDuration").textContent=timeLabel(lineup.outputDuration);
         previewFrame()
@@ -129,18 +243,7 @@ const HimeFinal=(()=>{
       $("cardPlay").disabled=true;
       return
     }
-    const {file,limit,reuse,extra}=card;
-    let read=file&&cache.get(file);
-    if(file && (!read || (!read.pending && !read.failed && read.limit<limit && read.black>=read.limit-.001))){
-      read={limit,pending:true,black:read?.black||0};cache.set(file,read);
-      scan(file,limit).then(black=>{read.black=black},()=>{read.failed=true}).finally(()=>{
-        read.pending=false;
-        if(!exporting && files.get(project.tracks.at(-1)?.fileId)===file){
-          refresh();
-          if($("exportDialog").open)probeExport()
-        }
-      })
-    }
+    const read=inspect(card);
     $("cardPlay").disabled=!!read?.pending;
     const previewRequest=requests.get(s);
     if(previewRequest && !read?.pending){
@@ -149,14 +252,16 @@ const HimeFinal=(()=>{
       }
       requests.delete(s)
     }
+    const shade=card.shade==="white"?"blanc":"noir";
+    const what=card.native?(read.result.fade?"Fondu ":"Écran ")+shade+" détecté":
+      read?.failed?"Lecture impossible · fondu "+shade:"Fondu "+shade+" sur la vidéo";
     message.textContent=read?.pending?"Vérification des dernières images…":
-      (read?.failed?"Lecture du noir impossible. ":"")+
-      (reuse>0?"Noir réutilisé · "+seconds(reuse)+". ":"")+
-      (extra>.001?seconds(extra)+" ajoutées sans couper la vidéo.":"Durée inchangée.")
+      card.append?(card.extra>.001?seconds(card.extra)+" de noir ajoutées.":"Noir existant · durée inchangée."):
+      what+" · "+seconds(card.duration)+" sans prolonger."
   }
-  function pending(){
-    const card=plan(project.tracks,project.settings,lineup.speed);
-    return !!(card?.file&&cache.get(card.file)?.pending)
+  function pending(range=null,settings=project.settings){
+    const tracks=range?project.tracks.filter(t=>t.id===range.trackId):project.tracks;
+    return !!inspect(signaturePlan(tracks,settings,playbackFactor(settings),range))?.pending
   }
   function focus(){
     const s=project.settings;
@@ -183,6 +288,10 @@ const HimeFinal=(()=>{
     return b
   }
   function bind(){
+    if($("cardAppend"))$("cardAppend").onchange=e=>{
+      project.settings.signAppend=e.target.checked;
+      dirty();updateSettings();previewFrame()
+    };
     $("cardSeconds").replaceChildren(...Array.from($("signSpan").options,o=>new Option(o.textContent,o.value)));
     $("cardSeconds").onchange=e=>{
       $("signSpan").value=e.target.value;
@@ -199,9 +308,6 @@ const HimeFinal=(()=>{
       const s=project.settings;
       requests.delete(s);
       const previous=beforeCard.get(s),inFinal=lineup.card && position>=lineup.card.start;
-      if(s.signWindow==="card"&&s.signMotion==="focusStar"){
-        Object.assign(s,previous?.effect||{signMotion:"still",signOnce:false})
-      }
       s.signOn=true;s.signWindow="all";
       dirty();updateSettings();
       if(inFinal)seekTo(previous?.time||0);
@@ -214,14 +320,13 @@ const HimeFinal=(()=>{
       const s=project.settings;
       requests.set(s,{owner:project,time:position});
       if(s.signWindow!=="card"){
-        const {signMotion,signPeriod,signEdge,signOnce,signSpan}=s;
-        beforeCard.set(s,{time:position,effect:{signMotion,signPeriod,signEdge,signOnce,signSpan}});
-        Object.assign(s,{signWindow:"card",signSpan:3,signMotion:"focusStar",signEdge:"fade",signPeriod:3,signOnce:true})
+        beforeCard.set(s,{time:position});
+        Object.assign(s,{signWindow:"card",signSpan:3})
       }
       s.signOn=true;
       dirty();updateSettings();previewFrame();
       if(!lineup.card)focus()
     }
   }
-  return {direct,extend,draw,refresh,pending,bind,action,measure,dimensionsFor}
+  return {direct,extend,draw,refresh,pending,bind,action,measure,dimensionsFor,detect,levels,sourceWindow}
 })();
